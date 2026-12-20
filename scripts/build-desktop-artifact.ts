@@ -63,9 +63,22 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { Command, Flag } from "effect/cli";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
+// microcode: packaged identity comes from the fork's product identity, so installs coexist with T3 Code.
+import {
+  APP_ID,
+  DESKTOP_ARTIFACT_NAME_PREFIX,
+  LINUX_DESKTOP_ENTRY_ID,
+  LINUX_EXECUTABLE_NAME,
+  PRODUCT_NAME,
+  RELEASE_REPOSITORY_URL,
+  URL_SCHEME,
+  URL_SCHEME_DEV,
+} from "@t3tools/shared/productIdentity";
+import { DESKTOP_UPDATE_FEED_URL } from "@t3tools/shared/fork/releaseMirror"; // microcode
+import { rewriteBrandText } from "./fork/brand/brandText.ts";
 
 const LINUX_ICON_SIZES = [16, 22, 24, 32, 48, 64, 128, 256, 512] as const;
-const DESKTOP_APP_ID = "com.t3tools.t3code";
+const DESKTOP_APP_ID = APP_ID; // microcode
 const APPLE_TEAM_ID_PATTERN = /^[A-Z0-9]{10}$/u;
 
 const BuildPlatform = Schema.Literals(["mac", "linux", "win"]);
@@ -2902,9 +2915,10 @@ export function resolvePackageManagerUserAgent(packageManager: string): string {
 }
 
 export function resolveDesktopProductName(version: string): string {
+  // microcode: the fork's name, never apps/desktop/package.json's upstream productName.
   return resolveDesktopUpdateChannel(version) === "nightly"
-    ? "T3 Code (Nightly)"
-    : (desktopPackageJson.productName ?? "T3 Code");
+    ? `${PRODUCT_NAME} (Nightly)`
+    : PRODUCT_NAME;
 }
 
 export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
@@ -2928,7 +2942,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
     afterPack: (yield* Path.Path).join(yield* RepoRoot, "scripts/prepare-server-compile-cache.cjs"),
     appId: DESKTOP_APP_ID,
     productName: resolveDesktopProductName(version),
-    artifactName: "T3-Code-${version}-${arch}.${ext}",
+    artifactName: `${DESKTOP_ARTIFACT_NAME_PREFIX}-\${version}-\${arch}.\${ext}`, // microcode
     electronLanguages: [...DESKTOP_ELECTRON_LANGUAGES],
     // runAsNode stays on: the app starts its server, helpers and the `t3` shim by running this
     // binary as Node, and that mode still accepts inspector flags.
@@ -2983,6 +2997,9 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
           url: resolveMockUpdateServerUrl(mockUpdateServerPort),
         },
       ];
+    } else {
+      // microcode: the fork's GitHub releases are private, so installs update from its mirror.
+      buildConfig.publish = [{ provider: "generic", url: DESKTOP_UPDATE_FEED_URL }];
     }
   }
 
@@ -3028,8 +3045,8 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
       },
       protocols: [
         {
-          name: "T3 Code",
-          schemes: ["t3code", "t3code-dev"],
+          name: PRODUCT_NAME, // microcode
+          schemes: [URL_SCHEME, URL_SCHEME_DEV], // microcode
         },
         {
           name: "Web site URL",
@@ -3045,6 +3062,14 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
           }
         : {}),
     };
+  }
+
+  // microcode: macOS usage strings name the fork.
+  if (platform === "mac") {
+    const extendInfo = (buildConfig.mac as { extendInfo: Record<string, unknown> }).extendInfo;
+    for (const [key, value] of Object.entries(extendInfo)) {
+      if (typeof value === "string") extendInfo[key] = rewriteBrandText(value);
+    }
   }
 
   if (platform === "mac" && target === "dmg") {
@@ -3074,36 +3099,39 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
     buildConfig.afterPack = path.join(repoRoot, "scripts/linux-after-pack.ts");
     buildConfig.linux = {
       target: target === "AppImage" ? [target, "deb"] : [target],
-      executableName: "t3code",
+      executableName: LINUX_EXECUTABLE_NAME, // microcode
       icon: "icons",
       category: "Development",
       synopsis: "Desktop GUI for coding agents",
-      maintainer: "T3 Tools <hello@t3.codes>",
+      maintainer: `${PRODUCT_NAME} <${RELEASE_REPOSITORY_URL}>`, // microcode
       protocols: [
         {
-          name: "T3 Code",
-          schemes: ["t3code", "t3code-dev"],
+          name: PRODUCT_NAME, // microcode
+          schemes: [URL_SCHEME, URL_SCHEME_DEV], // microcode
         },
       ],
       desktop: {
         entry: {
           // Match Electron's WM_CLASS from setDesktopName so docks use this launcher.
-          StartupWMClass: "com.t3tools.T3Code",
+          StartupWMClass: LINUX_DESKTOP_ENTRY_ID, // microcode
         },
       },
     };
     // electron-updater replaces an installed AppImage in place only when its name has no x.y.z version.
     if (buildConfig.publish) {
       buildConfig.appImage = {
+        // microcode: the fork's artifact names.
         artifactName:
-          updateChannel === "nightly" ? "T3-Code-Nightly-${arch}.${ext}" : "T3-Code-${arch}.${ext}",
+          updateChannel === "nightly"
+            ? `${DESKTOP_ARTIFACT_NAME_PREFIX}-Nightly-\${arch}.\${ext}`
+            : `${DESKTOP_ARTIFACT_NAME_PREFIX}-\${arch}.\${ext}`,
       };
     }
     buildConfig.deb = {
       // FPM runs outside the staged app directory, so source paths must be absolute.
       fpm: [
-        `${path.join(repoRoot, "apps/desktop/resources/linux/com.t3tools.t3code.metainfo.xml")}=/usr/share/metainfo/com.t3tools.t3code.metainfo.xml`,
-        `${path.join(repoRoot, "LICENSE")}=/usr/share/doc/t3code/copyright`,
+        // microcode: no upstream metainfo (its id is T3 Code's), and paths that never clash with its deb.
+        `${path.join(repoRoot, "LICENSE")}=/usr/share/doc/${LINUX_EXECUTABLE_NAME}/copyright`,
       ],
       // Debian 13 and Ubuntu 24.04 use 64-bit-time names; retain old-name fallbacks.
       depends: [
@@ -4195,7 +4223,7 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
       ? path.join(stageAppDir, WINDOWS_SERVER_RESOURCE_SOURCE_DIR, WINDOWS_SERVER_ASAR_RESOURCE)
       : undefined;
   const stagePackageJson: StagePackageJson = {
-    name: "t3code",
+    name: LINUX_EXECUTABLE_NAME, // microcode: also the deb package name, so never upstream's t3code
     version: appVersion,
     buildVersion: appVersion,
     t3codeCommitHash: commitHash,
@@ -4203,11 +4231,11 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
     ...(macWebAuthn ? { t3codeWebAuthn: macWebAuthn } : {}),
     private: true,
     packageManager: rootPackageJson.packageManager,
-    description:
-      "T3 Code is an open-source desktop app for coding agents. Work with your existing agent subscriptions, review code changes, and run commands in your projects. Connect from desktop, web, or mobile to continue working remotely.",
+    // microcode: the fork's description, homepage and author.
+    description: `${PRODUCT_NAME} is a desktop app for coding agents.`,
     license: "MIT",
-    homepage: "https://t3.codes",
-    author: "T3 Tools",
+    homepage: RELEASE_REPOSITORY_URL,
+    author: PRODUCT_NAME,
     main: "apps/desktop/dist-electron/boot.cjs",
     build: yield* createBuildConfig(
       options.platform,

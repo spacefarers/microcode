@@ -1,0 +1,21 @@
+# microcode: files the fork replaces wholesale. On a merge where upstream also changed one, the
+# fork's copy wins: sync-upstream.sh writes these as `merge=ours` into .git/info/attributes for
+# its merge only, so other merges in the clone are unaffected.
+# Globs are relative to the repo root; `*` stays within a folder, `**` crosses folders.
+# Review upstream's change by hand when it matters (git log -p <ref> -- <path>).
+
+# Fork docs.
+README.md
+
+# Brand artwork; scripts/fork/brand/generate-assets.ts regenerates every one of them.
+apps/web/public/favicon.ico
+apps/web/public/favicon-*.png
+apps/web/public/apple-touch-icon.png
+apps/web/public/icon-*.png
+apps/web/public/manifest.webmanifest
+apps/mobile/assets/android-icon-*.png
+apps/mobile/assets/android-notification-icon.png
+apps/mobile/assets/splash/welcome-*.png
+apps/mobile/assets/welcome-motion/mark.png
+apps/mobile/assets/welcome-motion/light/mark.png
+apps/mobile/assets/widget/T3Mark.svg

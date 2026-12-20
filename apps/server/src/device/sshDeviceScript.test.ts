@@ -1,6 +1,7 @@
 // oxlint-disable effecttsgo/node-builtin-import -- verifies generated remote scripts using real shell and Node processes.
 import * as Effect from "effect/Effect";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { STATE_DIR_NAME } from "@t3tools/shared/productIdentity"; // microcode
 import { expect, it } from "@effect/vitest";
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFSP from "node:fs/promises";
@@ -132,10 +133,10 @@ it.effect("starts the hub requiring a session token and reports the one it print
           encoding: "utf8",
         });
       try {
-        const state = NodePath.join(home, ".t3/device/hosts/owner");
+        const state = NodePath.join(home, STATE_DIR_NAME, "device/hosts/owner"); // microcode
         const install = NodePath.join(
           home,
-          ".t3/device/tools",
+          `${STATE_DIR_NAME}/device/tools`, // microcode
           `expo-device-hub@${DEVICE_HUB_VERSION}`,
         );
         const entry = NodePath.join(install, "node_modules/expo-device-hub/dist/server/cli.mjs");
@@ -197,10 +198,10 @@ it.effect("stop kills a hub that ignores SIGTERM instead of leaving it running",
         });
       let pid: number | undefined;
       try {
-        const state = NodePath.join(home, ".t3/device/hosts/owner");
+        const state = NodePath.join(home, STATE_DIR_NAME, "device/hosts/owner"); // microcode
         const install = NodePath.join(
           home,
-          ".t3/device/tools",
+          `${STATE_DIR_NAME}/device/tools`, // microcode
           `expo-device-hub@${DEVICE_HUB_VERSION}`,
         );
         const entry = NodePath.join(install, "node_modules/expo-device-hub/dist/server/cli.mjs");

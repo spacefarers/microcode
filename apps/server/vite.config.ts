@@ -9,6 +9,8 @@ import { resolveTaggedSourceVersion } from "../../scripts/lib/tagged-source-vers
 import rootPackageJson from "../../package.json" with { type: "json" };
 import packageJson from "./package.json" with { type: "json" };
 import { WeightedShardSequencer } from "./src/testUtils/weightedShardSequencer.ts";
+// microcode: build-time rebrand of upstream display strings (scripts/fork/brand).
+import { microcodeBrandRolldownPlugin } from "../../scripts/fork/brand/vitePlugin.ts";
 
 // NSIS install time tracks file count, not bytes.
 import { cliAssets } from "../../scripts/lib/cli-assets.ts";
@@ -90,6 +92,7 @@ export default mergeConfig(
     },
     pack: {
       plugins: [
+        microcodeBrandRolldownPlugin(), // microcode
         {
           // Every server module reads its version from this manifest import.
           name: "t3code:build-version",

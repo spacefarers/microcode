@@ -79,6 +79,7 @@ export function ThreadSideChatsRow(props: {
                         : gt`Open side chat ${{ title: sideChat.title }}, needs input`
                   }
                   className="max-w-48 flex-row items-center gap-1.5 rounded-full bg-subtle px-2.5 py-1"
+                  hitSlop={{ top: 9, bottom: 9 }} // microcode: 44pt touch height for a 26pt chip
                   accessibilityActions={[{ name: "delete", label: gt`Delete side chat` }]}
                   onAccessibilityAction={(event) => {
                     if (event.nativeEvent.actionName === "delete") confirmDeleteThread(sideChat);

@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
 import { expect } from "e2e";
+import { PRODUCT_NAME } from "@t3tools/shared/productIdentity"; // microcode
 
 import { test, WEB } from "./t3.ts";
 
@@ -13,7 +14,7 @@ test(
     await screen.getByText("First start", { exact: true }).waitFor({ timeout: 60_000 });
     const threadPath = await browser.evaluate(() => location.pathname);
 
-    const home = screen.getByRole("link", "T3 Code home");
+    const home = screen.getByRole("link", `${PRODUCT_NAME} home`); // microcode
     for (let click = 0; click < 4; click++) {
       await home.click();
       await browser.waitForURL(/\/draft\//);

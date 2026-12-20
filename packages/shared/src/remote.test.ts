@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
+import { URL_SCHEME, URL_SCHEME_DEV } from "./productIdentity.ts"; // microcode
 import { buildPairingAppLink, readPairingAppLink, resolveRemotePairingTarget } from "./remote.ts";
 
 describe("remote", () => {
@@ -69,13 +70,17 @@ describe("remote", () => {
   it("round-trips pairing urls through app links on every channel scheme", () => {
     const pairingUrl = "https://vps.example.com/pair#token=ABC123";
     const appLink = buildPairingAppLink(pairingUrl);
-    expect(appLink.startsWith("t3code://pair?")).toBe(true);
+    // microcode: the fork's schemes; upstream's t3code links are not ours.
+    expect(appLink.startsWith(`${URL_SCHEME}://pair?`)).toBe(true);
     expect(readPairingAppLink(appLink)).toBe(pairingUrl);
-    expect(readPairingAppLink(appLink.replace("t3code:", "t3code-dev:"))).toBe(pairingUrl);
-    expect(readPairingAppLink("t3code://pair")).toBeNull();
+    expect(readPairingAppLink(appLink.replace(`${URL_SCHEME}:`, `${URL_SCHEME_DEV}:`))).toBe(
+      pairingUrl,
+    );
+    expect(readPairingAppLink(appLink.replace(`${URL_SCHEME}:`, "t3code:"))).toBeNull();
+    expect(readPairingAppLink(`${URL_SCHEME}://pair`)).toBeNull();
     expect(readPairingAppLink(appLink.replace("//pair?", "//pair/other?"))).toBeNull();
     expect(
-      readPairingAppLink(`t3code://threads?pairingUrl=${encodeURIComponent(pairingUrl)}`),
+      readPairingAppLink(`${URL_SCHEME}://threads?pairingUrl=${encodeURIComponent(pairingUrl)}`),
     ).toBeNull();
     expect(
       readPairingAppLink(`https://pair?pairingUrl=${encodeURIComponent(pairingUrl)}`),

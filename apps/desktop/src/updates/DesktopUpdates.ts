@@ -50,6 +50,8 @@ import {
 } from "./releaseNotes.ts";
 import { desktopUpdateChannelOf } from "@t3tools/shared/cliRelease";
 import { compareSemverVersions } from "@t3tools/shared/semver";
+import { RELEASE_REPOSITORY } from "@t3tools/shared/productIdentity"; // microcode
+import { DESKTOP_UPDATE_FEED_URL } from "@t3tools/shared/fork/releaseMirror"; // microcode
 import {
   createInitialDesktopUpdateState,
   reduceDesktopUpdateStateOnCheckFailure,
@@ -505,7 +507,10 @@ export const make = Effect.gen(function* () {
 
   const officialFeed = Option.exists(
     appUpdateYmlConfig,
-    (feed) => feed.provider === "github" && feed.owner === "pingdotgg" && feed.repo === "t3code",
+    // microcode: the fork's own release feed, on GitHub or its mirror, is the official one.
+    (feed) =>
+      (feed.provider === "github" && `${feed.owner}/${feed.repo}` === RELEASE_REPOSITORY) ||
+      (feed.provider === "generic" && feed.url === DESKTOP_UPDATE_FEED_URL),
   );
   // AUR also unpacks AppImages. Leave system-owned copies to their package manager.
   const userId = yield* HostProcess.UserId;

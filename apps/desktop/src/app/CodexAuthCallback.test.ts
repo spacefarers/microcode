@@ -1,9 +1,16 @@
 // oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-fetch -- Tests exercise the real native loopback listener without an OpenAI account.
 import * as NodeHttp from "node:http";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test"; // microcode: vi
 import { codexAuthDeliveryUrl, readCodexAuthDelivery } from "@t3tools/shared/codexAuthHandoff";
 import { EnvironmentId, ProviderInstanceId } from "@t3tools/contracts";
 import { receiveCodexAuthCallback, cancelCodexAuthCallback } from "./CodexAuthCallback.ts";
+
+// microcode: the fork has no hosted app by default; exercise hosted links with upstream's origin.
+// oxlint-disable-next-line t3code/no-mock-soup-in-tests -- microcode: restores a hosted app; the fork has none by default.
+vi.mock("@t3tools/shared/productIdentity", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@t3tools/shared/productIdentity")>()),
+  HOSTED_APP_URL: "https://app.t3.codes",
+}));
 
 // Holds every probe socket until all ports are read, so one call never returns the same port twice.
 async function freePorts(count: number) {

@@ -7,10 +7,10 @@ import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/prefer
 import { useAtomCommand } from "../../state/use-atom-command";
 import { SettingsSwitchRow } from "../settings/components/SettingsSwitchRow";
 import { setConnectionTracesEnabled } from "./diagnosticsSetting";
-import { resolveTracingConfig } from "./tracing";
 
 /** False in builds without relay tracing configured, where there is nothing to turn off. */
-export const connectionTracesAvailable = resolveTracingConfig() !== null;
+// microcode: relay tracing never exports, so there is never anything to turn off.
+export const connectionTracesAvailable: boolean = false;
 
 // Shared by every switch, so a save that finishes after a newer change cannot turn sending back on.
 let latestChange = 0;

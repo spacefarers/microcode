@@ -135,9 +135,7 @@
     " on the server."
   ],
   "a279312cbf1d834e": "Waiting in the original thread",
-  "ba8d5d38bac36bdf": "Sent",
   "d9fb5f81e4193e31": "Not sent",
-  "f41c35d5ff8f3efe": "Closed without sending",
   "d71f604a01deec35": "Bug",
   "000365af57580164": "Confusing",
   "a76918a50ac00025": "Missing capability",
@@ -5559,7 +5557,7 @@
   "dd4c9171aa1932db": "Context handed off",
   "93518930036bf744": "Thread forked",
   "680804065f42e3a9": "Thread created",
-  "40a7e6fe2f6fce24": "Feedback for the T3 team",
+  "9a2be6faf8cd85c9": "Feedback report",
   "fd895c390f33d87d": "Move this thread",
   "804788512db53b4b": ["Link ", ["target"]],
   "3731506899160dae": "Tool call",
@@ -7261,21 +7259,29 @@
   "bc8ab792af1d656f": "Run on your computer:",
   "0ba14e4e920cfa00": "Or download the desktop app",
   "0e79b7a6508a6286": "Then",
-  "363b9991fa23d36b": [
-    "Skip the install if you already have ",
+  "b323b2c8fdb3736c": [
+    "Skip the install if you already have",
+    " ",
     {
       "t": "code",
       "i": 1,
-      "c": "t3"
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
     },
     ". If",
     " ",
     {
       "t": "code",
-      "i": 2,
-      "c": "t3"
+      "i": 3,
+      "c": {
+        "i": 4,
+        "v": "v"
+      }
     },
-    " is not found after installing, add the folder the installer names to your PATH."
+    " ",
+    "is not found after installing, add the folder the installer names to your PATH."
   ],
   "ba27e7c4e7a7e907": "Unable to open keybindings file",
   "36c667ef3056f8c7": "Unknown error opening file.",
@@ -8269,7 +8275,11 @@
           [
             "term",
             "select",
-            { "cr": "change request", "mr": "merge request", "other": "pull request" }
+            {
+              "cr": "change request",
+              "mr": "merge request",
+              "other": "pull request"
+            }
           ]
         ],
         "other": [
@@ -8278,7 +8288,11 @@
           [
             "term",
             "select",
-            { "cr": "change requests", "mr": "merge requests", "other": "pull requests" }
+            {
+              "cr": "change requests",
+              "mr": "merge requests",
+              "other": "pull requests"
+            }
           ]
         ]
       }
@@ -8568,13 +8582,15 @@
     ["label"],
     ", a different machine. Add it as its own environment instead."
   ],
-  "5931f5f876e1383d": [
+  "d3f4b007bc439915": [
     ["label"],
     " runs T3 Code ",
     ["serverVersion"],
     ", but this desktop is ",
     ["appVersion"],
-    ", and that server could not accept its pairing. Restart the T3 server on ",
+    ", and that server could not accept its pairing. Restart the ",
+    ["product"],
+    " server on ",
     ["label"],
     " so it runs ",
     ["appVersion"],
@@ -9201,15 +9217,19 @@
   ],
   "c54cc9c75db9dc58": "Only approve a sign-in you just started.",
   "e9f4b93c4ec30453": "Sign-in code",
-  "33194f3e1b80f838": [
+  "7c2721f628bb4a87": [
     "Get one from Use T3 Code in another app (MCP), Settings → Sharing & access, or",
     " ",
     {
       "t": "code",
       "i": 1,
-      "c": "t3 auth pairing create"
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
     },
-    " on this machine."
+    " ",
+    "on this machine."
   ],
   "49e3cf16b3ac3e5f": "Access",
   "9699d255b374e215": "What it may do",
@@ -9715,11 +9735,11 @@
   "2b36dc7c5be8ad4e": "Next media",
   "49e543f73bb88d18": "Reconnect to this environment and open the media again.",
   "d6b607cda6d4b09c": "The environment returned an invalid media URL.",
-  "4e0710d19dfc2e7e": "Send this report to the T3 team?",
-  "87d0ae0723ba75d1": "This is everything that leaves your machine. Nothing is sent unless you press Send.",
+  "c38b6f15da26fa96": "Save this report on this machine?",
+  "3f826b85e61d15a7": "Reports are never sent anywhere. Nothing is saved unless you press Save.",
   "bf19826f81484328": "Include the conversation",
-  "ddb7e6f8ce99e657": "Only someone who can run agents on this machine can send or decline it.",
-  "03c1eb603c112f47": "Don't send",
+  "c057027cab3d8694": "Only someone who can run agents on this machine can save or decline it.",
+  "e04df0aa4c7bceef": "Don't save",
   "653405e4ed498d9f": "Send",
   "a2d36524ccd2b5fb": ["Lines ", ["lineStart"], "–", ["lineEnd"]],
   "f63fb71a692af97e": "File contents",
@@ -11663,6 +11683,7 @@
     ", then select Refresh."
   ],
   "cf09d31e268af127": "Retry T3 Connect",
+  "a0d13e4750187f71": "Sign in to Connect",
   "6fa695d3a822bb9e": "Sign in to T3 Connect",
   "e6c774f715d65012": "Link date unavailable",
   "94faa9bf76c95da8": ["Linked ", ["date"]],
@@ -11719,7 +11740,11 @@
   "c246e33dafd359cc": "Add",
   "6e9c8c936d00accd": "Authorization request",
   "574d77de110f6229": "This connect link is incomplete",
-  "44a4ac4b96c80f53": "The link is missing its authorization request. Re-run `t3 connect` in your terminal and open the freshly printed URL.",
+  "9b0a04a8be25a2f9": [
+    "The link is missing its authorization request. Re-run `",
+    ["command"],
+    "` in your terminal and open the freshly printed URL."
+  ],
   "07f8d431b51259fc": "Browser authorization",
   "4875506ed308b0d1": "Connecting your terminal",
   "1bde34f41322fad2": "Redirecting to authorize T3 Connect for your CLI…",
@@ -11784,10 +11809,10 @@
   "40dbbd6107c419b3": "T3 Connect tunnels in use",
   "be7772d0ebb06b2d": "Switch to Tailscale or get more tunnels by linking your T3 Chat sub (sorry!)",
   "a774184c3c531c9b": "Switch to Tailscale or get more tunnels by upgrading your T3 Chat sub (sorry!)",
-  "a9a310f1ecb28055": "Switch to Tailscale or deregister an environment you no longer use (sorry!)",
+  "ab084cfdcd7903ee": "Your relay's operator sets this limit. Switch to Tailscale or deregister an environment you no longer use.",
   "2e8204f5adb9ab51": "Link T3 Chat",
   "15d0b952ce2b6cf7": "Manage tunnels",
-  "2851d4a61427a90d": "You're out of tunnels (they cost us money).",
+  "4987a9b0c6f05842": "You're out of tunnels.",
   "923433741e1c10a2": "Connected",
   "55deb73d09aefc3a": "Waiting for approval…",
   "54749e4dbf685fcb": "Reconnecting…",
@@ -13026,7 +13051,7 @@
   ],
   "7f07dbeb56cf7789": ["Could not check projects again. ", ["error"]],
   "37594e7aadec2c39": "Phone",
-  "a561dea696a57dbd": "T3 Code app for iPhone and Android",
+  "f83d0b130ef61c0d": "T3 Code app for iPhone",
   "d555ef79e7e50037": "Check T3 Connect",
   "13cf23e550bff7c3": "T3 Connect is on, but the app cannot reach this computer.",
   "2a87380f9cfca8b4": "Signed in. Share this computer so the app can reach it.",
@@ -13137,7 +13162,7 @@
     " history"
   ],
   "0070a15f6b693068": "Use T3 Code on your phone",
-  "37c66042ce1906da": "Scan with your phone to get the app.",
+  "ea9761b067133ae2": "Install AltStore on your iPhone, then scan to add the app.",
   "1b4364ef89b07f35": "Could not check T3 Connect.",
   "7b10d40dd15938e5": "Your phone can reach this computer. Sign in to the app with the same account.",
   "8330812e7b81f020": "T3 Connect is on for this computer. Sign in to the app with the same account.",
@@ -13418,7 +13443,17 @@
   "ec4bf0bce12d6b9c": "Linking...",
   "3e42814d5a07cf27": "Link",
   "2fa87a620c5db1e0": "Link pull request",
-  "d623762e04508b76": [{ "i": 1, "v": "v" }, " wants to merge into ", { "i": 2, "v": "v" }],
+  "d623762e04508b76": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " wants to merge into ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "0c29d9cc83d6b7a4": "Could not save maintainer access",
   "0132728080519974": [
     "Failed to copy ",
@@ -15099,7 +15134,14 @@
   "90084d8fffa782d8": "Linked by you",
   "d7ed527e069220cf": "Created from this thread",
   "8f6d43742110dd63": "Linked by the agent",
-  "a3d03da7c8b9912e": ["linked", " ", { "i": 1, "v": "v" }],
+  "a3d03da7c8b9912e": [
+    "linked",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3b86a20ad2f01d95": "Found in the stack",
   "edd5611a96a67013": "Dismissed",
   "3d6039f3e56f6448": "Waiting for host state",
@@ -15131,10 +15173,24 @@
   "5f029a6440de2840": "Linked items unavailable",
   "f4c3f09d10b451b3": "The thread's environment is not available.",
   "d2645d42c8609ac7": [
-    ["count", "plural", { "one": [["count"], " linked"], "other": [["count"], " linked"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " linked"],
+        "other": [["count"], " linked"]
+      }
+    ]
   ],
   "5b244ccb8a5d771e": [
-    ["count", "plural", { "one": [["count"], " open"], "other": [["count"], " open"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " open"],
+        "other": [["count"], " open"]
+      }
+    ]
   ],
   "106c1bf3308a8c33": "Watching: the agent wakes when checks finish, someone comments, or the branch conflicts",
   "15a560968264b0ed": "Open",
@@ -15490,7 +15546,7 @@
   "20f3cb39c1f669d7": "Could not disable ACP provider",
   "47d6ece51d3ebbb2": "Could not log out of ACP agent",
   "d625821545e3ae43": "Native sessions",
-  "d92270ccb20ba9fd": "Resume agent-owned conversations as T3 threads.",
+  "02dc6b95cf3ce170": ["Resume agent-owned conversations as ", ["product"], " threads."],
   "e516960215bf709e": "Add a project before importing sessions.",
   "8b3cdd5bc557db66": "Logging out",
   "5271f62a8c9e39ef": "Log out",
@@ -15539,10 +15595,12 @@
   "5cfe84c84ebab779": ["Connect to ", ["environment"]],
   "92d06a062c5b5236": "Add Environment",
   "57523972fdd8efe5": "Pair this machine again over another address, such as its Tailscale name. It joins the existing routes instead of adding a second machine.",
-  "063bcb497a48e505": [
+  "2a0e6dc7115bfc34": [
     "Create a pairing code on ",
     ["environment"],
-    ", in its Settings → Sharing & access or with `t3 auth pairing create`, and enter it here."
+    ", in its Settings → Sharing & access or with `",
+    ["command"],
+    "`, and enter it here."
   ],
   "b8202934a70c3f04": "Pair another environment to this client.",
   "6376c778fad07067": "Enter a backend host and pairing code.",
@@ -15825,7 +15883,16 @@
   "e05df18a60c4310e": "Shared policy",
   "1a242d5421628927": "Controls whether background work may run after a subscribed interval fires.",
   "77fdf9a4e5c0285d": "Refresh remote branch status in the background.",
-  "f611fca39aa67e8f": [["count", "plural", { "one": "second", "other": "seconds" }]],
+  "f611fca39aa67e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "second",
+        "other": "seconds"
+      }
+    ]
+  ],
   "ec045fc4902f8611": "Provider health interval",
   "bae66b38e31db722": "Refresh provider availability, versions, and auth state. Model catalog updates follow Provider update checks.",
   "4105164e21ea3baf": "Host power monitor",
@@ -16249,7 +16316,14 @@
   "90f46dbf8782cfde": "Connect",
   "2c2103f711ffceb5": "Try sign-in in your browser",
   "f2400365e53495c3": "Other ways to connect",
-  "90ad13e5c4703e22": "Use T3 desktop for automatic return",
+  "bb3256d09d109073": [
+    "Use ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " desktop for automatic return"
+  ],
   "ee07cdc25d1562d0": "Update Codex",
   "c4e68ca143d1cb28": "Change account",
   "d356add77d113720": "Disconnect",
@@ -16633,7 +16707,11 @@
   "e2ac02a6e1c73828": ["Failed to send ", ["signal"], "."],
   "ce6972cd8f367f64": ["Could not send ", ["signal"]],
   "ffdd21efa04271ce": "Process already exited",
-  "9dc8e988e685158a": "The process is not a child of the T3 Server. It might already have exited.",
+  "59481cd738d51276": [
+    "The process is not a child of the ",
+    ["product"],
+    " server. It might already have exited."
+  ],
   "ed33043f6024489c": "Connect an environment to see diagnostics.",
   "09dcfad3da6317c4": "Checking diagnostics access…",
   "3eb589386105b027": "Live Processes",
@@ -16648,7 +16726,11 @@
   "d489f6ab9a0ef0cd": "Resource History",
   "2f19f17367b3ab23": "Refresh resource history",
   "cb4cf9fd738f6d4d": "CPU Time",
-  "4721d7f4ca1f7953": "Approximate active CPU time for the T3 server root process and its descendants during the selected window. It grows only while sampled processes use CPU and older samples leave as the window moves.",
+  "c72b2bb46cad4ec0": [
+    "Approximate active CPU time for the ",
+    ["product"],
+    " server root process and its descendants during the selected window. It grows only while sampled processes use CPU and older samples leave as the window moves."
+  ],
   "683c45c1912cd9de": "Samples",
   "c3b9d0afcb711282": "In-memory process samples retained by the server. The server samples only while diagnostics is open, and this resets when the server restarts.",
   "6fc1033f8bf7f4ed": "Interval",
@@ -17357,9 +17439,6 @@
   "30744965b7824336": "Off",
   "67b629d0f2dcabdb": "When I ask",
   "7649181bd2173f19": "Automatic",
-  "a0027242afc82925": "Agents send no feedback to the T3 team.",
-  "a5660eb857f3a3e2": "When you ask, agents show you a short report about T3 Code and send it to the T3 team if you approve.",
-  "f3bab99c3035d8e4": "Agents also report T3 Code problems they hit on their own, such as a T3 tool that failed.",
   "9d32746c0e493ffb": "Beta",
   "305873990baf4738": "Group sidebar threads into project folders. Pinned threads stay on top, and Snoozed and Settled stay below the folders.",
   "36cb362e5532a52c": "Turn off boring sidebar",
@@ -17375,8 +17454,12 @@
   "0fe6e693462795bc": "beta thread group tint colour background highlight sidebar",
   "53d1365efb943e75": "Share a thread with a guest who watches it live in a browser and sends messages you approve. Sign in to T3 Connect to use guest links.",
   "8d64869059ad6f90": "Guest links",
+  "4abc9d995a5d5e98": [
+    "Run multi-step workflows from files in the workflows folder of this server's ",
+    ["product"],
+    " home. Open them from the command palette. While off, nothing in that folder runs; runs wait until it is on again."
+  ],
   "1c1929d5704758d3": "Linked environments",
-  "612cd1682e2c6ea7": "Run multi-step workflows from files in the workflows folder of this server's T3 home. Open them from the command palette. While off, nothing in that folder runs; runs wait until it is on again.",
   "b43641ed4dc3539a": "Workflows",
   "1740c3938dd7faa9": "How many skipped runs each workflow keeps in its history. Older skipped runs are deleted; runs that did something are always kept.",
   "a8db80235fa5f820": "Reset skipped runs kept to default",
@@ -17388,7 +17471,11 @@
   "4674823505f89562": "Agents reach HTTP MCP servers through T3 Code, which signs them in and keeps the sign-in out of the agent's config. Servers signed in elsewhere sign in again here. Open threads switch over when their agent restarts.",
   "889c35cc22f62748": "MCP gateway",
   "a9a30551ce8c448f": "Simlock device hosts",
-  "852caba091be79ab": "On a Mac, clone new worktrees from a checkout cached in the T3 home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
+  "487f3c4bc6065bc4": [
+    "On a Mac, clone new worktrees from a checkout cached in the ",
+    ["product"],
+    " home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache."
+  ],
   "eaa192350a5a77de": "Fast worktree checkout",
   "c883c4e2a030429c": "The selected machines use different agent feedback modes.",
   "81db114dcfa23e26": "Agent feedback",
@@ -18261,7 +18348,7 @@
   "400a0f9306c4cf67": "Renderer",
   "c087e1da0dc9378b": "Electron utility",
   "3cbac41eddac50a5": "Monitor",
-  "82d18b1120d49c38": "T3 process",
+  "460595a5c91e7f3c": [["product"], " process"],
   "addc78bb457301d6": "Storage bytes",
   "dbcb24b060cb8669": "Logical bytes",
   "002cdca641ce0cb6": "All I/O bytes",
@@ -18397,7 +18484,13 @@
   "cd6fd6913adfa373": "Count",
   "4d05417a58dd4fc2": "No instrumented application I/O has been recorded yet.",
   "ca04162de1fbce83": "Refresh telemetry snapshot",
-  "2b067fba95e3312b": "T3 system footprint",
+  "aee7ec0a4fb1538b": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " system footprint"
+  ],
   "68adbf70a881158a": "Live native counters for the server, providers, terminals, desktop processes, and the monitor itself.",
   "d8aa38c63052c605": "Retry monitor",
   "1486685f8451aff4": "Host state",
@@ -18414,7 +18507,14 @@
     }
   ],
   "e3f32bcf2e8f7f4e": "Logical bytes by operation",
-  "1f9cf5bf4b81c465": "Native counters identify which process is reading or writing. These application-level counters identify known T3 operations so process spikes can be correlated with specific persistence and logging paths.",
+  "9443d38f86995cc1": [
+    "Native counters identify which process is reading or writing. These application-level counters identify known ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " operations so process spikes can be correlated with specific persistence and logging paths."
+  ],
   "e3349eb2353ee27c": "Approval for new devices is off, so a revoked device signed in to your T3 Connect account can connect again on its own.",
   "080160002915c666": "Require approval for new devices",
   "73dd0f86f5363431": "The device has to be approved here before it can connect again.",
@@ -18480,8 +18580,12 @@
   "ab9e1df2e5b6ad0b": "T3 Connect is on, but other devices cannot reach this environment.",
   "62af7bbbac72b205": "T3 Connect is on. Reachability has not been checked yet.",
   "fecead165d17a845": "T3 Connect is out of sync. This environment is linked only to publish agent activity, so other devices cannot connect. Turn T3 Connect on to repair it.",
-  "96c9afd98d0a44c0": "This environment was removed from T3 Connect. Run `t3 connect link` on the host to link it again.",
-  "a34cfac991ecd766": "Run `t3 connect link` on the host, then restart T3 Code there.",
+  "e1422d6ac4418992": [
+    "This environment was removed from T3 Connect. Run `",
+    ["command"],
+    "` on the host to link it again."
+  ],
+  "485787bda2308bbb": ["Run `", ["command"], "` on the host, then restart T3 Code there."],
   "6e2e0ba1e1976ebf": "Sign in to send activity to mobile notifications and Live Activities.",
   "ca17332d83eb1bd3": "Send activity to mobile notifications and Live Activities without T3 Connect.",
   "d7034d415686736e": "Publish agent activity to mobile clients",
@@ -18880,6 +18984,9 @@
   "f3941fb9826ff5bc": "Status and messages",
   "a6256e93c82bea1a": "Everything",
   "44f0287ad13c4ac1": "Never",
+  "56b8ca3e316060d8": "Agents write no feedback reports.",
+  "12639117364df5f8": "When you ask, agents show you a short report about T3 Code and save it on this machine if you approve.",
+  "a410997adcdced8c": "Agents also report T3 Code problems they hit on their own, such as one of its tools that failed.",
   "2fcaef7c15ea7ab2": "Could not confirm update",
   "a03f1edc7c67a30c": "Update confirmation failed.",
   "d37284be709c98cf": "Could not install update",
@@ -19089,7 +19196,7 @@
   ],
   "f21837892a7c1322": "See your agents, import projects, and set up your phone.",
   "4caaafb5bd6e5556": "Legal",
-  "3f03f3e80b3c8c28": "How we handle your data, including the pseudonymous product usage data T3 Code collects.",
+  "4cb795845e716fb0": "No usage data or telemetry is collected or sent.",
   "839480a750be0623": ["How we handle your data. ", ["telemetryOff"]],
   "54519fa37a8ba2b2": "Notices for dependencies, assets, and optional tools used by T3 Code.",
   "e39a57514be028e9": "Review",
@@ -19981,7 +20088,11 @@
   "4d6851557ad60082": "Uncommitted changes",
   "768b9a26068535b1": "Edited tracked files",
   "80efb3b748eec039": [["counts"], " on every machine"],
-  "a075d846d0c9faef": "Folder where new worktrees are created, on any drive, such as D:\\worktrees or ~/worktrees. Existing worktrees stay where they are. Leave empty to use the T3 home folder.",
+  "b95498385d67dafe": [
+    "Folder where new worktrees are created, on any drive, such as D:\\worktrees or ~/worktrees. Existing worktrees stay where they are. Leave empty to use the ",
+    ["product"],
+    " home folder."
+  ],
   "d8db23c37e3b4683": "Reset worktree location to default",
   "06488e13efb35ebc": "Worktree location",
   "95e2dbc011342486": ["Decrease ", ["label"]],
@@ -22091,6 +22202,8 @@
   "e3b21669ee91d865": "Mixed cells keep each environment’s rate until you edit them.",
   "c85fc464592e4a64": ["Not saved · ", ["error"]],
   "a88a5f313dac798f": "Saved",
+  "58f04cd10c2f65f4": "Not saved",
+  "caa7bb4d9b65d133": "Closed without saving",
   "842d1da3568f931c": ["Changes apply to ", ["destination"]],
   "e9c2ea712df2dc1c": "Discard pending changes",
   "a96c8598ac960564": "Discard changes",
@@ -23420,8 +23533,23 @@
   "a0a40e4f3b7652dd": [["label"], " entries"],
   "6bfbb7478e35f0f6": "dictionary",
   "08af79b31299d04c": [
-    { "i": 1, "v": "v" },
-    { "t": "span", "i": 2, "c": [" ", "via", " ", { "i": 3, "v": "v" }] }
+    {
+      "i": 1,
+      "v": "v"
+    },
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        " ",
+        "via",
+        " ",
+        {
+          "i": 3,
+          "v": "v"
+        }
+      ]
+    }
   ],
   "1d39176684bf17b3": "Couldn't insert skill instructions. Choose a complete, readable local skill file.",
   "c626556267b04869": "Dictation wasn’t sent. Secure or remove the keys in the original draft, then send again.",
@@ -23445,11 +23573,21 @@
     " owner in Source control settings."
   ],
   "a21254b9f28477f8": [["label"], " account for ", ["repository"]],
-  "ee6b90e6f14ca6b5": ["Default (", { "t": "RedactedLogin", "i": 1 }, ")"],
+  "ee6b90e6f14ca6b5": [
+    "Default (",
+    {
+      "t": "RedactedLogin",
+      "i": 1
+    },
+    ")"
+  ],
   "affaa9baf4210546": "Default",
   "9074ac3bf0bf490a": [
     "This login is no longer signed in, so ",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     " uses the default account."
   ],
   "4e1b110c75783939": "Clear override",

@@ -7,6 +7,8 @@ import { Rolldown } from "vite-plus/pack";
 
 import { isDesktopRuntimeExternalDependency } from "../../scripts/lib/desktop-external-packages.ts";
 import { loadRepoEnv } from "../../scripts/lib/public-config.ts";
+// microcode: build-time rebrand of upstream display strings (scripts/fork/brand).
+import { withMicrocodeBrandRewrite } from "../../scripts/fork/brand/vitePlugin.ts";
 
 const repoEnv = loadRepoEnv();
 const domTests = ["src/preview/PickPreload.test.ts"];
@@ -89,7 +91,8 @@ export default defineConfig({
       },
     },
   },
-  pack: [
+  // microcode: rebrand every pack entry (scripts/fork/brand).
+  pack: withMicrocodeBrandRewrite([
     {
       format: "cjs",
       outDir: "dist-electron",
@@ -195,7 +198,7 @@ export default defineConfig({
       outExtensions: () => ({ js: ".cjs" }),
       entry: ["src/mac-permission-preload.ts"],
     },
-  ],
+  ]), // microcode
   test: {
     // The Windows lane runs workspace suites concurrently; filesystem-heavy
     // desktop integration tests can exceed Vitest's 5 second default there.

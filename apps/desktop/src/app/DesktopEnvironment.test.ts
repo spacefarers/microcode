@@ -68,8 +68,9 @@ describe("DesktopEnvironment", () => {
       );
       const production = yield* makeEnvironment();
 
-      assert.equal(development.stateDir, "/Users/alice/.t3/dev");
-      assert.equal(production.stateDir, "/Users/alice/.t3/userdata");
+      // microcode: the fork's home folder.
+      assert.equal(development.stateDir, "/Users/alice/.microcode/dev");
+      assert.equal(production.stateDir, "/Users/alice/.microcode/userdata");
     }),
   );
 });

@@ -2,11 +2,18 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 import { compareSemverVersions } from "./semver.ts";
+// microcode: releases come from the fork's repository or a self-hosted mirror, never upstream's.
+import {
+  RELEASE_BASE_URL_ENV,
+  RELEASE_DEFAULT_BASE_URL,
+  RELEASE_REPOSITORY,
+  RELEASE_REPOSITORY_URL,
+} from "./productIdentity.ts";
 
-const CLI_RELEASE_REPOSITORY = "pingdotgg/t3code";
-export const CLI_RELEASES_PAGE_URL = `https://github.com/${CLI_RELEASE_REPOSITORY}/releases`;
+const CLI_RELEASE_REPOSITORY = RELEASE_REPOSITORY; // microcode
+export const CLI_RELEASES_PAGE_URL = `${RELEASE_REPOSITORY_URL}/releases`; // microcode
 export const CLI_RELEASE_CHECKSUMS_FILE = "SHA256SUMS";
-export const CLI_RELEASE_BASE_URL_ENV = "T3CODE_RELEASE_BASE_URL";
+export const CLI_RELEASE_BASE_URL_ENV = RELEASE_BASE_URL_ENV; // microcode
 
 // Keep archive keys aligned with the Linux matrix, Windows ARM64 build, and cli_archive rows in release.yml,
 // and with the SSH runner's host check in packages/ssh/src/tunnel.ts.
@@ -42,7 +49,7 @@ export function cliArchiveFileName(version: string, platformKey: CliArchivePlatf
   return `t3-${version}-${platformKey}.${platformKey.startsWith("win32") ? "zip" : "tar.gz"}`;
 }
 
-const CLI_RELEASE_DEFAULT_BASE_URL = `https://github.com/${CLI_RELEASE_REPOSITORY}/releases/download`;
+const CLI_RELEASE_DEFAULT_BASE_URL = RELEASE_DEFAULT_BASE_URL; // microcode
 
 export function cliReleaseDownloadBaseUrl(
   version: string,
@@ -103,10 +110,9 @@ export function desktopUpdateChannelOf(version: string): "latest" | "nightly" {
   return cliReleaseChannelOf(version) === "nightly" ? "nightly" : "latest";
 }
 
-export function desktopDownloadPage(channel: "latest" | "nightly"): string {
-  return channel === "nightly"
-    ? "https://t3.codes/download?channel=nightly"
-    : "https://t3.codes/download";
+// microcode: the fork has no download site; both tracks point at its releases page.
+export function desktopDownloadPage(_channel: "latest" | "nightly"): string {
+  return CLI_RELEASES_PAGE_URL;
 }
 
 /**

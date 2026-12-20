@@ -34,6 +34,7 @@ export function CloudAuthProvider(props: { readonly children: ReactNode }) {
       publishableKey={publishableKey}
       tokenCache={tokenCache}
       __experimental_resourceCache={resourceCache}
+      telemetry={false} // microcode: no Clerk SDK telemetry
     >
       {props.children}
     </ClerkProvider>

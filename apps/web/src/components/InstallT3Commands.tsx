@@ -1,12 +1,15 @@
-import { T } from "gt-react";
+import { CLI_COMMAND, PUBLIC_APP_ORIGIN } from "@t3tools/shared/productIdentity";
+import { T, Var } from "gt-react";
 import { cn } from "~/lib/utils";
 
 import { CommandBlock } from "./CommandBlock";
 
 /**
- * Setup steps for another computer: install `t3`, then run `command`. Both installers are shown
+ * Setup steps for another computer: install the CLI, then run `command`. The installer is shown
  * because the browser showing this is often not the computer being set up.
  */
+// microcode: the fork's installer from its own origin. Microcode ships no Windows CLI, so upstream's
+// PowerShell installer line is left out.
 export function InstallT3Commands({
   command,
   className,
@@ -17,18 +20,22 @@ export function InstallT3Commands({
   return (
     <div className={cn("space-y-2", className)}>
       <p className="text-xs text-muted-foreground">macOS, Linux</p>
-      <CommandBlock command="curl -fsSL https://t3.codes/install.sh | sh" />
-      <p className="text-xs text-muted-foreground">Windows (PowerShell)</p>
-      <CommandBlock command="irm https://t3.codes/install.ps1 | iex" />
+      <CommandBlock command={`curl -fsSL ${PUBLIC_APP_ORIGIN}/install.sh | sh`} />
       <p className="text-xs text-muted-foreground">
         <T>Then</T>
       </p>
       <CommandBlock command={command} />
       <p className="text-xs text-muted-foreground">
         <T>
-          Skip the install if you already have <code className="font-mono">t3</code>. If{" "}
-          <code className="font-mono">t3</code> is not found after installing, add the folder the
-          installer names to your PATH.
+          Skip the install if you already have{" "}
+          <code className="font-mono">
+            <Var>{CLI_COMMAND}</Var>
+          </code>
+          . If{" "}
+          <code className="font-mono">
+            <Var>{CLI_COMMAND}</Var>
+          </code>{" "}
+          is not found after installing, add the folder the installer names to your PATH.
         </T>
       </p>
     </div>

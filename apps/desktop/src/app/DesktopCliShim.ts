@@ -6,11 +6,13 @@ import * as Random from "effect/Random";
 
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
 import { makeComponentLogger } from "./DesktopObservability.ts";
+import { CLI_COMMAND, PRODUCT_NAME } from "@t3tools/shared/productIdentity"; // microcode
 
 // AppImage mounts change each run; the launcher must mount the image itself.
 const { logInfo, logWarning } = makeComponentLogger("desktop-cli-shim");
 
-export const MARKER = "Written by T3 Code: runs the desktop app's bundled t3 CLI.";
+// microcode: a distinct marker, so this app never claims or overwrites T3 Code's `t3` launcher.
+export const MARKER = `Written by ${PRODUCT_NAME}: runs the desktop app's bundled ${CLI_COMMAND} CLI.`;
 
 const SERVER_ENTRY = "apps/server/dist/bin.mjs";
 
@@ -19,7 +21,7 @@ const shellWord = (value: string) => `'${value.replaceAll("'", `'"'"'`)}'`;
 const cmdText = (value: string) => value.replaceAll("%", "%%");
 const cmdWord = (value: string) => `"${cmdText(value)}"`;
 
-const MOVED = "T3 Code has moved or been removed. Open the app once to update this command.";
+const MOVED = `${PRODUCT_NAME} has moved or been removed. Open the app once to update this command.`; // microcode
 
 export type CliShimTarget =
   | { readonly kind: "appimage"; readonly appImage: string; readonly executableName: string }
@@ -164,7 +166,7 @@ export const launcherPath = (environment: DesktopEnvironment.DesktopEnvironment[
   environment.path.join(
     environment.baseDir,
     "bin",
-    environment.platform === "win32" ? "t3.cmd" : "t3",
+    environment.platform === "win32" ? `${CLI_COMMAND}.cmd` : CLI_COMMAND, // microcode
   );
 
 export const install = Effect.gen(function* () {

@@ -1,0 +1,162 @@
+# microcode: monthly upstream sync. Merges an upstream ref into a michael/sync-upstream-YYYYMMDD
+# branch with fork/sync-upstream.sh and opens a pull request. When conflicts remain it pushes
+# nothing and opens (or updates) an issue listing them; resolve those locally with the same script.
+#
+# FORK_SYNC_TOKEN (optional secret): a fine-grained token with Contents, Pull requests, Issues and
+# Workflows read/write on this repository. Without it the run uses GITHUB_TOKEN, which GitHub
+# refuses to push commits that touch .github/workflows, and whose pull requests start no CI
+# (this workflow dispatches Fork CI for them instead).
+name: Fork sync upstream
+
+on:
+  schedule:
+    # 1st of each month at 16:17 UTC (08:17 PST / 09:17 PDT).
+    - cron: "17 16 1 * *"
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Upstream ref: latest-stable (newest vX.Y.Z tag), main, a tag, or a commit"
+        required: false
+        default: latest-stable
+        type: string
+
+permissions:
+  actions: write
+  contents: write
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: fork-sync-upstream
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  sync:
+    name: Sync upstream
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      SYNC_REF: ${{ inputs.ref || 'latest-stable' }}
+      GH_TOKEN: ${{ secrets.FORK_SYNC_TOKEN || github.token }}
+      HAS_SYNC_TOKEN: ${{ secrets.FORK_SYNC_TOKEN != '' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          token: ${{ secrets.FORK_SYNC_TOKEN || github.token }}
+          fetch-depth: 0
+          filter: blob:none
+          sparse-checkout: |
+            /*
+            !/.repos/
+            !/apps/mobile/modules/t3-terminal/Vendor/**/*.a
+          sparse-checkout-cone-mode: false
+
+      - name: Configure git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          # fork/sync-upstream.sh adds the upstream remote (fork/lib.sh) itself.
+
+      # Earlier runs' recorded resolutions; rerere replays them.
+      - name: Restore rerere cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .git/rr-cache
+          key: rr-cache-${{ github.run_id }}
+          restore-keys: rr-cache-
+
+      # vp only: the sync script installs after the merge, when the lockfile is final.
+      - name: Setup Vite+
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          install: "false"
+
+      # Exit 3 means upstream has nothing new; the merge step below then stops too.
+      - name: Preview the sync
+        run: |
+          set +e
+          bash fork/sync-upstream.sh --dry-run --ref "$SYNC_REF" --base HEAD | tee "$RUNNER_TEMP/dry-run.txt"
+          status=${PIPESTATUS[0]}
+          set -e
+          case "$status" in 0 | 3) ;; *) exit "$status" ;; esac
+
+      - id: sync
+        name: Merge upstream
+        run: |
+          set +e
+          bash fork/sync-upstream.sh --ref "$SYNC_REF" --base HEAD 2>&1 | tee "$RUNNER_TEMP/sync.txt"
+          status=${PIPESTATUS[0]}
+          set -e
+          {
+            echo "status=$status"
+            echo "branch=$(git branch --show-current)"
+            echo "target=$(sed -n 's/^Target: //p' "$RUNNER_TEMP/sync.txt" | head -n 1)"
+          } >> "$GITHUB_OUTPUT"
+          # 0 merged, 3 already up to date, 2 conflicts left; anything else is a failure.
+          case "$status" in 0 | 2 | 3) ;; *) exit "$status" ;; esac
+
+      - name: Report conflicts
+        if: steps.sync.outputs.status == '2'
+        env:
+          TARGET: ${{ steps.sync.outputs.target }}
+        run: |
+          title="Upstream sync ${SYNC_REF} needs manual resolution"
+          {
+            echo "The scheduled upstream sync stopped with conflicts it could not resolve, so nothing was pushed."
+            echo
+            echo "Target: \`${TARGET}\` ([run](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}))"
+            echo
+            echo "Resolve locally:"
+            echo
+            echo '```sh'
+            echo "git switch main && git pull"
+            echo "fork/sync-upstream.sh --ref ${SYNC_REF}"
+            echo "# fix the files listed below, git add them, then rerun the script to finish"
+            echo '```'
+            echo
+            echo '```text'
+            sed -n '/^Unresolved conflicts/,$p' "$RUNNER_TEMP/sync.txt"
+            echo '```'
+          } > "$RUNNER_TEMP/issue.md"
+          existing="$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number // empty')"
+          if [[ -n "$existing" ]]; then
+            gh issue comment "$existing" --body-file "$RUNNER_TEMP/issue.md"
+          else
+            gh issue create --title "$title" --body-file "$RUNNER_TEMP/issue.md"
+          fi
+          exit 1
+
+      - name: Push and open a pull request
+        if: steps.sync.outputs.status == '0'
+        env:
+          BRANCH: ${{ steps.sync.outputs.branch }}
+          TARGET: ${{ steps.sync.outputs.target }}
+          BASE: ${{ github.event.repository.default_branch }}
+          WORKFLOW_TOKEN: ${{ github.token }}
+        run: |
+          git push --force-with-lease origin "HEAD:refs/heads/$BRANCH"
+          {
+            echo "Merges upstream \`${TARGET}\` into \`${BASE}\`."
+            echo
+            echo "**Merge with \"Create a merge commit\".** Squash or rebase drops upstream's history and the next sync conflicts everywhere."
+            echo
+            echo '```text'
+            cat "$RUNNER_TEMP/dry-run.txt"
+            echo '```'
+          } > "$RUNNER_TEMP/pr.md"
+          if gh pr view "$BRANCH" --json state --jq .state 2>/dev/null | grep -q OPEN; then
+            gh pr edit "$BRANCH" --body-file "$RUNNER_TEMP/pr.md"
+          else
+            gh pr create --base "$BASE" --head "$BRANCH" \
+              --title "Merge upstream ${TARGET%% *}" --body-file "$RUNNER_TEMP/pr.md"
+          fi
+          if [[ "$HAS_SYNC_TOKEN" != "true" ]]; then
+            # Pull requests opened with GITHUB_TOKEN start no workflows; dispatch Fork CI instead.
+            GH_TOKEN="$WORKFLOW_TOKEN" gh workflow run fork-ci.yml --ref "$BRANCH"
+          fi

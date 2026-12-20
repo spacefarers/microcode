@@ -3,6 +3,7 @@ import type { DesktopBridge } from "@t3tools/contracts";
 import { safeErrorLogAttributes } from "@t3tools/client-runtime/errors";
 import * as Schema from "effect/Schema";
 import { useSyncExternalStore } from "react";
+import { MICROCODE_THEME_ID } from "@t3tools/shared/themePalettes"; // microcode: default theme
 import {
   applyThemePalette,
   CUSTOM_THEMES_STORAGE_KEY,
@@ -41,7 +42,7 @@ type DesktopThemeBridge = Pick<DesktopBridge, "setTheme">;
 const STORAGE_KEY = "t3code:theme";
 const MEDIA_QUERY = "(prefers-color-scheme: dark)";
 const DEFAULT_THEME_SNAPSHOT: ThemeSnapshot = {
-  theme: "system",
+  theme: MICROCODE_THEME_ID, // microcode: default theme; appearance still follows the OS
   resolvedTheme: "light",
   systemDark: false,
   followSystem: true,
@@ -142,8 +143,13 @@ function getSystemDark() {
   );
 }
 
+// microcode: the default theme follows the OS until the user picks a mode, like "system" upstream.
+function followsSystemByDefault(theme: Theme): boolean {
+  return theme === "system" || theme === DEFAULT_THEME_SNAPSHOT.theme;
+}
+
 function readStoredFollowSystem(theme: Theme, onReadFailure?: () => void): boolean {
-  if (typeof window === "undefined") return theme === "system";
+  if (typeof window === "undefined") return followsSystemByDefault(theme); // microcode
 
   try {
     const raw = window.localStorage.getItem(THEME_FOLLOW_SYSTEM_STORAGE_KEY);
@@ -153,7 +159,7 @@ function readStoredFollowSystem(theme: Theme, onReadFailure?: () => void): boole
     onReadFailure?.();
   }
 
-  return theme === "system";
+  return followsSystemByDefault(theme); // microcode
 }
 
 function isThemePreferenceMode(value: string | null): value is ThemePreferenceMode {

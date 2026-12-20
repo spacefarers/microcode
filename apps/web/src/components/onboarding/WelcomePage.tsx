@@ -393,7 +393,7 @@ export function WelcomePage({
                 </Button>
               </div>
             </div>
-            <TelemetryNotice environmentId={environmentId} />
+            {/* microcode: no telemetry notice; Microcode collects no usage data. */}
           </div>
         </div>
       </div>
@@ -442,7 +442,8 @@ function WelcomeHeadline({
   );
 }
 
-function TelemetryNotice({ environmentId }: { readonly environmentId: EnvironmentId }) {
+// microcode: no longer rendered; kept so upstream edits to it merge cleanly.
+function _TelemetryNotice({ environmentId }: { readonly environmentId: EnvironmentId }) {
   const messages = useMessages();
   const telemetryOff = managedTelemetryOffMessage(useManagedPolicy(environmentId), messages);
   return (
@@ -1256,21 +1257,22 @@ function PhoneSection({ environmentId }: { readonly environmentId: EnvironmentId
             <ol className="min-w-0 flex-1 space-y-5">
               <PhoneStep step={1}>
                 <p className="text-sm text-foreground">
-                  <T>Scan with your phone to get the app.</T>
+                  {/* microcode: the iPhone app installs through AltStore */}
+                  <T>Install AltStore on your iPhone, then scan to add the app.</T>
                 </p>
               </PhoneStep>
               <PhoneStep step={2}>
                 <PhoneConnectLink environmentId={environmentId} />
               </PhoneStep>
             </ol>
-            {/* One code for both stores: the link opens the store that matches the phone. */}
+            {/* microcode: the code opens AltStore and offers to add the fork's source. */}
             <div className="shrink-0 rounded-lg bg-white p-1.5">
               <QRCodeSvg
                 value={MOBILE_APP_URL}
                 size={124}
                 level="M"
                 marginSize={2}
-                title={gt`T3 Code app for iPhone and Android`}
+                title={gt`T3 Code app for iPhone`} // microcode
               />
             </div>
           </div>

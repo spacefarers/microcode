@@ -1,4 +1,8 @@
-export const BRAND_ASSET_PATHS = {
+// microcode: Microcode's artwork (scripts/fork/brand/brandAssetPaths.ts) replaces upstream's T3
+// paths. Upstream's map stays below, unexported, only for its key set.
+import { MICROCODE_BRAND_ASSET_PATHS } from "../fork/brand/brandAssetPaths.ts";
+
+const UPSTREAM_BRAND_ASSET_PATHS = {
   developmentIconComposerProject: "assets/dev/app-icon.icon",
   developmentIosIconPng: "assets/dev/blueprint-ios-1024.png",
   developmentUniversalIconPng: "assets/dev/blueprint-universal-1024.png",
@@ -36,6 +40,11 @@ export const BRAND_ASSET_PATHS = {
   developmentWebIcon192Png: "assets/dev/blueprint-web-icon-192x192.png",
   developmentWebIcon512Png: "assets/dev/blueprint-web-icon-512x512.png",
 } as const;
+
+// microcode: a key upstream adds fails this type check until the fork map names it too.
+export const BRAND_ASSET_PATHS: {
+  readonly [Key in keyof typeof UPSTREAM_BRAND_ASSET_PATHS]: string;
+} = MICROCODE_BRAND_ASSET_PATHS;
 
 export type WebAssetBrand = "development" | "nightly" | "production";
 

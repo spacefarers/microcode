@@ -1,4 +1,5 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { PRODUCT_NAME } from "@t3tools/shared/productIdentity"; // microcode
 import { ProcessSignalActions } from "./ProcessSignalActions";
 import { AuthEnvironmentMaintainScope } from "@t3tools/contracts";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
@@ -112,7 +113,7 @@ function categoryLabel(
     case "resource-monitor":
       return resolve(msg("Monitor"));
     case "unknown-t3":
-      return resolve(msg("T3 process"));
+      return resolve(msg`${{ product: PRODUCT_NAME }} process`);
   }
 }
 
@@ -1090,7 +1091,9 @@ function ResourceTelemetryDiagnosticsBody({
           <div className="flex flex-col gap-3 border-b border-border/60 bg-linear-to-r from-muted/45 via-muted/20 to-transparent px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
             <div>
               <div className="text-3xs font-semibold uppercase tracking-widest text-muted-foreground/70">
-                <T>T3 system footprint</T>
+                <T>
+                  <Var>{PRODUCT_NAME}</Var> system footprint
+                </T>
               </div>
               <p className="mt-1 max-w-xl text-xs leading-relaxed text-muted-foreground">
                 <T>
@@ -1429,8 +1432,8 @@ function ResourceTelemetryDiagnosticsBody({
           <div className="bg-muted/15 px-4 py-3 text-2xs leading-relaxed text-muted-foreground sm:px-5">
             <T>
               Native counters identify which process is reading or writing. These application-level
-              counters identify known T3 operations so process spikes can be correlated with
-              specific persistence and logging paths.
+              counters identify known <Var>{PRODUCT_NAME}</Var> operations so process spikes can be
+              correlated with specific persistence and logging paths.
             </T>
           </div>
           <AttributionTable entries={snapshot?.attribution.entries ?? null} />

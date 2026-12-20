@@ -130,14 +130,16 @@ export function TunnelLimitAlert({
     <Alert variant="warning">
       <TriangleAlertIcon />
       <AlertTitle>
-        <T>You&apos;re out of tunnels (they cost us money).</T>
+        {/* microcode: no paid tunnels on a self-hosted relay */}
+        <T>You&apos;re out of tunnels.</T>
       </AlertTitle>
       <AlertDescription>
         {upgrade === "link"
           ? gt`Switch to Tailscale or get more tunnels by linking your T3 Chat sub (sorry!)`
           : upgrade
             ? gt`Switch to Tailscale or get more tunnels by upgrading your T3 Chat sub (sorry!)`
-            : gt`Switch to Tailscale or deregister an environment you no longer use (sorry!)`}
+            : // microcode
+              gt`Your relay's operator sets this limit. Switch to Tailscale or deregister an environment you no longer use.`}
       </AlertDescription>
       {action ? <AlertAction>{action}</AlertAction> : null}
     </Alert>

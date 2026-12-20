@@ -7,6 +7,7 @@ import {
   MCP_PEER_LINK_SOFTWARE_ID,
 } from "@t3tools/contracts";
 import { expect, it } from "@effect/vitest";
+import { vi } from "vite-plus/test"; // microcode
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -30,6 +31,13 @@ import * as McpOAuthHttp from "./mcpOAuthHttp.ts";
 import * as ServerSecretStore from "./ServerSecretStore.ts";
 import * as AuthHttp from "./http.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
+
+// microcode: the fork has no hosted app by default; exercise hosted links with upstream's origin.
+// oxlint-disable-next-line t3code/no-mock-soup-in-tests -- microcode: restores a hosted app; the fork has none by default.
+vi.mock("@t3tools/shared/productIdentity", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@t3tools/shared/productIdentity")>()),
+  HOSTED_APP_URL: "https://app.t3.codes",
+}));
 
 class AuthTestApi extends HttpApi.make("environment")
   .add(EnvironmentHttpApi.groups.auth)

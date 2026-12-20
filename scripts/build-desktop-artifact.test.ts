@@ -1,5 +1,6 @@
 // oxlint-disable effecttsgo/node-builtin-import -- Tests use Node's glob matcher to verify electron-builder exclusions.
 import * as NodeCrypto from "node:crypto";
+import * as NodeFS from "node:fs"; // microcode
 import * as NodePath from "node:path";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -52,6 +53,8 @@ import {
 } from "./update-release-package-versions.ts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { symlinksSupported } from "@t3tools/shared/testing/symlinks";
+import { APP_ID } from "@t3tools/shared/productIdentity"; // microcode
+import { DESKTOP_UPDATE_FEED_URL } from "@t3tools/shared/fork/releaseMirror"; // microcode
 
 // Keeps pnpm from auto-installing TypeScript, a types-only peer, into the app.
 
@@ -363,6 +366,24 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         ),
       ),
     ),
+  );
+
+  // microcode: without a GitHub repository, release builds update from the fork's release mirror.
+  it.effect("points release builds without a repository at the release mirror", () =>
+    Effect.gen(function* () {
+      const release = yield* createBuildConfig(
+        "linux",
+        "AppImage",
+        "0.0.33",
+        false,
+        false,
+        undefined,
+        undefined,
+      );
+      assert.deepStrictEqual(release.publish, [
+        { provider: "generic", url: DESKTOP_UPDATE_FEED_URL },
+      ]);
+    }).pipe(Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} })))),
   );
 
   it.effect("packages every platform with Node inspector flags off and run-as-Node left on", () =>
@@ -859,7 +880,12 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     ),
   );
 
-  it.effect("packages the macOS preview's PR bundle as untrusted", () =>
+  // microcode: runs only where upstream's workflow exists; the fork deletes it (FORK.md).
+  it.effect.runIf(
+    NodeFS.existsSync(
+      new URL("../.github/workflows/desktop-macos-preview-publish.yml", import.meta.url),
+    ),
+  )("packages the macOS preview's PR bundle as untrusted", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
@@ -897,7 +923,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     });
 
     assert.deepStrictEqual(configuration, {
-      appId: "com.t3tools.t3code",
+      appId: APP_ID, // microcode
       teamId: "ABC1234567",
       rpDomains: ["example.clerk.accounts.dev"],
       provisioningProfilePath: "/tmp/t3code.provisionprofile",
@@ -920,7 +946,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
       "clerk.example.com",
       "example.clerk.accounts.dev",
     ]);
-    assert.include(entitlements, "<string>ABC1234567.com.t3tools.t3code</string>");
+    assert.include(entitlements, `<string>ABC1234567.${APP_ID}</string>`); // microcode
     assert.include(entitlements, "<string>webcredentials:clerk.example.com</string>");
     assert.include(entitlements, "<string>webcredentials:example.clerk.accounts.dev</string>");
     assert.include(entitlements, "<key>com.apple.security.cs.allow-jit</key>");

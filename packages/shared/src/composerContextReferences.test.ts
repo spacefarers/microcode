@@ -5,7 +5,7 @@ import {
   MessageId,
   ThreadId,
 } from "@t3tools/contracts";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test"; // microcode: vi
 
 import { serializeAssistantCitation } from "./assistantCitations.ts";
 import {
@@ -23,6 +23,13 @@ import {
   threadLinkContextReferences,
   toComposerContextId,
 } from "./composerContextReferences.ts";
+
+// microcode: the fork has no hosted app by default; exercise hosted links with upstream's origin.
+// oxlint-disable-next-line t3code/no-mock-soup-in-tests -- microcode: restores a hosted app; the fork has none by default.
+vi.mock("./productIdentity.ts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./productIdentity.ts")>()),
+  HOSTED_APP_URL: "https://app.t3.codes",
+}));
 
 const ctx = (value: string) => value as ComposerContextId;
 

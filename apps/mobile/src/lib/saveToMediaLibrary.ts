@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from "@t3tools/shared/productIdentity"; // microcode
 import { requireNativeModule } from "expo";
 import { Platform } from "react-native";
 
@@ -22,7 +23,12 @@ export function mediaLibraryKind(mimeType: string): "image" | "video" | null {
   return null;
 }
 
-/** Adds a local image or video to Photos on iOS, or to Pictures or Movies/T3 Code on Android. */
+// microcode: the Android gallery folder, named after the product like the native module's.
+export function androidMediaLibraryFolder(kind: "image" | "video"): string {
+  return `${kind === "video" ? "Movies" : "Pictures"}/${PRODUCT_NAME}`;
+}
+
+/** Adds a local image or video to Photos on iOS, or to Pictures or Movies/<product> on Android. */
 export function saveToMediaLibrary(uri: string, mimeType: string, name: string): Promise<void> {
   return requireNativeModule<{
     saveToMediaLibrary(uri: string, mimeType: string, name: string): Promise<void>;

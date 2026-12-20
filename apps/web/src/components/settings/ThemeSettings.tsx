@@ -10,6 +10,7 @@ import {
   UploadIcon,
 } from "lucide-react";
 import { useState, type ReactElement } from "react";
+import { MICROCODE_THEME } from "@t3tools/shared/themePalettes"; // microcode
 import { useEnvironmentThemeDefinitions } from "../../hooks/useEnvironmentTheme";
 import { readThemeHalvesRaw } from "../../hooks/useTheme";
 import { cn } from "../../lib/utils";
@@ -624,7 +625,8 @@ export function ThemeLibrary({
     // Read raw halves before persistTheme clears them; themeHalves omits published themes not yet streamed
     // in.
     const storedHalves = readThemeHalvesRaw();
-    if (removesBase && !persistTheme(appearanceMode === "system" ? "system" : appearanceMode)) {
+    // microcode: removing the active theme falls back to the fork default theme, not Classic.
+    if (removesBase && !persistTheme(MICROCODE_THEME.id)) {
       return;
     }
     for (const appearance of ["light", "dark"] as const) {
@@ -769,11 +771,35 @@ export function ThemeLibrary({
       .entries(),
   ];
 
+  // microcode: a named renderer so the fork default theme's card can lead the grid.
+  const renderMaintainerCard = (maintainerTheme: ThemeDefinition) => {
+    const card = getThemeCardDefinition(maintainerTheme);
+    return (
+      <ThemeLibraryCard
+        activeModes={pickedModesFor(maintainerTheme.id)}
+        isActive={false}
+        key={maintainerTheme.id}
+        onDuplicate={() =>
+          openThemeEditor({
+            editingThemeId: null,
+            seedThemeId: maintainerTheme.id,
+            seedName: gt`${{ label: maintainerTheme.label }} copy`,
+            initialAppearance,
+          })
+        }
+        onUse={() => persistTheme(maintainerTheme.id)}
+        onUseMode={handlePairPick(maintainerTheme.id)}
+        theme={card}
+      />
+    );
+  };
+
   const renderPairGrid = () => (
     <div
       className="grid w-full gap-2"
       style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 16rem), 1fr))" }}
     >
+      {renderMaintainerCard(MICROCODE_THEME) /* microcode: the fork default theme leads the grid */}
       {STANDARD_THEME_CARDS.map((standardTheme) => (
         <ThemeLibraryCard
           activeModes={pickedModesFor(null)}
@@ -792,27 +818,7 @@ export function ThemeLibrary({
           theme={standardTheme}
         />
       ))}
-      {MAINTAINER_THEMES.map((maintainerTheme) => {
-        const card = getThemeCardDefinition(maintainerTheme);
-        return (
-          <ThemeLibraryCard
-            activeModes={pickedModesFor(maintainerTheme.id)}
-            isActive={false}
-            key={maintainerTheme.id}
-            onDuplicate={() =>
-              openThemeEditor({
-                editingThemeId: null,
-                seedThemeId: maintainerTheme.id,
-                seedName: gt`${{ label: maintainerTheme.label }} copy`,
-                initialAppearance,
-              })
-            }
-            onUse={() => persistTheme(maintainerTheme.id)}
-            onUseMode={handlePairPick(maintainerTheme.id)}
-            theme={card}
-          />
-        );
-      })}
+      {MAINTAINER_THEMES.map(renderMaintainerCard)}
       {environmentThemes
         .filter(
           // Saved themes win id resolution; show only their card to avoid duplicate keys.

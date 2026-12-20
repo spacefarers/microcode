@@ -1,4 +1,5 @@
 import * as Option from "effect/Option";
+import { STATE_DIR_NAME } from "@t3tools/shared/productIdentity"; // microcode
 
 export type JoinPath = (first: string, ...segments: string[]) => string;
 
@@ -15,8 +16,9 @@ export function resolveDesktopBaseDir(input: {
   readonly joinPath: JoinPath;
   readonly t3Home: Option.Option<string>;
 }): string {
-  return Option.getOrElse(normalizeConfiguredBaseDir(input.t3Home), () =>
-    input.joinPath(input.homeDirectory, ".t3"),
+  return Option.getOrElse(
+    normalizeConfiguredBaseDir(input.t3Home),
+    () => input.joinPath(input.homeDirectory, STATE_DIR_NAME), // microcode
   );
 }
 

@@ -8,6 +8,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import type { ServerDirectEndpoint } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { CLI_COMMAND } from "@t3tools/shared/productIdentity"; // microcode
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -396,7 +397,7 @@ describe("headlessServeOutput", () => {
         [
           "T3 Code server is ready.",
           "Connection string: http://127.0.0.1:3773",
-          "Run `t3 pair` on this machine to connect a device.",
+          `Run \`${CLI_COMMAND} pair\` on this machine to connect a device.`, // microcode
           "",
         ].join("\n"),
       );
@@ -409,7 +410,9 @@ describe("headlessServeOutput", () => {
   it.effect("names the service's T3 home in the pair command when it is not the default", () =>
     Effect.gen(function* () {
       const { text } = yield* output(true, { baseDir: "/srv/t3 home" });
-      expect(text).toContain("Run `t3 pair --base-dir '/srv/t3 home'` on this machine");
+      expect(text).toContain(
+        `Run \`${CLI_COMMAND} pair --base-dir '/srv/t3 home'\` on this machine`,
+      ); // microcode
     }).pipe(Effect.provideService(HostProcess.HomeDirectory, "/home/tester")),
   );
 });

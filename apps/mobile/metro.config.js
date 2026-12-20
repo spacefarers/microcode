@@ -118,3 +118,8 @@ module.exports = Promise.all([generateMobileThirdPartyLicenses(), prepareStreamS
       polyfills: { rem: 14 },
     }),
 );
+
+// microcode: rebrand the translation catalogs, which Metro loads without Babel (scripts/fork/brand).
+module.exports = module.exports.then(
+  require("../../scripts/fork/brand/metroTransformer.ts").withMicrocodeBrandTransformer,
+);

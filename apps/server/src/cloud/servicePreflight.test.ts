@@ -3,6 +3,8 @@ import * as NodeSqlite from "node:sqlite";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { CLI_RELEASES_PAGE_URL } from "@t3tools/shared/cliRelease"; // microcode
+import { CLI_COMMAND } from "@t3tools/shared/productIdentity"; // microcode
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -36,10 +38,11 @@ it.each([1])("blocks legacy launcher protocol %i with exact recovery steps", (la
   const reason = result.status === "blocked" ? result.reason : "";
   expect(reason).toMatch(new RegExp(`\\b${launcherProtocol}\\b`));
   expect(reason).toMatch(new RegExp(`\\b${SERVICE_LAUNCHER_PROTOCOL}\\b`));
-  expect(reason).toContain("curl -fsSL https://t3.codes/install.sh | T3CODE_VERSION=9.8.7 sh");
-  expect(reason).toContain("~/.local/bin/t3 service install");
-  expect(reason).toContain("t3 --version");
-  expect(reason).toContain("which -a t3");
+  // microcode: the fork's releases page and command name.
+  expect(reason).toContain(`${CLI_RELEASES_PAGE_URL} (version 9.8.7)`);
+  expect(reason).toContain(`~/.local/bin/${CLI_COMMAND} service install`);
+  expect(reason).toContain(`${CLI_COMMAND} --version`);
+  expect(reason).toContain(`which -a ${CLI_COMMAND}`);
 });
 
 // regression: #34502 every installed launcher was protocol 3, so protocol 4 blocked every remote update

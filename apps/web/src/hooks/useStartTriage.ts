@@ -1,4 +1,5 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { CLI_COMMAND } from "@t3tools/shared/productIdentity"; // microcode
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import {
   type AtomCommandResult,
@@ -18,7 +19,7 @@ import { writeTextToClipboard } from "./useCopyToClipboard";
 import { useNewThreadHandler } from "./useHandleNewThread";
 import { useScratchProject } from "./useScratchProject";
 
-export const TRIAGE_CLI_COMMAND = "npx t3 triage";
+export const TRIAGE_CLI_COMMAND = `${CLI_COMMAND} triage`; // microcode: no npm package
 
 const copyTriageCliCommand = (m: M) =>
   writeTextToClipboard(TRIAGE_CLI_COMMAND, {

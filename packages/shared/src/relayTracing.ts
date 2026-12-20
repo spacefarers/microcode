@@ -222,7 +222,14 @@ function gatedTracer(delegate: Tracer.Tracer, isEnabled: () => boolean): Tracer.
   });
 }
 
-export function layer(
+// microcode: relay-client traces are never exported (no Axiom or other T3 collector) from any
+// client. The upstream exporter stays below as `layerExporter` so its unit tests keep running.
+export const layer = (
+  ..._args: Parameters<typeof layerExporter>
+): Layer.Layer<never, never, HttpClient.HttpClient> =>
+  Layer.succeed(RelayClientTracer, Option.none());
+
+export function layerExporter(
   config: RelayClientTracingConfig | null,
   resource: RelayClientTracingResource,
   options?: { readonly isEnabled?: () => boolean },

@@ -16,6 +16,10 @@ import * as Stream from "effect/Stream";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import * as HostProcess from "./HostProcess.ts";
+import { APP_ID } from "./productIdentity.ts"; // microcode
+import { MANAGED_POLICY_NAMES } from "./fork/managedPolicyNames.ts"; // microcode
+
+export { MANAGED_POLICY_NAMES }; // microcode
 
 export class ManagedPolicyFileError extends Schema.TaggedError<ManagedPolicyFileError>()(
   "ManagedPolicyFileError",
@@ -36,13 +40,13 @@ export class ManagedPolicyFileError extends Schema.TaggedError<ManagedPolicyFile
 export function managedPolicyPath(platform: NodeJS.Platform): string {
   switch (platform) {
     case "darwin":
-      return "/Library/Application Support/T3Code/policy.json";
+      return `/Library/Application Support/${MANAGED_POLICY_NAMES.folder}/policy.json`; // microcode
     case "win32":
       // Not ProgramData, where a user can create the folder first and own it; and not
       // %ProgramFiles%, which a user can point somewhere they write.
-      return "C:\\Program Files\\T3Code\\policy.json";
+      return `C:\\Program Files\\${MANAGED_POLICY_NAMES.folder}\\policy.json`; // microcode
     default:
-      return "/etc/t3code/policy.json";
+      return `/etc/${MANAGED_POLICY_NAMES.linuxDir}/policy.json`; // microcode
   }
 }
 
@@ -95,9 +99,9 @@ export const readManagedPolicyFile = Effect.fn("readManagedPolicyFile")(function
 });
 
 /** Where a configuration profile's managed preferences land on macOS. */
-export const MACOS_MANAGED_PREFERENCES_PATH =
-  "/Library/Managed Preferences/com.t3tools.t3code.plist";
-const WINDOWS_POLICY_SUBKEY = "SOFTWARE\\Policies\\T3Tools\\T3Code";
+// microcode: the fork's bundle id, so a profile for T3 Code does not configure Microcode.
+export const MACOS_MANAGED_PREFERENCES_PATH = `/Library/Managed Preferences/${APP_ID}.plist`;
+const WINDOWS_POLICY_SUBKEY = MANAGED_POLICY_NAMES.windowsSubkey; // microcode
 /**
  * The registry key Group Policy and Intune write to on Windows. It holds either the Group Policy
  * template's values, one per control, or a `Policy` string with the whole policy as JSON.

@@ -2,6 +2,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { CLI_COMMAND } from "@t3tools/shared/productIdentity"; // microcode
 import * as NetService from "@t3tools/shared/Net";
 import * as Cause from "effect/Cause";
 import * as ConfigProvider from "effect/ConfigProvider";
@@ -171,7 +172,7 @@ it.layer(
     },
     {
       label: "the local network opens",
-      prints: ["Run `t3 pair --base-dir <baseDir>`."],
+      prints: [`Run \`${CLI_COMMAND} pair --base-dir <baseDir>\`.`], // microcode
       installed: true,
       env: "T3CODE_LAN=false\n",
       args: ["--lan"],
@@ -201,7 +202,7 @@ it.layer(
     {
       label: "a failed update keeps service.env matching the old service",
       // The old service still runs, so no foreground server is offered.
-      prints: ["Fix that, then run `t3 up --base-dir <baseDir>` again."],
+      prints: [`Fix that, then run \`${CLI_COMMAND} up --base-dir <baseDir>\` again.`], // microcode
       installed: true,
       status: { current: false },
       installFails: true,

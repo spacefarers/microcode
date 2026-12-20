@@ -5,6 +5,7 @@ import {
   ThreadId,
 } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { STATE_DIR_NAME } from "@t3tools/shared/productIdentity"; // microcode
 import * as Console from "effect/Console";
 import { directoryCandidateNames } from "@t3tools/shared/directoryEntries";
 import * as Effect from "effect/Effect";
@@ -74,7 +75,7 @@ const setupBaseDir = Effect.fn("browserSetup.baseDir")(function* (explicit: Opti
     .pipe(Effect.orElseSucceed(() => ""));
   const home = entry.trim().split(":")[5];
   const path = yield* Path.Path;
-  return home ? path.join(home, ".t3") : yield* resolveBaseDir(undefined);
+  return home ? path.join(home, STATE_DIR_NAME) : yield* resolveBaseDir(undefined); // microcode
 });
 
 const aptOffers = Effect.fn("browserSetup.aptOffers")(function* (name: string) {

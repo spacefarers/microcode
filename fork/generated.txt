@@ -1,0 +1,11 @@
+# microcode: files a tool writes. Never hand-merge them: on a sync, a conflicted copy is replaced
+# by upstream's, then the command beside its glob rebuilds it from the merged sources.
+# Format: <glob><TAB><command run from the repo root>. Commands run in file order, once each.
+
+pnpm-lock.yaml	vp install --no-frozen-lockfile
+apps/mobile/generated-uniwind-*	vp run --filter @t3tools/mobile generate
+apps/mobile/clerk-theme.json	vp run --filter @t3tools/mobile generate
+apps/mobile/uniwind-types.d.ts	cd apps/mobile && node node_modules/uniwind/dist/cli/index.mjs generate-artifacts --css ./global.css $(node -p "require('./generated-uniwind-theme-names.json').map((t) => '--theme ' + t).join(' ')")
+apps/web/src/i18n/translations/*.json	vp run --filter @t3tools/web i18n:generate
+apps/mobile/src/i18n/translations/*.json	vp run --filter @t3tools/mobile i18n:generate
+apps/desktop/src/i18n/translations/*.json	vp run --filter @t3tools/desktop i18n:generate

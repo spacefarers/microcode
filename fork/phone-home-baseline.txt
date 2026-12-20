@@ -1,0 +1,46 @@
+# microcode: phone-home references in source that were reviewed and accepted (links,
+# ids, disabled code). fork/check-fork.sh fails on any new or larger entry.
+# Columns: count, denylist term, file, why it is harmless (TODO until reviewed).
+# Regenerate after review: fork/check-fork.sh --update-baseline
+1	t3.codes	.agents/skills/launch-video/stagings/linked-environments/story.html	agent skill for upstream launch videos; dev tooling, never shipped
+1	t3.codes	.agents/skills/launch-video/stagings/mobile-2.4/story.html	agent skill for upstream launch videos; dev tooling, never shipped
+1	t3.codes	.agents/skills/launch-video/template/real.html	agent skill for upstream launch videos; dev tooling, never shipped
+1	t3.codes	.agents/skills/launch-video/template/story.html	agent skill for upstream launch videos; dev tooling, never shipped
+1	axiom.co	.env.example	commented or example config; the fork's relay comes from productIdentity and the root .env (owner: relay/env)
+3	t3.codes	.env.example	commented or example config; the fork's relay comes from productIdentity and the root .env (owner: relay/env)
+1	t3.codes	apps/desktop/gnome-extension/bundle.json	GNOME extension metadata url field; inert text (owner: identity, rename with the extension id)
+1	t3.codes	apps/desktop/gnome-extension/metadata.json	GNOME extension metadata url field; inert text (owner: identity, rename with the extension id)
+1	t3.codes	apps/desktop/resources/linux/com.t3tools.t3code.metainfo.xml	upstream metainfo; the fork's deb no longer ships it
+1	t3.codes	apps/mobile-nitro/android/app/src/main/AndroidManifest.xml	Nitro trial app, not built or released by the fork (owner: mobile)
+1	t3.codes	apps/mobile-nitro/android/app/src/main/java/com/t3tools/nitrotrial/MainActivity.kt	Nitro trial app, not built or released by the fork (owner: mobile)
+1	t3.codes	apps/mobile-nitro/ios/ReactNitro/ReactNitro.entitlements	Nitro trial app, not built or released by the fork (owner: mobile)
+1	t3.codes	apps/mobile-nitro/src/navigation/appLinks.ts	Nitro trial app, not built or released by the fork (owner: mobile)
+3	t3.codes	apps/mobile/app.config.ts	passkey relying party clerk.t3.codes; no request, but passkeys need the fork's Clerk domain (owner: mobile)
+1	u.expo.dev	apps/mobile/fork.identity.ts	template for the fork's own EAS update URL, empty unless its project id is set
+1	t3.codes	apps/mobile/modules/t3-composer-editor/android/src/main/java/expo/modules/t3composereditor/T3ComposerEditorModule.kt	native module header link; no request (owner: mobile)
+1	t3.codes	apps/mobile/modules/t3-composer-editor/ios/T3ComposerEditorModule.swift	native module header link; no request (owner: mobile)
+5	t3.codes	apps/server/scripts/acp-mock-agent.ts	test fixture URLs in a mock agent; never fetched
+1	t3.codes	apps/server/src/auth/McpOAuth.ts	log message text only
+1	registry.npmjs.org/t3	apps/server/src/cloud/npmRelease.ts	disabled upstream npm lookup; the fork never calls it
+1	t3.codes	apps/server/src/cloud/publicConfig.ts	comment only
+1	axiom.co	apps/server/src/mcp/McpServerIcons.ts	comment example for third-party MCP server icons
+1	t3.codes	apps/server/src/project/ManagedProjectFolders.ts	comment on the fork's own link
+1	t3.codes	apps/server/src/triage/TriageService.ts	triage prompt text naming upstream's hosted app; no request (owner: server)
+2	t3.codes	apps/server/src/triage/triagePrompt.ts	triage playbook prose naming upstream's hosted app, and the replaceAll that swaps it for the fork's host; no request (owner: server)
+3	t3.codes	apps/web/vercel.ts	upstream Vercel config; the fork does not deploy to Vercel
+4	t3.codes	infra/relay/src/accounts/AccountEmails.ts	email footer links; the Node relay logs emails and sends none (owner: relay)
+1	t3.codes	infra/relay/src/monitoring.ts	Worker monitoring query text; unused on the Node relay
+2	t3.codes	packages/contracts/src/t3ProjectFile.ts	JSON schema id and description for t3.json; never fetched
+1	t3.codes	packages/shared/src/productIdentity.ts	comment naming upstream's value
+1	t3.codes	packages/shared/src/readAloud.ts	comment example only
+1	t3.codes	packages/source-control-github/src/server/githubStackRebase.ts	git committer email for rebases; no request
+2	t3.codes	packages/ssh/src/tunnel.ts	install hint text; point at the fork's install.sh (owner: ssh)
+2	github.com/pingdotgg/t3code/releases	packaging/aur/t3code-bin/PKGBUILD	inert upstream packaging; the fork publishes no AUR package
+2	github.com/pingdotgg/t3code/releases	packaging/aur/t3code-nightly-bin/PKGBUILD	inert upstream packaging; the fork publishes no AUR package
+4	posthog.com	patches/@cursor__sdk@1.5.5.patch	vendor SDK patch context; the egress guard blocks the host at runtime
+1	t3.codes	scripts/dev-fake-github.ts	fake git author email in a dev script
+3	t3.codes	scripts/metrics/core/forge.ts	upstream maintainer metrics scripts; never run by the fork
+1	t3.codes	scripts/metrics/mobile/mobile-metrics.ts	upstream maintainer metrics scripts; never run by the fork
+1	t3.codes	scripts/metrics/server/server-metrics.ts	upstream maintainer metrics scripts; never run by the fork
+1	t3.codes	scripts/metrics/web/client-metrics.ts	upstream maintainer metrics scripts; never run by the fork
+1	t3.codes	t3.json	JSON schema id; editors may fetch it, the app never does

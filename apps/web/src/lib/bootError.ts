@@ -1,8 +1,14 @@
 import type { DesktopBridge, DesktopUpdateState } from "@t3tools/contracts";
+// microcode: the fork's CLI, release mirror and issue tracker.
+import {
+  CLI_COMMAND,
+  RELEASE_DEFAULT_BASE_URL,
+  RELEASE_REPOSITORY_URL,
+} from "@t3tools/shared/productIdentity";
 
-const FALLBACK_TRIAGE_COMMAND = "npx t3 triage";
-const DOWNLOAD_URL = "https://t3.codes/download";
-const ISSUE_URL = "https://github.com/pingdotgg/t3code/issues/new";
+const FALLBACK_TRIAGE_COMMAND = `${CLI_COMMAND} triage`;
+const DOWNLOAD_URL = `${RELEASE_DEFAULT_BASE_URL}/`;
+const ISSUE_URL = `${RELEASE_REPOSITORY_URL}/issues/new`;
 const LAST_FAILURE_KEY = "t3code:boot-failed-at";
 const REPEAT_FAILURE_MS = 5 * 60_000;
 const MAX_CAUSES = 3;
@@ -31,7 +37,7 @@ export async function resolveTriageCommand(bridge: DesktopBridge | undefined) {
     if (state?.launcherPath) {
       // In WSL-only mode onPath describes the distro, not the host shell this command is pasted into.
       return state.onPath && state.wslDistro === undefined
-        ? "t3 triage"
+        ? FALLBACK_TRIAGE_COMMAND // microcode
         : `${launcherCommand(state.launcherPath)} triage`;
     }
   } catch (error) {
@@ -368,7 +374,7 @@ export function showBootError(error: unknown) {
     ...(bridge
       ? [
           link(
-            nightly ? `${DOWNLOAD_URL}?channel=nightly` : DOWNLOAD_URL,
+            DOWNLOAD_URL, // microcode: the mirror lists every channel's builds
             nightly
               ? "Download and reinstall the latest nightly build"
               : "Download and reinstall T3 Code",

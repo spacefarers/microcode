@@ -1,21 +1,35 @@
-import { DEFAULT_HOSTED_APP_URL } from "@t3tools/shared/connectAuth";
+import {
+  APP_ID,
+  APP_ID_DEV,
+  HOSTED_APP_URL,
+  PRODUCT_NAME,
+  URL_SCHEME,
+  URL_SCHEME_DEV,
+} from "@t3tools/shared/productIdentity";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
-import appleAppSiteAssociation from "../web/public/.well-known/apple-app-site-association.json";
-import assetLinks from "../web/public/.well-known/assetlinks.json";
+import { MOBILE_FORK_ENV } from "./fork.identity.ts";
 
 // Keep config parsing independent of local env files and build credentials.
+// microcode: pass through only the variant and the fork's identity keys.
 vi.mock("../../scripts/lib/public-config.ts", () => ({
-  loadRepoEnv: () => ({ APP_VARIANT: process.env.APP_VARIANT }),
+  // app.config.ts copies this into process.env, where undefined would become "undefined".
+  loadRepoEnv: () =>
+    Object.fromEntries(
+      ["APP_VARIANT", ...Object.values(MOBILE_FORK_ENV)].flatMap((key) =>
+        process.env[key] === undefined ? [] : [[key, process.env[key]]],
+      ),
+    ),
 }));
 
 afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-async function loadConfig(variant: string | undefined) {
+async function loadConfig(variant: string | undefined, env: Record<string, string> = {}) {
   vi.resetModules();
   vi.stubEnv("APP_VARIANT", variant);
+  for (const [key, value] of Object.entries(env)) vi.stubEnv(key, value);
   return (await import("./app.config.ts")).default;
 }
 
@@ -25,21 +39,57 @@ it.each(["prod"])("rejects APP_VARIANT=%j before selecting production IDs", asyn
   );
 });
 
+// microcode: the fork's ids and schemes, and nothing that reaches T3's Apple team, Expo project,
+// Clerk instance or hosted app; app links go to the fork's own hosted origin.
 it.each([
-  [undefined, "com.t3tools.t3code"],
-  ["production", "com.t3tools.t3code"],
-])("keeps the iOS and Android identifiers for APP_VARIANT=%j", async (value, identifier) => {
+  [undefined, APP_ID, URL_SCHEME],
+  ["production", APP_ID, URL_SCHEME],
+  ["development", APP_ID_DEV, URL_SCHEME_DEV],
+])("uses Microcode identifiers for APP_VARIANT=%j", async (value, identifier, scheme) => {
   const config = await loadConfig(value);
   expect(config.ios?.bundleIdentifier).toBe(identifier);
   expect(config.android?.package).toBe(identifier);
-  // Copied thread links open this app only while app.t3.codes lists it.
-  const host = new URL(DEFAULT_HOSTED_APP_URL).host;
-  expect(config.ios?.associatedDomains).toContain(`applinks:${host}`);
-  expect(appleAppSiteAssociation.applinks.details[0]?.appIDs).toContain(
-    `${config.ios?.appleTeamId}.${identifier}`,
+  expect(config.scheme).toBe(scheme);
+  expect(config.name.startsWith(PRODUCT_NAME)).toBe(true);
+  expect(config.ios?.appleTeamId).toBeUndefined();
+  // Thread links open the app from the fork's own hosted origin.
+  const hostedHost = HOSTED_APP_URL === null ? null : new URL(HOSTED_APP_URL).host;
+  expect(config.ios?.associatedDomains).toEqual(
+    hostedHost === null ? undefined : [`applinks:${hostedHost}`],
   );
-  expect(config.android?.intentFilters?.[0]?.data).toEqual([
-    { scheme: "https", host, pathPrefix: "/threads/" },
+  expect(config.android?.intentFilters?.[0]?.data ?? []).toEqual(
+    hostedHost === null ? [] : [{ scheme: "https", host: hostedHost, pathPrefix: "/threads/" }],
+  );
+  expect(config.owner).toBeUndefined();
+  expect(config.extra?.eas?.projectId).toBeUndefined();
+  expect(config.updates?.enabled).toBe(false);
+  expect(config.updates?.url).toBeUndefined();
+  expect(config.extra?.observability?.tracesUrl).toBeNull();
+  expect(config.extra?.eas?.observe?.endpointUrl).toBe("https://observe.invalid");
+  expect(JSON.stringify(config)).not.toMatch(/T3 Code|t3\.codes|t3tools|pingdotgg/u);
+});
+
+it("opts into the fork's own Apple team, EAS project, Clerk domain and hosted app from env", async () => {
+  const config = await loadConfig("production", {
+    [MOBILE_FORK_ENV.appleTeamId]: "ABCDE12345",
+    [MOBILE_FORK_ENV.easOwner]: "microcode-owner",
+    [MOBILE_FORK_ENV.easProjectId]: "00000000-0000-4000-8000-000000000000",
+    [MOBILE_FORK_ENV.clerkDomain]: "clerk.example.com",
+    [MOBILE_FORK_ENV.hostedAppUrl]: "https://app.example.com",
+  });
+  expect(config.ios?.appleTeamId).toBe("ABCDE12345");
+  expect(config.owner).toBe("microcode-owner");
+  expect(config.extra?.eas?.projectId).toBe("00000000-0000-4000-8000-000000000000");
+  expect(config.updates).toMatchObject({
+    enabled: true,
+    url: "https://u.expo.dev/00000000-0000-4000-8000-000000000000",
+  });
+  expect(config.ios?.associatedDomains).toEqual([
+    "applinks:clerk.example.com",
+    "webcredentials:clerk.example.com",
+    "applinks:app.example.com",
   ]);
-  expect(assetLinks.map((link) => link.target.package_name)).toContain(identifier);
+  expect(config.android?.intentFilters?.[0]?.data).toEqual([
+    { scheme: "https", host: "app.example.com", pathPrefix: "/threads/" },
+  ]);
 });

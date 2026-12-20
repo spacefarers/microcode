@@ -1,0 +1,268 @@
+# Fork rules
+
+This repository is Microcode, a private fork of [T3 Code](https://github.com/pingdotgg/t3code) that merges upstream about once a month. These rules apply on top of AGENTS.md. Product-facing docs are in [MICROCODE.md](./MICROCODE.md).
+
+## Rules
+
+- **Identity.** Import product names, ids, ports, schemes, state folders and the release repository from `packages/shared/src/productIdentity.ts`. Never write them out again.
+- **New files first.** Put fork behavior in new files: `fork/`, `scripts/fork/`, `apps/*/src/fork/`, or new theme and brand modules.
+- **Small marked hunks.** When an upstream file must change, change the fewest lines at a chokepoint and mark them with a `microcode:` comment (`// microcode: why`, or a trailing `// microcode`). Do not reformat, rename or move upstream code.
+- **Do not edit by hand:** translation catalogs (`apps/*/src/i18n/translations/*.json`), `.repos/`, and the generated files in `fork/generated.txt`. Change their sources and regenerate. Prefer a registry or hook over editing hot files such as `ChatView.tsx`, `Sidebar.tsx` or `index.css`.
+- **Deletions.** Delete upstream files only when they are automation that would run (`.github/workflows`). Leave inert upstream files alone: `.macroscope/`, `.coderabbit.config.ts`, issue templates and `packaging/aur`.
+- **Dependencies.** Avoid new dependencies and workspace packages; each one churns `pnpm-lock.yaml` on every sync.
+- **Workflows.** Only `.github/workflows/fork-*.yml`, on GitHub-hosted runners.
+- **Ledger.** Every file that differs from upstream has a row below. After a change, run `fork/update-ledger.sh`, replace each `TODO` with a one-line reason, and run `fork/check-fork.sh`.
+- **Syncing.** Use `fork/sync-upstream.sh`. Merge sync PRs with a merge commit, never squash or rebase, or the next sync conflicts everywhere.
+- **Coexistence.** Never touch an installed T3 Code: `~/.t3`, `t3code.service`, `~/.local/bin/t3`.
+
+## Fork tooling
+
+| File                                      | Purpose                                                                     |
+| ----------------------------------------- | --------------------------------------------------------------------------- |
+| `fork/sync-upstream.sh`                   | Merges an upstream release (default: latest stable tag) on a sync branch    |
+| `fork/check-fork.sh`                      | Workflows, ledger, phone-home and marker checks; no installed deps needed   |
+| `fork/update-ledger.sh`                   | Regenerates the ledger tables below from the diff against upstream          |
+| `fork/ours-paths.txt`                     | Fork-replaced files whose fork copy wins a merge                            |
+| `fork/generated.txt`                      | Generated files and the command that rebuilds each after a merge            |
+| `fork/phone-home-baseline.txt`            | Reviewed phone-home references in source; anything new fails the check      |
+| `fork/deploy.env`                         | Public hosts and server paths used by the release workflows                 |
+| `scripts/fork/altstore-source.ts`         | Writes the AltStore / SideStore source JSON for an iOS build                |
+| `fork/publish.sh`                         | Copies release files or the web build to the Lightsail host over ssh        |
+| `fork/ci-env.sh`                          | Exports the public hosts and product identity into a workflow's environment |
+| `fork/lib.sh`                             | Shared helpers sourced by the scripts above                                 |
+| `fork/release-feeds.sh`                   | Writes the update feeds at the release mirror root                          |
+| `fork/deploy-ssh.sh`                      | Sets up the ssh alias workflows use to reach the Lightsail host             |
+| `.github/workflows/fork-relay-deploy.yml` | Builds the relay and deploys it to the Lightsail host                       |
+
+## Ledger
+
+Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added, M modified, D deleted.
+
+<!-- ledger:start -->
+
+### Fork tooling and CI
+
+| Path                              | Change | Reason                                                                                           |
+| --------------------------------- | ------ | ------------------------------------------------------------------------------------------------ |
+| `FORK.md`                         | A      | Fork rules and this ledger; CLAUDE.md imports it                                                 |
+| `MICROCODE.md`                    | A      | What Microcode changes, how it syncs, releases and installs                                      |
+| `README.md`                       | M      | Describes the fork and links upstream's README                                                   |
+| `CLAUDE.md`                       | M      | Adds `@FORK.md` so agents load the fork rules                                                    |
+| `fork/**`                         | A      | Fork maintenance: sync, checks, ledger, release and deploy helpers                               |
+| `.github/workflows/fork-*.yml`    | A      | Fork CI, monthly upstream sync, release and unsigned iOS builds                                  |
+| `.github/workflows/*.yml`         | D      | Upstream automation: needs upstream secrets and Blacksmith runners, and its crons would run here |
+| `knip.jsonc`                      | M      | Entry points: fork scripts and the Node relay, and upstream scripts only deleted workflows ran   |
+| `package.json`                    | M      | `fork:*` scripts                                                                                 |
+| `pnpm-lock.yaml`                  | M      | Fork dependencies (JetBrains Mono font, relay's undici); regenerated on sync                     |
+| `scripts/fork/altstore-source.ts` | A      | Writes the AltStore / SideStore source JSON for iOS builds                                       |
+
+### Identity and coexistence
+
+| Path                                                                                                                            | Change | Reason                                                                                                |
+| ------------------------------------------------------------------------------------------------------------------------------- | ------ | ----------------------------------------------------------------------------------------------------- |
+| `packages/shared/src/productIdentity.ts`                                                                                        | A      | Single source of names, ids, port, schemes, state folder and release repository                       |
+| `packages/shared/src/productIdentity.test.ts`                                                                                   | A      | Every identity value differs from T3 Code's                                                           |
+| `packages/shared/package.json`                                                                                                  | M      | Exports `./productIdentity` and the fork modules under `./fork/*`                                     |
+| `packages/shared/src/cliRelease.ts`                                                                                             | M      | CLI releases from the fork's repository or mirror, never upstream's                                   |
+| `packages/shared/src/{connectAuth,remote,promptLinks,codexAuthHandoff,providerAuthReturnUrl}.ts`                                | M      | Fork URL schemes and no upstream hosted app                                                           |
+| `packages/shared/src/managedPolicyFile.ts`                                                                                      | M      | Managed policy paths, registry key and template names from the fork's ids, beside T3 Code's           |
+| `packages/ssh/src/{tunnel,launcherTestHarness}.ts`                                                                              | M      | Remote hosts use `~/.microcode` and `microcode`, so a remote T3 Code is untouched                     |
+| `apps/server/package.json`                                                                                                      | M      | Adds the `microcode` bin; keeps `t3`, which invocation.ts reads                                       |
+| `apps/server/src/{config,os-jank,httpCors,serviceLauncher}.ts`                                                                  | M      | Port 3883, `~/.microcode`, fork desktop origins and service name                                      |
+| `apps/server/src/{binCli,cliVersion}.ts`                                                                                        | M      | The CLI is `microcode`; its feedback command records locally                                          |
+| `apps/server/src/cliCompileCache.ts`                                                                                            | M      | CLI compile cache under the fork's cache folder, never T3 Code's                                      |
+| `apps/server/src/cli/{browser,install,invocation,uninstall,update}.ts`                                                          | M      | CLI name, shims, state folder and install source from productIdentity                                 |
+| `apps/server/src/cloud/{bootService,serviceLauncherClient}.ts`                                                                  | M      | Fork service names and CLI shims                                                                      |
+| `apps/server/src/cloud/{pinnedRuntime,publicConfig}.ts`                                                                         | M      | Fork CLI name; no upstream hosted app                                                                 |
+| `apps/server/src/device/{SshDeviceHost,sshDeviceScript}.ts`                                                                     | M      | Remote device files under `~/.microcode`                                                              |
+| `apps/server/src/policy/policyTemplates.ts`                                                                                     | M      | Fork preferences path, ADMX namespace and category, and hosted origin in the policy templates         |
+| `apps/desktop/package.json`                                                                                                     | M      | Product name Microcode                                                                                |
+| `apps/desktop/resources/installer.nsh`                                                                                          | M      | NSIS process names (cannot import productIdentity)                                                    |
+| `apps/desktop/scripts/electron-launcher.mjs`                                                                                    | M      | Dev launcher name, bundle id and schemes                                                              |
+| `apps/desktop/src/app/{DesktopApp,DesktopEnvironment,DesktopStatePaths}.ts`                                                     | M      | Desktop port, app id and state folder                                                                 |
+| `apps/desktop/src/app/{DesktopCliCommand,DesktopCliShim}.ts`                                                                    | M      | The `microcode` launcher, never T3 Code's `t3`                                                        |
+| `apps/desktop/src/app/{DesktopUserData,DesktopLegacyLocalStorage}.ts`                                                           | M      | Own profile folders; never adopts T3 Code's profile                                                   |
+| `apps/desktop/src/app/{DesktopEarlyElectronStartup,DesktopStartupRecovery}.ts`                                                  | M      | Window class and releases link                                                                        |
+| `apps/desktop/src/{compileCache,electron/ElectronProtocol}.ts`                                                                  | M      | Fork cache folder and schemes                                                                         |
+| `apps/desktop/src/updates/DesktopUpdates.ts`                                                                                    | M      | The fork's release feed, on GitHub or the release mirror, is the official one                         |
+| `apps/desktop/src/window/DesktopFrontendPages.ts`                                                                               | M      | Fork docs and notice instead of t3.codes                                                              |
+| `apps/desktop/src/snapShot/*.ts`                                                                                                | M      | Capture helper folders and desktop entry ids under the fork's names                                   |
+| `scripts/build-desktop-artifact.ts`                                                                                             | M      | Packaged app id, names, artifacts and protocols from productIdentity; mirror update feed              |
+| `scripts/npm-launcher/t3.mjs`                                                                                                   | M      | Standalone launcher uses `~/.microcode` and the fork's releases                                       |
+| `scripts/dev-runner.ts`                                                                                                         | M      | Dev ports offset from T3 Code's; live home `~/.microcode`                                             |
+| `apps/mobile/fork.identity.ts`                                                                                                  | A      | Mobile names, bundle ids, schemes and env-driven Apple, Expo and Clerk settings                       |
+| `apps/mobile/app.config.ts`                                                                                                     | M      | Applies fork.identity.ts; Observe off; OTA only from the fork's EAS project; icon backgrounds         |
+| `apps/mobile/eas.json`                                                                                                          | M      | Drops upstream's App Store Connect app id                                                             |
+| `apps/mobile/src/{App.tsx,features/connection/pairing.ts}`                                                                      | M      | Deep links use the fork's schemes                                                                     |
+| `apps/mobile/src/widgets/{AgentActivity,AgentActivityWidget}.tsx`                                                               | M      | Widget links use the fork's scheme                                                                    |
+| `apps/mobile-nitro/src/{cloud/config,state/cloud}.ts`                                                                           | M      | Nitro trial: no T3 relay or Clerk instance                                                            |
+| `apps/mobile-nitro/src/{features/settings/pairing,navigation/appLinks}.ts`                                                      | M      | Nitro trial: fork schemes and hosted origin                                                           |
+| `apps/web/src/components/desktopUpdate.logic.ts`                                                                                | M      | Release repository from productIdentity                                                               |
+| `apps/web/public/.well-known/*.json`                                                                                            | M      | Drops T3's Apple team ids and Android signing fingerprints                                            |
+| `apps/web/src/legalLinks.ts`                                                                                                    | M      | Links the fork's privacy statement                                                                    |
+| `apps/desktop/src/wsl/DesktopWslEnvironment.ts`                                                                                 | M      | WSL runtime lives under ~/.microcode, never ~/.t3                                                     |
+| `apps/desktop/src/wsl/wslCliCommand.ts`                                                                                         | M      | WSL runtime lives under ~/.microcode, never ~/.t3                                                     |
+| `apps/server/src/cloud/servicePreflight.ts`                                                                                     | M      | Install hint points at the fork releases and `microcode` command                                      |
+| `apps/server/src/project/AgentSessionScanner.ts`                                                                                | M      | Also recognizes worktrees under ~/.microcode                                                          |
+| `apps/server/src/project/ManagedProjectFolders.ts`                                                                              | M      | Generated README links the fork, not t3.codes                                                         |
+| `apps/server/src/startupAccess.ts`                                                                                              | M      | Pairing hint uses the `microcode` command                                                             |
+| `apps/server/src/workflows/Workflows.ts`                                                                                        | M      | Settings hint names ~/.microcode                                                                      |
+| `packages/shared/src/fork/{managedPolicyNames,releaseMirror}.ts`                                                                | A      | Fork policy names and release mirror layout, shared by server, desktop and release build              |
+| `apps/server/scripts/migrate-dev-db.ts`                                                                                         | M      | Never rebuilds `~/.microcode` or T3 Code's `~/.t3`                                                    |
+| `scripts/install.{sh,ps1}`                                                                                                      | M      | Installers use the fork's name, `~/.microcode`, repository and release mirror                         |
+| `scripts/scenarios/**`                                                                                                          | M      | Scenarios use the fork's dev app id, scheme, ports, hosted origin and product name                    |
+| `apps/mobile/src/lib/appLinking.ts`                                                                                             | M      | Recognizes the fork's URL schemes                                                                     |
+| `apps/mobile/src/lib/saveToMediaLibrary.ts`                                                                                     | M      | Android gallery folder named from productIdentity                                                     |
+| `apps/mobile/src/features/threads/useFileChipShare.ts`                                                                          | M      | Save toast names the Android gallery folder from saveToMediaLibrary                                   |
+| `apps/mobile/modules/t3-native-controls/android/src/main/java/expo/modules/t3nativecontrols/T3NativeControlsModule.kt`          | M      | Android saves into a Microcode folder (Kotlin cannot import productIdentity; a test keeps it in step) |
+| `apps/*/src/**/useStartTriage.ts`                                                                                               | M      | Triage runs the fork's CLI; the fork publishes no npm package                                         |
+| `apps/web/src/lib/bootError.ts`                                                                                                 | M      | Boot-failure help uses the fork's CLI, release mirror and issue tracker                               |
+| `apps/mobile/src/features/settings/lib/legal-document-url.ts`                                                                   | M      | Legal rows link the fork's notice and privacy statement, not t3.codes                                 |
+| `apps/mobile-nitro/src/features/settings/AboutScreens.tsx`                                                                      | M      | Nitro trial: legal rows link the fork's notice and privacy statement                                  |
+| `apps/web/src/components/InstallT3Commands.tsx`                                                                                 | M      | Installer line from the fork's origin; no Windows CLI, so no PowerShell line                          |
+| `apps/web/src/components/{HostedEmptyState,auth/ConnectAgentSurface,cloud/ConnectCliAuthSurface,mcp/UseInAnotherAppDialog}.tsx` | M      | Command hints name the fork's CLI                                                                     |
+| `apps/web/src/components/settings/{AddEnvironmentDialog,SavedEnvironmentRows}.tsx`                                              | M      | Command hints name the fork's CLI                                                                     |
+| `apps/web/src/components/sidebar/updateEverything.logic.ts`                                                                     | M      | Update hint names the fork's CLI                                                                      |
+| `apps/mobile/src/features/connection/ConnectionsNewRouteScreen.tsx`                                                             | M      | Pairing hints name the fork's CLI                                                                     |
+| `apps/mobile-nitro/src/features/settings/AddEnvironmentScreen.tsx`                                                              | M      | Nitro trial: pairing hint names the fork's CLI                                                        |
+
+### Telemetry and phone-home
+
+| Path                                                                                   | Change | Reason                                                                                              |
+| -------------------------------------------------------------------------------------- | ------ | --------------------------------------------------------------------------------------------------- |
+| `apps/server/src/fork/{phoneHomeDenylist,egressGuard,egressGuard.test}.ts`             | A      | Server egress guard; phoneHomeDenylist.ts re-exports the shared denylist for check-no-phone-home.ts |
+| `apps/server/src/binMain.ts`                                                           | M      | Installs the egress guard                                                                           |
+| `apps/server/src/telemetry/AnalyticsDisabled.ts`                                       | A      | No-op analytics layer                                                                               |
+| `apps/server/src/server.ts`                                                            | M      | Provides AnalyticsDisabled instead of PostHog analytics                                             |
+| `apps/server/src/telemetry/AnalyticsService.ts`                                        | M      | No built-in ingest key or host                                                                      |
+| `apps/server/src/cloud/npmRelease.ts`                                                  | M      | Never asks npm about upstream's `t3` package                                                        |
+| `packages/shared/src/relayTracing.ts`                                                  | M      | Relay client traces are never exported                                                              |
+| `packages/shared/src/favicon.ts`                                                       | M      | No Google favicon lookups for linked hosts                                                          |
+| `packages/contracts/src/settings.ts`                                                   | M      | Agent feedback off by default; it has no destination                                                |
+| `apps/server/src/cli/feedback.ts`                                                      | M      | Feedback reports stay local; no upstream team to send them to                                       |
+| `apps/server/src/mcp/{OrchestratorMcpService,toolkits/feedback/tools}.ts`              | M      | Feedback tool records locally and names no recipient                                                |
+| `apps/server/src/provider/agentContextBudget.json`                                     | M      | Measured MCP tool list size after the fork's tool copy changes                                      |
+| `apps/server/src/orchestration-v2/Orchestrator.ts`                                     | M      | Feedback reports stay local                                                                         |
+| `packages/client-runtime/src/{feedbackRequest,work-log/threadFeed}.ts`                 | M      | Feedback cards read as saved locally                                                                |
+| `packages/provider-core/src/server/runtimeInstructions.ts`                             | M      | Agent instructions: feedback is saved locally, never sent                                           |
+| `apps/web/src/components/chat/FeedbackRequestCard.tsx`                                 | M      | Feedback card asks to save, not send                                                                |
+| `apps/mobile/src/features/threads/FeedbackRequestCard.tsx`                             | M      | Feedback card asks to save, not send                                                                |
+| `apps/mobile-nitro/src/features/thread/AgentRequestCards.tsx`                          | M      | Feedback card asks to save, not send                                                                |
+| `apps/web/src/components/clerk/{BrowserManagedAuthShell,ElectronManagedAuthShell}.tsx` | M      | Clerk SDK telemetry off                                                                             |
+| `apps/mobile/src/features/cloud/CloudAuthProvider.tsx`                                 | M      | Clerk SDK telemetry off                                                                             |
+| `apps/mobile/src/features/observability/{observe.ts,ConnectionTracesSwitch.tsx}`       | M      | Crash reports and connection traces never sent; switches hidden                                     |
+| `apps/web/src/components/onboarding/WelcomePage.tsx`                                   | M      | No telemetry notice; the phone QR adds the AltStore source, iPhone only                             |
+| `apps/web/src/components/settings/SettingsPanels.tsx`                                  | M      | States that no usage data is collected; Microcode default theme                                     |
+| `scripts/fork/check-no-phone-home.ts`                                                  | A      | Fails builds whose output names a denylisted endpoint                                               |
+| `docs/user/{telemetry,faq}.md`                                                         | M      | Fork privacy statement and self-hosted relay                                                        |
+| `docs/internals/08_product-analytics.md`                                               | M      | Fork note above upstream's analytics docs                                                           |
+| `packages/shared/src/fork/phoneHomeDenylist.ts`                                        | A      | One denylist of upstream endpoints for the server and desktop guards and the build check            |
+| `apps/desktop/src/fork/egressGuard.ts`                                                 | A      | Desktop egress guard: the default session blocks denylisted hosts                                   |
+| `apps/desktop/src/main.ts`                                                             | M      | Installs the desktop egress guard before any window loads                                           |
+| `apps/mobile/src/features/settings/SettingsServerControlsRouteScreen.tsx`              | M      | Feedback settings say reports are saved locally, never sent                                         |
+| `apps/mobile-nitro/src/features/settings/ServerSettingsScreen.tsx`                     | M      | Nitro trial: feedback settings say reports are saved locally                                        |
+| `apps/server/src/auth/McpOAuth.ts`                                                     | M      | No upstream host in the server bundle                                                               |
+| `apps/server/src/triage/{TriageService,triagePrompt}.ts`                               | M      | Triage names the fork's repository and hosted app, never upstream's                                 |
+
+### Brand
+
+| Path                                                                                                                                                                      | Change | Reason                                                                                                        |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------- |
+| `scripts/fork/brand/**`                                                                                                                                                   | A      | Build-time "T3 Code" to "Microcode" rename and the µ artwork generator                                        |
+| `assets/microcode/**`                                                                                                                                                     | A      | Generated µ mark, wordmarks and app icons                                                                     |
+| `assets/README.md`                                                                                                                                                        | M      | Fork asset pipeline note                                                                                      |
+| `scripts/lib/brand-assets.ts`                                                                                                                                             | M      | Points brand asset paths at assets/microcode                                                                  |
+| `apps/{web,server,desktop}/vite.config.ts`                                                                                                                                | M      | Registers the rebrand plugin                                                                                  |
+| `apps/mobile/{babel,metro}.config.js`                                                                                                                                     | M      | Registers the rebrand Babel plugin and catalog transformer                                                    |
+| `apps/web/src/branding.ts`                                                                                                                                                | M      | Product name from productIdentity; downloads link the release mirror; the phone link adds the AltStore source |
+| `apps/{web,mobile}/src/components/T3Wordmark.tsx`                                                                                                                         | M      | Draws the µ glyph                                                                                             |
+| `apps/web/src/components/{T3AppIcon,sidebar/SidebarChrome}.tsx`                                                                                                           | M      | Microcode icon and wordmark label                                                                             |
+| `apps/mobile/src/components/brandAssets.ts`                                                                                                                               | M      | Microcode icons                                                                                               |
+| `apps/desktop/src/app/DesktopAssets.ts`                                                                                                                                   | M      | Microcode icons in the source tree                                                                            |
+| `apps/web/public/{*.png,*.ico,manifest.webmanifest}`                                                                                                                      | M      | Generated Microcode web icons and manifest                                                                    |
+| `apps/mobile/assets/**`                                                                                                                                                   | M      | Generated Microcode launcher, splash, widget and welcome artwork                                              |
+| `apps/mobile/src/features/threads/{LinkRequestCard,McpAppWebView}.tsx`                                                                                                    | M      | Product and relay names from productIdentity                                                                  |
+| `apps/mobile/src/features/threads/{ThreadComposer,ThreadNavigationSidebar,ThreadQueueControl}.tsx`                                                                        | M      | Product name from productIdentity                                                                             |
+| `apps/mobile/src/state/use-thread-composer-state.ts`                                                                                                                      | M      | Product name in side chat copy                                                                                |
+| `t3.json`                                                                                                                                                                 | M      | Worktree icon uses the Microcode dev artwork                                                                  |
+| `apps/{web,mobile}/src/components/MicrocodeWordmark.tsx`                                                                                                                  | A      | Monospace `microcode` wordmark with a cursor                                                                  |
+| `apps/web/src/components/clerk/T3ConnectSidebarSignIn.tsx`                                                                                                                | M      | Settings sidebar says "Sign in to Connect"; the rebranded name overflowed                                     |
+| `apps/web/src/components/settings/SettingsFontPreviews.tsx`                                                                                                               | M      | Terminal preview prompt shows the fork's repository folder                                                    |
+| `apps/web/src/components/ui/standalone-page.tsx`                                                                                                                          | M      | Standalone page header uses MicrocodeWordmark                                                                 |
+| `apps/mobile/src/components/CompactBrandTitle.tsx`                                                                                                                        | M      | Header lockup uses MicrocodeWordmark; label from productIdentity                                              |
+| `apps/web/src/components/chat/{McpAppFrame,ThreadDetailsMachineLoad}.tsx`                                                                                                 | M      | Product name from productIdentity                                                                             |
+| `apps/web/src/components/mcp/mcpApps.ts`                                                                                                                                  | M      | Connector name in add-connector links from productIdentity                                                    |
+| `apps/web/src/components/settings/{AcpSessionManagementSection,CodexSetupSection,DiagnosticsSettings,LabsSettingsPanel,ResourceTelemetryDiagnostics,StorageSettings}.tsx` | M      | Product name from productIdentity in settings copy                                                            |
+| `apps/web/src/connection/platform.ts`                                                                                                                                     | M      | Product name from productIdentity in the pairing error                                                        |
+| `apps/mobile/src/features/cloud/ConnectOnboardingRouteScreen.tsx`                                                                                                         | M      | Account name from productIdentity                                                                             |
+| `apps/mobile/src/features/settings/{SettingsRouteScreen,ThreadSettingsSections}.tsx`                                                                                      | M      | Product name from productIdentity in settings copy                                                            |
+| `apps/mobile/src/state/use-remote-environment-registry.ts`                                                                                                                | M      | Account name from productIdentity                                                                             |
+| `apps/mobile/src/widgets/subscriptionUsageSnapshot.ts`                                                                                                                    | M      | Widget text names the product from productIdentity                                                            |
+| `apps/mobile/src/widgets/{SubscriptionUsage,SubscriptionUsage.android}.tsx`                                                                                               | M      | Fallback text says T3 Code so the build rebrand names the product (widgets have no imports)                   |
+| `apps/mobile-nitro/src/features/settings/{ConnectOnboardingScreen,EnvironmentRows,LabsScreen,SettingsScreen}.tsx`                                                         | M      | Nitro trial: product and account names from productIdentity                                                   |
+| `apps/mobile-nitro/src/{index.tsx,widgets/subscriptionUsageSnapshot.ts}`                                                                                                  | M      | Nitro trial: product name from productIdentity                                                                |
+| `apps/web/src/fork/mobileAppStores.ts`                                                                                                                                    | A      | About lists AltStore and SideStore links that add the fork's iPhone source; no store listings                 |
+| `apps/web/src/components/settings/MobileAppSettingsRow.tsx`                                                                                                               | M      | Uses mobileAppStores.ts instead of upstream's App Store and Google Play links                                 |
+| `apps/web/src/components/settings/BranchNamingSettings.tsx`                                                                                                               | M      | Escapes the branch-prefix example so the CLI rename leaves its `t3` alone                                     |
+| `apps/{web,mobile}/src/i18n/translations/*.json`                                                                                                                          | M      | Regenerated for the fork's copy; renamed messages keep their translations                                     |
+
+### Theme
+
+| Path                                                                                          | Change | Reason                                                                            |
+| --------------------------------------------------------------------------------------------- | ------ | --------------------------------------------------------------------------------- |
+| `packages/shared/src/themes/microcode.ts`                                                     | A      | The Microcode theme (palette, fonts, radius)                                      |
+| `packages/shared/src/{themePalettes,mobileTheme}.ts`                                          | M      | Registers the Microcode theme as the default                                      |
+| `apps/web/src/microcodeFonts.ts`                                                              | A      | Loads JetBrains Mono for the theme                                                |
+| `apps/web/src/main.tsx`                                                                       | M      | Imports microcodeFonts                                                            |
+| `apps/web/package.json`                                                                       | M      | JetBrains Mono font dependency                                                    |
+| `apps/web/src/{appearanceFonts,hooks/useTheme}.ts`                                            | M      | Microcode default theme and its fonts                                             |
+| `apps/web/src/components/settings/{ThemeSettings,ThemePreviewCircles,TypographySettings}.tsx` | M      | Settings show the Microcode default theme and fonts                               |
+| `apps/web/index.html`                                                                         | M      | Boot palette for the Microcode canvas                                             |
+| `apps/desktop/src/window/DesktopWindow.ts`                                                    | M      | Pre-paints the window with the theme canvas                                       |
+| `apps/mobile-nitro/src/state/preferences.logic.ts`                                            | M      | Microcode default theme                                                           |
+| `apps/mobile/generated-uniwind-*`                                                             | M      | Generated from the theme registry (vp run generate)                               |
+| `apps/mobile/uniwind-types.d.ts`                                                              | M      | Uniwind's theme types list the Microcode themes (regenerated, fork/generated.txt) |
+| `packages/terminal-ghostty/src/surface.ts`                                                    | M      | Terminal uses JetBrains Mono first                                                |
+| `apps/web/src/components/CommandPaletteThemeItems.tsx`                                        | M      | Command palette lists the Microcode theme first                                   |
+
+### Mobile side chats
+
+| Path                                                                                                       | Change | Reason                                                            |
+| ---------------------------------------------------------------------------------------------------------- | ------ | ----------------------------------------------------------------- |
+| `apps/mobile/src/features/threads/{SideChatPullIndicator.tsx,sideChatPull*.ts}`                            | A      | Pull past the end of a thread to start a side chat                |
+| `apps/mobile/src/features/threads/{useDiscardUnusedSideChat,useSideChatActions,useSideChatPullGesture}.ts` | A      | Side chat actions, gesture state and cleanup of unused empty ones |
+| `apps/mobile/src/features/threads/Thread{DetailScreen,Feed,Header,RouteScreen}.tsx`                        | M      | Wires the pull gesture, side chat menu items and parent link      |
+| `apps/mobile/src/features/threads/useStartSideChat.ts`                                                     | M      | Empty side chats take the parent's draft model                    |
+| `apps/mobile/src/features/threads/ThreadSideChatsRow.tsx`                                                  | M      | Side chat chips get a 44pt touch target                           |
+
+### Web side chats
+
+| Path                                          | Change | Reason                                                                                   |
+| --------------------------------------------- | ------ | ---------------------------------------------------------------------------------------- |
+| `apps/web/src/components/RightPanelSheet.tsx` | M      | The narrow-window panel sheet focuses itself, so the active tab stays scrolled into view |
+| `apps/web/src/lib/workspaceFocus.ts`          | M      | A phone's collapsed composer row takes panel focus, not "Add to chat" and its tooltip    |
+
+### Self-hosted relay
+
+| Path                                                      | Change | Reason                                                                             |
+| --------------------------------------------------------- | ------ | ---------------------------------------------------------------------------------- |
+| `infra/relay/{.gitignore,deploy/**,src/node/**}`          | A      | Runs the relay as a Node service on one VM (Postgres, Caddy) instead of Cloudflare |
+| `infra/relay/package.json`                                | M      | Node build and start scripts; undici                                               |
+| `packages/shared/src/fork/relayPlans.ts`                  | A      | The self-hosted relay offers no T3 Chat plans; clients drop that upgrade copy      |
+| `apps/web/src/components/clerk/T3ConnectAccountPages.tsx` | M      | Hides the T3 Chat account page                                                     |
+| `apps/web/src/components/cloud/TunnelUsage.tsx`           | M      | Tunnel limit alert names the relay operator, not paid plans                        |
+| `packages/client-runtime/src/relay/errorPresentation.ts`  | M      | Tunnel limit error drops the T3 Chat upgrade advice                                |
+
+### User docs
+
+| Path           | Change | Reason                                                                                          |
+| -------------- | ------ | ----------------------------------------------------------------------------------------------- |
+| `docs/user/**` | M      | Rebranded for Microcode: `microcode` CLI, `~/.microcode`, release mirror, no stores or T3 cloud |
+
+### Tests
+
+| Path                 | Change | Reason                                                      |
+| -------------------- | ------ | ----------------------------------------------------------- |
+| `**/*.test.{ts,tsx}` | A/M    | Upstream tests updated for the fork's identity and defaults |
+
+<!-- ledger:end -->

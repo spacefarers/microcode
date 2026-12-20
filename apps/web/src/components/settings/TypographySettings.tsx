@@ -26,7 +26,9 @@ import {
   resolveTerminalFontPreference,
   resolveTerminalFontSizePreference,
   TYPOGRAPHY_ADVANCED_STORAGE_KEY,
+  themeDefaultFontStacks, // microcode
 } from "../../appearanceFonts";
+import { getThemeDefinition } from "../../themePalette"; // microcode
 import { AdvancedSettings } from "./AdvancedSettings";
 import { CodeFontPreview, PromptFontPreview, TerminalFontPreview } from "./SettingsFontPreviews";
 import { discoverInstalledFonts, FontFamilyPicker, useFontEnumeration } from "./FontFamilyPicker";
@@ -45,12 +47,18 @@ import {
 } from "./settingsSearch";
 
 let fontDefaultFamilies: { readonly sans: string | null; readonly code: string | null } | undefined;
+let fontDefaultFamiliesThemeCss: string | undefined; // microcode
 
 function resolveFontDefaultFamilies() {
+  // microcode: label the active theme's own faces as the defaults.
+  const themeCss = getThemeDefinition(document.documentElement.dataset.themeId ?? "")?.css;
+  if (fontDefaultFamiliesThemeCss !== themeCss) fontDefaultFamilies = undefined;
+  fontDefaultFamiliesThemeCss = themeCss;
   if (fontDefaultFamilies !== undefined) return fontDefaultFamilies;
+  const stacks = themeDefaultFontStacks(themeCss);
   const families = {
-    sans: resolveDefaultFamilyLabel(DEFAULT_SANS_FONT_STACK) ?? null,
-    code: resolveDefaultFamilyLabel(DEFAULT_CODE_FONT_STACK) ?? null,
+    sans: resolveDefaultFamilyLabel(stacks.sans ?? DEFAULT_SANS_FONT_STACK) ?? null, // microcode
+    code: resolveDefaultFamilyLabel(stacks.code ?? DEFAULT_CODE_FONT_STACK) ?? null, // microcode
   };
   if (document.fonts.status === "loaded") fontDefaultFamilies = families;
   return families;

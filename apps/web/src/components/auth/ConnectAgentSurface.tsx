@@ -15,6 +15,7 @@ import type * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { getMessages, msg, T, useGT, useMessages, Var, type Msg } from "gt-react";
+import { CLI_COMMAND } from "@t3tools/shared/productIdentity"; // microcode
 import { useEffectEvent, type ReactNode, useEffect, useState } from "react";
 
 import type { MessageResolver } from "../../i18n/messages";
@@ -355,7 +356,10 @@ export function McpConsent({
             <p className="text-xs text-muted-foreground">
               <T>
                 Get one from Use T3 Code in another app (MCP), Settings → Sharing & access, or{" "}
-                <code>t3 auth pairing create</code> on this machine.
+                <code>
+                  <Var>{`${CLI_COMMAND} auth pairing create`}</Var>
+                </code>{" "}
+                on this machine.
               </T>
             </p>
           </div>

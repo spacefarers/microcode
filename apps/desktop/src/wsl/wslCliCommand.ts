@@ -1,3 +1,4 @@
+import { STATE_DIR_NAME } from "@t3tools/shared/productIdentity"; // microcode
 import { MARKER } from "../app/DesktopCliShim.ts";
 import { WSL_RUNTIME_CURRENT_LINK } from "./DesktopWslEnvironment.ts";
 
@@ -23,7 +24,8 @@ const LAUNCHER = [
   // Lets the CLI name this launcher, not the versioned runtime, in the commands it suggests.
   'export T3CODE_CLI_PATH="$0"',
   // Exec the resolved folder: pruning keeps a runtime only while a process names its real path.
-  `runtime_dir=$(cd -P "\${T3CODE_HOME:-$HOME/.t3}/wsl-runtime/${WSL_RUNTIME_CURRENT_LINK}" 2>/dev/null && pwd -P)`,
+  // microcode: the backend's default home is ~/.microcode.
+  `runtime_dir=$(cd -P "\${T3CODE_HOME:-$HOME/${STATE_DIR_NAME}}/wsl-runtime/${WSL_RUNTIME_CURRENT_LINK}" 2>/dev/null && pwd -P)`,
   'runtime="$runtime_dir/t3"',
   'if [ -z "$runtime_dir" ] || [ ! -x "$runtime" ]; then',
   '  echo "T3 Code has not started its server in WSL yet. Open the app once to set up this command." >&2',

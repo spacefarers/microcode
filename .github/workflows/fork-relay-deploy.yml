@@ -1,0 +1,70 @@
+# microcode: builds the Microcode Connect relay as a Node bundle (infra/relay, `vp run build:node`)
+# and deploys it to the Lightsail host with infra/relay/deploy/deploy.sh, which restarts the service
+# and waits for /health. First-time VM setup is manual: infra/relay/deploy/README.md.
+#
+# Secret MICROCODE_DEPLOY_SSH_KEY (required); the host is fork/deploy.env's, and the variables
+# MICROCODE_DEPLOY_HOST, MICROCODE_DEPLOY_USER and MICROCODE_DEPLOY_KNOWN_HOSTS override it.
+name: Fork relay deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      with_config:
+        description: "Also install microcode-relay.service and the Caddyfile, then reload them"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-relay-deploy
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  deploy:
+    name: Build and deploy the relay
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          sparse-checkout: |
+            /*
+            !/.repos/
+          sparse-checkout-cone-mode: false
+
+      - name: Setup dependencies
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=t3code-relay...
+
+      - name: Load fork settings
+        run: bash fork/ci-env.sh
+
+      - name: Build the relay bundle
+        working-directory: infra/relay
+        run: vp run build:node
+
+      - name: Connect to the relay host
+        env:
+          MICROCODE_DEPLOY_SSH_KEY: ${{ secrets.MICROCODE_DEPLOY_SSH_KEY }}
+          MICROCODE_DEPLOY_HOST: ${{ vars.MICROCODE_DEPLOY_HOST }}
+          MICROCODE_DEPLOY_USER: ${{ vars.MICROCODE_DEPLOY_USER }}
+          MICROCODE_DEPLOY_KNOWN_HOSTS: ${{ vars.MICROCODE_DEPLOY_KNOWN_HOSTS }}
+        run: bash fork/deploy-ssh.sh --require
+
+      - name: Deploy
+        env:
+          WITH_CONFIG: ${{ inputs.with_config }}
+        run: |
+          args=(--host "$MICROCODE_DEPLOY_SSH_ALIAS" --skip-build)
+          if [[ "$WITH_CONFIG" == true ]]; then args+=(--with-config); fi
+          infra/relay/deploy/deploy.sh "${args[@]}"
+          echo "Relay: $MICROCODE_RELAY_URL/health" >> "$GITHUB_STEP_SUMMARY"

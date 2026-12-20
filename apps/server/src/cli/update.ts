@@ -1,4 +1,5 @@
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { CLI_COMMAND, RELEASE_REPOSITORY } from "@t3tools/shared/productIdentity"; // microcode
 import {
   CLI_RELEASE_BASE_URL_ENV,
   CLI_RELEASE_CHANNELS,
@@ -90,7 +91,7 @@ const buildAuthenticatedUpdateCommand = (input: {
   readonly allowDowngrade?: boolean;
   readonly assumeYes?: boolean;
 }): string => {
-  const parts = ["t3", "update"];
+  const parts = [CLI_COMMAND, "update"]; // microcode
   if (input.requestedVersion !== undefined) {
     parts.push(input.requestedVersion);
   } else if (input.channel !== undefined) {
@@ -162,7 +163,7 @@ export const resolveNewestVersion = Effect.fn("cli.update.resolve_newest")(funct
       reason:
         githubToken === undefined
           ? `No published preview release was found. If it's behind auth, run \`${command}\`.`
-          : "No preview release was found. Make sure your GitHub token has access to pingdotgg/t3code.",
+          : `No preview release was found. Make sure your GitHub token has access to ${RELEASE_REPOSITORY}.`, // microcode
     });
   }
   return yield* new CliUpdateError({ reason: `No published ${channel} release was found.` });
@@ -301,7 +302,7 @@ const findWindowsShims = Effect.fn("cli.update.find_windows_shims")(function* (
   ]
     .filter((entry) => entry.trim().length > 0)
     .map((directory) => ({
-      shimPath: path.join(directory, "t3.cmd"),
+      shimPath: path.join(directory, `${CLI_COMMAND}.cmd`), // microcode
       parseTarget: windowsShimTarget,
     }));
   if (versionsDir !== undefined) {
@@ -309,7 +310,11 @@ const findWindowsShims = Effect.fn("cli.update.find_windows_shims")(function* (
       .readFileString(path.join(path.dirname(versionsDir), "launchers"))
       .pipe(Effect.orElseSucceed(() => ""));
     for (const shimPath of recorded.split(/\r?\n/)) {
-      if (path.isAbsolute(shimPath) && path.basename(shimPath).toLowerCase() === "t3.cmd") {
+      if (
+        path.isAbsolute(shimPath) &&
+        path.basename(shimPath).toLowerCase() === `${CLI_COMMAND}.cmd`
+      ) {
+        // microcode
         candidates.push({ shimPath, parseTarget: generatedWindowsShimTarget });
       }
     }
@@ -670,7 +675,7 @@ export const runUpdate = Effect.fn("cli.update.run")(function* (input: {
       }
       return Effect.fail(
         new CliUpdateError({
-          reason: `No release archive was found for t3@${targetVersion}. Make sure the release exists and your GitHub token has access to pingdotgg/t3code.`,
+          reason: `No release archive was found for ${CLI_COMMAND}@${targetVersion}. Make sure the release exists and your GitHub token has access to ${RELEASE_REPOSITORY}.`, // microcode
         }),
       );
     }),

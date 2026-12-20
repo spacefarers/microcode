@@ -257,6 +257,9 @@ import { ComposerQueuedEditBanner } from "./ComposerQueuedEdit";
 import { useThreadQueuedCount } from "./ThreadQueueControl";
 import { ThreadGuestShareBar } from "./ThreadGuestShareBar";
 import { ThreadSideChatsRow } from "./ThreadSideChatsRow";
+// microcode: pull past the end of the chat to start a side chat.
+import { SideChatPullIndicator } from "./SideChatPullIndicator";
+import { useSideChatPullGesture } from "./useSideChatPullGesture";
 import { ReadAloudBar } from "../read-aloud/ReadAloudBar";
 import type { ThreadContentPresentation } from "./threadContentPresentation";
 import { resolveThreadFeedSubmissionAnchor } from "./thread-feed-scroll-position";
@@ -358,6 +361,8 @@ export interface ThreadDetailScreenProps {
   readonly onResumeQueue: (() => Promise<void>) | null;
   readonly missingWorkspace?: ReturnType<typeof useMissingWorkspace>;
   readonly offersSideChat: boolean;
+  /** microcode: starts an empty side chat; the pull-past-the-end gesture calls it. */
+  readonly onStartSideChat?: (() => Promise<boolean>) | undefined;
   readonly onSendMessage: (
     followUp?: ActiveTurnComposerAction,
     beforeDispatch?: (
@@ -1404,6 +1409,14 @@ function ThreadDetailBody(
   const userInputCardTop = useSharedValue(0);
   const composerPopoverHeight = useSharedValue(0);
   const { freeze, scrollMessageToEnd } = useKeyboardScrollToEnd({ listRef });
+  // microcode: same gate as the composer's side chat offer, and off while sending with the keyboard up.
+  const sideChatPull = useSideChatPullGesture({
+    listRef,
+    onTrigger:
+      props.onStartSideChat && props.offersSideChat && canRunThreadCommand && !sendingWithKeyboard
+        ? props.onStartSideChat
+        : null,
+  });
   const reduceMotion = useReducedMotion();
   const floatingCoverageTarget = showFloatingStatus ? FLOATING_WORKING_CONTROL_COVERAGE : 0;
   const floatingControlCoverage = useDerivedValue(
@@ -1856,6 +1869,7 @@ function ThreadDetailBody(
         ? props.onAttachPreviewFile
         : undefined,
     onUseArtifactTemplate: handleUseArtifactTemplate,
+    sideChatPull: sideChatPull.scrollHandlers, // microcode
   } satisfies Omit<ComponentProps<typeof ThreadFeed>, "feed">;
 
   return (
@@ -1990,6 +2004,8 @@ function ThreadDetailBody(
                 className="w-full"
               >
                 <View className="w-full self-center" style={{ maxWidth: contentMaxWidth }}>
+                  {/* microcode: hint while the chat is pulled past its end */}
+                  <SideChatPullIndicator gesture={sideChatPull} />
                   <FloatingWorkingControl
                     colorScheme={isDarkMode ? "dark" : "light"}
                     status={floatingStatus}

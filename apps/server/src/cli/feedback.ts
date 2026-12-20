@@ -150,7 +150,8 @@ export const feedbackCommand = Command.make("feedback", {
   ),
 }).pipe(
   Command.withDescription(
-    "Send feedback about T3 Code to the T3 team. Set Agent feedback to Automatic in Settings > Maintenance to send from the CLI. To review a report first, ask your agent in a thread.",
+    // microcode: reports stay on this machine; there is no upstream team to send them to.
+    "Record feedback about T3 Code on this machine; it is never sent anywhere. Set Agent feedback to Automatic in Settings > Maintenance to record from the CLI. To review a report first, ask your agent in a thread.",
   ),
   Command.withHandler(({ baseDir, kind, subject, expected, actual, workaround }) =>
     withThreadTools(

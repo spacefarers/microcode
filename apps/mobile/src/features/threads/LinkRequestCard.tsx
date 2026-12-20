@@ -1,3 +1,5 @@
+// microcode: the relay product name.
+import { CONNECT_PRODUCT_NAME } from "@t3tools/shared/productIdentity";
 import { useAtomValue } from "@effect/atom-react";
 import {
   ANOTHER_ADDRESS,
@@ -609,7 +611,7 @@ function MachineRow(props: {
     : machine.connected
       ? null
       : machine.connectOnly
-        ? "T3 Connect"
+        ? CONNECT_PRODUCT_NAME
         : gt`Not connected`;
   return (
     <Pressable

@@ -301,7 +301,7 @@ export function resolveDefaultFamilyLabel(stack: string): string | null {
       if (resolved !== null) return resolved;
       continue;
     }
-    if (isFontFamilyAvailable(family)) return family;
+    if (isFontFamilyAvailable(family) || isBundledFontFamily(family)) return family; // microcode
   }
   return null;
 }
@@ -338,4 +338,31 @@ export async function queryInstalledFontFamilies(): Promise<InstalledFontFamilie
   } catch {
     return { families: [], status: "denied" };
   }
+}
+
+// microcode: a theme's css can set its own faces (Microcode bundles Inter and JetBrains Mono).
+// Those, not the system stacks above, are the defaults that render while the theme is active;
+// null where the theme sets none.
+export function themeDefaultFontStacks(themeCss: string | undefined): {
+  readonly sans: string | null;
+  readonly code: string | null;
+} {
+  return {
+    sans: themeCssFontStack(themeCss, "--font-sans"),
+    code: themeCssFontStack(themeCss, "--font-mono"),
+  };
+}
+
+function themeCssFontStack(css: string | undefined, variable: string): string | null {
+  const value = css?.match(new RegExp(`(?:^|[\\s;{])${variable}\\s*:\\s*([^;}]+)`))?.[1]?.trim();
+  return value && !value.includes("var(") ? value : null;
+}
+
+// microcode: bundled @font-face families count before they first load; canvas probes miss them.
+function isBundledFontFamily(family: string): boolean {
+  if (typeof document === "undefined" || !document.fonts) return false;
+  for (const face of document.fonts) {
+    if (face.family.replace(/^(['"])(.*)\1$/, "$2") === family) return true;
+  }
+  return false;
 }

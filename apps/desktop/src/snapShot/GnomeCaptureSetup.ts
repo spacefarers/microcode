@@ -2,6 +2,7 @@
 // oxlint-disable effecttsgo/global-timers -- Bound calls into the user's desktop session.
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
+import { DESKTOP_USER_DATA_DIR_NAMES } from "@t3tools/shared/productIdentity"; // microcode
 import { Message, sessionBus, type MessageBus, type MessageLike } from "dbus-next";
 import * as Schema from "effect/Schema";
 import type { DesktopCaptureExtensionState } from "@t3tools/contracts";
@@ -65,7 +66,11 @@ export async function installGnomeCaptureBundle({ bundle, dataHome }: SetupPaths
     }
     await NodeFSP.chmod(staged, 0o755);
     if (existing) {
-      const backupParent = NodePath.join(dataHome, "t3code", "extension-backups");
+      const backupParent = NodePath.join(
+        dataHome,
+        DESKTOP_USER_DATA_DIR_NAMES.production,
+        "extension-backups",
+      ); // microcode
       await NodeFSP.mkdir(backupParent, { recursive: true });
       backup = NodePath.join(
         await NodeFSP.mkdtemp(NodePath.join(backupParent, "capture-")),

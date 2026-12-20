@@ -5,6 +5,7 @@ import {
   T3_CODE_LIGHT_THEME_COLORS,
   T3_CODE_DARK_THEME_COLORS,
   MOBILE_THEME_IDS,
+  MICROCODE_THEME_ID, // microcode
   getThemeColorsForAppearance,
 } from "@t3tools/shared/themePalettes";
 import {
@@ -203,7 +204,7 @@ describe("mobile themes", () => {
       resolveMobileThemeIds({ themeId: "grove", lightThemeId: "iris", darkThemeId: "ocean" }),
     ).toEqual({ light: "iris", dark: "ocean" });
     expect(resolveMobileThemeIds({ themeId: "grove", lightThemeId: "missing" })).toEqual({
-      light: DEFAULT_MOBILE_THEME_ID,
+      light: MICROCODE_THEME_ID, // microcode: unknown ids fall back to the fork default
       dark: "grove",
     });
   });

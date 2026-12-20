@@ -89,7 +89,8 @@ export function BranchNamingSettings() {
           serverScoped
           settingKeys={["branchNamePrefix"]}
           title={gt`Branch prefix`}
-          description={gt`For example, t3 or t3/ produces t3/add-search. Leave empty for no prefix.`}
+          // microcode: the escaped space keeps the brand rewrite from reading "t3" as the CLI
+          description={gt`For example, t3\u0020or t3/ produces t3/add-search. Leave empty for no prefix.`}
           resetAction={
             prefixMixed ||
             settings.branchNamePrefix !== DEFAULT_SERVER_SETTINGS.branchNamePrefix ? (

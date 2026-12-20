@@ -65,6 +65,7 @@ import {
   readThemePreference,
   useTheme,
 } from "../../hooks/useTheme";
+import { MICROCODE_THEME_ID } from "@t3tools/shared/themePalettes"; // microcode: default theme
 import {
   useScopedSettings,
   useScopedSettingsMixed,
@@ -492,7 +493,7 @@ export function useSettingsRestore(onRestored?: () => void) {
 
   const changedSettingLabels = [
     ...(hiddenNavigationEntries.length > 0 ? [gt`Navigation entries`] : []),
-    ...(theme !== "system" ? [gt`Theme`] : []),
+    ...(theme !== MICROCODE_THEME_ID ? [gt`Theme`] : []), // microcode
     ...(!followSystem ? [gt`Follow system`] : []),
     ...(themeHalves !== null ? [gt`Theme mix`] : []),
     ...(settings.appearanceContrast !== DEFAULT_UNIFIED_SETTINGS.appearanceContrast
@@ -682,7 +683,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       previousTheme = readThemePreference();
     } catch {}
     const liveHalves = readThemeHalves();
-    const needsThemeReset = previousTheme !== "system";
+    const needsThemeReset = previousTheme !== MICROCODE_THEME_ID; // microcode
     const needsMixReset = liveHalves !== null;
     const needsFollowSystemReset = readAppearanceModePreference(previousTheme) !== "system";
     const notifyThemeRestoreFailure = () => {
@@ -701,7 +702,8 @@ export function useSettingsRestore(onRestored?: () => void) {
       if (previousHalves?.light) setThemeHalf("light", previousHalves.light);
       if (previousHalves?.dark) setThemeHalf("dark", previousHalves.dark);
     };
-    if (needsThemeReset && !setTheme("system")) {
+    if (needsThemeReset && !setTheme(MICROCODE_THEME_ID)) {
+      // microcode: restore the fork default theme, not upstream "system"
       notifyThemeRestoreFailure();
       return;
     }
@@ -2481,12 +2483,13 @@ const AGENT_FEEDBACK_MODE_LABELS: Record<AgentFeedbackMode, string> = {
   auto: msg("Automatic"),
 };
 const AGENT_FEEDBACK_MODE_DESCRIPTIONS: Record<AgentFeedbackMode, string> = {
-  off: msg("Agents send no feedback to the T3 team."),
+  // microcode: reports are saved locally, never sent.
+  off: msg("Agents write no feedback reports."),
   "on-request": msg(
-    "When you ask, agents show you a short report about T3 Code and send it to the T3 team if you approve.",
+    "When you ask, agents show you a short report about T3 Code and save it on this machine if you approve.",
   ),
   auto: msg(
-    "Agents also report T3 Code problems they hit on their own, such as a T3 tool that failed.",
+    "Agents also report T3 Code problems they hit on their own, such as one of its tools that failed.",
   ),
 };
 
@@ -2753,7 +2756,8 @@ export function AboutSettingsPanel() {
           {...setting("privacy-policy")}
           description={
             telemetryOff === undefined
-              ? gt`How we handle your data, including the pseudonymous product usage data T3 Code collects.`
+              ? // microcode: the fork sends no usage data or telemetry.
+                gt`No usage data or telemetry is collected or sent.`
               : gt`How we handle your data. ${{ telemetryOff }}`
           }
           control={

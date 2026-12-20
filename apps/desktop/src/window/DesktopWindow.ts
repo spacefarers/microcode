@@ -10,6 +10,7 @@ import * as Schedule from "effect/Schedule";
 import * as Semaphore from "effect/Semaphore";
 
 import * as Electron from "electron";
+import { MICROCODE_THEME } from "@t3tools/shared/themePalettes"; // microcode
 import { msg } from "gt-i18n";
 
 import {
@@ -183,8 +184,11 @@ function getIconOption(
   });
 }
 
+// microcode: pre-paint with the default theme's canvas so the first frame is not black or white.
 function getInitialWindowBackgroundColor(shouldUseDarkColors: boolean): string {
-  return shouldUseDarkColors ? "#000000" : "#ffffff";
+  return shouldUseDarkColors
+    ? (MICROCODE_THEME.variants?.dark?.canvas ?? MICROCODE_THEME.colors.canvas)
+    : MICROCODE_THEME.colors.canvas;
 }
 
 type DisplayBounds = Pick<Electron.Rectangle, "x" | "y" | "width" | "height">;

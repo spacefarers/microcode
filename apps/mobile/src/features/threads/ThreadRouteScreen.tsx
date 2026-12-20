@@ -1,3 +1,5 @@
+// microcode: product-name fallback from the identity module.
+import { PRODUCT_NAME } from "@t3tools/shared/productIdentity";
 import * as Dialog from "../../components/ui/Dialog";
 import { type EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
@@ -159,6 +161,9 @@ import {
 import { ThreadInspectorHeader, type ThreadInspectorPresentation } from "./thread-inspector-header";
 import { InspectorContentScope, ThreadInspectorPreview } from "./thread-inspector-preview";
 import { useStartSideChat } from "./useStartSideChat";
+// microcode: side chat entry points (header menu, pull gesture, parent link, unused cleanup).
+import { useNewSideChat, useSideChatParent } from "./useSideChatActions";
+import { useDiscardUnusedSideChat } from "./useDiscardUnusedSideChat";
 import { useThreadStatusAnnouncements } from "./useThreadStatusAnnouncements";
 import type { ThreadInspectorMode, ThreadInspectorTarget } from "./thread-inspector-navigation";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
@@ -929,13 +934,23 @@ function ThreadRouteContent(
       : scopeThreadRef(delegatedFrom.environmentId, delegatedFrom.threadId);
   // The title it had at delegation, until this client sees the parent itself.
   const delegatedFromThread = useQuietThreadShell(delegatedFromRef);
+  // microcode: side chat parent link, empty-start action and cleanup of unused empty side chats.
+  const sideChatParent = useSideChatParent(selectedThread);
+  const startNewSideChat = useNewSideChat({
+    startSideChat,
+    thread: selectedThread,
+    available: canOperateThread && composer.sideChatUnavailableReason === null,
+    runtimeMode: composer.runtimeMode,
+    modelSelection: composer.modelSelection,
+  });
+  useDiscardUnusedSideChat(selectedThread?.environmentId ?? null, selectedThread?.id ?? null);
   // A linked environment's delegated task names its parent; other linked work its origin.
   const headerOriginLabel =
     delegatedFrom !== null
       ? gt`Subagent of ${{ title: delegatedFromThread?.title ?? delegatedFrom.title }}`
       : selectedThread?.linkOrigin
         ? gt`From ${{ origin: selectedThread.linkOrigin.label }}`
-        : null;
+        : (sideChatParent?.label ?? null); // microcode: names a side chat's parent
   const gitStatus = useEnvironmentQuery(
     selectedThread !== null && selectedThreadCwd !== null
       ? vcsEnvironment.status({
@@ -1149,7 +1164,7 @@ function ThreadRouteContent(
     armAgentAwarenessLiveActivityForLocalWork({
       environmentId: selectedThread.environmentId,
       threadTitle: selectedThread.title,
-      projectTitle: selectedEnvironmentConnection?.environmentLabel ?? "T3 Code",
+      projectTitle: selectedEnvironmentConnection?.environmentLabel ?? PRODUCT_NAME,
     });
   };
 
@@ -1431,7 +1446,7 @@ function ThreadRouteContent(
     armAgentAwarenessLiveActivityForLocalWork({
       environmentId: selectedThread.environmentId,
       threadTitle: selectedThread.title,
-      projectTitle: selectedEnvironmentConnection?.environmentLabel ?? "T3 Code",
+      projectTitle: selectedEnvironmentConnection?.environmentLabel ?? PRODUCT_NAME,
     });
     navigation.dispatch(
       StackActions.replace("Thread", {
@@ -1556,13 +1571,13 @@ function ThreadRouteContent(
       onPress: handleOpenAgentsInspector,
     });
   }
-  if (canShowSideChats) {
+  // microcode: every side chat is always listed above the composer, so the menu starts one.
+  if (startNewSideChat) {
     activityItems.push({
-      id: "thread-side-chats",
-      title: m(msg("Side chats")),
-      icon: "bubble.left.and.bubble.right",
-      selected: activity?.kind === "side-chats",
-      onPress: () => toggleActivity("side-chats"),
+      id: "thread-new-side-chat",
+      title: m(msg("New side chat")),
+      icon: "plus.bubble",
+      onPress: () => void startNewSideChat(),
     });
   }
   if (canShowBackground) {
@@ -1630,6 +1645,8 @@ function ThreadRouteContent(
               statusAccent={syncingMessages}
               environmentLabel={selectedEnvironmentConnection?.environmentLabel ?? null}
               originLabel={headerOriginLabel}
+              // microcode: tapping a side chat's title offers its parent.
+              leadingTitleMenuItems={sideChatParent ? [sideChatParent.openParentItem] : undefined}
               gitControls={threadGitControlProps}
               activityMenu={activityMenu}
               hasThreadCwd={selectedThreadCwd !== null}
@@ -1643,7 +1660,7 @@ function ThreadRouteContent(
         canOperateThread={canOperateThread}
         selectedThread={selectedThreadWithDraftSettings ?? selectedThread}
         selectedThreadDetailRef={selectedThreadDetailRef}
-        sideChats={activity?.kind === "side-chats" ? sideChats : pendingSideChats}
+        sideChats={sideChats} // microcode: list every side chat, not only those waiting on you
         onCloseSideChats={activity?.kind === "side-chats" ? hideActivity : undefined}
         onCloseBackground={activity?.kind === "background" ? hideActivity : undefined}
         onOpenAgentsInspector={props.inspectorPresentation ? undefined : handleOpenAgentsInspector}
@@ -1728,6 +1745,7 @@ function ThreadRouteContent(
         onResumeQueue={composer.canResume && missingWorkspace === null ? handleResumeQueue : null}
         onSendMessage={composer.onSendMessage}
         offersSideChat={composer.sideChatUnavailableReason === null}
+        onStartSideChat={startNewSideChat ?? undefined} // microcode: pull-past-the-end gesture
         onSendCommand={composer.onSendCommand}
         onReconnectEnvironment={handleReconnectEnvironment}
         canSwitchThreadProvider={composer.canSwitchThreadProvider}

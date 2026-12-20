@@ -7,6 +7,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { writeFakeCli } from "@t3tools/provider-testing/fakeCli";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NetService from "@t3tools/shared/Net";
+import { DEFAULT_SERVER_PORT, URL_SCHEME_DEV } from "@t3tools/shared/productIdentity"; // microcode
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -21,7 +22,8 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { ScenarioError } from "./shell.ts";
 
 // The dev runner's web port is 5733 plus an offset. Mirror of BASE_WEB_PORT in dev-runner.ts.
-const BASE_WEB_PORT = 5733;
+// microcode: dev-runner shifts T3 Code's dev ports by the fork's server-port offset (3773 upstream).
+const BASE_WEB_PORT = 5733 + (DEFAULT_SERVER_PORT - 3773);
 // The replay agent `vp run dev` registers: free, recorded turns through the real adapter.
 const REPLAY = { instanceId: "devReplay", model: "showcase" };
 // Generated text (titles) cannot go to the replay agent: the server swaps an ACP agent for the
@@ -216,7 +218,17 @@ const startApp = Effect.fn("startApp")(function* (input: {
   const metro = yield* start({
     cwd: path.join(checkout, "apps/mobile"),
     command: "npx",
-    args: ["expo", "start", "--dev-client", "--scheme", "t3code-dev", "--lan", "--port", metroPort],
+    // microcode: the dev client registers the fork's dev scheme.
+    args: [
+      "expo",
+      "start",
+      "--dev-client",
+      "--scheme",
+      URL_SCHEME_DEV,
+      "--lan",
+      "--port",
+      metroPort,
+    ],
     env: {
       ...env,
       APP_VARIANT: "development",

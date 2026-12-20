@@ -6,7 +6,9 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"
     />
-    <meta name="theme-color" content="#000000" />
+    <!-- microcode: the Microcode canvas until the boot script below sets the theme's own color. -->
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F6F3EC" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#181715" />
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
@@ -19,6 +21,8 @@
         const THEME_FOLLOW_SYSTEM_STORAGE_KEY = "t3code:theme-follow-system";
         const THEME_APPEARANCE_MODE_STORAGE_KEY = "t3code:theme-appearance-mode";
         const THEME_HALVES_STORAGE_KEY = "t3code:theme-halves:v1";
+        // microcode: with nothing stored, boot the fork default theme and follow the OS.
+        const DEFAULT_THEME_ID = "microcode";
         const SPLASH_COLORS = {
           light: {
             background: "#ffffff",
@@ -52,6 +56,21 @@
         // Keep this small boot-time copy in sync with the built-in palettes so
         // the selected theme is visible before the app has mounted.
         const BUILT_IN_THEME_PALETTES = {
+          // microcode: mirrors MICROCODE_THEME (packages/shared/src/themes/microcode.ts).
+          microcode: {
+            light: {
+              background: "#f6f3ec",
+              foreground: "#1f1e1b",
+              accent: "#b04f27",
+              chrome: "#f6f3ec",
+            },
+            dark: {
+              background: "#181715",
+              foreground: "#ece8df",
+              accent: "#d9774a",
+              chrome: "#181715",
+            },
+          },
           "t3-chat": {
             light: {
               background: "oklch(0.982446 0.010114 325.653)",
@@ -133,6 +152,7 @@
           "system",
           "light",
           "dark",
+          DEFAULT_THEME_ID, // microcode
           "t3-chat",
           "grove",
           "ocean",
@@ -217,9 +237,14 @@
             findStoredTheme(ENVIRONMENT_THEMES_STORAGE_KEY, themeId)
           );
         };
+        // microcode: unset or unresolvable ids boot the fork default theme, as useTheme does.
+        const resolveStoredTheme = (value) =>
+          value !== null && (RESERVED_THEME_IDS.includes(value) || findCustomTheme(value) !== null)
+            ? value
+            : DEFAULT_THEME_ID;
 
         try {
-          const storedTheme = window.localStorage.getItem("t3code:theme");
+          const storedTheme = resolveStoredTheme(window.localStorage.getItem("t3code:theme")); // microcode
           const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
           const LEGACY_THEME_IDS = {
             "t3-chat-dark": "t3-chat",
@@ -262,7 +287,7 @@
               ? "system"
               : storedFollowSystem === "false"
                 ? preferenceMode
-                : theme === "system"
+                : theme === "system" || theme === DEFAULT_THEME_ID // microcode
                   ? "system"
                   : preferenceMode;
           // A valid mix half for the wanted appearance takes over: it decides

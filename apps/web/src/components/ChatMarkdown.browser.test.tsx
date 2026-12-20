@@ -228,6 +228,7 @@ vi.mock(import("../speech/readAloud"), async () => {
   };
 });
 
+import { PUBLIC_APP_ORIGIN } from "@t3tools/shared/productIdentity"; // microcode
 import ChatMarkdown from "./ChatMarkdown";
 import { ChunkedMarkdown } from "./files/ChunkedMarkdown";
 import {
@@ -591,7 +592,7 @@ it("treats a thread link on the app's own origin as a thread, not a web page", a
     <ChatMarkdown
       cwd={undefined}
       text={[
-        "- [Hosted](https://app.t3.codes/threads/env-1/thread-1)",
+        `- [Hosted](${PUBLIC_APP_ORIGIN}/threads/env-1/thread-1)`, // microcode
         `- [Short](${origin}/env-1/thread-1)`,
         `- [Canonical](${origin}/threads/env-1/thread-1)`,
         `- [Elsewhere](${otherPort.origin}/threads/env-1/thread-1)`,
@@ -728,17 +729,16 @@ describe("ChatMarkdown favicon privacy", () => {
     const markdown = (url: string) => <ChatMarkdown cwd="/tmp/project" text={`[Link](${url})`} />;
     await using screen = await render(markdown("https://example.com"));
     const { container, rerender } = screen;
-    const expectedExampleFaviconUrl =
-      "https://t2.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&nfrp=2&url=http%3A%2F%2Fexample.com&size=32";
-    expect([...resolvedFaviconUrls]).toEqual([expectedExampleFaviconUrl]);
-    expect(container.querySelectorAll("img")).toHaveLength(1);
+    // microcode: no favicon service, so public links show the fallback icon as well.
+    expect([...resolvedFaviconUrls]).toEqual([]);
+    expect(container.querySelectorAll("img")).toHaveLength(0);
     for (const url of ["http://192.168.1.10:8080", "http://localhost:3000", "http://home.arpa"]) {
       await rerender(markdown(url));
       expect(container.querySelectorAll("img")).toHaveLength(0);
     }
-    expect([...resolvedFaviconUrls]).toEqual([expectedExampleFaviconUrl]);
+    expect([...resolvedFaviconUrls]).toEqual([]);
     await rerender(markdown("https://example.com"));
-    expect(container.querySelectorAll("img")).toHaveLength(1);
+    expect(container.querySelectorAll("img")).toHaveLength(0);
     await rerender(markdown("https://github.com/pingdotgg/t3code/pull/1"));
     expect(container.querySelectorAll("img")).toHaveLength(0);
     expect(container.querySelector("a svg")).not.toBeNull();

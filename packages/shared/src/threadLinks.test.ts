@@ -19,6 +19,13 @@ import {
 import { parseMarkdownWithMath } from "./markdownMath.ts";
 import { relabelThreadLinks } from "./threadLinksCopy.ts";
 
+// microcode: the fork has no hosted app by default; exercise hosted links with upstream's origin.
+// oxlint-disable-next-line t3code/no-mock-soup-in-tests -- microcode: restores a hosted app; the fork has none by default.
+vi.mock("./productIdentity.ts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./productIdentity.ts")>()),
+  HOSTED_APP_URL: "https://app.t3.codes",
+}));
+
 const ref = (environmentId: string, threadId = "chat-1") => ({
   environmentId: EnvironmentId.make(environmentId),
   threadId: ThreadId.make(threadId),

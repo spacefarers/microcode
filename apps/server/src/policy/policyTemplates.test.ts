@@ -5,7 +5,7 @@ import {
   WINDOWS_POLICY_VALUES,
 } from "@t3tools/shared/managedPolicyFile";
 
-import { windowsAdmx } from "./policyTemplates.ts";
+import { windowsAdml, windowsAdmx } from "./policyTemplates.ts";
 
 it("gives every registry value the Windows reader accepts a Group Policy control", () => {
   const admx = windowsAdmx();
@@ -13,10 +13,23 @@ it("gives every registry value the Windows reader accepts a Group Policy control
     assert.include(admx, `valueName="${name}"`);
   }
   for (const key of Object.keys(WINDOWS_POLICY_LISTS)) {
-    assert.include(admx, `key="SOFTWARE\\Policies\\T3Tools\\T3Code\\${key}"`);
+    assert.include(admx, `key="SOFTWARE\\Policies\\Microcode\\${key}"`); // microcode
   }
   for (const name of Object.keys(WINDOWS_POLICY_GROUPS)) {
     assert.include(admx, `valueName="${name}"`);
+  }
+});
+
+// microcode: a policy or template written for T3 Code must never apply to Microcode.
+it("uses Microcode's own registry key, ADMX namespace and ids, never T3 Code's", () => {
+  const admx = windowsAdmx();
+  assert.include(admx, '<target prefix="microcode" namespace="Microcode.Policies.Microcode" />');
+  assert.include(admx, '<category name="Microcode" displayName="$(string.Microcode)" />');
+  assert.include(windowsAdml(), '<string id="SUPPORTED_Microcode">');
+  for (const text of [admx, windowsAdml()]) {
+    assert.notInclude(text, "T3Tools");
+    assert.notInclude(text, '"T3Code"');
+    assert.notInclude(text, "app.t3.codes");
   }
 });
 

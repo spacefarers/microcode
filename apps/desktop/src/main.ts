@@ -84,6 +84,7 @@ import * as DesktopWindow from "./window/DesktopWindow.ts";
 import * as DesktopWslBackend from "./wsl/DesktopWslBackend.ts";
 import * as DesktopWslEnvironment from "./wsl/DesktopWslEnvironment.ts";
 import * as DesktopWslServerTree from "./wsl/DesktopWslServerTree.ts";
+import { installDesktopEgressGuardWhenReady } from "./fork/egressGuard.ts"; // microcode
 
 if (process.argv.includes("--version")) {
   try {
@@ -93,6 +94,8 @@ if (process.argv.includes("--version")) {
   }
   Electron.app.exit(0);
 }
+
+installDesktopEgressGuardWhenReady(); // microcode: before any window can load
 
 const layerDesktopEnvironment = Layer.unwrap(
   Effect.gen(function* () {

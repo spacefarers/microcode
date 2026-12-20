@@ -4,6 +4,7 @@ import {
   type RelayEnvironmentStatusResponse,
   type RelayProtectedError,
 } from "@t3tools/contracts/relay";
+import { RELAY_OFFERS_T3CHAT_PLANS } from "@t3tools/shared/fork/relayPlans"; // microcode
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
@@ -87,7 +88,7 @@ export function relayProtectedErrorText(error: RelayProtectedError): MarkedText 
           ]
         : [msg`Relay cannot provision the managed endpoint (${{ reason: error.reason }}).`];
     case "RelayEnvironmentLinkLimitExceededError":
-      return error.maxTunnels < T3CHAT_PLAN_TUNNEL_LIMITS.premier
+      return RELAY_OFFERS_T3CHAT_PLANS && error.maxTunnels < T3CHAT_PLAN_TUNNEL_LIMITS.premier // microcode
         ? [
             msg`Relay refused the link: this account already has its maximum of ${{ maxTunnels: error.maxTunnels }} managed tunnels. Unlink an environment, or link a paid T3 Chat account in your T3 Connect account settings on web or desktop. Pro raises the default limit to ${{ pro: T3CHAT_PLAN_TUNNEL_LIMITS.pro }} and Premier to ${{ premier: T3CHAT_PLAN_TUNNEL_LIMITS.premier }}.`,
           ]
