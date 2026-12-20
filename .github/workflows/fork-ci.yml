@@ -17,7 +17,7 @@ jobs:
   check:
     name: Fork checks
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 60
     steps:
       # Full history without blobs: enough for merge bases with upstream at a fraction of the size.
       - name: Checkout
@@ -79,10 +79,16 @@ jobs:
           exit "$(cat "$RUNNER_TEMP/apt-status" 2>/dev/null || echo 1)"
 
       # Format, lint, type, knip, i18n and nearby tests for the files the fork changed.
-      # The fork's diff touches root files, so this runs everything; one step at a time keeps a
-      # standard runner under its memory (parallel runs lost the runner mid-step).
-      - name: Check changed files
-        run: vp run check:changed --compact --concurrency 1 "$FORK_BASE"
+      # Not check:changed: measured against upstream, the fork's diff touches root files and runs
+      # every suite, which loses the private repo's 2-core runner. These checks cover the workspace.
+      - name: Format, lint and types
+        run: vp run check
+
+      - name: Unused exports and files
+        run: vp run knip:check
+
+      - name: Translation catalogs
+        run: vp run i18n:check
 
       - name: Fork tests
         run: |
