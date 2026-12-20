@@ -166,8 +166,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # Pinned: binaries built on a newer image need a newer glibc than common distros ship.
           - key: linux-x64
-            runner: ubuntu-latest
+            runner: ubuntu-24.04
             platform: linux
             arch: x64
             rust_target: x86_64-unknown-linux-gnu
@@ -275,7 +276,7 @@ jobs:
       matrix:
         include:
           - key: linux-x64
-            runner: ubuntu-latest
+            runner: ubuntu-24.04
             platform: linux
             target: AppImage
             arch: x64
