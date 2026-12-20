@@ -54,7 +54,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `.github/workflows/*.yml`               | D      | Upstream automation: needs upstream secrets and Blacksmith runners, and its crons would run here |
 | `knip.jsonc`                            | M      | Entry points: fork scripts and the Node relay, and upstream scripts only deleted workflows ran   |
 | `package.json`                          | M      | `fork:*` scripts                                                                                 |
-| `pnpm-lock.yaml`                        | M      | Fork dependencies (JetBrains Mono font, relay's undici); regenerated on sync                     |
+| `pnpm-lock.yaml`                        | M      | Fork dependencies (JetBrains Mono and Public Sans fonts, relay's undici); regenerated on sync    |
 | `scripts/fork/altstore-source.ts`       | A      | Writes the AltStore / SideStore source JSON for iOS builds                                       |
 | `scripts/fork/check-bundle-requires.ts` | A      | Fails builds whose shipped JS still loads a workspace package at runtime                         |
 
@@ -213,11 +213,11 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 
 | Path                                                                                          | Change | Reason                                                                            |
 | --------------------------------------------------------------------------------------------- | ------ | --------------------------------------------------------------------------------- |
-| `packages/shared/src/themes/microcode.ts`                                                     | A      | The Microcode theme (palette, fonts, radius)                                      |
+| `packages/shared/src/themes/microcode.ts`                                                     | A      | The Microcode theme (palette, fonts, radius, raised surfaces and shadows)         |
 | `packages/shared/src/{themePalettes,mobileTheme}.ts`                                          | M      | Registers the Microcode theme as the default                                      |
-| `apps/web/src/microcodeFonts.ts`                                                              | A      | Loads JetBrains Mono for the theme                                                |
+| `apps/web/src/microcodeFonts.ts`                                                              | A      | Loads Public Sans and JetBrains Mono for the theme                                |
 | `apps/web/src/main.tsx`                                                                       | M      | Imports microcodeFonts                                                            |
-| `apps/web/package.json`                                                                       | M      | JetBrains Mono font dependency                                                    |
+| `apps/web/package.json`                                                                       | M      | JetBrains Mono and Public Sans font dependencies                                  |
 | `apps/web/src/{appearanceFonts,hooks/useTheme}.ts`                                            | M      | Microcode default theme and its fonts                                             |
 | `apps/web/src/components/settings/{ThemeSettings,ThemePreviewCircles,TypographySettings}.tsx` | M      | Settings show the Microcode default theme and fonts                               |
 | `apps/web/index.html`                                                                         | M      | Boot palette for the Microcode canvas                                             |

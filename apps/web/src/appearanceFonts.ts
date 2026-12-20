@@ -340,7 +340,7 @@ export async function queryInstalledFontFamilies(): Promise<InstalledFontFamilie
   }
 }
 
-// microcode: a theme's css can set its own faces (Microcode bundles Inter and JetBrains Mono).
+// microcode: a theme's css can set its own faces (Microcode bundles Public Sans and JetBrains Mono).
 // Those, not the system stacks above, are the defaults that render while the theme is active;
 // null where the theme sets none.
 export function themeDefaultFontStacks(themeCss: string | undefined): {
