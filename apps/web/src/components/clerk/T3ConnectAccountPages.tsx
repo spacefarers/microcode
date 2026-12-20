@@ -4,6 +4,8 @@ import { msg, useMessages } from "gt-react";
 import { type ReactNode, useState } from "react";
 import { createPortal } from "react-dom";
 
+import { RELAY_OFFERS_T3CHAT_PLANS } from "@t3tools/shared/fork/relayPlans"; // microcode
+
 import { MobileClientsUserProfilePage } from "./MobileClientsUserProfilePage";
 import { T3ChatUserProfilePage } from "./T3ChatUserProfilePage";
 import { T3ConnectUserProfilePage } from "./T3ConnectUserProfilePage";
@@ -21,12 +23,17 @@ export const T3_CONNECT_ACCOUNT_PAGES = [
     icon: <ServerIcon className="size-4" />,
     content: <T3ConnectUserProfilePage />,
   },
-  {
-    label: "T3 Chat",
-    url: "t3-chat",
-    icon: <MessageSquareIcon className="size-4" />,
-    content: <T3ChatUserProfilePage />,
-  },
+  // microcode: shown only when the relay offers T3 Chat plans.
+  ...(RELAY_OFFERS_T3CHAT_PLANS
+    ? [
+        {
+          label: "T3 Chat",
+          url: "t3-chat",
+          icon: <MessageSquareIcon className="size-4" />,
+          content: <T3ChatUserProfilePage />,
+        },
+      ]
+    : []),
 ] as const;
 
 export type T3ConnectAccountPageUrl = (typeof T3_CONNECT_ACCOUNT_PAGES)[number]["url"];

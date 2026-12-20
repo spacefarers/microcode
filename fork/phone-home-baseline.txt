@@ -26,7 +26,7 @@
 1	axiom.co	apps/server/src/mcp/McpServerIcons.ts	comment example for third-party MCP server icons
 1	t3.codes	apps/server/src/project/ManagedProjectFolders.ts	comment on the fork's own link
 1	t3.codes	apps/server/src/triage/TriageService.ts	triage prompt text naming upstream's hosted app; no request (owner: server)
-1	t3.codes	apps/server/src/triage/triagePrompt.ts	triage prompt text naming upstream's hosted app; no request (owner: server)
+2	t3.codes	apps/server/src/triage/triagePrompt.ts	triage playbook prose naming upstream's hosted app, and the replaceAll that swaps it for the fork's host; no request (owner: server)
 3	t3.codes	apps/web/vercel.ts	upstream Vercel config; the fork does not deploy to Vercel
 4	t3.codes	infra/relay/src/accounts/AccountEmails.ts	email footer links; the Node relay logs emails and sends none (owner: relay)
 1	t3.codes	infra/relay/src/monitoring.ts	Worker monitoring query text; unused on the Node relay

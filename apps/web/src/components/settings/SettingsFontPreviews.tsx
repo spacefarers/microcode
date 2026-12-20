@@ -17,6 +17,7 @@ import { useDiffThemeName, type DiffThemeName } from "../../lib/diffRendering";
 import { PREFERRED_HIGHLIGHTER } from "../../lib/syntaxHighlighting";
 import { hasCommandForKeyDown } from "~/shortcuts/dispatcher";
 import { GhosttyTerminalSurface } from "@t3tools/terminal-ghostty/surface";
+import { RELEASE_REPOSITORY } from "@t3tools/shared/productIdentity"; // microcode
 import { webGhosttyHost } from "~/terminal/ghostty/host";
 import { Skeleton } from "../ui/skeleton";
 
@@ -135,8 +136,8 @@ export function CodeFontPreview() {
   );
 }
 
-const TERMINAL_PROMPT =
-  "\x1b[1;32m→\x1b[0m \x1b[1;36mt3code\x1b[0m \x1b[1;34mgit:(\x1b[1;31mmain\x1b[1;34m)\x1b[0m \x1b[1;33m✗\x1b[0m ";
+// microcode: the sample checkout is the fork's repository.
+const TERMINAL_PROMPT = `\x1b[1;32m→\x1b[0m \x1b[1;36m${RELEASE_REPOSITORY.split("/")[1]}\x1b[0m \x1b[1;34mgit:(\x1b[1;31mmain\x1b[1;34m)\x1b[0m \x1b[1;33m✗\x1b[0m `;
 const TERMINAL_PREVIEW_TRANSCRIPT =
   `${TERMINAL_PROMPT}vpr dev\r\n` +
   "\r\n" +

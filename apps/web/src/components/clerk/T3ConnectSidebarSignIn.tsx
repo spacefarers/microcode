@@ -77,7 +77,8 @@ function ConfiguredT3ConnectSidebarSignIn() {
         <SidebarMenuButton onClick={openAuthPrompt}>
           <LogInIcon />
           <span>
-            <T>Sign in to T3 Connect</T>
+            {/* microcode: "Microcode Connect" overflows the settings sidebar */}
+            <T>Sign in to Connect</T>
           </span>
         </SidebarMenuButton>
       </SidebarMenuItem>
