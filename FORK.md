@@ -27,6 +27,7 @@ This repository is Microcode, a private fork of [T3 Code](https://github.com/pin
 | `fork/phone-home-baseline.txt`            | Reviewed phone-home references in source; anything new fails the check      |
 | `fork/deploy.env`                         | Public hosts and server paths used by the release workflows                 |
 | `scripts/fork/altstore-source.ts`         | Writes the AltStore / SideStore source JSON for an iOS build                |
+| `scripts/fork/check-bundle-requires.ts`   | Fails a build whose shipped JS loads a workspace package                    |
 | `fork/publish.sh`                         | Copies release files or the web build to the Lightsail host over ssh        |
 | `fork/ci-env.sh`                          | Exports the public hosts and product identity into a workflow's environment |
 | `fork/lib.sh`                             | Shared helpers sourced by the scripts above                                 |
@@ -42,19 +43,20 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 
 ### Fork tooling and CI
 
-| Path                              | Change | Reason                                                                                           |
-| --------------------------------- | ------ | ------------------------------------------------------------------------------------------------ |
-| `FORK.md`                         | A      | Fork rules and this ledger; CLAUDE.md imports it                                                 |
-| `MICROCODE.md`                    | A      | What Microcode changes, how it syncs, releases and installs                                      |
-| `README.md`                       | M      | Describes the fork and links upstream's README                                                   |
-| `CLAUDE.md`                       | M      | Adds `@FORK.md` so agents load the fork rules                                                    |
-| `fork/**`                         | A      | Fork maintenance: sync, checks, ledger, release and deploy helpers                               |
-| `.github/workflows/fork-*.yml`    | A      | Fork CI, monthly upstream sync, release and unsigned iOS builds                                  |
-| `.github/workflows/*.yml`         | D      | Upstream automation: needs upstream secrets and Blacksmith runners, and its crons would run here |
-| `knip.jsonc`                      | M      | Entry points: fork scripts and the Node relay, and upstream scripts only deleted workflows ran   |
-| `package.json`                    | M      | `fork:*` scripts                                                                                 |
-| `pnpm-lock.yaml`                  | M      | Fork dependencies (JetBrains Mono font, relay's undici); regenerated on sync                     |
-| `scripts/fork/altstore-source.ts` | A      | Writes the AltStore / SideStore source JSON for iOS builds                                       |
+| Path                                    | Change | Reason                                                                                           |
+| --------------------------------------- | ------ | ------------------------------------------------------------------------------------------------ |
+| `FORK.md`                               | A      | Fork rules and this ledger; CLAUDE.md imports it                                                 |
+| `MICROCODE.md`                          | A      | What Microcode changes, how it syncs, releases and installs                                      |
+| `README.md`                             | M      | Describes the fork and links upstream's README                                                   |
+| `CLAUDE.md`                             | M      | Adds `@FORK.md` so agents load the fork rules                                                    |
+| `fork/**`                               | A      | Fork maintenance: sync, checks, ledger, release and deploy helpers                               |
+| `.github/workflows/fork-*.yml`          | A      | Fork CI, monthly upstream sync, release and unsigned iOS builds                                  |
+| `.github/workflows/*.yml`               | D      | Upstream automation: needs upstream secrets and Blacksmith runners, and its crons would run here |
+| `knip.jsonc`                            | M      | Entry points: fork scripts and the Node relay, and upstream scripts only deleted workflows ran   |
+| `package.json`                          | M      | `fork:*` scripts                                                                                 |
+| `pnpm-lock.yaml`                        | M      | Fork dependencies (JetBrains Mono font, relay's undici); regenerated on sync                     |
+| `scripts/fork/altstore-source.ts`       | A      | Writes the AltStore / SideStore source JSON for iOS builds                                       |
+| `scripts/fork/check-bundle-requires.ts` | A      | Fails builds whose shipped JS still loads a workspace package at runtime                         |
 
 ### Identity and coexistence
 
@@ -172,7 +174,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `assets/microcode/**`                                                                                                                                                     | A      | Generated µ mark, wordmarks and app icons                                                                     |
 | `assets/README.md`                                                                                                                                                        | M      | Fork asset pipeline note                                                                                      |
 | `scripts/lib/brand-assets.ts`                                                                                                                                             | M      | Points brand asset paths at assets/microcode                                                                  |
-| `apps/{web,server,desktop}/vite.config.ts`                                                                                                                                | M      | Registers the rebrand plugin                                                                                  |
+| `apps/{web,server,desktop}/vite.config.ts`                                                                                                                                | M      | Registers the rebrand plugin; desktop boot files inline workspace imports                                     |
 | `apps/mobile/{babel,metro}.config.js`                                                                                                                                     | M      | Registers the rebrand Babel plugin and catalog transformer                                                    |
 | `apps/web/src/branding.ts`                                                                                                                                                | M      | Product name from productIdentity; downloads link the release mirror; the phone link adds the AltStore source |
 | `apps/{web,mobile}/src/components/T3Wordmark.tsx`                                                                                                                         | M      | Draws the µ glyph                                                                                             |

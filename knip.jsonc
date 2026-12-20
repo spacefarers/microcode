@@ -54,6 +54,7 @@
         "verify-windows-desktop-artifact.ts",
         // microcode: fork checks, the artwork generator and the AltStore source writer run by path (FORK.md).
         "fork/check-no-phone-home.ts",
+        "fork/check-bundle-requires.ts",
         "fork/brand/generate-assets.ts",
         "fork/altstore-source.ts",
         // microcode: upstream's release workflow, which the fork deletes, ran this by path.

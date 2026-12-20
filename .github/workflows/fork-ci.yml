@@ -108,3 +108,6 @@ jobs:
 
       - name: No phone-home endpoints in build output
         run: node scripts/fork/check-no-phone-home.ts apps/server/dist apps/web/dist
+
+      - name: No workspace package loads in build output
+        run: node scripts/fork/check-bundle-requires.ts apps/server/dist

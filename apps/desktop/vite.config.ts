@@ -153,6 +153,8 @@ export default defineConfig({
       entry: ["src/boot.ts", "src/compileCache.ts", "src/serverCompileCache.ts"],
       clean: false,
       deps: {
+        // microcode: app.asar ships no workspace packages; inline them (compileCache uses productIdentity).
+        alwaysBundle: (id) => id.startsWith("@t3tools/"),
         neverBundle: (id) => id === "./main.cjs" || id === "./compileCache.cjs",
       },
     },
