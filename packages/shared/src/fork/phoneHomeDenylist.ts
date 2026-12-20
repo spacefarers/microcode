@@ -82,6 +82,20 @@ export const BUILD_CHECK_ALLOWLIST: ReadonlyArray<{
   },
   { reason: "JSON schema id for t3.json", pattern: /https:\/\/t3\.codes\/schema\/t3\.json/ },
   { reason: "git commit author email", pattern: /noreply@t3\.codes/ },
+  // Literals the fork rewrites at runtime or never calls; the egress guard still blocks them.
+  { reason: "GNOME extension uuid, not a host", pattern: /snap-shot@t3\.codes/ },
+  {
+    reason: "triage playbook prose, swapped for the fork's host in triagePrompt.ts",
+    pattern: /the website \(app\.t3\.codes\), the|replaceAll\(["'`]app\.t3\.codes["'`]/,
+  },
+  {
+    reason: "remote install hint, rewritten by forkRemoteIdentity in packages/ssh tunnel.ts",
+    pattern: /install \w+ %s on it with https:\/\/t3\.codes\/install\.sh/,
+  },
+  {
+    reason: "npm lookup kept only for upstream's tests; npmRelease.ts's layer never calls it",
+    pattern: /\.get\(`https:\/\/registry\.npmjs\.org\/t3\/\$\{\w+\}`\)/,
+  },
   {
     // The server bundle carries EGRESS_DENYLIST itself; its `reason, host` pairs are not calls.
     reason: "this denylist's own rules",

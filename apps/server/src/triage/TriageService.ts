@@ -13,7 +13,7 @@ import * as Path from "effect/Path";
 import * as Semaphore from "effect/Semaphore";
 
 import packageJson from "../../package.json" with { type: "json" };
-import { RELEASE_REPOSITORY } from "@t3tools/shared/productIdentity"; // microcode
+import { PUBLIC_APP_ORIGIN, RELEASE_REPOSITORY } from "@t3tools/shared/productIdentity"; // microcode
 import * as ServerConfig from "../config.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import { buildTriageAppPrompt, type TriageSourceClone } from "./triagePrompt.ts";
@@ -48,7 +48,7 @@ const describeClient = (client: AuthClientPresentationMetadata) =>
     client.appVersion === undefined ? undefined : `version ${client.appVersion}`,
     client.os === undefined ? undefined : `on ${client.os}`,
     client.browser === undefined ? undefined : `in ${client.browser}`,
-    client.webDeployment === "hosted" ? "(app.t3.codes)" : undefined,
+    client.webDeployment === "hosted" ? `(${new URL(PUBLIC_APP_ORIGIN).host})` : undefined, // microcode
   ]
     .filter((part) => part !== undefined)
     .join(" ");
