@@ -228,6 +228,7 @@ vi.mock(import("../speech/readAloud"), async () => {
   };
 });
 
+import { PUBLIC_APP_ORIGIN } from "@t3tools/shared/productIdentity"; // microcode
 import ChatMarkdown from "./ChatMarkdown";
 import { ChunkedMarkdown } from "./files/ChunkedMarkdown";
 import {
@@ -591,7 +592,7 @@ it("treats a thread link on the app's own origin as a thread, not a web page", a
     <ChatMarkdown
       cwd={undefined}
       text={[
-        "- [Hosted](https://app.t3.codes/threads/env-1/thread-1)",
+        `- [Hosted](${PUBLIC_APP_ORIGIN}/threads/env-1/thread-1)`, // microcode
         `- [Short](${origin}/env-1/thread-1)`,
         `- [Canonical](${origin}/threads/env-1/thread-1)`,
         `- [Elsewhere](${otherPort.origin}/threads/env-1/thread-1)`,
