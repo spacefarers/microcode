@@ -1,4 +1,5 @@
 import { serializeComposerFileLink } from "@t3tools/shared/composerTrigger";
+import { RELEASE_REPOSITORY } from "@t3tools/shared/productIdentity"; // microcode
 
 /** Keep TRIAGE_PLAYBOOK byte-identical to .github/triage/PLAYBOOK.md after unescaping backticks and backslashes. */
 
@@ -201,7 +202,11 @@ ${
 
 ---
 
-${TRIAGE_PLAYBOOK}`;
+${forkPlaybook(TRIAGE_PLAYBOOK)}`; // microcode
+
+// microcode: triage reads, searches and files issues in the fork's repository, never upstream's.
+const forkPlaybook = (playbook: string) =>
+  playbook.replaceAll("pingdotgg/t3code", RELEASE_REPOSITORY);
 
 /** A clone the server made before the session started, or why it could not. */
 export type TriageSourceClone =
@@ -304,7 +309,7 @@ ${entry.before}
 - OS: ${input.os}
 - Node: ${input.nodeVersion}
 ${entry.after === undefined ? "" : `${entry.after}\n`}- Server process: ${input.server}
-- Repo: https://github.com/pingdotgg/t3code
+- Repo: https://github.com/${RELEASE_REPOSITORY}
 ${input.entry.kind === "app" ? IN_APP_SECTION : ""}${input.sourceClone === undefined ? "" : sourceSection(input.sourceClone)}
 ## Paths
 
