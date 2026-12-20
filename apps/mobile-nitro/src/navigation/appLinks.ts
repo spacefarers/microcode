@@ -1,5 +1,7 @@
 import { promptLinkSearchFromQuery } from "../features/prompt-links/prompt-link-model.ts";
 import type { SourceControlProviderKind } from "@t3tools/contracts";
+import { DEFAULT_HOSTED_APP_URL } from "@t3tools/shared/connectAuth"; // microcode
+import { URL_SCHEME, URL_SCHEME_DEV, URL_SCHEME_PREVIEW } from "@t3tools/shared/productIdentity"; // microcode
 
 import type { ServerSettingsPage, SettingsRoutes } from "../routes.ts";
 
@@ -118,8 +120,18 @@ export type SettingsLinkScreen =
     };
 
 /** Custom schemes (`t3nitro`, `t3nitro-dev`, `t3code`, `t3code-dev`, `t3code-preview`) and hosted universal links. */
-const APP_SCHEME = /^(?:t3nitro(?:-dev)?|t3code(?:-dev|-preview)?):\/*/i;
-const HOSTED_UNIVERSAL_LINK = /^https:\/\/app\.t3\.codes(?:\/|$|\?|#)/i;
+// microcode: Microcode's schemes and hosted origin instead of T3 Code's.
+const APP_SCHEME = new RegExp(
+  `^(?:t3nitro(?:-dev)?|${[URL_SCHEME, URL_SCHEME_DEV, URL_SCHEME_PREVIEW].join("|")}):\\/*`,
+  "i",
+);
+const HOSTED_APP_ORIGIN = DEFAULT_HOSTED_APP_URL.replace(/\/+$/, "").toLowerCase();
+/** The path after the hosted origin, or `null` when `href` is not a hosted universal link. */
+function hostedLinkRest(href: string): string | null {
+  if (!href.toLowerCase().startsWith(HOSTED_APP_ORIGIN)) return null;
+  const rest = href.slice(HOSTED_APP_ORIGIN.length);
+  return rest === "" || /^[/?#]/.test(rest) ? rest.replace(/^\//, "") : null;
+}
 const IGNORED_LIFECYCLE_LINK =
   /:\/\/(?:expo-development-client|expo-sharing|incoming-share)(?:\/|$|\?|#)/i;
 
@@ -191,10 +203,11 @@ export function parseAppLink(href: string): AppLink | null {
   if (IGNORED_LIFECYCLE_LINK.test(routeOnly)) return null;
 
   let rest: string;
+  const hostedRest = hostedLinkRest(trimmed); // microcode
   if (APP_SCHEME.test(trimmed)) {
     rest = trimmed.replace(APP_SCHEME, "");
-  } else if (HOSTED_UNIVERSAL_LINK.test(trimmed)) {
-    rest = trimmed.replace(/^https:\/\/app\.t3\.codes\/?/i, "");
+  } else if (hostedRest !== null) {
+    rest = hostedRest; // microcode
   } else if (trimmed.startsWith("/") && !trimmed.startsWith("//")) {
     rest = trimmed.slice(1);
   } else {

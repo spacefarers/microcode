@@ -144,6 +144,7 @@ import {
   subscribeOrchestrationV2Thread,
   WS_RPC_SERVER_OPTIONS,
 } from "./ws.ts";
+import { DESKTOP_RENDERER_ORIGINS } from "./httpCors.ts"; // microcode
 
 it("sameProvidersIgnoringCheckedAt ignores volatile check stamps but catches real and legacy snapshot changes", () => {
   const base: ServerProvider = {
@@ -1716,7 +1717,7 @@ it.live.each([
           new WebSocket(
             `${origin}/ws?${ORCHESTRATION_PROTOCOL_QUERY_PARAM}=${ORCHESTRATION_PROTOCOL_VERSION}`,
             {
-              origin: "t3code://app",
+              origin: DESKTOP_RENDERER_ORIGINS[0], // microcode
             },
           ),
       ),

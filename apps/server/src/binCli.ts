@@ -3,6 +3,7 @@ import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NetService from "@t3tools/shared/Net";
+import { CLI_COMMAND } from "@t3tools/shared/productIdentity"; // microcode
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -70,7 +71,7 @@ const connectUnavailableCommand = Command.make("connect", {
   Command.withHandler(() =>
     Effect.fail(
       new CliError.ShowHelp({
-        commandPath: ["t3", "connect"],
+        commandPath: [CLI_COMMAND, "connect"], // microcode
         errors: [new ConnectPublicConfigMissingError({ cause: connectPublicConfigMissingMessage })],
       }),
     ),
@@ -79,8 +80,8 @@ const connectUnavailableCommand = Command.make("connect", {
 
 const helpCommand = Command.make("help").pipe(
   Command.withDescription("Show command help."),
-  Command.withHandler(() =>
-    Effect.fail(new CliError.ShowHelp({ commandPath: ["t3"], errors: [] })),
+  Command.withHandler(
+    () => Effect.fail(new CliError.ShowHelp({ commandPath: [CLI_COMMAND], errors: [] })), // microcode
   ),
 );
 
@@ -238,7 +239,8 @@ function makeSubcommandEntries(
     {
       name: "feedback",
       description:
-        "Send feedback about T3 Code to the T3 team. Set Agent feedback to Automatic in Settings > Maintenance to send from the CLI. To review a report first, ask your agent in a thread.",
+        // microcode: reports stay on this machine; there is no upstream team to send them to.
+        "Record feedback about T3 Code on this machine; it is never sent anywhere. Set Agent feedback to Automatic in Settings > Maintenance to record from the CLI. To review a report first, ask your agent in a thread.",
       load: () => import("./cli/feedback.ts").then((m) => m.feedbackCommand),
     },
     {
@@ -271,7 +273,7 @@ function makeSubcommandEntries(
     },
     {
       name: "install",
-      description: "Install this version as the `t3` command.",
+      description: `Install this version as the \`${CLI_COMMAND}\` command.`, // microcode
       load: () => import("./cli/install.ts").then((m) => m.installCommand),
     },
     {
@@ -378,7 +380,8 @@ async function buildCli({
     }),
   );
 
-  return Command.make("t3", { ...sharedServerCommandFlags }).pipe(
+  return Command.make(CLI_COMMAND, { ...sharedServerCommandFlags }).pipe(
+    // microcode
     Command.withDescription(
       "Run T3 Code in this terminal and open it in your browser. To use it from your other devices, run `t3 up`.",
     ),

@@ -5,6 +5,7 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NetService from "@t3tools/shared/Net";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { STATE_DIR_NAME } from "@t3tools/shared/productIdentity"; // microcode
 import { afterAll, assert, describe, it } from "@effect/vitest";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
@@ -88,7 +89,7 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
             devUrl: undefined,
           });
           assert.equal(env.T3CODE_DEV_WEB_HOST, "127.0.0.1");
-          assert.equal(env.VITE_DEV_SERVER_URL, "http://127.0.0.1:5733");
+          assert.equal(env.VITE_DEV_SERVER_URL, "http://127.0.0.1:5843"); // microcode
         }),
     );
 
@@ -138,9 +139,9 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
 
         assert.equal(env.VITE_HTTP_URL, undefined);
         assert.equal(env.VITE_WS_URL, undefined);
-        assert.equal(env.T3CODE_PORT, "13773");
+        assert.equal(env.T3CODE_PORT, "13883"); // microcode
         // Vite binds 127.0.0.1; a `localhost` pairing link could open another account's ::1.
-        assert.equal(env.VITE_DEV_SERVER_URL, "http://127.0.0.1:5733");
+        assert.equal(env.VITE_DEV_SERVER_URL, "http://127.0.0.1:5843"); // microcode
         // Vite binds this even when a HOST from .env would point it elsewhere.
         assert.equal(env.T3CODE_DEV_WEB_HOST, "127.0.0.1");
         assert.equal(env.T3CODE_SINGLE_ORIGIN_DEV, "1");
@@ -163,7 +164,7 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
           devUrl: undefined,
         });
 
-        assert.equal(env.T3CODE_PORT, "13773");
+        assert.equal(env.T3CODE_PORT, "13883"); // microcode
         assert.equal(env.T3CODE_HOST, undefined);
         assert.equal(env.T3CODE_LAN, undefined);
       }),
@@ -173,7 +174,7 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
   describe("resolveModePortOffsets", () => {
     it.effect("uses a shared fallback offset for dev mode", () =>
       Effect.gen(function* () {
-        const taken = new Set([13773, 5733]);
+        const taken = new Set([13883, 5843]); // microcode
         const offsets = yield* resolveModePortOffsets({
           mode: "dev",
           startOffset: 0,
@@ -217,8 +218,10 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
         assert.equal(yield* homeFor("relative/t3-dev"), path.resolve("relative/t3-dev"));
         assert.equal(yield* homeFor("/tmp/t3-dev"), path.resolve("/tmp/t3-dev"));
         // An explicit ~/.t3 would put state in the live userdata; leaving it implicit selects ~/.t3/dev.
-        assert.equal(yield* homeFor("~/.t3"), undefined);
-        assert.equal(yield* homeFor("/home/dev/.t3/"), undefined);
+        // microcode: the live home is ~/.microcode; T3 Code's ~/.t3 is just another explicit dir.
+        assert.equal(yield* homeFor(`~/${STATE_DIR_NAME}`), undefined);
+        assert.equal(yield* homeFor(`/home/dev/${STATE_DIR_NAME}/`), undefined);
+        assert.equal(yield* homeFor("~/.t3"), path.join("/home/dev", ".t3"));
       }),
     );
 
@@ -377,13 +380,14 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
         }).pipe(Effect.scoped),
       );
 
+      // microcode: seeds from ~/.microcode, never T3 Code's ~/.t3.
       it.effect("seeds a worktree database from ~/.t3 only when it has none", () =>
         Effect.gen(function* () {
           const path = yield* Path.Path;
           const root = yield* makeWorktree;
           const home = path.join(root, "home");
-          NodeFS.mkdirSync(path.join(home, ".t3", "userdata"), { recursive: true });
-          NodeFS.writeFileSync(path.join(home, ".t3", "userdata", "statev2.sqlite"), "");
+          NodeFS.mkdirSync(path.join(home, STATE_DIR_NAME, "userdata"), { recursive: true });
+          NodeFS.writeFileSync(path.join(home, STATE_DIR_NAME, "userdata", "statev2.sqlite"), "");
 
           const spawnedArgs = (seed: boolean | undefined) =>
             Effect.gen(function* () {
@@ -414,6 +418,10 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
           assert.deepStrictEqual(yield* spawnedArgs(false), []);
           const [seedArgs] = yield* spawnedArgs(undefined);
           assert.includeMembers([...(seedArgs ?? [])], ["--base-dir", path.join(root, ".t3")]);
+          assert.includeMembers(
+            [...(seedArgs ?? [])],
+            ["--source", path.join(home, STATE_DIR_NAME, "userdata", "statev2.sqlite")],
+          );
 
           // Either database means the worktree already has data.
           for (const name of ["state.sqlite", "statev2.sqlite"]) {

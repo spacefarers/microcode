@@ -1,12 +1,15 @@
 import type { AgentFeedbackMode } from "@t3tools/contracts";
+// microcode: feedback names the fork and is saved locally, never sent to a team.
+import { CLI_COMMAND, PRODUCT_NAME } from "@t3tools/shared/productIdentity";
 
 import type { ProviderAdapterRuntimePolicy } from "./ProviderAdapter.ts";
 
 /** Omit feedback instructions when the tool is disabled. */
 export const AGENT_FEEDBACK_INSTRUCTIONS = {
   off: "",
-  "on-request": "Use `t3_feedback` only when the user asks you to send T3 feedback.",
-  auto: "`t3_feedback` reports are wanted and cheap. Send one, then continue, when a T3 tool or `t3` command fails or gives a wrong result, the user corrects how you use T3 Code, or a T3 capability you looked for is missing. Once per problem; also when the user asks. Only about T3 Code, never the user's code or other tools.",
+  // microcode: fork wording; reports are recorded on this machine only.
+  "on-request": `Use \`t3_feedback\` only when the user asks you to record ${PRODUCT_NAME} feedback.`,
+  auto: `\`t3_feedback\` reports are wanted and cheap, and stay on this machine. Record one, then continue, when a ${PRODUCT_NAME} tool or \`${CLI_COMMAND}\` command fails or gives a wrong result, the user corrects how you use ${PRODUCT_NAME}, or a ${PRODUCT_NAME} capability you looked for is missing. Once per problem; also when the user asks. Only about ${PRODUCT_NAME}, never the user's code or other tools.`,
 } satisfies Record<AgentFeedbackMode, string>;
 
 /** Session-invariant; harnesses with a native system-prompt append can carry it once per session. */

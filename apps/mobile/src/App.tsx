@@ -21,6 +21,7 @@ import {
 } from "@react-navigation/native";
 import { pipe } from "effect/Function";
 import { DEFAULT_HOSTED_APP_URL } from "@t3tools/shared/connectAuth";
+import { URL_SCHEME, URL_SCHEME_DEV, URL_SCHEME_PREVIEW } from "@t3tools/shared/productIdentity"; // microcode
 
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { ProjectChipIconRasterizer } from "./native/ProjectChipIconImages";
@@ -172,9 +173,10 @@ function getAppStateFromPath(path: string, options: Parameters<typeof getStateFr
 const appLinking = {
   prefixes: [
     Linking.createURL("/"),
-    "t3code://",
-    "t3code-dev://",
-    "t3code-preview://",
+    // microcode: Microcode's schemes instead of T3 Code's.
+    `${URL_SCHEME}://`,
+    `${URL_SCHEME_DEV}://`,
+    `${URL_SCHEME_PREVIEW}://`,
     DEFAULT_HOSTED_APP_URL,
   ],
   config: { initialRouteName: "Home" },

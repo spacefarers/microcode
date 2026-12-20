@@ -9,6 +9,7 @@ import * as Layer from "effect/Layer";
 import * as TestConsole from "effect/testing/TestConsole";
 
 import { makeCli, runCliWith } from "./binCli.ts";
+import { CLI_COMMAND } from "@t3tools/shared/productIdentity"; // microcode
 
 const CliTestLayer = Layer.mergeAll(
   NodeServices.layer,
@@ -53,7 +54,7 @@ it.effect("runCliWith renders full subcommand help for `t3 --help true service`"
     yield* runCliWith(["--help", "true", "service"], { version: "0.0.0" });
     const output = (yield* TestConsole.logLines).map(String).join("\n");
 
-    assert.include(output, "t3 service");
+    assert.include(output, `${CLI_COMMAND} service`); // microcode
     assert.include(output, "install");
     assert.include(output, "status");
   }).pipe(Effect.provide(Layer.merge(CliTestLayer, Layer.fresh(TestConsole.layer)))),

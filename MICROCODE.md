@@ -51,4 +51,55 @@ There is no App Store or Play listing. Build the app from source (`apps/mobile`)
 
 ## Syncing with upstream
 
-_To be written._ This section will describe the monthly merge: fetching a pinned upstream commit, merging it, resolving conflicts in fork-marked hunks (`grep -rn "microcode:"`), regenerating assets if upstream changed them, and the checks to run before pushing.
+The fork merges upstream about once a month. [FORK.md](./FORK.md) has the rules and the ledger of every file that differs from upstream.
+
+```bash
+fork/sync-upstream.sh --dry-run          # what the newest stable upstream tag would change
+fork/sync-upstream.sh                    # merge it on michael/sync-upstream-YYYYMMDD
+fork/sync-upstream.sh --ref main         # or merge upstream main instead of a tag
+```
+
+The script needs a clean working tree. It configures git for the fork (rerere, `zdiff3` conflicts, pushes to `upstream` disabled, upstream tags kept out of the fork's tags), merges with a real merge commit and resolves the routine conflicts itself: upstream workflows stay deleted, fork-replaced artwork keeps the fork's copy, and generated files are rebuilt. It exits `0` when merged, `2` when conflicts remain, and `3` when there is nothing new. After resolving conflicts, run it again to finish. Then:
+
+1. Run `fork/update-ledger.sh` and replace any `TODO` reasons in FORK.md.
+2. Run `fork/check-fork.sh` (workflows, ledger, phone-home references, `microcode:` markers).
+3. Open a pull request and merge it with a **merge commit**. Squash or rebase makes the next sync conflict everywhere.
+
+The **Fork sync upstream** workflow runs this on the 1st of each month and opens the pull request, or an issue listing the conflicts. Add a `FORK_SYNC_TOKEN` secret (fine-grained token with Contents, Pull requests, Issues and Workflows write) so it can push merges that touch workflow files and so its pull requests start CI.
+
+## Releases & iPhone install (AltStore/SideStore)
+
+Releases are built by GitHub Actions in the private `spacefarers/microcode` repository and mirrored to <https://app.microcode.yangm.tech/releases/>. Push a tag named after the upstream version it is based on:
+
+```bash
+git tag v0.1.17-microcode.1 && git push origin v0.1.17-microcode.1
+```
+
+**Fork release** then builds the `microcode` CLI archives (Linux x64 and arm64, macOS arm64) with `SHA256SUMS`, the Linux desktop AppImage and `.deb`, and the web app. It attaches them to a GitHub release, copies them to `/releases/v<version>/` and replaces the hosted web app. **Fork iOS** builds the iPhone app from the same tag. Both can also be started by hand from the Actions tab.
+
+Because the repository is private, point installs and updates at the mirror:
+
+```bash
+export T3CODE_RELEASE_BASE_URL=https://app.microcode.yangm.tech/releases
+```
+
+Repository settings the workflows read (Settings, then Secrets and variables, then Actions). Each `T3CODE_*` value may be a variable or a secret. Clerk keys live only here and in local `.env.local` files, never in git.
+
+| Name                                                                                            | Kind               | Used for                                                                                                    |
+| ----------------------------------------------------------------------------------------------- | ------------------ | ----------------------------------------------------------------------------------------------------------- |
+| `T3CODE_RELAY_URL`                                                                              | variable or secret | Relay URL baked into builds; defaults to `https://relay.microcode.yangm.tech`                               |
+| `T3CODE_CLERK_PUBLISHABLE_KEY`, `T3CODE_CLERK_JWT_TEMPLATE`, `T3CODE_CLERK_CLI_OAUTH_CLIENT_ID` | variable or secret | Microcode Connect sign-in in the iPhone app                                                                 |
+| `MICROCODE_DEPLOY_HOST`, `MICROCODE_DEPLOY_USER`                                                | variable           | Lightsail host for the mirror; the user defaults to `ubuntu`                                                |
+| `MICROCODE_DEPLOY_SSH_KEY`                                                                      | secret             | Private key for that user; without it the mirror step is skipped                                            |
+| `MICROCODE_DEPLOY_KNOWN_HOSTS`                                                                  | variable           | Optional `known_hosts` lines for that host (`ssh-keyscan <host>`); without it the first key seen is trusted |
+| `FORK_SYNC_TOKEN`                                                                               | secret             | Optional; see Syncing with upstream                                                                         |
+
+### Installing on an iPhone
+
+There is no paid Apple developer account, so the iOS build is an unsigned `.ipa` that [AltStore](https://altstore.io) or [SideStore](https://sidestore.io) signs with your free Apple ID (Personal Team) on install.
+
+1. Install AltStore or SideStore on the iPhone and sign in with your Apple ID.
+2. In its Sources tab, add `https://app.microcode.yangm.tech/releases/ios/altstore.json`, then install Microcode. You can also download the `.ipa` from the GitHub release and open it in AltStore or SideStore.
+3. Free signing expires after 7 days. Keep the phone's AltStore or SideStore refresh running (AltServer or SideStore's own refresh) and refresh at least once a week, or the app stops opening until you do.
+
+New builds appear in the source automatically, and AltStore or SideStore offers them as updates.

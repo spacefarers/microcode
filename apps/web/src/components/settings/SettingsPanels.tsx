@@ -65,6 +65,7 @@ import {
   readThemePreference,
   useTheme,
 } from "../../hooks/useTheme";
+import { MICROCODE_THEME_ID } from "@t3tools/shared/themePalettes"; // microcode: default theme
 import {
   useScopedSettings,
   useScopedSettingsMixed,
@@ -492,7 +493,7 @@ export function useSettingsRestore(onRestored?: () => void) {
 
   const changedSettingLabels = [
     ...(hiddenNavigationEntries.length > 0 ? [gt`Navigation entries`] : []),
-    ...(theme !== "system" ? [gt`Theme`] : []),
+    ...(theme !== MICROCODE_THEME_ID ? [gt`Theme`] : []), // microcode
     ...(!followSystem ? [gt`Follow system`] : []),
     ...(themeHalves !== null ? [gt`Theme mix`] : []),
     ...(settings.appearanceContrast !== DEFAULT_UNIFIED_SETTINGS.appearanceContrast
@@ -682,7 +683,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       previousTheme = readThemePreference();
     } catch {}
     const liveHalves = readThemeHalves();
-    const needsThemeReset = previousTheme !== "system";
+    const needsThemeReset = previousTheme !== MICROCODE_THEME_ID; // microcode
     const needsMixReset = liveHalves !== null;
     const needsFollowSystemReset = readAppearanceModePreference(previousTheme) !== "system";
     const notifyThemeRestoreFailure = () => {
@@ -701,7 +702,8 @@ export function useSettingsRestore(onRestored?: () => void) {
       if (previousHalves?.light) setThemeHalf("light", previousHalves.light);
       if (previousHalves?.dark) setThemeHalf("dark", previousHalves.dark);
     };
-    if (needsThemeReset && !setTheme("system")) {
+    if (needsThemeReset && !setTheme(MICROCODE_THEME_ID)) {
+      // microcode: restore the fork default theme, not upstream "system"
       notifyThemeRestoreFailure();
       return;
     }

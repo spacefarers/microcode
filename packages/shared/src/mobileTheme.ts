@@ -45,14 +45,28 @@ export type MobileThemeAppearance = ThemeAppearance;
 export type MobileThemeMode = MobileThemeAppearance | "system";
 export type MobileThemeIds = Readonly<Record<MobileThemeAppearance, MobileThemeId>>;
 
+// microcode: upstream's stock theme. Its "T3 Code" label would read "Microcode" after the brand
+// rewrite and clash with the fork's own theme.
+export const CLASSIC_THEME_LABEL = "Classic";
+
 export const MOBILE_THEME_OPTIONS: ReadonlyArray<{
   readonly id: MobileThemeId;
   readonly label: string;
-}> = [
-  { id: DEFAULT_MOBILE_THEME_ID, label: "T3 Code" },
+}> = withDefaultThemeFirst([
+  { id: DEFAULT_MOBILE_THEME_ID, label: CLASSIC_THEME_LABEL }, // microcode
   { id: "material-you", label: "Material You" },
   ...BUILT_IN_THEMES.map((theme) => ({ id: theme.id as MobileThemeId, label: theme.label })),
-];
+]); // microcode
+
+// microcode: the fork default theme leads theme pickers.
+export function withDefaultThemeFirst<T extends { readonly id: string | null }>(
+  options: ReadonlyArray<T>,
+): ReadonlyArray<T> {
+  return [
+    ...options.filter((option) => option.id === MICROCODE_THEME_ID),
+    ...options.filter((option) => option.id !== MICROCODE_THEME_ID),
+  ];
+}
 
 export type MobileThemeVariable = keyof ReturnType<typeof createMobileThemeVariables>;
 export type MobileThemeVariables = Readonly<Record<MobileThemeVariable, string>>;

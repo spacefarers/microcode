@@ -18,6 +18,7 @@ import * as PairingGrantStore from "./PairingGrantStore.ts";
 import * as ServerSecretStore from "./ServerSecretStore.ts";
 import * as SessionStore from "./SessionStore.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
+import { DESKTOP_RENDERER_ORIGINS } from "../httpCors.ts"; // microcode
 
 const TEST_SERVER_PORT = 13_773;
 
@@ -875,7 +876,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
           origin: "https://box.tail1234.ts.net",
           "x-forwarded-host": "box.tail1234.ts.net",
         });
-        yield* upgrade({ origin: "t3code://app" });
+        yield* upgrade({ origin: DESKTOP_RENDERER_ORIGINS[0] }); // microcode
         yield* upgrade({ origin: "http://localhost:5733" });
         yield* upgrade({});
 

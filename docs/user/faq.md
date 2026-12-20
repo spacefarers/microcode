@@ -63,9 +63,11 @@ No. T3 Code focuses on frontier coding agents.
 
 ## Does my code go to T3 servers?
 
-No. Code and prompts go directly from your machine to your chosen provider. With T3 Connect, traffic travels over a Cloudflare tunnel (`cloudflared` on your machine); T3's relay coordinates the link without proxying your HTTP/WebSocket sessions.
+<!-- microcode: the fork's relay is self-hosted and it sends no telemetry. -->
 
-T3 Code sends basic product usage events (provider, model, token totals—no prompts or file contents). Disable with `T3CODE_TELEMETRY_ENABLED=false` or `DO_NOT_TRACK=1`. See [Product usage data](./telemetry.md).
+No. Code and prompts go directly from your machine to your chosen provider. With Microcode Connect, traffic travels over a Cloudflare tunnel (`cloudflared` on your machine); the relay you deploy coordinates the link without proxying your HTTP/WebSocket sessions.
+
+Microcode sends no product usage events, crash reports or connection traces, and no setting turns them on. See [Telemetry and diagnostics](./telemetry.md).
 
 ## Worktrees are eating my disk. How do I clean them up?
 

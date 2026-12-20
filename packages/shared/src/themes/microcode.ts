@@ -1,6 +1,8 @@
 // microcode: fork-owned default theme. Warm ivory and warm near-black neutrals with an ember
 // accent; text roles clear WCAG AA (4.5:1) on the surfaces they sit on, including button text
-// on the accent. Hex only, because Electron and React Native read some of these colors as-is.
+// on the accent, and icon/status roles clear 3:1. Syntax colors also clear 4.5:1 on tinted diff
+// lines. Hex only, because Electron and React Native read some of these colors as-is.
+import { PRODUCT_NAME } from "../productIdentity.ts";
 import type { ThemeDefinition, ThemeSyntax } from "../themePalettes.ts";
 
 /** The fork's default theme on web, desktop and both mobile clients. */
@@ -8,30 +10,30 @@ export const MICROCODE_THEME_ID = "microcode" as const;
 
 const LIGHT_SYNTAX: ThemeSyntax = {
   foreground: { color: "#1f1e1b" },
-  comment: { color: "#6e685d", font_style: "italic" },
-  string: { color: "#55702f" },
-  "string.escape": { color: "#2b6f64" },
-  "string.regex": { color: "#2b6f64" },
-  number: { color: "#8f5410" },
-  boolean: { color: "#8f5410" },
-  constant: { color: "#8f5410" },
-  keyword: { color: "#a3432a" },
-  "keyword.declaration": { color: "#a3432a" },
-  operator: { color: "#6b665d" },
-  punctuation: { color: "#6b665d" },
+  comment: { color: "#645e53", font_style: "italic" },
+  string: { color: "#4d6726" },
+  "string.escape": { color: "#24695e" },
+  "string.regex": { color: "#24695e" },
+  number: { color: "#8a4f06" },
+  boolean: { color: "#8a4f06" },
+  constant: { color: "#8a4f06" },
+  keyword: { color: "#9f4027" },
+  "keyword.declaration": { color: "#9f4027" },
+  operator: { color: "#625e55" },
+  punctuation: { color: "#625e55" },
   function: { color: "#2d5f7c" },
   type: { color: "#7a4a73" },
   namespace: { color: "#7a4a73" },
   property: { color: "#46606e" },
   variable: { color: "#1f1e1b" },
-  tag: { color: "#a3432a" },
-  attribute: { color: "#8f5410" },
-  title: { color: "#a3432a", font_weight: 700 },
+  tag: { color: "#9f4027" },
+  attribute: { color: "#8a4f06" },
+  title: { color: "#9f4027", font_weight: 700 },
 };
 
 const DARK_SYNTAX: ThemeSyntax = {
   foreground: { color: "#ece8df" },
-  comment: { color: "#938d81", font_style: "italic" },
+  comment: { color: "#a29c90", font_style: "italic" },
   string: { color: "#a8c08a" },
   "string.escape": { color: "#8cc7b8" },
   "string.regex": { color: "#8cc7b8" },
@@ -41,7 +43,7 @@ const DARK_SYNTAX: ThemeSyntax = {
   keyword: { color: "#e0896a" },
   "keyword.declaration": { color: "#e0896a" },
   operator: { color: "#b3ac9f" },
-  punctuation: { color: "#9c968a" },
+  punctuation: { color: "#a29c90" },
   function: { color: "#8fb8cc" },
   type: { color: "#c9a2c2" },
   namespace: { color: "#c9a2c2" },
@@ -52,9 +54,9 @@ const DARK_SYNTAX: ThemeSyntax = {
   title: { color: "#e0896a", font_weight: 700 },
 };
 
-// Inter is already bundled; JetBrains Mono comes from apps/web/src/microcodeFonts.ts. User font
-// settings are inline root styles, so they still win over these. Tool-call rows and the composer
-// take the mono face for the terminal feel.
+// Fonts ship from apps/web/src/microcodeFonts.ts; user font settings are inline, so they still win.
+// `:root.dark` is needed to beat index.css's dark status colors. Diff colors follow the theme
+// only in the default red-green scheme; blue-orange keeps its own.
 const MICROCODE_CSS = `
 :root {
   --font-sans: "Inter Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
@@ -65,11 +67,33 @@ const MICROCODE_CSS = `
 [data-work-entry-id] {
   font-family: var(--font-mono);
 }
+:root,
+:root.dark {
+  --success: light-dark(#448a48, #5a9f5d);
+  --success-foreground: light-dark(#326d36, #88cf8a);
+  --info: light-dark(#3d7ca0, #70aac9);
+  --info-foreground: light-dark(#2b617f, #93c2da);
+}
+:root:not([data-diff-color-scheme="blue-orange"]) {
+  --diff-addition-foreground: var(--success-foreground);
+  --diff-deletion-foreground: var(--error-foreground);
+  --diffs-addition-color-override: var(--diff-addition);
+  --diffs-deletion-color-override: var(--diff-deletion);
+  --trees-status-added-override: var(--diff-addition-foreground);
+  --trees-status-deleted-override: var(--diff-deletion-foreground);
+  --trees-status-untracked-override: var(--diff-addition-foreground);
+  --trees-git-added-color-override: var(--diff-addition-foreground);
+  --trees-git-deleted-color-override: var(--diff-deletion-foreground);
+  --trees-git-untracked-color-override: var(--diff-addition-foreground);
+}
+::selection {
+  background-color: color-mix(in srgb, var(--primary) 24%, transparent);
+}
 `;
 
 export const MICROCODE_THEME: ThemeDefinition = {
   id: MICROCODE_THEME_ID,
-  label: "Microcode",
+  label: PRODUCT_NAME,
   appearance: "light",
   colors: {
     canvas: "#f6f3ec",
@@ -100,7 +124,7 @@ export const MICROCODE_THEME: ThemeDefinition = {
     error: "#c42f45",
     errorForeground: "#a3283a",
     errorSurface: "#f8e4e4",
-    warning: "#c98a1b",
+    warning: "#b97a13",
     warningForeground: "#8a5a0b",
     warningSurface: "#f7edd6",
     update: "#b04f27",

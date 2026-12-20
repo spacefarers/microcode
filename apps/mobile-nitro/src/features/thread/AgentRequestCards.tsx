@@ -366,7 +366,7 @@ function PendingSecretRequest(props: {
   );
 }
 
-const FEEDBACK_TITLE = msg("Feedback for the T3 team");
+const FEEDBACK_TITLE = msg("Feedback report"); // microcode: reports stay local
 
 function FeedbackRequestCard(props: {
   readonly environmentId: EnvironmentId;

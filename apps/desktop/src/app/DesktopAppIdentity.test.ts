@@ -8,6 +8,7 @@ import * as Option from "effect/Option";
 import * as PlatformError from "effect/PlatformError";
 
 import type * as Electron from "electron";
+import { DESKTOP_USER_DATA_DIR_NAMES, PRODUCT_NAME } from "@t3tools/shared/productIdentity"; // microcode
 
 import * as ElectronApp from "../electron/ElectronApp.ts";
 import * as DesktopAppIdentity from "./DesktopAppIdentity.ts";
@@ -154,7 +155,11 @@ describe("DesktopAppIdentity", () => {
         const identity = yield* DesktopAppIdentity.DesktopAppIdentity;
         const userDataPath = yield* identity.resolveUserDataPath;
 
-        assert.equal(userDataPath, "/Users/alice/Library/Application Support/t3code-v2");
+        // microcode: the fork's own userData folder, never T3 Code's.
+        assert.equal(
+          userDataPath,
+          `/Users/alice/Library/Application Support/${DESKTOP_USER_DATA_DIR_NAMES.production}`,
+        );
       }),
       { legacyPathExists: true },
     ),
@@ -176,9 +181,12 @@ describe("DesktopAppIdentity", () => {
 
           const runtimeName = calls.setName[0];
           assert.isDefined(runtimeName);
-          assert.equal(runtimeName, `T3 Code ${stage}`);
+          assert.equal(runtimeName, `${PRODUCT_NAME} ${stage}`); // microcode
           assert.match(runtimeName.replaceAll(" ", ""), /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/);
-          assert.equal(calls.setAboutPanelOptions[0]?.applicationName, `T3 Code (${stage})`);
+          assert.equal(
+            calls.setAboutPanelOptions[0]?.applicationName,
+            `${PRODUCT_NAME} (${stage})`,
+          ); // microcode
         }),
         { calls, environment },
       );

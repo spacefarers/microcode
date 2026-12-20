@@ -1,4 +1,5 @@
 import { readHostedPairingRequest } from "@t3tools/shared/remote";
+import { URL_SCHEME, URL_SCHEME_DEV, URL_SCHEME_PREVIEW } from "@t3tools/shared/productIdentity"; // microcode
 import * as Schema from "effect/Schema";
 import { msg } from "gt-react-native";
 
@@ -6,9 +7,10 @@ import { markedTextEnglish, type MarkedText } from "@t3tools/client-runtime/erro
 
 const MOBILE_PAIRING_URL_PARAM = "pairingUrl";
 const MOBILE_PAIRING_DEEP_LINK_PROTOCOLS = new Set([
-  "t3code:",
-  "t3code-dev:",
-  "t3code-preview:",
+  // microcode: Microcode's schemes instead of T3 Code's.
+  `${URL_SCHEME}:`,
+  `${URL_SCHEME_DEV}:`,
+  `${URL_SCHEME_PREVIEW}:`,
   "t3nitro:",
   "t3nitro-dev:",
 ]);

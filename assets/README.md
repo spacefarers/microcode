@@ -1,5 +1,19 @@
 # Brand icons
 
+<!-- microcode: fork asset pipeline; the rest of this page describes upstream's T3 artwork. -->
+
+> **Microcode:** the app uses `assets/microcode/` (`dev`, `nightly`, `prod`, plus the SVG mark,
+> wordmark and lockups), not the upstream `dev`, `nightly` and `prod` folders below.
+> `scripts/lib/brand-assets.ts` exports `BRAND_ASSET_PATHS` from
+> [`scripts/fork/brand/brandAssetPaths.ts`](../scripts/fork/brand/brandAssetPaths.ts); code that
+> needs an icon path reads it from there. All artwork is drawn from
+> [`scripts/fork/brand/mark.ts`](../scripts/fork/brand/mark.ts). After changing it, run
+> `node scripts/fork/brand/generate-assets.ts` from the repository root. That rewrites
+> `assets/microcode/`, the web favicons and manifest icons in `apps/web/public`, and the mobile
+> launcher, notification, widget, welcome and splash artwork. Do not run `vp run icons:export`,
+> `icons:export:android` or `icons:check`: they need macOS Icon Composer and would overwrite the
+> Microcode files from the hand-written `.icon` projects. See [MICROCODE.md](../MICROCODE.md#branding).
+
 The three Icon Composer projects are the source of truth for full application icons:
 
 - `dev/app-icon.icon`

@@ -1,0 +1,102 @@
+# microcode: the fork's only CI. It checks the fork's own changes (the diff against the upstream
+# commit the branch is based on), not upstream's code, which upstream already tested.
+name: Fork CI
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Fork checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      # Full history without blobs: enough for merge bases with upstream at a fraction of the size.
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          sparse-checkout: |
+            /*
+            !/.repos/
+            !/apps/mobile/modules/t3-terminal/Vendor/**/*.a
+          sparse-checkout-cone-mode: false
+
+      - name: Fetch upstream
+        run: |
+          . fork/lib.sh
+          git remote add upstream "$FORK_UPSTREAM_URL"
+          git fetch --no-tags --filter=blob:none upstream +refs/heads/main:refs/remotes/upstream/main
+          base="$(git merge-base HEAD upstream/main)"
+          echo "FORK_BASE=$base" >> "$GITHUB_ENV"
+          echo "Fork base: upstream $base" >> "$GITHUB_STEP_SUMMARY"
+
+      # Needs no dependencies, so it fails fast.
+      - name: Fork invariants
+        run: bash fork/check-fork.sh --base "$FORK_BASE"
+
+      # Runs in the background while dependencies install; the tests wait for it.
+      - name: Start installing build libraries
+        run: |
+          (
+            sudo apt-get update -o Acquire::Languages=none &&
+              sudo apt-get install -y libsecret-1-dev pkg-config
+            echo "$?" > "$RUNNER_TEMP/apt-status"
+          ) > "$RUNNER_TEMP/apt.log" 2>&1 < /dev/null &
+
+      # Without the maintainer task-cache token the action installs from the public registry only.
+      - name: Setup dependencies
+        uses: ./.github/actions/setup-ci-deps
+
+      # The changed tests include desktop tests (Electron runtime, browser secret helper) and
+      # web browser tests (headless Chromium); upstream's ci.yml prepares them the same way.
+      - name: Ensure Electron runtime is installed
+        run: vp run --filter @t3tools/desktop ensure:electron
+
+      - name: Install Chromium for web browser tests
+        run: |
+          node apps/web/node_modules/playwright/cli.js install --only-shell chromium
+          browser=$(find "$HOME/.cache/ms-playwright" -name chrome-headless-shell -type f -print -quit)
+          test -n "$browser"
+          if ldd "$browser" | grep '=> not found'; then
+            node apps/web/node_modules/playwright/cli.js install-deps chromium
+          fi
+
+      - name: Finish installing build libraries
+        timeout-minutes: 5
+        run: |
+          for _ in $(seq 280); do test -s "$RUNNER_TEMP/apt-status" && break; sleep 1; done
+          cat "$RUNNER_TEMP/apt.log"
+          exit "$(cat "$RUNNER_TEMP/apt-status" 2>/dev/null || echo 1)"
+
+      # Format, lint, type, knip, i18n and nearby tests for the files the fork changed.
+      - name: Check changed files
+        run: vp run check:changed --compact "$FORK_BASE"
+
+      - name: Fork tests
+        run: |
+          # Vitest files only; .github/scripts tests run under node --test or python upstream.
+          mapfile -t files < <(bash fork/check-fork.sh --base "$FORK_BASE" --list-tests |
+            grep -E '\.[cm]?[jt]sx?$' | grep -v '^\.github/' || true)
+          if ((${#files[@]} == 0)); then
+            echo "No fork test files."
+            exit 0
+          fi
+          printf '%s\n' "${files[@]}"
+          vp test run "${files[@]}"
+
+      # t3#build builds the web client first and bundles it into apps/server/dist.
+      - name: Build web and server
+        run: vp run --filter t3 build
+
+      - name: No phone-home endpoints in build output
+        run: node scripts/fork/check-no-phone-home.ts apps/server/dist apps/web/dist

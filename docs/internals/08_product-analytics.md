@@ -1,5 +1,13 @@
 # Product analytics
 
+<!-- microcode: fork note; the rest of this page describes upstream and is kept for merges. -->
+
+> **Microcode:** product analytics are removed. The server provides a no-op `AnalyticsService`
+> ([`AnalyticsDisabled.ts`](../../apps/server/src/telemetry/AnalyticsDisabled.ts)), relay tracing
+> never exports, and the egress guard blocks upstream's analytics hosts. The rest of this page
+> describes T3 Code's upstream design, kept so upstream edits merge cleanly. See
+> [Telemetry and diagnostics](../user/telemetry.md) for what Microcode sends (nothing).
+
 The server owns analytics delivery, opt-out, and identity for every connected client. Clients never
 load an analytics browser SDK, and visiting hosted web without an authenticated connection does not
 count as product use.

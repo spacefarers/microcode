@@ -1,11 +1,13 @@
 import { getLocale, msg } from "gt-i18n";
+import { RELEASE_REPOSITORY_URL } from "@t3tools/shared/productIdentity"; // microcode
 
 import type { CustomFrontendSource } from "../app/DesktopCustomFrontend.ts";
 import { m } from "../i18n/messages.ts";
 
 export const PICKER_ORIGIN = "https://frontend-picker.invalid";
-export const GUIDE = "https://t3.codes/docs/custom-frontends";
-export const TERMS = "https://t3.codes/terms-of-service#liability";
+// microcode: the fork's own docs and notice instead of t3.codes.
+export const GUIDE = `${RELEASE_REPOSITORY_URL}/blob/main/docs/user/custom-frontends.md`;
+export const TERMS = `${RELEASE_REPOSITORY_URL}/blob/main/MICROCODE.md`;
 
 const escapeHtml = (value: string) =>
   value.replace(

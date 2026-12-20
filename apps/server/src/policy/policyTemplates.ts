@@ -7,6 +7,7 @@ import {
 } from "@t3tools/shared/managedPolicyFile";
 
 import { knownDriverLabels } from "./managedProviders.ts";
+import { APP_ID } from "@t3tools/shared/productIdentity"; // microcode
 
 type ValueName = keyof typeof WINDOWS_POLICY_VALUES;
 type ListKey = keyof typeof WINDOWS_POLICY_LISTS;
@@ -378,8 +379,8 @@ export function macosProfile(
     PayloadContent: [
       {
         PayloadDisplayName: "T3 Code policy",
-        PayloadIdentifier: `com.t3tools.t3code.policy.${uuids.payload}`,
-        PayloadType: "com.t3tools.t3code",
+        PayloadIdentifier: `${APP_ID}.policy.${uuids.payload}`, // microcode
+        PayloadType: APP_ID, // microcode: matches MACOS_MANAGED_PREFERENCES_PATH
         PayloadUUID: uuids.payload,
         PayloadVersion: 1,
         ...document,
@@ -387,7 +388,7 @@ export function macosProfile(
     ],
     PayloadDescription: "Configures T3 Code for every user on this Mac.",
     PayloadDisplayName: `T3 Code policy for ${document.organization}`,
-    PayloadIdentifier: `com.t3tools.t3code.policy`,
+    PayloadIdentifier: `${APP_ID}.policy`, // microcode
     PayloadOrganization: document.organization,
     PayloadScope: "System",
     PayloadType: "Configuration",

@@ -6,6 +6,8 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
+// microcode: source-tree icons come from the fork's brand asset map.
+import { BRAND_ASSET_PATHS } from "../../../../scripts/lib/brand-assets.ts";
 
 export interface DesktopIconPaths {
   readonly ico: Option.Option<string>;
@@ -61,16 +63,17 @@ const resolveResourcePath = Effect.fn("desktop.assets.resolveResourcePath")(func
   return Option.none<string>();
 });
 
+// microcode: repo-relative paths from BRAND_ASSET_PATHS instead of upstream's file names.
 const sourceTreeIconFileNames = {
   dev: {
-    ico: "blueprint-windows.ico",
-    macPng: "blueprint-macos-1024.png",
-    universalPng: "blueprint-universal-1024.png",
+    ico: BRAND_ASSET_PATHS.developmentWindowsIconIco,
+    macPng: BRAND_ASSET_PATHS.developmentDesktopIconPng,
+    universalPng: BRAND_ASSET_PATHS.developmentUniversalIconPng,
   },
   prod: {
-    ico: "t3-black-windows.ico",
-    macPng: "black-macos-1024.png",
-    universalPng: "black-universal-1024.png",
+    ico: BRAND_ASSET_PATHS.productionWindowsIconIco,
+    macPng: BRAND_ASSET_PATHS.productionMacIconPng,
+    universalPng: BRAND_ASSET_PATHS.productionLinuxIconPng,
   },
 } as const;
 
@@ -87,7 +90,8 @@ function resolveSourceTreeIconPath(
       : environment.platform === "darwin"
         ? fileNames.macPng
         : fileNames.universalPng;
-  return environment.path.join(environment.rootDir, "assets", brand, fileName);
+  // microcode: fileName is already repo-relative.
+  return environment.path.join(environment.rootDir, fileName);
 }
 
 const resolveIconPath = Effect.fn("desktop.assets.resolveIconPath")(function* (

@@ -50,6 +50,10 @@
         "prepare-server-compile-cache.cjs",
         "smoke-desktop-app.ts",
         "verify-windows-desktop-artifact.ts",
+        // microcode: fork checks, the artwork generator and the AltStore source writer run by path (FORK.md).
+        "fork/check-no-phone-home.ts",
+        "fork/brand/generate-assets.ts",
+        "fork/altstore-source.ts",
       ],
       // The `t3` npm package's files: copied into the package, never imported.
       "ignore": ["npm-launcher/**"],

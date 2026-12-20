@@ -18,7 +18,8 @@ import { hasMcpFailuresAtom } from "../../state/presentation";
 import { primaryServerKeybindingsAtom } from "../../state/server";
 import { cn } from "../../lib/utils";
 import { useIssuesSupported, usePullRequestsSupported } from "../../state/environments";
-import { T3Wordmark } from "../T3Wordmark";
+// microcode: the header wordmark names the product.
+import { PRODUCT_NAME } from "@t3tools/shared/productIdentity";
 import {
   resolveEnvironmentIdentificationPillLabel,
   resolveSidebarStageBackdropVariant,
@@ -195,19 +196,25 @@ function SidebarBrand({ onBackdrop }: { onBackdrop: boolean }) {
   );
 }
 
+// microcode: Microcode's wordmark, "microcode" in the mono face and a block cursor in the accent
+// (assets/microcode/wordmark-on-*.svg), in place of upstream's mark-plus-"Code" lockup.
 function SidebarBrandMark({ onBackdrop }: { onBackdrop: boolean }) {
   return (
-    <span className="inline-flex min-w-0 items-baseline gap-1 text-sm font-medium tracking-tight">
-      <T3Wordmark aria-label="T3" className="h-[1cap] w-auto shrink-0" />
-      <span
-        className={cn(
-          "truncate [text-box:trim-both_cap_alphabetic] supports-[text-box:trim-both_cap_alphabetic]:py-1",
-          onBackdrop ? "text-white/70" : "text-muted-foreground",
-        )}
-      >
-        {/* oxlint-disable-next-line t3code/no-untranslated-copy -- product wordmark */}
-        {"Code"}
+    <span
+      aria-label={PRODUCT_NAME}
+      className="inline-flex min-w-0 items-baseline font-mono text-sm font-medium tracking-tight"
+      role="img"
+    >
+      <span className="truncate [text-box:trim-both_cap_alphabetic] supports-[text-box:trim-both_cap_alphabetic]:py-1">
+        {PRODUCT_NAME.toLowerCase()}
       </span>
+      <span
+        aria-hidden
+        className={cn(
+          "ml-[0.1em] inline-block h-[1ex] w-[0.25em] shrink-0",
+          onBackdrop ? "bg-white" : "bg-primary",
+        )}
+      />
     </span>
   );
 }

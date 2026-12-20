@@ -1,0 +1,423 @@
+# microcode: builds a Microcode release and publishes it as a GitHub release on this repository.
+# Assets: CLI archives in the layout packages/shared/src/cliRelease.ts downloads
+# (t3-<version>-<platform>.tar.gz plus SHA256SUMS), the Linux desktop AppImage and .deb, and the
+# hosted web app. Builds are unsigned. The iPhone build is fork-ios.yml (same tag trigger).
+#
+# Version: tag v<upstream version>-microcode.<n> (for example v0.1.17-microcode.1), or a dispatch
+# with that version, which tags the dispatched commit.
+# Repository variables or secrets: T3CODE_RELAY_URL (else fork/deploy.env's relay),
+# T3CODE_CLERK_PUBLISHABLE_KEY, T3CODE_CLERK_JWT_TEMPLATE, T3CODE_CLERK_CLI_OAUTH_CLIENT_ID.
+# Optional deploy: secret MICROCODE_DEPLOY_SSH_KEY plus variable MICROCODE_DEPLOY_HOST (and
+# MICROCODE_DEPLOY_USER) copy the web app and release files to the host behind fork/deploy.env's URLs.
+name: Fork release
+
+on:
+  push:
+    tags:
+      - "v*-microcode.*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version, for example 0.1.17-microcode.1"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fork-release-${{ inputs.version || github.ref_name }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  T3CODE_RELAY_URL: ${{ vars.T3CODE_RELAY_URL || secrets.T3CODE_RELAY_URL }}
+  T3CODE_CLERK_PUBLISHABLE_KEY: ${{ vars.T3CODE_CLERK_PUBLISHABLE_KEY || secrets.T3CODE_CLERK_PUBLISHABLE_KEY }}
+  T3CODE_CLERK_JWT_TEMPLATE: ${{ vars.T3CODE_CLERK_JWT_TEMPLATE || secrets.T3CODE_CLERK_JWT_TEMPLATE }}
+  T3CODE_CLERK_CLI_OAUTH_CLIENT_ID: ${{ vars.T3CODE_CLERK_CLI_OAUTH_CLIENT_ID || secrets.T3CODE_CLERK_CLI_OAUTH_CLIENT_ID }}
+
+jobs:
+  preflight:
+    name: Resolve version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - id: meta
+        env:
+          RAW: ${{ inputs.version || github.ref_name }}
+        run: |
+          version="${RAW#v}"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-microcode\.[0-9]+$ ]]; then
+            echo "::error::Release versions look like 0.1.17-microcode.1; got '$RAW'."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+
+  # The server bundle (with the web client inside) and the Electron main, shared by later jobs.
+  bundle:
+    name: Build JS bundle
+    needs: preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          sparse-checkout: |
+            /*
+            !/.repos/
+          sparse-checkout-cone-mode: false
+
+      - name: Setup dependencies
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=t3... --filter=@t3tools/web... --filter=@t3tools/desktop... --filter=@t3tools/scripts...
+
+      - name: Load fork settings
+        run: bash fork/ci-env.sh
+
+      - name: Align package versions to release version
+        run: node scripts/update-release-package-versions.ts "${{ needs.preflight.outputs.version }}"
+
+      - name: Build JS bundle
+        run: vp run build:desktop:bundle
+
+      - name: No phone-home endpoints in the bundle
+        run: node scripts/fork/check-no-phone-home.ts apps/server/dist apps/desktop/dist-electron
+
+      # Upload only the expected hidden file, without opting all build outputs into hidden uploads.
+      - name: Stage web asset manifest
+        run: |
+          manifest=apps/server/dist/client/.vite/manifest.json
+          if [[ -f "$manifest" ]]; then cp "$manifest" apps/server/dist/client/vite-manifest.release.json; fi
+
+      - name: Upload JS bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: js-bundle
+          path: |
+            apps/server/dist
+            apps/desktop/dist-electron
+          if-no-files-found: error
+          retention-days: 1
+
+  # The hosted web app, built separately so its hosted-app settings never reach the bundle.
+  web:
+    name: Build hosted web app
+    needs: preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          sparse-checkout: |
+            /*
+            !/.repos/
+          sparse-checkout-cone-mode: false
+
+      - name: Setup dependencies
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=@t3tools/scripts... --filter=@t3tools/web...
+
+      - name: Load fork settings
+        run: bash fork/ci-env.sh
+
+      - name: Align package versions to release version
+        run: node scripts/update-release-package-versions.ts "${{ needs.preflight.outputs.version }}"
+
+      - name: Build
+        run: |
+          VITE_HOSTED_APP_URL="$MICROCODE_APP_URL" VITE_HOSTED_APP_CHANNEL=latest \
+            vp run --filter @t3tools/web build
+          node scripts/apply-web-brand-assets.ts production apps/web/dist
+
+      - name: No phone-home endpoints in the web app
+        run: node scripts/fork/check-no-phone-home.ts apps/web/dist
+
+      - name: Upload web app
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-dist
+          path: apps/web/dist
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+  # Steps follow upstream's release-desktop.yml CLI archive path, minus signing and notarization.
+  cli:
+    name: CLI ${{ matrix.key }}
+    needs: [preflight, bundle]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - key: linux-x64
+            runner: ubuntu-latest
+            platform: linux
+            arch: x64
+            rust_target: x86_64-unknown-linux-gnu
+          # node-pty compiles from source, so arm64 builds on arm64 hardware.
+          - key: linux-arm64
+            runner: ubuntu-24.04-arm
+            platform: linux
+            arch: arm64
+            rust_target: aarch64-unknown-linux-gnu
+          - key: darwin-arm64
+            runner: macos-latest
+            platform: mac
+            arch: arm64
+            rust_target: aarch64-apple-darwin
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    env:
+      VERSION: ${{ needs.preflight.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          sparse-checkout: |
+            /*
+            !/.repos/
+          sparse-checkout-cone-mode: false
+
+      - name: Setup dependencies
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=t3... --filter=@t3tools/scripts...
+
+      - name: Load fork settings
+        run: bash fork/ci-env.sh
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with:
+          toolchain: stable
+          targets: ${{ matrix.rust_target }}
+
+      - name: Align package versions to release version
+        run: node scripts/update-release-package-versions.ts "$VERSION"
+
+      - name: Download JS bundle
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: js-bundle
+          path: apps
+
+      - name: Restore web asset manifest
+        run: |
+          client=apps/server/dist/client
+          if [[ -f "$client/vite-manifest.release.json" ]]; then
+            mkdir -p "$client/.vite"
+            mv "$client/vite-manifest.release.json" "$client/.vite/manifest.json"
+          fi
+
+      - name: Build resource monitor
+        run: cargo build --locked --release --manifest-path native/resource-monitor/Cargo.toml --target "${{ matrix.rust_target }}"
+
+      - name: Apply web client branding
+        run: node scripts/apply-web-brand-assets.ts production apps/server/dist/client
+
+      - name: Build CLI single-executable
+        run: node apps/server/scripts/cli.ts build-exe --verbose
+
+      - name: Stage resource monitor for the CLI archive
+        run: |
+          target_dir="$RUNNER_TEMP/cli-resource-monitor/${{ matrix.key }}"
+          mkdir -p "$target_dir"
+          cp "native/resource-monitor/target/${{ matrix.rust_target }}/release/t3-resource-monitor" "$target_dir/"
+
+      # The Linux archive ships libatomic.so.1 and points the executable's RUNPATH at it.
+      - name: Install patchelf
+        if: matrix.platform == 'linux'
+        run: command -v patchelf || { sudo apt-get update && sudo apt-get install -y patchelf; }
+
+      - name: Build CLI archive
+        run: |
+          node scripts/build-cli-archive.ts \
+            --platform "${{ matrix.platform }}" \
+            --arch "${{ matrix.arch }}" \
+            --version "$VERSION" \
+            --resource-monitor-dir "$RUNNER_TEMP/cli-resource-monitor" \
+            --output-dir release-cli
+
+      - name: Smoke-test CLI archive
+        run: node scripts/smoke-cli-archive.ts --archive release-cli/* --expect-version "$VERSION"
+
+      - name: Upload CLI archive
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cli-${{ matrix.key }}
+          path: release-cli/*
+          if-no-files-found: error
+          compression-level: 0
+
+  # Upstream's Linux desktop path from release-desktop.yml, x64 only and unsigned.
+  desktop_linux:
+    name: Desktop Linux x64
+    needs: [preflight, bundle]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      VERSION: ${{ needs.preflight.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          sparse-checkout: |
+            /*
+            !/.repos/
+          sparse-checkout-cone-mode: false
+
+      - name: Setup dependencies
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=@t3tools/desktop... --filter=t3... --filter=@t3tools/scripts...
+
+      - name: Load fork settings
+        run: bash fork/ci-env.sh
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with:
+          toolchain: stable
+          targets: x86_64-unknown-linux-gnu
+
+      - name: Install Linux desktop build libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libsecret-1-dev pkg-config libgtk-3-0t64 libnss3 libasound2t64 libgbm1
+          command -v magick >/dev/null || command -v convert >/dev/null || sudo apt-get install -y imagemagick
+
+      - name: Align package versions to release version
+        run: node scripts/update-release-package-versions.ts "$VERSION"
+
+      - name: Download JS bundle
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: js-bundle
+          path: apps
+
+      - name: Restore web asset manifest
+        run: |
+          client=apps/server/dist/client
+          if [[ -f "$client/vite-manifest.release.json" ]]; then
+            mkdir -p "$client/.vite"
+            mv "$client/vite-manifest.release.json" "$client/.vite/manifest.json"
+          fi
+
+      # Without GITHUB_REPOSITORY the build sets no GitHub update feed: this repository is
+      # private, so installed apps could not read one.
+      - name: Build desktop artifact
+        run: |
+          env -u GITHUB_REPOSITORY -u T3CODE_DESKTOP_UPDATE_REPOSITORY vp run dist:desktop:artifact \
+            --platform linux --target AppImage --arch x64 \
+            --build-version "$VERSION" --skip-build --verbose
+
+      - name: Upload desktop artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-linux-x64
+          path: |
+            release/*.AppImage
+            release/*.deb
+          if-no-files-found: error
+          compression-level: 0
+
+  release:
+    name: Publish release
+    needs: [preflight, cli, desktop_linux, web]
+    # The Linux desktop build is best effort; CLI archives and the web app are required.
+    if: ${{ !cancelled() && needs.cli.result == 'success' && needs.web.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      VERSION: ${{ needs.preflight.outputs.version }}
+      TAG: ${{ needs.preflight.outputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          sparse-checkout: |
+            /fork/
+            /packages/shared/src/productIdentity.ts
+          sparse-checkout-cone-mode: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 24
+
+      - name: Load fork settings
+        run: bash fork/ci-env.sh
+
+      - name: Download CLI archives
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: cli-*
+          merge-multiple: true
+          path: release-assets
+
+      - name: Download desktop artifacts
+        if: needs.desktop_linux.result == 'success'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: desktop-*
+          merge-multiple: true
+          path: release-assets
+
+      - name: Download web app
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: web-dist
+          path: web-dist
+
+      # Installers check archives against this file (CLI_RELEASE_CHECKSUMS_FILE in cliRelease.ts).
+      - name: Write CLI archive checksums
+        working-directory: release-assets
+        run: |
+          shopt -s nullglob
+          archives=(t3-*.tar.gz t3-*.zip)
+          ((${#archives[@]})) || { echo "No CLI archives were produced." >&2; exit 1; }
+          sha256sum "${archives[@]}" > SHA256SUMS
+          cat SHA256SUMS
+          ls -l
+
+      - name: Publish GitHub release
+        run: |
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "$PRODUCT_NAME $TAG" \
+              --generate-notes --latest ||
+              gh release view "$TAG" >/dev/null
+          fi
+          gh release upload "$TAG" release-assets/* --clobber
+
+      # Releases land at <MICROCODE_RELEASES_URL>/v<version>/, which T3CODE_RELEASE_BASE_URL points at.
+      - name: Publish to the release host
+        env:
+          SSH_KEY: ${{ secrets.MICROCODE_DEPLOY_SSH_KEY }}
+          MICROCODE_DEPLOY_HOST: ${{ vars.MICROCODE_DEPLOY_HOST }}
+          MICROCODE_DEPLOY_USER: ${{ vars.MICROCODE_DEPLOY_USER }}
+          MICROCODE_DEPLOY_KNOWN_HOSTS: ${{ vars.MICROCODE_DEPLOY_KNOWN_HOSTS }}
+        run: |
+          if [[ -z "$SSH_KEY" || -z "$MICROCODE_DEPLOY_HOST" ]]; then
+            echo "No MICROCODE_DEPLOY_SSH_KEY secret or MICROCODE_DEPLOY_HOST variable; skipping."
+            exit 0
+          fi
+          export MICROCODE_DEPLOY_SSH_KEY_FILE="$RUNNER_TEMP/deploy_key"
+          (umask 077 && printf '%s\n' "$SSH_KEY" > "$MICROCODE_DEPLOY_SSH_KEY_FILE")
+          bash fork/publish.sh release-assets "MICROCODE_DEPLOY_RELEASES_DIR/v$VERSION"
+          bash fork/publish.sh --replace web-dist MICROCODE_DEPLOY_WEB_DIR
+          {
+            echo "Web app: $MICROCODE_APP_URL"
+            echo "Release files: $MICROCODE_RELEASES_URL/v$VERSION/"
+          } >> "$GITHUB_STEP_SUMMARY"
