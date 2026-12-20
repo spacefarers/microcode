@@ -21,6 +21,7 @@ import * as Queue from "effect/Queue";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import { HttpRouter, HttpServer } from "effect/http";
+import { CLI_COMMAND } from "@t3tools/shared/productIdentity"; // microcode
 
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
@@ -498,7 +499,7 @@ it.effect.each([
       libraries: ["libnss3.so"],
     }),
     need: "libraries",
-    command: "sudo npx t3 browser setup",
+    command: `sudo ${CLI_COMMAND} browser setup`, // microcode
   },
 ])("tells viewers the command that sets up the host ($need)", ({ error, need, command }) =>
   Effect.gen(function* () {

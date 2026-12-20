@@ -7,7 +7,7 @@ import * as NodeFS from "node:fs";
 import * as NodeModule from "node:module";
 import * as NodePath from "node:path";
 
-import { REPO_ROOT, shouldRewriteModule } from "./brandText.ts";
+import { REPO_ROOT, isForkAuthoredModule, shouldRewriteModule } from "./brandText.ts";
 import { rewriteBrandInJson } from "./catalog.ts";
 
 const require = NodeModule.createRequire(import.meta.url);
@@ -51,7 +51,12 @@ export function transform(
   const absolute = NodePath.resolve(projectRoot, filename);
   const rewritten =
     filename.endsWith(".json") && shouldRewriteModule(absolute)
-      ? Buffer.from(rewriteBrandInJson(absolute, data.toString("utf8")), "utf8")
+      ? Buffer.from(
+          rewriteBrandInJson(absolute, data.toString("utf8"), {
+            cliCommand: !isForkAuthoredModule(absolute),
+          }),
+          "utf8",
+        )
       : data;
   return upstream(config).transform(config, projectRoot, filename, rewritten, options);
 }
@@ -60,8 +65,11 @@ const BRAND_SOURCES = [
   "scripts/fork/brand/brandText.ts",
   "scripts/fork/brand/babelPlugin.ts",
   "scripts/fork/brand/catalog.ts",
+  "scripts/fork/brand/cliCommandText.ts",
   "scripts/fork/brand/metroTransformer.ts",
   "packages/shared/src/productIdentity.ts",
+  // The CLI command rule reads its subcommand names from here.
+  "apps/server/src/binCli.ts",
 ];
 
 /** Metro caches transforms; a change to the rebrand or the product name must invalidate them. */

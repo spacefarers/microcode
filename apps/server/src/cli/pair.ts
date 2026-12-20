@@ -6,6 +6,7 @@ import {
   PortSchema,
 } from "@t3tools/contracts";
 import { resolveWorktreeT3Home } from "@t3tools/shared/devHome";
+import { CLI_COMMAND } from "@t3tools/shared/productIdentity"; // microcode
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { formatHostForUrl, isWildcardHost } from "@t3tools/shared/hostClassification";
 import { DEFAULT_SIGNAL_EXPORT } from "@t3tools/shared/observability";
@@ -559,7 +560,8 @@ export const pairCommand = Command.make("pair", {
         return yield* new IncompatibleServerProtocolError({
           serverVersion: target.descriptor.serverVersion,
           serverProtocolVersion,
-          pairCommand: `npx t3@${target.descriptor.serverVersion} pair${baseDirArgs}`,
+          // microcode: no npm package to run with npx, so switch this CLI to the server's release.
+          pairCommand: `${CLI_COMMAND} update${baseDirArgs}${serverProtocolVersion < ORCHESTRATION_PROTOCOL_VERSION ? " --allow-downgrade" : ""} ${target.descriptor.serverVersion} && ${CLI_COMMAND} pair${baseDirArgs}`,
         });
       }
 

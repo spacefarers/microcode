@@ -1,5 +1,13 @@
 // microcode: the mobile (Metro/Babel) half of the build-time rebrand. See vitePlugin.ts.
-import { hasBrandText, isTestRun, rewriteBrandText, shouldRewriteModule } from "./brandText.ts";
+import {
+  type BrandRewriteOptions,
+  hasBrandText,
+  isForkAuthoredModule,
+  isPackageSpecPiece,
+  isTestRun,
+  rewriteBrandText,
+  shouldRewriteModule,
+} from "./brandText.ts";
 
 // Structural Babel types: scripts/ does not depend on @babel/core.
 interface Extra {
@@ -14,7 +22,9 @@ interface TextNode {
 }
 interface NodePath {
   node: TextNode;
-  parentPath: { node: { type: string; callee?: { type: string; name?: string } } } | null;
+  parentPath: {
+    node: { type: string; callee?: { type: string; name?: string }; quasis?: TextNode[] };
+  } | null;
   listKey?: string;
   key?: string | number | null;
   traverse(visitor: Record<string, (path: NodePath) => void>): void;
@@ -40,30 +50,41 @@ function isModuleSpecifier(path: NodePath): boolean {
 }
 
 /** Rewrites a literal only when its source text names upstream, so `T3\u0020Code` opts out. */
-function rewriteLiteral(path: NodePath) {
+function rewriteLiteral(path: NodePath, options: BrandRewriteOptions) {
   const { node } = path;
   if (typeof node.value !== "string" || isModuleSpecifier(path)) return;
   const raw = node.extra?.raw ?? node.value;
-  if (!hasBrandText(raw)) return;
-  node.value = rewriteBrandText(node.value);
+  if (!hasBrandText(raw, options)) return;
+  node.value = rewriteBrandText(node.value, options);
   if (node.extra?.raw !== undefined) {
-    node.extra = { ...node.extra, raw: rewriteBrandText(node.extra.raw), rawValue: node.value };
+    node.extra = {
+      ...node.extra,
+      raw: rewriteBrandText(node.extra.raw, options),
+      rawValue: node.value,
+    };
   }
 }
 
-function rewriteTemplateElement(path: NodePath) {
+function rewriteTemplateElement(path: NodePath, options: BrandRewriteOptions) {
   const { value } = path.node;
-  if (typeof value === "string" || !hasBrandText(value.raw)) return;
+  if (typeof value === "string" || !hasBrandText(value.raw, options)) return;
+  const quasis = path.parentPath?.node.quasis;
+  const next = quasis?.[quasis.indexOf(path.node) + 1]?.value;
+  if (isPackageSpecPiece(value.raw, typeof next === "object" ? next.raw : undefined)) return;
   path.node.value = {
-    raw: rewriteBrandText(value.raw),
-    cooked: value.cooked == null ? value.cooked : rewriteBrandText(value.cooked),
+    raw: rewriteBrandText(value.raw, options),
+    cooked: value.cooked == null ? value.cooked : rewriteBrandText(value.cooked, options),
   };
 }
 
-const visitor = {
-  StringLiteral: rewriteLiteral,
-  JSXText: rewriteLiteral,
-  TemplateElement: rewriteTemplateElement,
+// Mobile prints CLI hints too; fork-authored modules name CLI_COMMAND themselves.
+const visitorFor = (filename: string) => {
+  const options: BrandRewriteOptions = { cliCommand: !isForkAuthoredModule(filename) };
+  return {
+    StringLiteral: (path: NodePath) => rewriteLiteral(path, options),
+    JSXText: (path: NodePath) => rewriteLiteral(path, options),
+    TemplateElement: (path: NodePath) => rewriteTemplateElement(path, options),
+  };
 };
 
 /**
@@ -77,7 +98,7 @@ export function microcodeBrandBabelPlugin() {
       Program: {
         exit(path: NodePath, state: PluginPass) {
           if (!shouldRewriteModule(state.filename)) return;
-          path.traverse(visitor);
+          path.traverse(visitorFor(state.filename));
         },
       },
     },

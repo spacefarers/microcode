@@ -1,5 +1,9 @@
 import { msg, T, useGT, useMessages, type Msg } from "gt-react-native";
-import { BranchNamingMode, type ServerSettingsPatch } from "@t3tools/contracts";
+import {
+  BranchNamingMode,
+  DEFAULT_SERVER_SETTINGS, // microcode
+  type ServerSettingsPatch,
+} from "@t3tools/contracts";
 import { useEffect, useEffectEvent, useRef } from "react";
 import { View } from "react-native";
 
@@ -21,6 +25,7 @@ const MODES = {
     description: msg("Generate the complete name with no added prefix or suffix."),
   },
 } satisfies Record<BranchNamingMode, { label: string; description: string | Msg }>;
+const DEFAULT_PREFIX = DEFAULT_SERVER_SETTINGS.branchNamePrefix; // microcode
 
 export function BranchNamingSettings(props: {
   mode: BranchNamingMode | null;
@@ -84,7 +89,8 @@ export function BranchNamingSettings(props: {
       {props.mode === "static" ? (
         <View className="gap-2 px-4 py-3">
           <Text className="text-sm text-foreground-muted">
-            {gt`Use ${{ short: "t3" }} or ${{ slash: "t3/" }} for ${{ example: "t3/add-search" }}. Leave empty for no prefix.`}
+            {/* microcode: examples follow the default prefix */}
+            {gt`Use ${{ short: DEFAULT_PREFIX }} or ${{ slash: `${DEFAULT_PREFIX}/` }} for ${{ example: `${DEFAULT_PREFIX}/add-search` }}. Leave empty for no prefix.`}
           </Text>
           <AppTextInput
             key={props.prefix}

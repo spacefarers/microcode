@@ -120,6 +120,11 @@ function getSessionAtom(environmentId: EnvironmentId) {
   return atom;
 }
 
+// microcode: the fork never asks; restore upstream's threshold so the dismissal rules stay covered.
+vi.mock("@t3tools/client-runtime/github-star-prompt", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@t3tools/client-runtime/github-star-prompt")>()),
+  asksAfterPrompts: (sent: number) => sent > 5,
+}));
 vi.mock("./ui/toast", () => ({ toastManager: { add, update, close: closeToast } }));
 vi.mock("../localApi", () => ({ readLocalApi: () => ({ shell: { openExternal } }) }));
 vi.mock("../rpc/atomRegistry", () => ({

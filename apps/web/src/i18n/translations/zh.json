@@ -12070,8 +12070,8 @@
   "6241613a3f318352": "打开 Control UI，点 + 和 Plugins，然后选择 Add MCP server。",
   "32d4f2bfe10b233d": "粘贴 URL，然后选择 Streamable HTTP 和 OAuth。",
   "5788fa069068d1f3": "在 Settings → MCP 下为它选择 Sign in。",
-  "b1452506ac0b94fd": "在 ~/.hermes/config.yaml 的 mcp_servers 下添加 t3code，填写 URL 和 auth: oauth。",
-  "42134b796d771b20": "运行 hermes mcp login t3code。",
+  "82f6cb59128f5a41": "在 ~/.hermes/config.yaml 的 mcp_servers 下添加一个条目，填写 URL 和 auth: oauth。",
+  "3f39f46044a42888": "使用该条目的名称运行 hermes mcp login。",
   "6ab787ab74ebe25a": "在远程主机上，按提示把最终的 URL 粘贴回去。",
   "e6f1128f8a926ccc": "添加一个使用 OAuth 的远程 MCP 服务器。",
   "40c30cb1f107e528": ["复制 URL 并打开 ", ["app"]],
@@ -12391,7 +12391,7 @@
     "。"
   ],
   "9d9b9624c7bd95df": "其他文件夹",
-  "cf0f6af764c149e2": [
+  "cb592bc192bb067a": [
     "已添加到 ",
     {
       "i": 1,
@@ -12402,21 +12402,27 @@
     {
       "t": "code",
       "i": 2,
-      "c": "t3"
+      "c": {
+        "i": 3,
+        "v": "v"
+      }
     },
     "。"
   ],
-  "aa11fcec9c893353": [
+  "9d1fd2e9419d2d04": [
     "在任意终端中使用 ",
     {
       "t": "code",
       "i": 1,
-      "c": "t3"
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
     },
     "。会向",
     " ",
     {
-      "i": 2,
+      "i": 3,
       "v": "v"
     },
     " 添加一行。"
@@ -14925,7 +14931,15 @@
   "5247ed94e26abd56": "重置分支命名为默认值",
   "9a835a956650e76e": "工作树分支命名",
   "74676ac4a7cd9524": "分支前缀",
-  "19d337d9daa26d6c": "例如，t3 或 t3/ 会生成 t3/add-search。留空则不添加前缀。",
+  "5402e9ede4bbe494": [
+    "例如，",
+    ["short"],
+    " 或 ",
+    ["slash"],
+    " 会生成 ",
+    ["example"],
+    "。留空则不添加前缀。"
+  ],
   "d6f4fc131b68cf58": "重置分支前缀为默认值",
   "b61b6fd318d4cd4c": "无前缀",
   "ea59a37d51ad7dd7": "分支命名指令",
@@ -20029,7 +20043,7 @@
   "d503b7b5c884e329": "生成 会话标题 提示词 自定义 风格 命名 重命名 重新生成",
   "4a586e2689f2d497": "关于 检查更新 下载 安装 升级 发布",
   "44d8a71d6a8af6ff": "发布渠道 稳定版 latest nightly 预发布",
-  "57e546f4a6e5972e": "t3 命令",
+  "cbdca8a44faefedb": [["command"], " 命令"],
   "53950e7deed2d40e": "cli 终端 shell 路径 安装 命令行",
   "91b2507cf21becbe": "移动应用",
   "9fd00997254ee3c0": "手机 平板 iPhone iPad iOS Android App Store Google Play 二维码 QR",

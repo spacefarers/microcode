@@ -381,7 +381,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         undefined,
       );
       assert.deepStrictEqual(release.publish, [
-        { provider: "generic", url: DESKTOP_UPDATE_FEED_URL },
+        { provider: "generic", url: DESKTOP_UPDATE_FEED_URL, channel: "latest" },
       ]);
     }).pipe(Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} })))),
   );

@@ -6,6 +6,7 @@ import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
 
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { CLI_COMMAND } from "@t3tools/shared/productIdentity"; // microcode
 import { describe, expect, it } from "vite-plus/test";
 
 import { isEntrypoint } from "./entrypoint.ts";
@@ -93,7 +94,7 @@ describe("isEntrypoint", () => {
         comm: string;
         cmdline: string[];
       };
-      expect(proc.comm).toBe("t3");
+      expect(proc.comm).toBe(CLI_COMMAND); // microcode
       expect(proc.cmdline.slice(-cliArgs.length - 1)).toEqual([binPath, ...cliArgs]);
       expect(proc.cmdline.join(" ")).toMatch(/ serve --host 127\.0\.0\.1 --port \d+/);
     } finally {

@@ -165,6 +165,57 @@ describe("cliCommand option", () => {
     );
   });
 
+  it("renames a release in template text but keeps package specs", () => {
+    const at = (version: string) => `${CLI_COMMAND}@\${${version}}`;
+    const source = [
+      "const a = `installed · t3@${v}`;",
+      "const b = `t3@${v} is a preview build.`;",
+      "const c = `Refusing to replace t3@${a} with older t3@${b}.`;",
+      // invocation.ts, npmRelease.ts, versionSkew.ts, pair.ts
+      "const d = `t3@${channel}`;",
+      'const e = ["view", `t3@${spec}`];',
+      "const f = `${runner} t3@${targetVersion}`;",
+      "const g = `npx t3@${version} pair${args}`;",
+    ].join("\n");
+    expect(rewriteBrandInModule(source, inRepo("apps/server/src/x.ts"), { cliCommand: true })).toBe(
+      [
+        `const a = \`installed · ${at("v")}\`;`,
+        `const b = \`${at("v")} is a preview build.\`;`,
+        `const c = \`Refusing to replace ${at("a")} with older ${at("b")}.\`;`,
+        ...source.split("\n").slice(3),
+      ].join("\n"),
+    );
+  });
+
+  it("renames the command in translated catalogs where translations inflect it", () => {
+    const rewrite = (locale: string, text: string) => {
+      const id = inRepo(`apps/web/src/i18n/translations/${locale}.json`);
+      const output = rewriteBrandInModule(JSON.stringify({ a: text }), id, { cliCommand: true });
+      return output === null ? text : (JSON.parse(output) as { a: string }).a;
+    };
+    for (const [locale, text] of [
+      ["de", "t3 konnte nicht installiert werden"],
+      ["de", "Der t3-Befehl ist nicht verfügbar."],
+      ["ko", "t3를 설치할 수 없습니다"],
+      ["ja", "t3 コマンドの状態を読み込めません"],
+      ["zh", "停止 t3，然后重启 t3。"],
+    ] as const) {
+      expect(rewrite(locale, text)).toBe(cli(text));
+    }
+    for (const text of [
+      "t3",
+      "Projekte und ihre t3.json",
+      "Verwende `npx t3@latest`",
+      "~/.t3/userdata",
+      "ergibt t3/add-search",
+      "npm uninstall -g t3",
+      "t3.chat",
+    ]) {
+      expect(rewrite("de", text)).toBe(text);
+    }
+    expect(rewrite("en", "t3 could not start")).toBe("t3 could not start");
+  });
+
   it("is on in the Rolldown plugin (server, desktop), except in fork-authored modules", () => {
     const plugin = microcodeBrandRolldownPlugin();
     const transform = plugin.transform as {
@@ -180,15 +231,15 @@ describe("cliCommand option", () => {
     expect(off.handler(code, inRepo("apps/server/src/cli/x.ts"))).toBeNull();
   });
 
-  it("keys a desktop catalog entry under the rewritten message's runtime hash", () => {
+  it("keys a catalog entry under the rewritten message's runtime hash", () => {
     const english = JSON.parse(
-      NodeFS.readFileSync(inRepo("apps/desktop/src/i18n/translations/en.json"), "utf8"),
+      NodeFS.readFileSync(inRepo("apps/web/src/i18n/translations/en.json"), "utf8"),
     ) as Record<string, string>;
-    // DesktopHomeOwner.ts, written as a plain `msg("...")` that GT hashes at runtime.
-    const key = "f2fcf18e12c0e62e";
-    expect(english[key]).toContain("`t3 update`");
-    const id = inRepo("apps/desktop/src/i18n/translations/de.json");
-    const german = "Versuche `t3 update`.";
+    // A plain `msg("...")` that GT hashes at runtime.
+    const key = "d7417ba9f3a49bf5";
+    expect(english[key]).toContain("t3 pair");
+    const id = inRepo("apps/web/src/i18n/translations/de.json");
+    const german = "Oder mit t3 pair.";
     const output = JSON.parse(
       rewriteBrandInModule(JSON.stringify({ [key]: german }), id, { cliCommand: true })!,
     ) as Record<string, unknown>;
@@ -199,14 +250,13 @@ describe("cliCommand option", () => {
       hashSource(input: { source: unknown; dataFormat: string }): string;
     };
     const rewritten = rewriteBrandText(english[key]!, { cliCommand: true });
-    expect(rewritten).toContain(`\`${CLI_COMMAND} update\``);
-    expect(rewritten).toContain("`npx t3@latest`");
+    expect(rewritten).toContain(`${CLI_COMMAND} pair`);
     expect(output).toEqual({
-      [key]: `Versuche \`${CLI_COMMAND} update\`.`,
+      [key]: `Oder mit ${CLI_COMMAND} pair.`,
       [hashSource({
         source: rewritten,
         dataFormat: "MESSAGE_TREE",
-      })]: `Versuche \`${CLI_COMMAND} update\`.`,
+      })]: `Oder mit ${CLI_COMMAND} pair.`,
     });
   });
 });

@@ -16,6 +16,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
+import { COMMIT_IDENTITY_ENV } from "@t3tools/shared/fork/commitIdentity"; // microcode
 
 import { branchNameFromHeadRef } from "../../vcs/gitRefs.ts";
 import * as VcsProcess from "../../vcs/VcsProcess.ts";
@@ -205,12 +206,7 @@ export class HandoffGit extends Context.Service<
   }
 >()("t3/peer/handoff/HandoffGit") {}
 
-const IDENTITY = {
-  GIT_AUTHOR_NAME: "T3 Code",
-  GIT_AUTHOR_EMAIL: "t3code@users.noreply.github.com",
-  GIT_COMMITTER_NAME: "T3 Code",
-  GIT_COMMITTER_EMAIL: "t3code@users.noreply.github.com",
-};
+const IDENTITY = COMMIT_IDENTITY_ENV; // microcode
 
 interface SubmoduleDeclaration {
   readonly name: string;

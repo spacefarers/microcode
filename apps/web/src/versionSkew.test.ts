@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const branding = vi.hoisted(() => ({ APP_VERSION: "0.0.34" }));
 vi.mock("./branding", () => branding);
+import { cliInstallCommand } from "@t3tools/shared/fork/cliInstall"; // microcode
 import { manualServerUpdateCommand, resolveVersionMismatch } from "./versionSkew";
 
 const MISMATCH_HINT =
@@ -9,12 +10,14 @@ const MISMATCH_HINT =
 
 describe("versionSkew", () => {
   it("updates only the proven install and safely quotes its paths", () => {
-    expect(manualServerUpdateCommand("0.0.45", { kind: "npm-global", prefix: "/opt/node" })).toBe(
-      "npm install --global --prefix '/opt/node' t3@0.0.45",
-    );
-    expect(
-      manualServerUpdateCommand("0.0.45", { kind: "npm-global", prefix: "/opt/maria's node" }),
-    ).toBe("npm install --global --prefix '/opt/maria'\\''s node' t3@0.0.45");
+    // microcode: package-manager installs get the installer pinned to the version, never t3@
+    for (const installation of [
+      { kind: "npm-global", prefix: "/opt/node" },
+      { kind: "npx" },
+      undefined,
+    ] as const) {
+      expect(manualServerUpdateCommand("0.0.45", installation)).toBe(cliInstallCommand("0.0.45"));
+    }
     expect(
       manualServerUpdateCommand("0.0.45", {
         kind: "t3-launcher",

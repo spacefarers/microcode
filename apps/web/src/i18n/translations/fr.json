@@ -13129,8 +13129,8 @@
   "6241613a3f318352": "Ouvrez la Control UI, puis + et Plugins, et choisissez Add MCP server.",
   "32d4f2bfe10b233d": "Collez l’URL, puis choisissez Streamable HTTP et OAuth.",
   "5788fa069068d1f3": "Sélectionnez Sign in pour ce serveur dans Settings → MCP.",
-  "b1452506ac0b94fd": "Ajoutez t3code sous mcp_servers dans ~/.hermes/config.yaml, avec l’URL et auth: oauth.",
-  "42134b796d771b20": "Exécutez hermes mcp login t3code.",
+  "82f6cb59128f5a41": "Ajoutez une entrée sous mcp_servers dans ~/.hermes/config.yaml, avec l’URL et auth: oauth.",
+  "3f39f46044a42888": "Exécutez hermes mcp login avec le nom de cette entrée.",
   "6ab787ab74ebe25a": "Sur un hôte distant, recollez l’URL finale quand elle vous est demandée.",
   "e6f1128f8a926ccc": "Ajoutez un serveur MCP distant avec OAuth.",
   "40c30cb1f107e528": ["Copier l’URL et ouvrir ", ["app"]],
@@ -13467,7 +13467,7 @@
     "dans ce terminal."
   ],
   "9d9b9624c7bd95df": "Autres dossiers",
-  "cf0f6af764c149e2": [
+  "cb592bc192bb067a": [
     "Ajouté à ",
     {
       "i": 1,
@@ -13478,21 +13478,27 @@
     {
       "t": "code",
       "i": 2,
-      "c": "t3"
+      "c": {
+        "i": 3,
+        "v": "v"
+      }
     },
     "."
   ],
-  "aa11fcec9c893353": [
+  "9d1fd2e9419d2d04": [
     "Utilisez ",
     {
       "t": "code",
       "i": 1,
-      "c": "t3"
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
     },
     " depuis n’importe quel terminal. Ajoute une ligne à",
     " ",
     {
-      "i": 2,
+      "i": 3,
       "v": "v"
     },
     "."
@@ -16182,7 +16188,15 @@
   "5247ed94e26abd56": "Réinitialiser le nommage des branches à la valeur par défaut",
   "9a835a956650e76e": "Nommage des branches de worktree",
   "74676ac4a7cd9524": "Préfixe de branche",
-  "19d337d9daa26d6c": "Par exemple, t3 ou t3/ donne t3/add-search. Laissez vide pour ne pas utiliser de préfixe.",
+  "5402e9ede4bbe494": [
+    "Par exemple, ",
+    ["short"],
+    " ou ",
+    ["slash"],
+    " donne ",
+    ["example"],
+    ". Laissez vide pour ne pas utiliser de préfixe."
+  ],
   "d6f4fc131b68cf58": "Réinitialiser le préfixe des branches à la valeur par défaut",
   "b61b6fd318d4cd4c": "Aucun préfixe",
   "ea59a37d51ad7dd7": "Instructions de nommage des branches",
@@ -21559,7 +21573,7 @@
   "d503b7b5c884e329": "titres de fils générés prompt style personnalisé nommage renommer régénérer",
   "4a586e2689f2d497": "à propos rechercher des mises à jour télécharger installer mettre à niveau version",
   "44d8a71d6a8af6ff": "canal de publication stable latest nightly préversion",
-  "57e546f4a6e5972e": "Commande t3",
+  "cbdca8a44faefedb": ["Commande ", ["command"]],
   "53950e7deed2d40e": "cli terminal shell chemin installer ligne de commande",
   "91b2507cf21becbe": "App mobile",
   "9fd00997254ee3c0": "téléphone tablette iPhone iPad iOS Android App Store Google Play QR",

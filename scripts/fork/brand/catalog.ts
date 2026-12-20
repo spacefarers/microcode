@@ -8,15 +8,22 @@ import * as NodeModule from "node:module";
 import * as NodePath from "node:path";
 
 import {
+  CLI_COMMAND,
+  CONNECT_PRODUCT_NAME,
+  PRODUCT_NAME,
+} from "../../../packages/shared/src/productIdentity.ts";
+import {
   type BrandRewriteOptions,
   REPO_ROOT,
   hasBrandText,
   rewriteBrandText,
 } from "./brandText.ts";
+import { UPSTREAM_CLI_COMMAND } from "./cliCommandText.ts";
 
 interface GtProject {
   /** Matches a catalog path; group 1 is the locale. */
   readonly catalogPattern: RegExp;
+  readonly defaultLocale: string;
   readonly sourceCatalogPath: string;
 }
 
@@ -58,6 +65,7 @@ function readProject(directory: string): GtProject | null {
         catalogPattern: new RegExp(
           `^${absolute.split(LOCALE_PLACEHOLDER).map(escapeRegExp).join("([^/\\\\]+)")}$`,
         ),
+        defaultLocale: config.defaultLocale,
         sourceCatalogPath: absolute.replaceAll(LOCALE_PLACEHOLDER, config.defaultLocale),
       };
     }
@@ -75,12 +83,47 @@ function projectForCatalog(file: string): GtProject | null {
   }
 }
 
-function rewriteTree(value: unknown, options: BrandRewriteOptions): unknown {
-  if (typeof value === "string") return rewriteBrandText(value, options);
-  if (Array.isArray(value)) return value.map((item) => rewriteTree(item, options));
+// Translations bend the names in ways English does not: compounds (T3-Code-Server, t3-Befehl),
+// suffixes (T3 Codes), T3 after its noun (hilo de T3) or right before CJK and Hangul text (T3는).
+// These rules run on translations only: the source catalog keeps exactly the source-code rules,
+// or its rebranded hashes would stop matching what `msg()` hashes at runtime.
+const WORD = String.raw`\p{sc=Latin}\p{sc=Cyrillic}\p{N}_`;
+const TRANSLATED_NAME = new RegExp(
+  String.raw`(?<![${WORD}!@./$\\-])T3(?:\s+|[-\u2011])(Code|Connect)(?=s?(?![${WORD}]))`,
+  "gu",
+);
+// "T3 Chat" is another product and "T3 Tools" the company; T3CODE_HOME is an env var.
+const TRANSLATED_BARE_NAME = new RegExp(
+  String.raw`(?<![${WORD}!@./$\\-])T3(?![${WORD}]|\s*[-\u2011]?\s*Chat|\s+Tools)`,
+  "gu",
+);
+// Not a path (~/.t3, t3/ refs), file (t3.json), id (t3:default), package (npx t3, t3@latest).
+const TRANSLATED_CLI_COMMAND = new RegExp(
+  String.raw`(?<![${WORD}@./~$:\\-])(?<!(?:npx|bunx|pnpx|dlx|-g)\s+)${UPSTREAM_CLI_COMMAND}(?![${WORD}/@:\\]|\.[\p{L}\p{N}_/\\]|-(?!\p{L}))`,
+  "gu",
+);
+
+function rewriteTranslatedText(text: string, options: BrandRewriteOptions): string {
+  const branded = rewriteBrandText(text, options)
+    .replace(TRANSLATED_NAME, (_match, word: string) =>
+      word === "Code" ? PRODUCT_NAME : CONNECT_PRODUCT_NAME,
+    )
+    .replace(TRANSLATED_BARE_NAME, PRODUCT_NAME);
+  // A message that is only "t3" names the executable, as in source (see cliCommandText.ts).
+  if (options.cliCommand !== true || branded === UPSTREAM_CLI_COMMAND) return branded;
+  return branded.replace(TRANSLATED_CLI_COMMAND, CLI_COMMAND);
+}
+
+function rewriteTree(
+  value: unknown,
+  options: BrandRewriteOptions,
+  rewriteText: (text: string, options: BrandRewriteOptions) => string = rewriteBrandText,
+): unknown {
+  if (typeof value === "string") return rewriteText(value, options);
+  if (Array.isArray(value)) return value.map((item) => rewriteTree(item, options, rewriteText));
   if (typeof value === "object" && value !== null) {
     return Object.fromEntries(
-      Object.entries(value).map(([key, item]) => [key, rewriteTree(item, options)]),
+      Object.entries(value).map(([key, item]) => [key, rewriteTree(item, options, rewriteText)]),
     );
   }
   return value;
@@ -120,12 +163,17 @@ export function rewriteBrandInCatalog(
   json: string,
   options: BrandRewriteOptions = {},
 ): string | null {
-  const project = projectForCatalog(NodePath.normalize(file));
+  const normalized = NodePath.normalize(file);
+  const project = projectForCatalog(normalized);
   if (!project) return null;
+  const translated = project.catalogPattern.exec(normalized)?.[1] !== project.defaultLocale;
+  const rewriteText = translated ? rewriteTranslatedText : rewriteBrandText;
   const catalog = JSON.parse(json) as Record<string, unknown>;
   const aliases = aliasesFor(project.sourceCatalogPath, options);
   const output: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(catalog)) output[key] = rewriteTree(value, options);
+  for (const [key, value] of Object.entries(catalog)) {
+    output[key] = rewriteTree(value, options, rewriteText);
+  }
   for (const key of Object.keys(catalog)) {
     const alias = aliases.get(key);
     if (alias !== undefined && !(alias in output)) output[alias] = output[key];

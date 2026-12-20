@@ -30,6 +30,7 @@ import * as PreviewBrowserHost from "./PreviewBrowserHost.ts";
 import { makePreviewFrameWindow } from "./PreviewFrameWindow.ts";
 import * as ServerBrowser from "./ServerBrowser.ts";
 import { requestUrl } from "../requestUrl.ts";
+import { CLI_COMMAND } from "@t3tools/shared/productIdentity"; // microcode
 
 const PREVIEW_STREAM_ROUTE_PREFIX = "/api/preview-stream";
 const TAB_GONE_CODE = 4404;
@@ -340,7 +341,7 @@ const closeReason = (setup: PreviewStreamHostSetup) => {
   const reason = encodeHostSetup(setup);
   return Buffer.byteLength(reason) <= 123
     ? reason
-    : encodeHostSetup({ need: setup.need, command: "sudo npx t3 browser setup" });
+    : encodeHostSetup({ need: setup.need, command: `sudo ${CLI_COMMAND} browser setup` }); // microcode: npx t3 runs upstream
 };
 
 // The request span already covers this download route.

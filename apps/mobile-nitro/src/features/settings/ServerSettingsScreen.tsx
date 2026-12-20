@@ -192,6 +192,7 @@ const BRANCH_NAMING_MODES: Readonly<
 };
 
 const AUTO_SETTLE_DEFAULT_DAYS = DEFAULT_SERVER_SETTINGS.sidebarAutoSettleAfterDays ?? 7;
+const DEFAULT_PREFIX = DEFAULT_SERVER_SETTINGS.branchNamePrefix; // microcode
 
 type BooleanSettingKey = {
   [K in keyof ServerSettings]-?: ServerSettings[K] extends boolean ? K : never;
@@ -369,7 +370,8 @@ function BranchNamingSettings(props: {
         >
           <Text fontSize={14} color={theme.secondary} numberOfLines={0}>
             {m(
-              msg`Use ${{ short: "t3" }} or ${{ slash: "t3/" }} for ${{ example: "t3/add-search" }}. Leave empty for no prefix.`,
+              // microcode: examples follow the default prefix
+              msg`Use ${{ short: DEFAULT_PREFIX }} or ${{ slash: `${DEFAULT_PREFIX}/` }} for ${{ example: `${DEFAULT_PREFIX}/add-search` }}. Leave empty for no prefix.`,
             )}
           </Text>
           <View

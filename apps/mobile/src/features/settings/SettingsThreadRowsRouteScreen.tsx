@@ -31,6 +31,12 @@ import {
   seededPreviewRandom,
 } from "@t3tools/client-runtime/thread-row-preview-threads";
 import { EnvironmentId, ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts";
+// microcode
+import {
+  PREVIEW_PROJECT_MONOGRAM,
+  PREVIEW_PROJECT_NAME,
+  PREVIEW_WORKTREE_BRANCH,
+} from "@t3tools/shared/fork/previewSamples";
 import { AsyncResult } from "effect/reactivity";
 import { useGT, useMessages } from "gt-react-native";
 import { useState, type ReactNode } from "react";
@@ -89,12 +95,12 @@ function useSampleChipContent(): ThreadRowItemContent {
     title,
     titleClassName: "text-base font-t3-medium text-foreground",
     project: {
-      title: "t3code",
-      projectIcon: { kind: "monogram", text: "T3", color: "blue" },
+      title: PREVIEW_PROJECT_NAME, // microcode
+      projectIcon: { kind: "monogram", text: PREVIEW_PROJECT_MONOGRAM, color: "blue" }, // microcode
       workspaceRoot: null,
       faviconPath: null,
     },
-    branch: "t3/mobile-workflows",
+    branch: PREVIEW_WORKTREE_BRANCH, // microcode
     isWorktree: true,
     issues: [{ displayKey: "#41" }, { displayKey: "#42" }],
     pr: presentThreadPr(
@@ -103,7 +109,7 @@ function useSampleChipContent(): ThreadRowItemContent {
         title,
         url: "https://example.com/pull/18642",
         baseRef: "main",
-        headRef: "t3/mobile-workflows",
+        headRef: PREVIEW_WORKTREE_BRANCH, // microcode
         state: "merged",
       },
       null,

@@ -11,6 +11,8 @@ import {
   SpeechSynthesisTimings,
   SpeechSynthesisTimingsRequest,
 } from "./readAloud.ts";
+// microcode: contracts cannot depend on @t3tools/shared; this module only imports productIdentity.
+import { userDocsUrl } from "../../shared/src/fork/docsUrl.ts";
 import { BrowserLinkTarget } from "./settings.ts";
 import * as Context from "effect/Context";
 import type * as DateTime from "effect/DateTime";
@@ -562,7 +564,7 @@ export type T3ConnectTroubleshootingSection = (typeof T3_CONNECT_TROUBLESHOOTING
 
 /** Clients, the CLI, and server logs link here as "More info". */
 export function t3ConnectTroubleshootingUrl(section: T3ConnectTroubleshootingSection): string {
-  return `https://github.com/pingdotgg/t3code/blob/main/docs/user/t3-connect-troubleshooting.md#${section}`;
+  return userDocsUrl("t3-connect-troubleshooting.md", section); // microcode: the fork's docs
 }
 
 const REACHABILITY_SECTION = {

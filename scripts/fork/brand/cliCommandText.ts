@@ -1,6 +1,6 @@
 // oxlint-disable effecttsgo/node-builtin-import -- Bundler hooks run before any Effect runtime exists.
 // microcode: rewrites upstream's CLI command name (`t3`) in display text, so help and error text in
-// the server and desktop bundles names CLI_COMMAND. On a host that also runs T3 Code, `t3 up` would
+// every bundle names CLI_COMMAND. On a host that also runs T3 Code, `t3 up` would
 // act on T3 Code. Paths (`~/.t3`, `versions/<v>/t3`), package names (`@t3tools`, `npx t3`,
 // `t3@latest`; a version such as `t3@1.2.3` is the CLI release), URLs, env vars and a literal that is only "t3" (the executable inside a version
 // folder) are left as written.
@@ -12,7 +12,7 @@ import { parseSync } from "vite-plus";
 import { CLI_COMMAND } from "../../../packages/shared/src/productIdentity.ts";
 
 /** The upstream command name this rule replaces. */
-const UPSTREAM_CLI_COMMAND = "t3";
+export const UPSTREAM_CLI_COMMAND = "t3";
 /** The CLI's command tree; its subcommand names decide what reads as a command line. */
 const CLI_DEFINITION = NodePath.resolve(import.meta.dirname, "../../../apps/server/src/binCli.ts");
 
@@ -99,8 +99,9 @@ const ESCAPE_BEFORE = /\\[nrt]$/;
 const BACKTICK_AFTER = /\\?`/y;
 // What may follow the name in a sentence: a space, punctuation, a closing quote, or the end.
 const PROSE_AFTER = /(?:[ \t]|[,:;!?)]|\.(?![\w/\\])|\\[nrt"'`]|["'`]|$)/y;
-// A release of the command: `t3@1.2.3`, or `t3@${version}` (a template piece ends at the `@`).
-const VERSION_AFTER = /@(?:\d|$)/y;
+// A release of the command: `t3@1.2.3`, or `t3@${version}` (a template piece ends at the `@`; a
+// whole module, which a bundler checks before parsing, still has the `${`).
+const VERSION_AFTER = /@(?:\d|$|\$\{)/y;
 
 const matchesAt = (pattern: RegExp, text: string, index: number) => {
   pattern.lastIndex = index;

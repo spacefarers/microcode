@@ -19,6 +19,7 @@ const MODES = {
   semantic: msg("Semantic prefix"),
   custom: msg("Custom instructions"),
 } satisfies Record<BranchNamingMode, string>;
+const DEFAULT_PREFIX = DEFAULT_SERVER_SETTINGS.branchNamePrefix; // microcode
 
 export function BranchNamingSettings() {
   const searchableSetting = useSearchableSetting();
@@ -89,8 +90,8 @@ export function BranchNamingSettings() {
           serverScoped
           settingKeys={["branchNamePrefix"]}
           title={gt`Branch prefix`}
-          // microcode: the escaped space keeps the brand rewrite from reading "t3" as the CLI
-          description={gt`For example, t3\u0020or t3/ produces t3/add-search. Leave empty for no prefix.`}
+          // microcode: examples follow the default prefix
+          description={gt`For example, ${{ short: DEFAULT_PREFIX }} or ${{ slash: `${DEFAULT_PREFIX}/` }} produces ${{ example: `${DEFAULT_PREFIX}/add-search` }}. Leave empty for no prefix.`}
           resetAction={
             prefixMixed ||
             settings.branchNamePrefix !== DEFAULT_SERVER_SETTINGS.branchNamePrefix ? (

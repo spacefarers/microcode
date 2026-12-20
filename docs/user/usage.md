@@ -18,7 +18,7 @@ Usage aggregates history across Codex, Claude Code, Grok Build, OpenCode, Antigr
 
 ## Read usage from the CLI
 
-Run these commands on the machine hosting your Microcode server. Each prints one JSON object for the running local environment. Use `--base-dir /path/to/t3-home` or `T3CODE_HOME` to select another local server.
+Run these commands on the machine hosting your Microcode server. Each prints one JSON object for the running local environment. Use `--base-dir /path/to/microcode-home` or `T3CODE_HOME` to select another local server.
 
 ```sh
 microcode usage limits

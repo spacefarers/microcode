@@ -6,6 +6,7 @@ import {
   type PreviewStreamHostSetup,
   type PreviewViewportSetting,
 } from "@t3tools/contracts";
+import { CLI_COMMAND } from "@t3tools/shared/productIdentity"; // microcode
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
@@ -590,7 +591,7 @@ const decodeHostSetup = (reason: string): PreviewStreamHostSetup => {
       return { need: value.need, command: value.command };
     }
   } catch {}
-  return { need: "sandbox", command: "sudo npx t3 browser setup" };
+  return { need: "sandbox", command: `sudo ${CLI_COMMAND} browser setup` }; // microcode: npx t3 runs upstream
 };
 
 export const previewStreamHostSetupMessage = (

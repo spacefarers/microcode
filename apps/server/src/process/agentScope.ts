@@ -10,6 +10,7 @@ import {
   type AgentSystemdScope,
 } from "@t3tools/shared/AgentScope";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { SERVICE_NAME } from "@t3tools/shared/productIdentity"; // microcode
 import { resolveCommandPath } from "@t3tools/shared/shell";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
@@ -23,9 +24,9 @@ import * as ProcessRunner from "../processRunner.ts";
 import * as ProviderProcesses from "./providerProcesses.ts";
 import { type WindowsKillJob, windowsKillJob } from "./windowsJob.ts";
 
-const AGENT_SLICE = "app-t3code-agents.slice";
+const AGENT_SLICE = `app-${SERVICE_NAME}-agents.slice`; // microcode
 // Owns every agent slice and competes with the server's unit or scope under app.slice.
-const AGENTS_PARENT_SLICE = "app-t3code.slice";
+const AGENTS_PARENT_SLICE = `app-${SERVICE_NAME}.slice`; // microcode
 // Low weights yield CPU and disk to the server under contention, where the user manager
 // has those controllers: current systemd delegates cpu, rarely io. TasksMax keeps agents
 // below logind's 33% per-user task limit, leaving forks for the server.
@@ -33,7 +34,7 @@ const AGENTS_PARENT_PROPERTIES = ["CPUWeight=10", "IOWeight=10", "TasksMax=25%"]
 
 export function ownedAgentSlice(stateDir: string): string {
   const hash = NodeCrypto.createHash("sha256").update(stateDir).digest("hex").slice(0, 12);
-  return `app-t3code-agents-${hash}.slice`;
+  return `app-${SERVICE_NAME}-agents-${hash}.slice`; // microcode
 }
 
 const GiB = 1024 ** 3;
@@ -103,7 +104,7 @@ const CLEAR_FAILED_ATTEMPTS = 120;
 const MAX_TRACKED_THREADS = 500;
 
 const unitName = (name: string, suffix: string) =>
-  `t3code-${name}-${NodeCrypto.randomUUID().slice(0, 8)}.${suffix}`;
+  `${SERVICE_NAME}-${name}-${NodeCrypto.randomUUID().slice(0, 8)}.${suffix}`; // microcode
 
 // A job is created only once the agent runs, so a unit that is never held costs nothing.
 function makeWindows(): AgentScopeShape {
@@ -424,7 +425,7 @@ export const make = Effect.gen(function* () {
   );
 
   const stop = Effect.fn("AgentScope.stop")(function* (unit: string) {
-    if (!unit.startsWith("t3code-") || !unit.endsWith(".scope")) return;
+    if (!unit.startsWith(`${SERVICE_NAME}-`) || !unit.endsWith(".scope")) return; // microcode
     const scope = yield* systemd;
     if (scope === undefined) return;
     const state = yield* readScope(scope.systemctl, unit);
@@ -518,7 +519,7 @@ export const make = Effect.gen(function* () {
     return {
       slice: sliceControlGroup,
       scopes: entries.flatMap((unit) => {
-        const agent = /^t3code-(.+)-[0-9a-f]{8}\.scope$/.exec(unit)?.[1];
+        const agent = new RegExp(`^${SERVICE_NAME}-(.+)-[0-9a-f]{8}\\.scope$`).exec(unit)?.[1]; // microcode
         return agent === undefined
           ? []
           : [{ path: path.join(ownedControlGroup, unit), threadId: threadByUnit.get(unit), agent }];

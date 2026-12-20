@@ -1,3 +1,4 @@
+import { PREVIEW_PROJECT_NAME } from "@t3tools/shared/fork/previewSamples"; // microcode
 import { T } from "gt-react-native";
 import { ScrollView, type StyleProp, type TextStyle, View } from "react-native";
 
@@ -52,7 +53,8 @@ export function TerminalAppearancePreview(props: { readonly fontSize: number }) 
     <View className="p-4">
       <Text style={span(theme.foreground)}>
         <Text style={span(theme.palette[2])}>→ </Text>
-        <Text style={span(theme.palette[6])}>t3code </Text>
+        {/* microcode: the sample checkout is the fork's repository */}
+        <Text style={span(theme.palette[6])}>{`${PREVIEW_PROJECT_NAME} `}</Text>
         <Text style={span(theme.palette[4])}>git:(</Text>
         <Text style={span(theme.palette[1])}>main</Text>
         <Text style={span(theme.palette[4])}>)</Text>

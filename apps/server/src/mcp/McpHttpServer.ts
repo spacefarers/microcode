@@ -1832,7 +1832,7 @@ const registerToolCall = Effect.fn("McpHttpServer.registerToolCall")(function* (
       inputSchema: {
         type: "object",
         properties: {
-          name: { type: "string", description: "Exact T3 MCP tool name." },
+          name: { type: "string", description: "Exact MCP tool name." }, // microcode: "T3 MCP" escapes the rename
           arguments: { type: "object", description: "Arguments object for that tool." },
         },
         required: ["name"],

@@ -76,6 +76,7 @@ import {
 } from "@t3tools/shared/productIdentity";
 import { DESKTOP_UPDATE_FEED_URL } from "@t3tools/shared/fork/releaseMirror"; // microcode
 import { rewriteBrandText } from "./fork/brand/brandText.ts";
+import { MICROCODE_DMG_BACKGROUND_DIR } from "./fork/brand/dmgBackground.ts"; // microcode
 
 const LINUX_ICON_SIZES = [16, 22, 24, 32, 48, 64, 128, 256, 512] as const;
 const DESKTOP_APP_ID = APP_ID; // microcode
@@ -4112,6 +4113,12 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
     }
   }
   if (options.platform === "mac" && options.target === "dmg") {
+    // microcode: the fork's DMG art (generate-assets.ts) replaces upstream's before rendering.
+    yield* fs.copy(
+      path.join(repoRoot, MICROCODE_DMG_BACKGROUND_DIR),
+      path.join(stageResourcesDir, "dmg"),
+      { overwrite: true },
+    );
     yield* stageDesktopDmgBackground(
       stageResourcesDir,
       resolveDesktopUpdateChannel(appVersion),

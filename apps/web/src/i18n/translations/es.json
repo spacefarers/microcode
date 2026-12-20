@@ -13049,8 +13049,8 @@
   "6241613a3f318352": "Abre la Control UI, luego + y Plugins, y elige Añadir servidor MCP.",
   "32d4f2bfe10b233d": "Pega la URL y elige Streamable HTTP y OAuth.",
   "5788fa069068d1f3": "Selecciona Iniciar sesión para él en Ajustes → MCP.",
-  "b1452506ac0b94fd": "Añade t3code en mcp_servers en ~/.hermes/config.yaml, con la URL y auth: oauth.",
-  "42134b796d771b20": "Ejecuta hermes mcp login t3code.",
+  "82f6cb59128f5a41": "Añade una entrada en mcp_servers en ~/.hermes/config.yaml, con la URL y auth: oauth.",
+  "3f39f46044a42888": "Ejecuta hermes mcp login con el nombre de esa entrada.",
   "6ab787ab74ebe25a": "En un host remoto, pega la URL final cuando se te pida.",
   "e6f1128f8a926ccc": "Añade un servidor MCP remoto con OAuth.",
   "40c30cb1f107e528": ["Copiar la URL y abrir ", ["app"]],
@@ -13395,7 +13395,7 @@
     "en esta terminal."
   ],
   "9d9b9624c7bd95df": "Otras carpetas",
-  "cf0f6af764c149e2": [
+  "cb592bc192bb067a": [
     "Añadido a ",
     {
       "i": 1,
@@ -13406,21 +13406,27 @@
     {
       "t": "code",
       "i": 2,
-      "c": "t3"
+      "c": {
+        "i": 3,
+        "v": "v"
+      }
     },
     "."
   ],
-  "aa11fcec9c893353": [
+  "9d1fd2e9419d2d04": [
     "Usa ",
     {
       "t": "code",
       "i": 1,
-      "c": "t3"
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
     },
     " desde cualquier terminal. Añade una línea a",
     " ",
     {
-      "i": 2,
+      "i": 3,
       "v": "v"
     },
     "."
@@ -16097,7 +16103,15 @@
   "5247ed94e26abd56": "Restablecer la nomenclatura de ramas al valor predeterminado",
   "9a835a956650e76e": "Nombres de ramas de los worktrees",
   "74676ac4a7cd9524": "Prefijo de rama",
-  "19d337d9daa26d6c": "Por ejemplo, t3 o t3/ produce t3/add-search. Déjalo vacío para no usar prefijo.",
+  "5402e9ede4bbe494": [
+    "Por ejemplo, ",
+    ["short"],
+    " o ",
+    ["slash"],
+    " produce ",
+    ["example"],
+    ". Déjalo vacío para no usar prefijo."
+  ],
   "d6f4fc131b68cf58": "Restablecer el prefijo de ramas al valor predeterminado",
   "b61b6fd318d4cd4c": "Sin prefijo",
   "ea59a37d51ad7dd7": "Instrucciones para nombrar ramas",
@@ -21420,7 +21434,7 @@
   "d503b7b5c884e329": "títulos de hilos generados prompt estilo personalizado nombres renombrar regenerar",
   "4a586e2689f2d497": "acerca de buscar actualizaciones descargar instalar actualizar versión",
   "44d8a71d6a8af6ff": "canal de versiones estable latest nightly preliminar",
-  "57e546f4a6e5972e": "Comando t3",
+  "cbdca8a44faefedb": ["Comando ", ["command"]],
   "53950e7deed2d40e": "cli terminal shell ruta instalar línea de comandos",
   "91b2507cf21becbe": "App móvil",
   "9fd00997254ee3c0": "teléfono tableta iPhone iPad iOS Android App Store Google Play QR",

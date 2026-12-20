@@ -223,6 +223,14 @@ describe("isTemporaryWorktreeBranch", () => {
     expect(isTemporaryWorktreeBranch(`${WORKTREE_BRANCH_PREFIX}/DEADBEEF`)).toBe(true);
   });
 
+  // microcode: worktrees made before the fork renamed the prefix stay temporary.
+  it("matches upstream's legacy temporary refs", () => {
+    for (const ref of ["t3/deadbeef", "t3-deadbeef", "t3code/deadbeef", "t3code-deadbeef"]) {
+      expect(isTemporaryWorktreeBranch(ref)).toBe(true);
+    }
+    expect(isTemporaryWorktreeBranch("t3/feature")).toBe(false);
+  });
+
   it("rejects non-temporary refName names", () => {
     expect(isTemporaryWorktreeBranch(`${WORKTREE_BRANCH_PREFIX}/feature/demo`)).toBe(false);
     expect(isTemporaryWorktreeBranch("main")).toBe(false);

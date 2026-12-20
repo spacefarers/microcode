@@ -23,12 +23,20 @@ const REPLACEMENTS: Readonly<Record<string, string>> = {
 
 // "T3 Code" / "T3 Connect" as whole words. The whitespace may span a line break in JSX text.
 // A source that writes the name with an escape (`T3\u0020Code`) never matches: that is the
-// way to keep upstream's name on purpose.
-const BRAND_PATTERN = /(?<![A-Za-z0-9_])T3(\s+)(Code|Connect)(?![A-Za-z0-9_])/g;
+// way to keep upstream's name on purpose. A `\n`, `\r` or `\t` escape before the name is a boundary.
+const BRAND_PATTERN = /(?:(?<![A-Za-z0-9_])|(?<=\\[nrt]))T3(\s+)(Code|Connect)(?![A-Za-z0-9_])/g;
 // Upstream also calls its product a bare "T3" in prose: "T3's browser", "the T3 server", "Start T3
 // to finish". Only a possessive or a following lowercase word counts, so "T3 Chat" (another
 // product), `= T3;` in sample code, header names (`T3-Link`) and env vars stay as written.
-const BARE_NAME_PATTERN = /(?<![\w!./@$-])T3(?=['’]s(?![A-Za-z])|[ \t]+[a-z])/g;
+const BARE_NAME_PATTERN = /(?:(?<![\w!./@$-])|(?<=\\[nrt]))T3(?=['’]s(?![A-Za-z])|[ \t]+[a-z])/g;
+
+/**
+ * A template piece that is only `name@` right before the last interpolation is a package spec
+ * (`npm view t3@${spec}`, `${runner} t3@${version}`), not a CLI release named in a sentence.
+ */
+export function isPackageSpecPiece(piece: string, nextPiece: string | undefined): boolean {
+  return nextPiece === "" && /^\s*[\w.-]+@$/.test(piece);
+}
 
 export const REPO_ROOT = NodePath.resolve(import.meta.dirname, "../../..");
 

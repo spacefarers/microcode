@@ -13,15 +13,15 @@ Settings that `t3.json` can declare resolve in this order (first non-inherited v
 
 ## Schema reference
 
-Add `"$schema": "https://t3.codes/schema/t3.json"` for editor autocomplete and validation:
+Add `"$schema": "https://app.microcode.yangm.tech/schema/t3.json"` for editor autocomplete and validation. Microcode does not check the `$schema` value, so files that name T3 Code's `https://t3.codes/schema/t3.json` still load:
 
 ```json
 {
-  "$schema": "https://t3.codes/schema/t3.json",
+  "$schema": "https://app.microcode.yangm.tech/schema/t3.json",
   "iconPath": "assets/logo.svg",
   "defaultThreadEnvMode": "worktree",
   "worktreeSubmodules": "top-level",
-  "worktreeSparsePatternsPath": ".t3/sparse-checkout",
+  "worktreeSparsePatternsPath": ".microcode/sparse-checkout",
   "ignoreRepositories": ["vendor/big"],
   "scripts": [
     {

@@ -2,7 +2,7 @@
 
 import type { OrchestrationV2ThreadOpens } from "@t3tools/contracts";
 
-import { WORKTREE_BRANCH_PREFIX } from "./git.ts";
+import { WORKTREE_BRANCH_PREFIX_SOURCE as WORKTREE_BRANCH_PREFIX } from "./git.ts"; // microcode: legacy t3 too
 import { graphemeCutIndex } from "./String.ts";
 
 const ALPHANUMERIC = /[\p{L}\p{N}]/u;

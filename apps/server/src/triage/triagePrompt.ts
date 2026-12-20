@@ -1,5 +1,9 @@
 import { serializeComposerFileLink } from "@t3tools/shared/composerTrigger";
-import { PUBLIC_APP_ORIGIN, RELEASE_REPOSITORY } from "@t3tools/shared/productIdentity"; // microcode
+import {
+  CLI_COMMAND,
+  PUBLIC_APP_ORIGIN,
+  RELEASE_REPOSITORY,
+} from "@t3tools/shared/productIdentity"; // microcode
 
 /** Keep TRIAGE_PLAYBOOK byte-identical to .github/triage/PLAYBOOK.md after unescaping backticks and backslashes. */
 
@@ -208,7 +212,13 @@ ${forkPlaybook(TRIAGE_PLAYBOOK)}`; // microcode
 const forkPlaybook = (playbook: string) =>
   playbook
     .replaceAll("pingdotgg/t3code", RELEASE_REPOSITORY)
-    .replaceAll("app.t3.codes", new URL(PUBLIC_APP_ORIGIN).host);
+    .replaceAll("app.t3.codes", new URL(PUBLIC_APP_ORIGIN).host)
+    // No npm package: `npx t3` would run upstream T3 Code.
+    .replace(
+      /`npx t3 triage` runs whatever `[^`]+` npm resolves/,
+      `\`${CLI_COMMAND} triage\` runs whichever \`${CLI_COMMAND}\` is first on PATH`,
+    )
+    .replaceAll("npx t3 ", `${CLI_COMMAND} `);
 
 /** A clone the server made before the session started, or why it could not. */
 export type TriageSourceClone =

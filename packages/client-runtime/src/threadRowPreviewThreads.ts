@@ -12,6 +12,14 @@ import {
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import { mSource, msg, type M } from "gt-i18n";
+// microcode
+import {
+  PREVIEW_PROJECT_MONOGRAM,
+  PREVIEW_PROJECT_NAME,
+  PREVIEW_REPOSITORY,
+  PREVIEW_REPOSITORY_URL,
+  PREVIEW_WORKTREE_BRANCH,
+} from "@t3tools/shared/fork/previewSamples";
 
 /** The states a sample thread can be in; each maps to the status the sidebar row derives. */
 export type PreviewStatus =
@@ -65,7 +73,7 @@ const TITLES = [
 ] as const;
 
 const BRANCHES = [
-  "t3/mobile-workflows",
+  PREVIEW_WORKTREE_BRANCH, // microcode
   "fix/deploy-check",
   "feature/settings-rename",
   "perf/build-cache",
@@ -244,7 +252,7 @@ function previewProjects(
       updatedAt: "2026-01-01T00:00:00.000Z",
     }) satisfies EnvironmentProject;
   return [
-    project("preview-project-app", "t3code", "T3", "blue"),
+    project("preview-project-app", PREVIEW_PROJECT_NAME, PREVIEW_PROJECT_MONOGRAM, "blue"), // microcode
     project("preview-project-site", "website", "WS", "emerald"),
   ];
 }
@@ -325,9 +333,9 @@ function previewThread(
       ? [
           {
             host: "github.com",
-            repository: "pingdotgg/t3code",
+            repository: PREVIEW_REPOSITORY, // microcode
             number: spec.pullRequest.number,
-            url: `https://github.com/pingdotgg/t3code/pull/${spec.pullRequest.number}`,
+            url: `${PREVIEW_REPOSITORY_URL}/pull/${spec.pullRequest.number}`, // microcode
             source: "manual",
             linkedAt: iso(now, spec.minutesAgo),
             snapshot: {
@@ -346,10 +354,10 @@ function previewThread(
     issues: Array.from({ length: spec.issues }, (_, issue) => ({
       tracker: IssueTrackerKind.make("github"),
       host: "github.com",
-      scope: "pingdotgg/t3code",
+      scope: PREVIEW_REPOSITORY, // microcode
       key: String(41 + issue),
       projectId: project.id,
-      url: `https://github.com/pingdotgg/t3code/issues/${41 + issue}`,
+      url: `${PREVIEW_REPOSITORY_URL}/issues/${41 + issue}`, // microcode
       source: "manual" as const,
       linkedAt: iso(now, spec.minutesAgo),
       displayKey: `#${41 + issue}`,

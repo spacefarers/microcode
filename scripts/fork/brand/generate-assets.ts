@@ -1,7 +1,8 @@
 // oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-console -- One-shot asset generator; plain Node is enough.
 // microcode: renders every Microcode icon, splash and logo from mark.ts. Upstream's
 // `vp run icons:export` needs macOS Icon Composer and draws T3's mark; this replaces it for the
-// fork. Run `node scripts/fork/brand/generate-assets.ts` after changing mark.ts.
+// fork. Run `node scripts/fork/brand/generate-assets.ts` after changing mark.ts; pass `--dmg` to
+// redraw only the macOS DMG backgrounds (after upstream changes its own).
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 
@@ -9,6 +10,13 @@ import sharp from "sharp";
 
 import { BRAND_ASSET_PATHS, DEVELOPMENT_PUBLIC_ICON_OVERRIDES } from "../../lib/brand-assets.ts";
 import { REPO_ROOT } from "./brandText.ts";
+import {
+  DMG_CHANNELS,
+  MICROCODE_DMG_BACKGROUND_DIR,
+  UPSTREAM_DMG_BACKGROUND_DIR,
+  dmgBackgroundFile,
+  microcodeDmgBackground,
+} from "./dmgBackground.ts";
 import {
   GLYPH,
   PALETTE,
@@ -270,10 +278,21 @@ async function mobile() {
   }
 }
 
-for (const variant of Object.keys(VARIANT_KEYS) as Array<keyof typeof VARIANT_KEYS>) {
-  await variantIcons(variant);
+function dmgBackgrounds() {
+  for (const channel of DMG_CHANNELS) {
+    const file = dmgBackgroundFile(channel);
+    const upstream = NodeFS.readFileSync(out(`${UPSTREAM_DMG_BACKGROUND_DIR}/${file}`), "utf8");
+    write(`${MICROCODE_DMG_BACKGROUND_DIR}/${file}`, microcodeDmgBackground(upstream));
+  }
 }
-await logos();
-await webPublic();
-await mobile();
+
+if (!process.argv.includes("--dmg")) {
+  for (const variant of Object.keys(VARIANT_KEYS) as Array<keyof typeof VARIANT_KEYS>) {
+    await variantIcons(variant);
+  }
+  await logos();
+  await webPublic();
+  await mobile();
+}
+dmgBackgrounds();
 console.log("Generated Microcode brand assets.");

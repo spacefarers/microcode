@@ -12848,8 +12848,8 @@
   "6241613a3f318352": "Open the Control UI, then + and Plugins, and choose Add MCP server.",
   "32d4f2bfe10b233d": "Paste the URL, and choose Streamable HTTP and OAuth.",
   "5788fa069068d1f3": "Select Sign in for it under Settings → MCP.",
-  "b1452506ac0b94fd": "Add t3code under mcp_servers in ~/.hermes/config.yaml, with the URL and auth: oauth.",
-  "42134b796d771b20": "Run hermes mcp login t3code.",
+  "82f6cb59128f5a41": "Add an entry under mcp_servers in ~/.hermes/config.yaml, with the URL and auth: oauth.",
+  "3f39f46044a42888": "Run hermes mcp login with that entry's name.",
   "6ab787ab74ebe25a": "On a remote host, paste the final URL back when asked.",
   "e6f1128f8a926ccc": "Add a remote MCP server with OAuth.",
   "40c30cb1f107e528": ["Copy URL and open ", ["app"]],
@@ -13183,7 +13183,7 @@
     "in this terminal."
   ],
   "9d9b9624c7bd95df": "Other folders",
-  "cf0f6af764c149e2": [
+  "cb592bc192bb067a": [
     "Added to ",
     {
       "i": 1,
@@ -13194,21 +13194,28 @@
     {
       "t": "code",
       "i": 2,
-      "c": "t3"
+      "c": {
+        "i": 3,
+        "v": "v"
+      }
     },
     "."
   ],
-  "aa11fcec9c893353": [
-    "Use ",
+  "9d1fd2e9419d2d04": [
+    "Use",
+    " ",
     {
       "t": "code",
       "i": 1,
-      "c": "t3"
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
     },
-    " from any terminal. Adds one line to",
     " ",
+    "from any terminal. Adds one line to ",
     {
-      "i": 2,
+      "i": 3,
       "v": "v"
     },
     "."
@@ -15909,7 +15916,15 @@
   "5247ed94e26abd56": "Reset branch naming to default",
   "9a835a956650e76e": "Worktree branch naming",
   "74676ac4a7cd9524": "Branch prefix",
-  "19d337d9daa26d6c": "For example, t3 or t3/ produces t3/add-search. Leave empty for no prefix.",
+  "5402e9ede4bbe494": [
+    "For example, ",
+    ["short"],
+    " or ",
+    ["slash"],
+    " produces ",
+    ["example"],
+    ". Leave empty for no prefix."
+  ],
   "d6f4fc131b68cf58": "Reset branch prefix to default",
   "b61b6fd318d4cd4c": "No prefix",
   "ea59a37d51ad7dd7": "Branch naming instructions",
@@ -21174,7 +21189,7 @@
   "d503b7b5c884e329": "generated thread titles prompt custom style naming rename regenerate",
   "4a586e2689f2d497": "about check for updates download install upgrade release",
   "44d8a71d6a8af6ff": "release channel stable latest nightly prerelease",
-  "57e546f4a6e5972e": "t3 command",
+  "cbdca8a44faefedb": [["command"], " command"],
   "53950e7deed2d40e": "cli terminal shell path install command line",
   "91b2507cf21becbe": "Mobile app",
   "9fd00997254ee3c0": "phone tablet iPhone iPad iOS Android App Store Google Play QR",

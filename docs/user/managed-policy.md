@@ -45,8 +45,8 @@ Use **one** source per machine (having both a native policy and a policy file pr
 
 Every location above is Microcode's own, so a policy written for T3 Code (`/etc/t3code`, `T3Code` folders, `HKLM\SOFTWARE\Policies\T3Tools\T3Code`) never applies to Microcode, and the reverse. The Group Policy template uses the `Microcode.Policies.Microcode` namespace, so it can sit beside T3 Code's in the same `PolicyDefinitions` store.
 
-- **macOS profile**: Generate `macos/t3code.mobileconfig` with `microcode policy templates <dir> --policy policy.json` (or `plutil -convert xml1 -o com.spacefarers.microcode.plist policy.json`). Deploy as a single device profile (profiles cannot represent `null`; use a policy file if needed).
-- **Windows GPO**: Generate `windows/t3code.admx` and `windows/en-US/t3code.adml` with `microcode policy templates <dir>`, rename them to `microcode.admx` and `microcode.adml` so they do not replace T3 Code's templates, import into `PolicyDefinitions`/Intune under **Computer Configuration → Administrative Templates → Microcode**, set **Organization**, run `gpupdate /target:computer /force`, and restart Microcode.
+- **macOS profile**: Generate `macos/microcode.mobileconfig` with `microcode policy templates <dir> --policy policy.json` (or `plutil -convert xml1 -o com.spacefarers.microcode.plist policy.json`). Deploy as a single device profile (profiles cannot represent `null`; use a policy file if needed).
+- **Windows GPO**: Generate `windows/microcode.admx` and `windows/en-US/microcode.adml` with `microcode policy templates <dir>` (named so they do not replace T3 Code's templates), import into `PolicyDefinitions`/Intune under **Computer Configuration → Administrative Templates → Microcode**, set **Organization**, run `gpupdate /target:computer /force`, and restart Microcode.
 - **Windows registry**: Set `Policy` (`REG_SZ`) to single-line JSON (do not mix with GPO template values).
 
 ## Check what the server loaded

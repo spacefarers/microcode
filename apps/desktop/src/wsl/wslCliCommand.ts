@@ -1,4 +1,4 @@
-import { STATE_DIR_NAME } from "@t3tools/shared/productIdentity"; // microcode
+import { CLI_COMMAND, STATE_DIR_NAME } from "@t3tools/shared/productIdentity"; // microcode
 import { MARKER } from "../app/DesktopCliShim.ts";
 import { WSL_RUNTIME_CURRENT_LINK } from "./DesktopWslEnvironment.ts";
 
@@ -40,6 +40,7 @@ export const buildWslCliCommandScript = (action: WslCliCommandAction) =>
   [
     "set -u",
     `marker=${shellQuote(MARKER)}`,
+    `cmd=${shellQuote(CLI_COMMAND)}`, // microcode: the shim is named for the fork's CLI, not `t3`
     'local_bin="$HOME/.local/bin"',
     'home_bin="$HOME/bin"',
     // wsl.exe --exec skips the profile, and a new terminal runs it, so ask the login shell for PATH.
@@ -61,8 +62,14 @@ export const buildWslCliCommandScript = (action: WslCliCommandAction) =>
     '  [ -f "$1" ] && [ ! -L "$1" ] && [ "$(wc -c <"$1")" -le 16384 ] && grep -qF -- "$marker" "$1"',
     "}",
     "installed_at() {",
-    '  for candidate in "$local_bin/t3" "$home_bin/t3"; do',
+    '  for candidate in "$local_bin/$cmd" "$home_bin/$cmd"; do', // microcode
     '    if is_ours "$candidate"; then printf \'%s\\n\' "$candidate"; return 0; fi',
+    "  done",
+    "}",
+    // microcode: earlier builds named the shim `t3`. Remove only ours, which runs the fork's home.
+    "remove_legacy() {",
+    '  for legacy in "$local_bin/t3" "$home_bin/t3"; do',
+    `    if is_ours "$legacy" && grep -qF -- ${shellQuote(`$HOME/${STATE_DIR_NAME}}`)} "$legacy"; then rm -f "$legacy"; fi`,
     "  done",
     "}",
     "on_path() {",
@@ -74,8 +81,8 @@ export const buildWslCliCommandScript = (action: WslCliCommandAction) =>
     "  IFS=:",
     "  set -f",
     "  for entry in $1; do",
-    '    if [ -n "$entry" ] && [ -f "$entry/t3" ] && [ -x "$entry/t3" ]; then',
-    "      IFS=$saved_ifs; set +f; printf '%s\\n' \"${entry%/}/t3\"; return 0",
+    '    if [ -n "$entry" ] && [ -f "$entry/$cmd" ] && [ -x "$entry/$cmd" ]; then', // microcode
+    "      IFS=$saved_ifs; set +f; printf '%s\\n' \"${entry%/}/$cmd\"; return 0", // microcode
     "    fi",
     "  done",
     "  IFS=$saved_ifs",
@@ -104,20 +111,20 @@ export const buildWslCliCommandScript = (action: WslCliCommandAction) =>
           "target=$(installed_at)",
           'first=$(first_t3 "$path")',
           'if [ -n "$first" ] && [ ! "$first" -ef "$target" ] && ! is_ours "$first"; then',
-          '  fail "Another t3 at $first runs first in a new terminal. Remove it, then install again."',
+          '  fail "Another $cmd at $first runs first in a new terminal. Remove it, then install again."', // microcode
           "fi",
           // Prefer a folder a new terminal already searches; never replace a t3 the app did not write.
           'if [ -z "$target" ]; then',
           '  for dir in "$local_bin" "$home_bin"; do',
-          '    if on_path "$dir" "$path" && [ ! -e "$dir/t3" ] && [ ! -L "$dir/t3" ]; then target="$dir/t3"; break; fi',
+          '    if on_path "$dir" "$path" && [ ! -e "$dir/$cmd" ] && [ ! -L "$dir/$cmd" ]; then target="$dir/$cmd"; break; fi', // microcode
           "  done",
           "fi",
           'if [ -z "$target" ]; then',
           '  for dir in "$local_bin" "$home_bin"; do',
-          '    if [ ! -e "$dir/t3" ] && [ ! -L "$dir/t3" ]; then target="$dir/t3"; break; fi',
+          '    if [ ! -e "$dir/$cmd" ] && [ ! -L "$dir/$cmd" ]; then target="$dir/$cmd"; break; fi', // microcode
           "  done",
           "fi",
-          '[ -n "$target" ] || fail "Another t3 command is already in ~/.local/bin and ~/bin."',
+          '[ -n "$target" ] || fail "Another $cmd command is already in ~/.local/bin and ~/bin."', // microcode
           'staging="$target.$$.tmp"',
           'if ! { mkdir -p "${target%/*}" &&',
           `  printf '%s' ${shellQuote(LAUNCHER)} >"$staging" &&`,
@@ -125,12 +132,14 @@ export const buildWslCliCommandScript = (action: WslCliCommandAction) =>
           '  rm -f "$staging"',
           '  fail "Could not write $target."',
           "fi",
+          "remove_legacy", // microcode
         ]
       : action === "uninstall"
         ? [
-            'for candidate in "$local_bin/t3" "$home_bin/t3"; do',
+            'for candidate in "$local_bin/$cmd" "$home_bin/$cmd"; do', // microcode
             '  if is_ours "$candidate"; then rm -f "$candidate" || fail "Could not remove $candidate."; fi',
             "done",
+            "remove_legacy", // microcode
           ]
         : []),
     "report",

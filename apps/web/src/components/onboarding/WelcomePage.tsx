@@ -10,6 +10,7 @@ import type {
   ServerProvider,
 } from "@t3tools/contracts";
 import { vendorCliInstallCommand } from "@t3tools/shared/vendorCliInstall";
+import { CLI_COMMAND } from "@t3tools/shared/productIdentity"; // microcode
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { resolveProviderInstanceDisplayName as agentName } from "@t3tools/client-runtime/state/provider-instance-display";
 import {
@@ -2204,12 +2205,18 @@ function CliPathSetup() {
         {setup.added ? (
           <T>
             Added to <Var>{setup.file}</Var>. Open a new terminal to use{" "}
-            <code className="font-mono">t3</code>.
+            <code className="font-mono">
+              <Var>{CLI_COMMAND}</Var>
+            </code>
+            .
           </T>
         ) : (
           <T>
-            Use <code className="font-mono">t3</code> from any terminal. Adds one line to{" "}
-            <Var>{setup.file}</Var>.
+            Use{" "}
+            <code className="font-mono">
+              <Var>{CLI_COMMAND}</Var>
+            </code>{" "}
+            from any terminal. Adds one line to <Var>{setup.file}</Var>.
           </T>
         )}
       </p>

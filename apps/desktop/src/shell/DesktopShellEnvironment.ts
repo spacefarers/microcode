@@ -11,6 +11,7 @@ import {
   windowsEnvironmentValueCommand,
   WindowsPathRegistry,
 } from "@t3tools/shared/shell";
+import { DESKTOP_ARTIFACT_NAME_PREFIX } from "@t3tools/shared/productIdentity"; // microcode
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -32,6 +33,11 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 
 type EnvironmentPatch = Record<string, string>;
+// microcode: an AppImage mounts at /tmp/.mount_<first 6 characters of its file name><random>.
+const APPIMAGE_MOUNT_PATH = new RegExp(
+  `^/tmp/\\.mount_(?:T3-|${DESKTOP_ARTIFACT_NAME_PREFIX.slice(0, 6)})[^/]+(?:/|$)`,
+  "u",
+);
 
 interface ProbeBudget {
   readonly timeout: Duration.Duration;
@@ -747,7 +753,7 @@ export const make = Effect.gen(function* () {
     const kept = target.PATH.split(":").filter(
       (entry) =>
         !(appDir && (entry === appDir || entry.startsWith(`${appDir}/`))) &&
-        !/^\/tmp\/\.mount_T3-[^/]+(?:\/|$)/u.test(entry),
+        !APPIMAGE_MOUNT_PATH.test(entry), // microcode
     );
     if (kept.length > 0) target.PATH = kept.join(":");
     else delete target.PATH;

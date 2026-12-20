@@ -57,6 +57,7 @@
         "fork/check-bundle-requires.ts",
         "fork/brand/generate-assets.ts",
         "fork/altstore-source.ts",
+        "fork/write-project-schema.ts", // microcode: fork-release.yml runs it by path
         // microcode: upstream's release workflow, which the fork deletes, ran this by path.
         "resolve-nightly-release.ts",
       ],

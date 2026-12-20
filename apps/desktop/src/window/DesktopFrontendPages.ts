@@ -1,5 +1,6 @@
 import { getLocale, msg } from "gt-i18n";
-import { RELEASE_REPOSITORY_URL } from "@t3tools/shared/productIdentity"; // microcode
+// microcode: fork links, and the custom-frontend warning drops T3 Tools' liability line.
+import { RELEASE_REPOSITORY_URL } from "@t3tools/shared/productIdentity";
 
 import type { CustomFrontendSource } from "../app/DesktopCustomFrontend.ts";
 import { m } from "../i18n/messages.ts";
@@ -100,7 +101,7 @@ ${error ? `<p class="error" id="error" role="alert">${escapeHtml(error)}</p>` : 
 <div>
 <strong>${escapeHtml(m(msg("Only use code you trust.")))}</strong>
 <p>${escapeHtml(m(msg("This frontend and future edits can access your connected environments and run commands with your permissions.")))}</p>
-<p>${escapeHtml(m(msg("Use at your own risk. T3 Tools’ liability is limited.")))} <a href="${TERMS}">${escapeHtml(m(msg("Terms of Service")))}</a></p>
+<p>${escapeHtml(m(msg("Use at your own risk.")))} <a href="${TERMS}">${escapeHtml(m(msg("Terms of Service")))}</a></p>
 </div>
 </aside>
 <footer>

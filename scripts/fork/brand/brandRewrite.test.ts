@@ -7,6 +7,7 @@ import * as NodePath from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  CLI_COMMAND,
   CONNECT_PRODUCT_NAME,
   PRODUCT_NAME,
 } from "../../../packages/shared/src/productIdentity.ts";
@@ -82,6 +83,14 @@ describe("rewriteBrandText", () => {
     const code = rewriteBrandText("opens T3\n  Code.");
     expect(code).toBe(`opens \n  ${PRODUCT_NAME}.`);
     expect(code.split("\n")).toHaveLength(2);
+  });
+
+  it("treats a source escape such as \\n as a boundary", () => {
+    // t3ToolSentences.ts keys its map by labels joined with "\n"; the labels themselves are rewritten.
+    expect(rewriteBrandText(String.raw`"Create\nCreating\nCreated\nT3 threads"`)).toBe(
+      String.raw`"Create\nCreating\nCreated\n${PRODUCT_NAME} threads"`,
+    );
+    expect(rewriteBrandText(String.raw`"Open\tT3 Code"`)).toBe(String.raw`"Open\t${PRODUCT_NAME}"`);
   });
 
   it("does not match an escaped name, the way to keep upstream's name on purpose", () => {
@@ -173,6 +182,49 @@ describe("rewriteBrandInModule", () => {
     ]);
   });
 
+  it("rewrites the compounds and word orders translations use, but not the English catalog", () => {
+    const rewrite = (locale: string, text: string) => {
+      const id = inRepo(`apps/web/src/i18n/translations/${locale}.json`);
+      const output = rewriteBrandInModule(JSON.stringify({ a: text }), id);
+      return output === null ? text : (JSON.parse(output) as { a: string }).a;
+    };
+    const cases: ReadonlyArray<readonly [string, string, string]> = [
+      ["de", "Aktualisiere den T3-Code-Server.", `Aktualisiere den ${PRODUCT_NAME}-Server.`],
+      ["de", "Dein T3-Connect-Konto", `Dein ${CONNECT_PRODUCT_NAME}-Konto`],
+      [
+        "de",
+        "Dieses T3-Home ist nicht verfügbar",
+        `Dieses ${PRODUCT_NAME}-Home ist nicht verfügbar`,
+      ],
+      ["sv", "Kör T3 Codes CLI", `Kör ${PRODUCT_NAME}s CLI`],
+      ["sv", "Skickar till en T3-tråd", `Skickar till en ${PRODUCT_NAME}-tråd`],
+      ["es", "Creó hilos de T3", `Creó hilos de ${PRODUCT_NAME}`],
+      ["fr", "Lecture d’un fil T3", `Lecture d’un fil ${PRODUCT_NAME}`],
+      ["ru", "Сервер T3 этой среды", `Сервер ${PRODUCT_NAME} этой среды`],
+      ["ja", "この T3 ホームは利用できません", `この ${PRODUCT_NAME} ホームは利用できません`],
+      ["zh", "T3 会话", `${PRODUCT_NAME} 会话`],
+      ["ko", "T3는 이 홈을 사용 중입니다(PID", `${PRODUCT_NAME}는 이 홈을 사용 중입니다(PID`],
+      [
+        "pl",
+        "używa tego katalogu domowego T3 (PID",
+        `używa tego katalogu domowego ${PRODUCT_NAME} (PID`,
+      ],
+    ];
+    for (const [locale, text, expected] of cases) expect(rewrite(locale, text)).toBe(expected);
+    for (const text of [
+      "Verknüpfe dein T3-Chat-Konto",
+      "Upgrade auf T3 Chat",
+      "Die Haftung von T3 Tools ist beschränkt.",
+      "Setze T3CODE_HOME",
+      "T3CODE_HOME을 설정",
+    ]) {
+      expect(rewrite("de", text)).toBe(text);
+    }
+    expect(rewrite("en", "the T3-Code-Server and hilos de T3")).toBe(
+      "the T3-Code-Server and hilos de T3",
+    );
+  });
+
   it("rewrites JSON that is not a catalog as plain text", () => {
     const id = inRepo("apps/web/src/data.json");
     expect(rewriteBrandInModule(`{"title":"T3 Code"}`, id)).toBe(`{"title":"${PRODUCT_NAME}"}`);
@@ -236,6 +288,19 @@ describe("microcodeBrandBabelPlugin", () => {
     expect(output).toContain(`<Text>Open ${PRODUCT_NAME}</Text>`);
   });
 
+  it("renames the CLI command, except in fork-authored modules and package specs", () => {
+    const source = [
+      "const a = `Run \\`t3 connect status\\`.`;",
+      "const b = `The t3@${version} update failed.`;",
+      "const c = `${runner} t3@${version}`;",
+    ].join("\n");
+    const output = run(source);
+    expect(output).toContain(`Run \\\`${CLI_COMMAND} connect status\\\`.`);
+    expect(output).toContain(`The ${CLI_COMMAND}@\${version} update failed.`);
+    expect(output).toContain("`${runner} t3@${version}`");
+    expect(run(source, inRepo("apps/mobile/src/fork/a.ts"))).toContain("\\`t3 connect status\\`");
+  });
+
   it("skips dependencies", () => {
     const output = run(`const c = "T3 Code";`, inRepo("node_modules/x/index.js"));
     expect(output).toContain(`"T3 Code"`);
@@ -256,12 +321,12 @@ describe("metro transformer", () => {
         transformer: {},
       });
       const projectRoot = inRepo("apps/mobile");
-      const catalog = Buffer.from(`{"a":"T3 Code の更新"}`);
+      const catalog = Buffer.from(`{"a":"T3 Code の更新","b":"\`t3 connect status\` を実行"}`);
       await expect(
         transform(config.transformer, projectRoot, "src/i18n/translations/ja.json", catalog, {}),
       ).resolves.toEqual({
         filename: "src/i18n/translations/ja.json",
-        code: `{"a":"${PRODUCT_NAME} の更新"}`,
+        code: `{"a":"${PRODUCT_NAME} の更新","b":"\`${CLI_COMMAND} connect status\` を実行"}`,
       });
       const script = Buffer.from(`export const a = "T3 Code";`);
       await expect(

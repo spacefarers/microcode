@@ -1,5 +1,5 @@
 import chatgptLogo from "./logos/chatgpt.png";
-import { PRODUCT_NAME } from "@t3tools/shared/productIdentity"; // microcode
+import { CLI_COMMAND, PRODUCT_NAME } from "@t3tools/shared/productIdentity"; // microcode
 import claudeLogo from "./logos/claude.png";
 import geminiLogo from "./logos/gemini.png";
 import grokBotLogo from "./logos/grokbot.png";
@@ -149,8 +149,9 @@ export const MCP_APPS: readonly McpApp[] = [
       commands: (url) => [
         // Its MCP commands refuse to write while the Gateway runs.
         "openclaw gateway stop",
-        `openclaw mcp add t3code --url ${url} --transport streamable-http --auth oauth`,
-        "openclaw mcp login t3code",
+        // microcode: local server name; T3 Code's "t3code" may already be taken on this host
+        `openclaw mcp add ${CLI_COMMAND} --url ${url} --transport streamable-http --auth oauth`,
+        `openclaw mcp login ${CLI_COMMAND}`,
         "openclaw gateway start",
       ],
     },
@@ -170,12 +171,13 @@ export const MCP_APPS: readonly McpApp[] = [
       commands: (url) => [
         // `add` signs in on its first connection (30 s by default, too short to get a code);
         // `login` would clear that sign-in and need a second code.
-        `hermes mcp add t3code --url ${url} --auth oauth --connect-timeout 315`,
+        `hermes mcp add ${CLI_COMMAND} --url ${url} --auth oauth --connect-timeout 315`, // microcode
       ],
     },
     steps: [
-      msg("Add t3code under mcp_servers in ~/.hermes/config.yaml, with the URL and auth: oauth."),
-      msg("Run hermes mcp login t3code."),
+      // microcode: no fixed "t3code" name, which T3 Code may already use on this host
+      msg("Add an entry under mcp_servers in ~/.hermes/config.yaml, with the URL and auth: oauth."),
+      msg("Run hermes mcp login with that entry's name."),
     ],
     note: msg("On a remote host, paste the final URL back when asked."),
     docs: "https://hermes-agent.nousresearch.com/docs/user-guide/features/mcp",

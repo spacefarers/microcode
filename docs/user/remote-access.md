@@ -32,7 +32,7 @@ By default, any device signed into your Microcode Connect account can connect. T
 
 ### More machines
 
-Each Microcode Connect account can link up to **3 host machines** by default (phones and browsers don't count). The relay's operator can raise one account's limit with a row in the relay database's `relay_managed_tunnel_limits` table (`user_id`, `max_tunnels`). Linking a T3 Chat plan is not available on a self-hosted relay.
+Each Microcode Connect account can link up to **3 host machines** by default (phones and browsers don't count). The relay's operator can raise one account's limit with a row in the relay database's `relay_managed_tunnel_limits` table (`user_id`, `max_tunnels`).
 
 ## Pair over a LAN or private network
 

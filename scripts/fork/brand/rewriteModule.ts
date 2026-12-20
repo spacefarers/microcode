@@ -2,7 +2,12 @@
 // literals. Code, identifiers, comments and module specifiers are left as written.
 import { parseSync } from "vite-plus";
 
-import { type BrandRewriteOptions, hasBrandText, rewriteBrandText } from "./brandText.ts";
+import {
+  type BrandRewriteOptions,
+  hasBrandText,
+  isPackageSpecPiece,
+  rewriteBrandText,
+} from "./brandText.ts";
 import { rewriteBrandInJson } from "./catalog.ts";
 
 interface AstNode {
@@ -44,6 +49,12 @@ function isModuleSpecifier(node: AstNode, parent: AstNode | null, key: string): 
   );
 }
 
+function nextQuasiRaw(node: AstNode, parent: AstNode | null): string | undefined {
+  const quasis = parent?.quasis as AstNode[] | undefined;
+  const next = quasis?.[quasis.indexOf(node) + 1]?.value as { raw: string } | undefined;
+  return next?.raw;
+}
+
 function collectEdits(code: string, root: AstNode, options: BrandRewriteOptions): Edit[] {
   const edits: Edit[] = [];
   const visit = (node: AstNode, parent: AstNode | null, key: string) => {
@@ -52,9 +63,16 @@ function collectEdits(code: string, root: AstNode, options: BrandRewriteOptions)
       node.type === "TemplateElement" ||
       node.type === "JSXText";
     if (isText && !isModuleSpecifier(node, parent, key)) {
-      const raw = code.slice(node.start, node.end);
+      let { start, end } = node;
+      if (node.type === "TemplateElement") {
+        // The span includes the delimiters (`` ` ``, `}`, `${`); rules read the piece's own text.
+        if (code[start] === "`" || code[start] === "}") start += 1;
+        end -= code.endsWith("${", end) ? 2 : code[end - 1] === "`" ? 1 : 0;
+        if (isPackageSpecPiece(code.slice(start, end), nextQuasiRaw(node, parent))) return;
+      }
+      const raw = code.slice(start, end);
       const text = rewriteBrandText(raw, options);
-      if (text !== raw) edits.push({ start: node.start, end: node.end, text });
+      if (text !== raw) edits.push({ start, end, text });
       return;
     }
     for (const [childKey, child] of Object.entries(node)) {

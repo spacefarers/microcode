@@ -1,6 +1,8 @@
+// microcode: GNOME Shell JS cannot import productIdentity; src/fork/gnomeCaptureIdentity.test.ts
+// keeps these equal to the `${appId}.SnapShot` names LinuxSnapShot.ts requests.
 export const CLIENT_NAMES = [
-  "com.t3tools.T3Code.SnapShot",
-  "com.t3tools.T3Code.Development.SnapShot",
+  "com.spacefarers.Microcode.SnapShot",
+  "com.spacefarers.Microcode.Development.SnapShot",
 ];
 
 export function isWaylandSession(meta) {
@@ -42,7 +44,7 @@ export class CaptureService {
           break;
         }
       }
-      if (!allowed) throw new Error("Only T3 Code may request a snapshot.");
+      if (!allowed) throw new Error("Only Microcode may request a snapshot."); // microcode
       const pid = options ? await this._getProcessId(sender) : undefined;
       this._checkSession();
       const snapshot = await this._takeSnapshot(options?.animate ?? false);

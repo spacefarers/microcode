@@ -11,9 +11,12 @@ export const GITHUB_STAR_PROMPT_DISMISSED_KEY = "t3code:github-star-prompt:dismi
 /** How long the focused page must go without input before asking. */
 export const GITHUB_STAR_PROMPT_IDLE_MS = 30_000;
 const PROMPTS_BEFORE_ASKING = 5;
+// microcode: never asks; the fork's repository is private and upstream's is not ours to promote.
+const ASKS_FOR_STAR: boolean = false;
 
 /** Whether the prompt may ask once `sent` prompts were counted. */
-export const asksAfterPrompts = (sent: number): boolean => sent > PROMPTS_BEFORE_ASKING;
+export const asksAfterPrompts = (sent: number): boolean =>
+  ASKS_FOR_STAR && sent > PROMPTS_BEFORE_ASKING; // microcode
 
 export interface StarPromptServer {
   readonly environmentId: EnvironmentId;

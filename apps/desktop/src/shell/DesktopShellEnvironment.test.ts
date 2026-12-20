@@ -2,6 +2,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { WindowsPathRegistry, type WindowsPathReader } from "@t3tools/shared/shell";
+import { DESKTOP_ARTIFACT_NAME_PREFIX } from "@t3tools/shared/productIdentity"; // microcode
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -194,7 +195,7 @@ describe("DesktopShellEnvironment", () => {
         const inheritedPath =
           "/tmp/.mount_T3-Codold123/usr/bin:/launcher/bin:/opt/t3.AppDir/usr/bin";
         const cachedPath = "/cached/bin:/tmp/.mount_T3-Codcache1/usr/bin";
-        const discoveredPath = "/fresh/bin:/tmp/.mount_T3-Codprobe1/usr/bin";
+        const discoveredPath = `/fresh/bin:/tmp/.mount_${DESKTOP_ARTIFACT_NAME_PREFIX.slice(0, 6)}probe1/usr/bin`; // microcode
         const retainedPath = "/tmp/tools:/tmp/.mount_Other123/usr/bin:/opt/t3.AppDir-backup/bin";
         const cleanInherited = scrub
           ? `/launcher/bin${runtime.APPDIR ? "" : ":/opt/t3.AppDir/usr/bin"}`

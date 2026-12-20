@@ -20,7 +20,7 @@ import * as DesktopWslEnvironment from "../wsl/DesktopWslEnvironment.ts";
 import * as DesktopCliCommand from "./DesktopCliCommand.ts";
 import * as DesktopCliShim from "./DesktopCliShim.ts";
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
-// microcode: the launcher and its PATH links use the fork's command name (WSL keeps upstream's).
+// microcode: the launcher, its PATH links and the WSL shim use the fork's command name.
 import { CLI_COMMAND, STATE_DIR_NAME } from "@t3tools/shared/productIdentity";
 
 const environmentFor = (
@@ -364,7 +364,7 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
           );
         });
         const command = yield* commandIn({ home, platform: "win32", wslOnly: "Ubuntu" }, spawner);
-        const installed = `${linuxHome}/.local/bin/t3`;
+        const installed = `${linuxHome}/.local/bin/${CLI_COMMAND}`; // microcode
         const runT3 = () =>
           NodeChildProcess.spawnSync(installed, ["--version"], {
             env: distroEnv,
@@ -384,7 +384,7 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
 
         // A link to the launcher earlier on PATH is the launcher, not another t3.
         yield* fs.makeDirectory(aliasDir);
-        yield* fs.symlink(installed, `${aliasDir}/t3`);
+        yield* fs.symlink(installed, `${aliasDir}/${CLI_COMMAND}`); // microcode
         expect(yield* command.state).toMatchObject({ installedPath: installed, onPath: true });
         expect(yield* command.install).toMatchObject({ installedPath: installed, onPath: true });
         yield* fs.remove(aliasDir, { recursive: true });
@@ -407,12 +407,19 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
           `${path.join(yield* fs.realPath(runtimes), "sha256-new", "t3")} --version via ${installed}\n`,
         );
 
-        const theirs = path.join(linuxHome, "bin", "t3");
+        const theirs = path.join(linuxHome, "bin", CLI_COMMAND); // microcode
         yield* fs.makeDirectory(path.dirname(theirs), { recursive: true });
         yield* fs.writeFileString(theirs, "npm's t3\n");
+        // microcode: an earlier build's `t3` shim goes; T3 Code's `t3` beside it stays.
+        const legacy = `${linuxHome}/.local/bin/t3`;
+        yield* fs.copyFile(installed, legacy);
+        const t3Code = path.join(linuxHome, "bin", "t3");
+        yield* fs.writeFileString(t3Code, "T3 Code's t3\n");
         expect(yield* command.uninstall).toMatchObject({ installedPath: null, onPath: false });
         expect(yield* fs.exists(installed)).toBe(false);
+        expect(yield* fs.exists(legacy)).toBe(false);
         expect(yield* fs.readFileString(theirs)).toBe("npm's t3\n");
+        expect(yield* fs.readFileString(t3Code)).toBe("T3 Code's t3\n");
         // The launcher the Windows command uses is never written in WSL-only mode.
         expect(yield* fs.exists(path.join(home, ".t3", "bin", `${CLI_COMMAND}.cmd`))).toBe(false);
       }),
