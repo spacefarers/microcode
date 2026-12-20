@@ -90,6 +90,9 @@ describe("rewriteCliCommandText", () => {
       '"Usage requires a running T3 Code server. Start t3 or select its --base-dir."',
       '"Close other T3 Code apps and t3 commands on this machine, then try again."',
       '"left the t3 command to Settings beside another t3"',
+      // up.ts, serviceLauncher.ts: a CLI release, as a template piece and as text.
+      "installed · t3@",
+      "Selected t3@0.1.17 runtime is missing or incomplete.",
     ]) {
       expect(rewriteCliCommandText(raw)).toBe(cli(raw));
     }

@@ -2,7 +2,7 @@
 // microcode: rewrites upstream's CLI command name (`t3`) in display text, so help and error text in
 // the server and desktop bundles names CLI_COMMAND. On a host that also runs T3 Code, `t3 up` would
 // act on T3 Code. Paths (`~/.t3`, `versions/<v>/t3`), package names (`@t3tools`, `npx t3`,
-// `t3@latest`), URLs, env vars and a literal that is only "t3" (the executable inside a version
+// `t3@latest`; a version such as `t3@1.2.3` is the CLI release), URLs, env vars and a literal that is only "t3" (the executable inside a version
 // folder) are left as written.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
@@ -99,6 +99,8 @@ const ESCAPE_BEFORE = /\\[nrt]$/;
 const BACKTICK_AFTER = /\\?`/y;
 // What may follow the name in a sentence: a space, punctuation, a closing quote, or the end.
 const PROSE_AFTER = /(?:[ \t]|[,:;!?)]|\.(?![\w/\\])|\\[nrt"'`]|["'`]|$)/y;
+// A release of the command: `t3@1.2.3`, or `t3@${version}` (a template piece ends at the `@`).
+const VERSION_AFTER = /@(?:\d|$)/y;
 
 const matchesAt = (pattern: RegExp, text: string, index: number) => {
   pattern.lastIndex = index;
@@ -116,6 +118,7 @@ function isCliCommandName(text: string, offset: number): boolean {
   else if (previous === '"' || previous === "'" || previous === "`") left = "quote";
   else return false;
   if (PACKAGE_CONTEXT.test(before)) return false;
+  if (matchesAt(VERSION_AFTER, text, end)) return true;
   // A command line: `t3 pair`, "t3 --help", t3 ./my-project.
   if (matchesAt(commandArgument(), text, end)) return true;
   // The bare command in code formatting: `t3`, or \`t3\` inside a template literal.
