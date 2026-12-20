@@ -509,7 +509,8 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
     Effect.gen(function* () {
       const { threads, projection, caller } = yield* readThread(input.threadId);
       const common = { commandId: yield* newCommandId(), threadId: projection.thread.id };
-      if (input.action === "settle") {
+      if (input.action === "settle" || input.action === "archive") {
+        // microcode: thread Archive is Settle, so archive is an alias
         return yield* threads
           .settleThread({ ...common, byOwnAgent: caller?.id === projection.thread.id })
           .pipe(Effect.mapError(dispatchFailure));
@@ -526,6 +527,9 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
         case "unsnooze":
         case "unsettle":
           command = { ...common, type: `thread.${input.action}`, reason: "user" };
+          break;
+        case "unarchive": // microcode: thread Archive is Settle
+          command = { ...common, type: "thread.unsettle", reason: "user" };
           break;
         case "mark_unread":
           command = { ...common, type: "thread.mark-unread" };

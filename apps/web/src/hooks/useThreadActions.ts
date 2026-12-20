@@ -107,7 +107,7 @@ export class ThreadSettlementUnsupportedError extends Schema.TaggedError<ThreadS
   get i18nMessage(): MarkedText {
     return [
       msg(
-        "This environment's server does not support settling yet. Update the server to use Settle.",
+        "This environment's server does not support archiving yet. Update the server to use Archive.", // microcode
       ),
     ];
   }
@@ -174,7 +174,7 @@ export class ThreadAutoSettleOptOutUnsupportedError extends Schema.TaggedError<T
   get i18nMessage(): MarkedText {
     return [
       msg(
-        "This environment's server does not support turning auto-settle off per thread yet. Update the server to use it.",
+        "This environment's server does not support turning auto-archive off per thread yet. Update the server to use it.", // microcode
       ),
     ];
   }
@@ -1038,10 +1038,10 @@ export function useThreadActions() {
       markThreadVisited(scopedThreadKey(target), wokeAt);
     }
     showThreadUndoNotice({
-      action: "Settled",
+      action: "Archived", // microcode: settle reads as Archive
       claim: action,
       undo: () => runUndoPlan(target, undoPlan),
-      failureTitle: msg("Failed to undo settle"),
+      failureTitle: msg("Failed to undo archive"), // microcode
     });
     return result;
   };

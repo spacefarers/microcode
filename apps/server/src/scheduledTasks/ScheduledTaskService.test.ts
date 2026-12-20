@@ -1596,7 +1596,7 @@ it.effect("checks a task's destination thread only when the destination changes"
       for (const [threadId, message] of [
         ["thread:missing", "That thread no longer exists."],
         ["thread:deleted", "That thread no longer exists."],
-        ["thread:archived", "That thread is archived. Unarchive it or pick another destination."],
+        ["thread:archived", "That thread is closed. Pick another destination."], // microcode
         ["thread:other-project", "That thread belongs to a different project."],
       ] as const) {
         const refused = yield* save(ThreadId.make(threadId)).pipe(Effect.flip);

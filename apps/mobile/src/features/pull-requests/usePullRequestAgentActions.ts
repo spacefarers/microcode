@@ -45,7 +45,7 @@ export function usePullRequestAgentActions(
             (item) =>
               item.subactions?.map((child) => ({
                 ...child,
-                title: m(msg`Settled: ${{ title: child.title }}`),
+                title: m(msg`Archived: ${{ title: child.title }}`), // microcode: Settled is called Archived
               })) ?? [item],
           )
         : items;

@@ -63,8 +63,8 @@ const ACTION_FAILURES: Record<ThreadListAction, string> = {
   archive: msg("The thread could not be archived."),
   unarchive: msg("The thread could not be unarchived."),
   delete: msg("The thread could not be deleted."),
-  settle: msg("The thread could not be settled."),
-  unsettle: msg("The thread could not be un-settled."),
+  settle: msg("The thread could not be archived."), // microcode: Settle is called Archive
+  unsettle: msg("The thread could not be unarchived."), // microcode
 };
 
 function actionFailureMessage(action: ThreadListAction, cause: Cause.Cause<unknown>, m: M): string {
@@ -82,8 +82,8 @@ function selectionHaptic(): void {
 function actionFailureTitle(m: M, action: ThreadListAction): string {
   if (action === "archive") return m(msg("Could not archive thread"));
   if (action === "unarchive") return m(msg("Could not unarchive thread"));
-  if (action === "settle") return m(msg("Could not settle thread"));
-  if (action === "unsettle") return m(msg("Could not un-settle thread"));
+  if (action === "settle") return m(msg("Could not archive thread")); // microcode: Settle is called Archive
+  if (action === "unsettle") return m(msg("Could not unarchive thread")); // microcode
   return m(msg("Could not delete thread"));
 }
 
@@ -184,7 +184,7 @@ function useThreadActionExecutor(
           actionFailureTitle(m, action),
           m(
             msg(
-              "This environment's server does not support settling yet. Update the server to use Settle.",
+              "This environment's server does not support archiving yet. Update the server to use Archive.", // microcode
             ),
           ),
         );
@@ -384,7 +384,7 @@ export function useThreadListActions(): {
                 ? m(msg("Could not restore snooze"))
                 : action === "Unpinned"
                   ? m(msg("Could not undo unpin"))
-                  : m(msg("Could not undo settle"));
+                  : m(msg("Could not undo archive")); // microcode
             if (!checkThreadOperationPermission(m, thread, failureTitle, true)) return false;
             const result = await snoozeMutation({
               environmentId: thread.environmentId,
@@ -712,10 +712,10 @@ export function useThreadListActions(): {
   const setThreadAutoSettle = async (thread: EnvironmentThreadShell, enabled: boolean) => {
     if (!environmentSupportsAutoSettleOptOut(thread.environmentId)) {
       Dialog.alert(
-        m(msg("Could not update auto-settle")),
+        m(msg("Could not update auto-archive")), // microcode
         m(
           msg(
-            "This environment's server does not support turning auto-settle off per thread yet. Update the server to use it.",
+            "This environment's server does not support turning auto-archive off per thread yet. Update the server to use it.", // microcode
           ),
         ),
       );
@@ -729,10 +729,10 @@ export function useThreadListActions(): {
     if (result._tag === "Failure") {
       const error = Cause.squash(result.cause);
       Dialog.alert(
-        m(msg("Could not update auto-settle")),
+        m(msg("Could not update auto-archive")), // microcode
         error instanceof Error && errorDisplayMessage(error, m) !== null
           ? (errorDisplayMessage(error, m) ?? error.message)
-          : m(msg("The auto-settle setting could not be changed.")),
+          : m(msg("The auto-archive setting could not be changed.")), // microcode
       );
       return false;
     }
@@ -1003,7 +1003,7 @@ export function useThreadListActions(): {
         failures.push(
           m(
             msg(
-              "This environment's server does not support settling yet. Update the server to use Settle.",
+              "This environment's server does not support archiving yet. Update the server to use Archive.", // microcode
             ),
           ),
         );
@@ -1047,8 +1047,8 @@ export function useThreadListActions(): {
               msg`${plural(
                 { count },
                 {
-                  one: part`Could not settle ${{ count }} thread`,
-                  other: part`Could not settle ${{ count }} threads`,
+                  one: part`Could not archive ${{ count }} thread`, // microcode
+                  other: part`Could not archive ${{ count }} threads`,
                 },
               )}`,
             ),
@@ -1072,7 +1072,7 @@ export function useThreadListActions(): {
         failures.push(
           m(
             msg(
-              "This environment's server does not support settling yet. Update the server to use Settle.",
+              "This environment's server does not support archiving yet. Update the server to use Archive.", // microcode
             ),
           ),
         );
@@ -1106,8 +1106,8 @@ export function useThreadListActions(): {
               msg`${plural(
                 { count },
                 {
-                  one: part`Could not un-settle ${{ count }} thread`,
-                  other: part`Could not un-settle ${{ count }} threads`,
+                  one: part`Could not unarchive ${{ count }} thread`, // microcode
+                  other: part`Could not unarchive ${{ count }} threads`,
                 },
               )}`,
             ),

@@ -48,14 +48,14 @@ export const T3ProjectFileScript = Schema.Struct({
   ),
   runOnSettle: Schema.optionalKey(
     Schema.Boolean.annotate({
-      description:
-        "When true, the script runs in the thread's worktree each time the thread settles, for example to delete build output. Threads without their own worktree skip it.",
+      description: // microcode: Settle is called Archive
+        "When true, the script runs in the thread's worktree each time the thread is archived, for example to delete build output. Threads without their own worktree skip it.",
     }),
   ),
   stopOnSettle: Schema.optionalKey(
     Schema.Boolean.annotate({
-      description:
-        "When true, T3 stops this action's terminal and child processes when its thread settles.",
+      description: // microcode
+        "When true, T3 stops this action's terminal and child processes when its thread is archived.",
     }),
   ),
   async: Schema.optionalKey(

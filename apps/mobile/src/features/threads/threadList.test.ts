@@ -1529,7 +1529,7 @@ describe("thread multi-select state and bulk action planning", () => {
     expect(allSnoozed.secondaryAction).toBe("unsnooze");
 
     const allLegacy = plan([legacy]);
-    expect(allLegacy.primaryAction).toBe("archive");
+    expect(allLegacy.primaryAction).toBeNull(); // microcode: no thread Archive fallback
     expect(allLegacy.settle).toEqual([]);
     expect(allLegacy.archive.map((thread) => thread.id)).toEqual(["legacy"]);
 

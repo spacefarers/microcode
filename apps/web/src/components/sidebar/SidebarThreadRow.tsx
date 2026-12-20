@@ -690,13 +690,15 @@ const dropVerbBadge: Record<SidebarDropVerb, ReactNode> = {
   settle: (
     <>
       <CircleCheckIcon aria-hidden className="size-3" />
-      <T>Settle</T>
+      <T>Archive</T>
+      {/* microcode: settle reads as Archive */}
     </>
   ),
   unsettle: (
     <>
       <Undo2Icon aria-hidden className="size-3" />
-      <T>Un-settle</T>
+      <T>Unarchive</T>
+      {/* microcode */}
     </>
   ),
   wake: (
@@ -2096,7 +2098,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                     render={
                       <button
                         type="button"
-                        aria-label={gt`Un-settle thread`}
+                        aria-label={gt`Unarchive thread`} // microcode
                         onClick={handleUnsettleClick}
                         onPointerDown={handleActionPointerDown}
                         className={cn(
@@ -2107,7 +2109,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                     }
                     label={
                       <>
-                        <T>Un-settle thread</T>
+                        <T>Unarchive thread</T>
+                        {/* microcode */}
                       </>
                     }
                   >
@@ -2139,17 +2142,13 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                         render={
                           <button
                             type="button"
-                            aria-label={gt`Settle thread`}
+                            aria-label={gt`Archive thread`} // microcode
                             onClick={handleSettleClick}
                             onPointerDown={handleActionPointerDown}
                             className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-transparent px-2 text-xs text-muted-foreground hover:text-foreground"
                           />
                         }
-                        label={
-                          <>
-                            <T>Settle thread</T>
-                          </>
-                        }
+                        label={gt`Archive thread` /* microcode: settle reads as Archive */}
                       >
                         <CheckIcon className="size-3" />
                       </SharedTooltipTrigger>
@@ -2312,20 +2311,16 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                         render={
                           <button
                             type="button"
-                            aria-label={gt`Settle thread`}
+                            aria-label={gt`Archive thread`} // microcode
                             onClick={handleSettleClick}
                             onPointerDown={handleActionPointerDown}
                             className="-mr-1 inline-flex cursor-pointer items-center gap-1 rounded-md bg-transparent px-1.5 text-xs text-muted-foreground hover:text-foreground"
                           />
                         }
-                        label={
-                          <>
-                            <T>Settle thread</T>
-                          </>
-                        }
+                        label={gt`Archive thread` /* microcode: settle reads as Archive */}
                       >
                         <CheckIcon className="size-3.5" />
-                        <T>Settle</T>
+                        {gt({ context: "verb, archive the thread" })`Archive` /* microcode */}
                       </SharedTooltipTrigger>
                     ) : null}
                   </span>

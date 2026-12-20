@@ -80,7 +80,7 @@ const SECTION_LABELS = {
   pinned: msg({ context: "thread list section" })`Pinned`,
   active: msg({ context: "thread list section" })`Active`,
   snoozed: msg({ context: "thread list section" })`Snoozed`,
-  settled: msg({ context: "thread list section" })`Settled`,
+  settled: msg({ context: "thread list section" })`Archived`, // microcode: Settled is called Archived
 } as const;
 
 function ArrangementRow(props: {
@@ -429,8 +429,9 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
                 onClose={props.onClose}
                 accessibilityLabel={gt`Close arrange threads`}
               />
+              {/* microcode: Settle is called Archive */}
               <Text className="px-5 pb-3 text-sm text-foreground-muted">
-                <T>Drag to reorder, pin, or settle. Changes save when you drop.</T>
+                <T>Drag to reorder, pin, or archive. Changes save when you drop.</T>
               </Text>
               <View
                 onLayout={(event) => {
@@ -589,8 +590,8 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
                                   : gt`${plural(
                                       { count: settledCount - visibleSettled.length },
                                       {
-                                        one: part`Show more (${{ count: settledCount - visibleSettled.length }} settled hidden)`,
-                                        other: part`Show more (${{ count: settledCount - visibleSettled.length }} settled hidden)`,
+                                        one: part`Show more (${{ count: settledCount - visibleSettled.length }} archived hidden)`, // microcode
+                                        other: part`Show more (${{ count: settledCount - visibleSettled.length }} archived hidden)`,
                                       },
                                     )}`}
                             </Text>

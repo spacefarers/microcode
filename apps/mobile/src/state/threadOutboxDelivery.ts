@@ -1489,7 +1489,7 @@ export function createThreadOutboxDelivery(): {
         if (yield* queuedMessageThreadExists(nextQueuedMessage)) {
           return yield* restoreQueuedMessage(
             nextQueuedMessage,
-            m(msg("Archived threads can't receive messages. Unarchive the thread to send this.")),
+            m(msg("This thread can't receive messages anymore.")), // microcode: thread Archive removed
           );
         }
         return yield* removeQueuedMessage(

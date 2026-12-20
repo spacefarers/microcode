@@ -670,21 +670,11 @@
   "f633934087f0e639": "Fästa",
   "ea787f86d6102a07": "Aktiva",
   "0cf13c0cce4c25bc": "Snoozade",
-  "f8d9f7cd7fdae259": "Klara",
+  "916c0dae2ccb33e2": "Arkiverade",
   "0a85b907cb9dc873": "Klar",
-  "e708e26a76b0d6d4": "Dra för att ändra ordning, fästa eller markera som klar. Ändringarna sparas när du släpper.",
+  "a79e5b6e8a77d5df": "Dra för att ändra ordning, fästa eller arkivera. Ändringarna sparas när du släpper.",
   "d01cbbcbbb3545c6": "Flytta upp",
   "020d18c320e5dd3f": "Flytta ned",
-  "3869625fab56d674": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Visa fler (", ["count"], " klar dold)"],
-        "other": ["Visa fler (", ["count"], " klara dolda)"]
-      }
-    ]
-  ],
   "1f2a2df3d9d79339": [["section"], " (", ["count"], ")"],
   "d5b0e09ba936e07b": "Arbetar",
   "9d9449dceadb1b2c": [
@@ -722,20 +712,16 @@
   "b824dc7196e552ef": ["Arkivera ", ["title"]],
   "9a51a5f0242574c1": "Väck",
   "15261d0bfcaedaa1": ["Väck ", ["title"], " nu"],
-  "a3f19ba5f71bb931": "Markera som ej klar",
-  "a7795d3f8e482c38": ["Markera ", ["title"], " som ej klar"],
-  "768276567a03861e": "Markera som klar",
-  "aad5a5d9845ece1b": ["Markera ", ["title"], " som klar"],
   "ab1555e69ea98628": "Ny tråd på gren",
   "646a8bc95b317f8c": "Kopiera tråd",
   "90b4f7b247511d54": "Kopiera tråd-id",
   "37217296b2d03faf": "Flytta till projekt…",
   "08a29ac62ed7b44d": "Lossa",
   "a0e3354bdf2fe7d5": "Fäst",
-  "662e3aee2fab6995": "Beteende för automatisk markering som klar",
   "b342eb56e62beedd": "Följ inställningarna",
   "14d96e3d6fdce978": "Aldrig",
   "675a7f43fe2f3eea": "Byt namn",
+  "eb9566f48d32563e": "Beteende för automatisk arkivering",
   "3c857a9759c68dc6": "Genererar om…",
   "a63790d180d14271": "Generera om titel",
   "9d28d58651b90271": "Markera som oläst",
@@ -753,17 +739,12 @@
   ],
   "a2412ead2d9184c9": "Kunde inte arkivera tråden",
   "aaf8d3347f250eb2": "Kunde inte ta bort tråden",
-  "909243eceb30cb0f": "Kunde inte markera tråden som klar",
-  "285a81db1c306669": "Kunde inte markera tråden som ej klar",
   "cd15620d82aebb2b": "Tråden kunde inte arkiveras.",
   "88bfd515a4849e8f": "Tråden kunde inte tas bort.",
-  "aee4f63ebd0a7bc5": "Tråden kunde inte markeras som klar.",
-  "57e709214d46e57b": "Tråden kunde inte markeras som ej klar.",
   "e45dcf348dd8213e": "Den här anslutningen kan inte ändra trådar.",
-  "00fd39155f15d018": "Den här miljöns server stöder inte markering som klar än. Uppdatera servern för att använda Markera som klar.",
   "1bc98082547bea7b": "Tråden arbetar. Avbryt den först och försök sedan igen.",
   "62665fcc9d0035d5": "Kunde inte ångra lossningen",
-  "462b43405ff77a6b": "Kunde inte ångra markeringen som klar",
+  "db98f65ebe9c6601": "Kunde inte ångra arkiveringen",
   "d1d4186f433d5161": "Kunde inte återställa snoozen",
   "94a3b12ed12fc440": "Tråden kunde inte snoozas.",
   "094a9abda77d1989": "Kunde inte ångra trådåtgärden",
@@ -793,9 +774,9 @@
   "621572aad5273a78": "Tråden kunde inte fästas.",
   "c677590697eb04bc": "Kunde inte lossa tråden",
   "3dbe265bc0385cb2": "Tråden kunde inte lossas.",
-  "0e92865e18bc4a40": "Kunde inte uppdatera automatisk markering som klar",
-  "c773f8ffc9995bd7": "Den här miljöns server stöder inte att stänga av automatisk markering som klar per tråd än. Uppdatera servern för att använda det.",
-  "3a0028d38a615336": "Inställningen för automatisk markering som klar kunde inte ändras.",
+  "97e7554ed7bf3ff4": "Kunde inte uppdatera automatisk arkivering",
+  "5865dae447dc39ca": "Den här miljöns server stöder inte att stänga av automatisk arkivering per tråd än. Uppdatera servern för att använda det.",
+  "233c159ec681f5ed": "Inställningen för automatisk arkivering kunde inte ändras.",
   "6ed54762d4e20404": "Kunde inte generera om titeln",
   "576d1af7592d38b6": "Miljöns server stöder inte omgenerering av titlar än. Uppdatera servern för att generera om trådtitlar.",
   "c5f3c59f030f5efb": "Trådtiteln kunde inte genereras om.",
@@ -813,9 +794,18 @@
   "2623428ac6566efa": [["count"], " h"],
   "0494da6b334ce1dc": [["count"], " d"],
   "740d0e527a516259": [["count"], " v"],
-  "b4ccae094c938f64": "Klar tråd",
   "a8fc51f0b2663813": "Snoozad tråd",
   "01d4c303ea0528cd": "Lossad tråd",
+  "0d19b97dc2f0b3fb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Arkiverade ", ["count"], " tråd"],
+        "other": ["Arkiverade ", ["count"], " trådar"]
+      }
+    ]
+  ],
   "c9d86f68f5e2e61f": "Ångra",
   "dd633616606eb095": "Sök etiketter",
   "fc859072a76ba3d6": "Sök personer",
@@ -1841,7 +1831,6 @@
   "479890264f91101c": "Ta bort viss kontext från trådens utkast och försök sedan igen.",
   "f2eb3f208fea4be1": "Starta en ny tråd",
   "52ac6b901825e792": [["title"], " · Arkiverad"],
-  "bf71c45f4bc0373f": [["title"], " · Klar"],
   "c14ef1651db95d7f": "Öppna tråd",
   "a79c4de5be78c27b": ["Gammal rad ", ["line"]],
   "85f11a02707e14fa": ["Rad ", ["line"]],
@@ -2279,6 +2268,7 @@
   "65ff4c2423e824b4": "Radbrytning",
   "47918b4364fd4f57": "Terminal",
   "7ce1b1a6af4ca98c": "Tråden kunde inte avarkiveras.",
+  "b87c98755fc1ae9c": "Den här miljöns server stöder inte arkivering än. Uppdatera servern för att använda Arkivera.",
   "042e6c3043feea7e": "Kunde inte avarkivera tråden",
   "10cef7320fb0d0e9": "Avarkivera",
   "da15b6249d6f5e8c": ["Avarkivera ", ["title"]],
@@ -2547,6 +2537,7 @@
   "dc07aa37cbf0c321": "Projektgruppering",
   "8350874538c8d96b": "Används av Inställningar → Projekt.",
   "6274c9c302ffafc6": "Sidofält",
+  "4b16417811e52e0a": "Gruppera trådar i sidofältet i projektmappar. Fästa trådar ligger överst, och Snoozade och Arkiverade ligger under mapparna.",
   "b7b0662e634f2b0f": "Fold working and monitoring threads into a Working section. They return to the top of the list when they need you. While this is on, active threads are ordered by time and cannot be moved.",
   "557a6e22489fb58d": "Avsnittet Arbetar",
   "bd96d1be6b0a3e4e": "Nya trådar",
@@ -2794,7 +2785,7 @@
       }
     ]
   ],
-  "113b1ebbf6d4e2c6": "Dagar innan automatisk markering som klar",
+  "f8640fb42f17469a": "Dagar innan automatisk arkivering",
   "9a835a956650e76e": "Namngivning av worktree-grenar",
   "bb45f1f3e73b1a88": "Blandat",
   "17e45d6cdbbb63c0": [
@@ -2839,13 +2830,13 @@
   "537b13fd9a0e132a": "Återuppta trådar automatiskt när deras användningsgränser återställs. Du kan avbryta automatisk återupptagning i varje tråd.",
   "f969738f6417c716": "Snooza tills gränserna återställs",
   "a2311e0445c5d648": "Snooza trådar tills deras användningsgränser återställs. Aktivera automatisk återupptagning för att fortsätta agenten efter återställningen.",
-  "c3f360650bc87130": "Markera som klar automatiskt",
-  "b30df6c651944a20": "Markera mergade trådar som klara automatiskt",
-  "2cbe9321e5d8acd4": "Markera inaktiva trådar som klara automatiskt",
+  "44873e18f9e3354a": "Arkivera automatiskt",
+  "e51c6054153ffd0e": "Arkivera mergade trådar automatiskt",
+  "c848e84ddf8a10e1": "Arkivera inaktiva trådar automatiskt",
   "0aa9a814847ee5cd": "Inactive days",
   "330452831840724c": "Mellan miljöer",
-  "3a974b8cdd5bd597": "Auto-settle defaults differ",
-  "5c596848e31e0797": "Tillämpa standardvärden för automatisk markering som klar",
+  "3d09b6a0772f9b72": "Standardvärdena för automatisk arkivering skiljer sig åt",
+  "e808bc5918db8cb6": "Tillämpa standardvärden för automatisk arkivering",
   "c3634a39f8c033a6": "Återkalla",
   "fffe0c4762768026": "Återställ alla",
   "87fb3f6be3f8e816": ["Återkalla godkännandet för ", ["tool"]],
@@ -2959,6 +2950,7 @@
   "732ee0e54c1a3a7a": "standardbehörigheter",
   "be92b27f88d00bca": "strömning av svar",
   "1bc077d73c9484de": "webbläsaråtkomst",
+  "0699e104c5e61105": "arkivera automatiskt",
   "9ee8326c8132871d": "markera som klar automatiskt",
   "e3e59889b55da4b1": "automatiseringar",
   "d1b6ae22b856c2b1": "schema",
@@ -3001,9 +2993,7 @@
   "fcb54082db0cc3b1": "integritet",
   "d6707b91ee1c9dbe": "villkor",
   "580025218a9dbc7d": "licenser för öppen källkod",
-  "3da73251e71a30f9": "Arkiv",
   "298e2b4f7b736140": "arkiverade",
-  "7ad97e99a67c320a": "återställ",
   "dbe4d4294fc7cffa": "avarkivera",
   "851798a4c85015c2": "Kontrollerar",
   "776b57ff6b80a04d": "Sök i inställningar",
@@ -8101,7 +8091,6 @@
   "7c3356f5c9b20257": "<1 min",
   "99176868269d7231": "Mer",
   "9d8419ae066f8832": "Ändra ordning",
-  "912fa18b4e5bb780": "Markera som ej klar",
   "1fd83569bffef27c": "Avsluta snooze",
   "ffb70d35dc17a8fa": "Välj repon",
   "3b547051bce84063": "Inga repon",
@@ -10203,9 +10192,9 @@
   "a0617ef433010e57": "PR",
   "c58b93a7d1fc5b54": "Ärende",
   "bbb46141e6b2842e": "ID eller länk",
-  "b6696b946a92478c": [["name"], " (installation, när klar)"],
+  "b353aa2dffcc74ab": [["name"], " (installation, vid arkivering)"],
   "28876a1af0f91aaf": [["name"], " (installation)"],
-  "88cabe9d3d76aa3c": [["name"], " (när klar)"],
+  "d5873f691744e5f7": [["name"], " (vid arkivering)"],
   "1d532ae8b2574e59": [
     "Den här prompten är längre än ",
     ["maxLength"],
@@ -11052,7 +11041,7 @@
       }
     ]
   ],
-  "758c8f730c4e347f": "Arkiverade trådar kan inte ta emot meddelanden. Avarkivera tråden för att skicka detta.",
+  "51e661cc1dbae8bf": "Den här tråden kan inte ta emot meddelanden längre.",
   "464f5bbba5191b93": "Vissa köade meddelanden kunde inte läsas in",
   "b46a3ef705cfc770": "Oläsbara poster och bilagefiler är fortfarande sparade. Andra meddelanden kan fortfarande skickas.",
   "a2727c6c78833ec4": "Kunde inte bevara köade meddelanden.",
@@ -11923,7 +11912,6 @@
   "6412eceb5b20f04d": "Behåll commits och lägg till en merge-commit.",
   "150f968e128f81fd": "Lägg till commits utan en merge-commit.",
   "f540512317e4ec1a": "Lägg till commits som de är. Kräver att grenen innehåller basen.",
-  "96e36e0333af5535": "Klara trådar",
   "d640091c26cf252c": "Video",
   "89225c450ff7f5a6": [
     "En del filinnehåll är inte tillgängligt. Öppna ",
@@ -11964,7 +11952,7 @@
       }
     ]
   ],
-  "f3174755b76d201b": ["Klar: ", ["title"]],
+  "8bb7de43e3860d01": ["Arkiverad: ", ["title"]],
   "bffbde386696893e": "Kunde inte spara beskrivningen",
   "f8b4193df470d2e8": "Kunde inte uppdatera visade filer.",
   "67f3bf55b1e3c2b9": "Kunde inte återställa granskningsutkast. Öppna skärmen igen för att försöka på nytt.",
@@ -12286,7 +12274,7 @@
   "7a9aecbb0df4bf6b": ["Flytta ", ["item"], " till ", ["line"]],
   "2c1b72057929c0eb": ["Ta bort ", ["item"]],
   "c8c52fccfab3ed12": "Inaktiva dagar",
-  "bd1801b4c1402c9f": "Standardvärdena för automatisk markering som klar skiljer sig åt",
+  "2ec84aea2441169b": "Standardvärdena för automatisk arkivering skiljer sig åt",
   "a39859173ceced06": "Fäll in arbetande och övervakande trådar i avsnittet Arbetar. De återvänder överst i listan när de behöver dig. När detta är på sorteras aktiva trådar efter tid och kan inte flyttas.",
   "dd96626316161779": ["Ladda ned ", ["model"], "?"],
   "99efdf5c165f63db": [
@@ -12734,9 +12722,19 @@
   "9f8dd2a1ed8088ef": ["Ändra ordning på ", ["title"]],
   "dc00611d101531f3": "Flytta upp och Flytta ned ändrar ordning inom avsnittet. Andra åtgärder flyttar mellan avsnitt.",
   "667bf02685203ecc": "Stäng ordna trådar",
+  "bee941181dbafa40": "Dra för att ändra ordning, fästa eller arkivera. Ändringarna sparas när du släpper.",
   "7f26d39b2e4645a9": "Läser in",
   "b655b62eded46c1a": "Kunde inte läsa in äldre trådar. Försök igen",
-  "aa485acaeb072b16": "Dra för att ändra ordning, fästa eller markera som klar. Ändringarna sparas när du släpper.",
+  "ae4a6db949bfd574": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Visa fler (", ["count"], " arkiverad dold)"],
+        "other": ["Visa fler (", ["count"], " arkiverade dolda)"]
+      }
+    ]
+  ],
   "9a471246c0b75e69": "Underagenter",
   "9aea90dd2673afd1": "Ändra höjd på kommandots utdata",
   "a97a2bca7216d622": "Öppna godkännande",
@@ -12773,10 +12771,10 @@
   "8464aaadfb90bbfd": "Stoppa bakgrundsarbete",
   "21e816caa15266ba": "Snoozad",
   "c92b6506debbe40f": ["Snoozad, ", ["time"], " kvar"],
-  "26eefc67379c4b39": "Klar",
+  "f674ba5c60ff9751": "Arkiverad",
   "a94e98bb5f6ae323": "Vaknade från snooze",
   "4a837115df4980bb": "Väcker...",
-  "6f1c7414253a4eeb": "Markerar som ej klar...",
+  "9045df74197b20c5": "Avarkiverar...",
   "172c38e93cdcebc6": "Stänger...",
   "f65f3bee24798a3c": "Svarar inte på Stoppa",
   "5274e0fdc6fa45c5": "Stoppar…",
@@ -13025,18 +13023,18 @@
   ],
   "5ddd049321f44c54": "Fäller ihop de snoozade trådarna.",
   "bae3401c359f4e86": "Fäller ut de snoozade trådarna.",
-  "9a70900ce98fb00e": [
+  "23f2b7091d1bd769": [
     [
       "count",
       "plural",
       {
-        "one": [["count"], " klar tråd"],
-        "other": [["count"], " klara trådar"]
+        "one": [["count"], " arkiverad tråd"],
+        "other": [["count"], " arkiverade trådar"]
       }
     ]
   ],
-  "212c7a5ff1b4dcb4": "Fäller ihop de klara trådarna.",
-  "09c38219cc596953": "Fäller ut de klara trådarna.",
+  "9b746c0991128ddd": "Fäller ihop de arkiverade trådarna.",
+  "7c3877c482a88ed9": "Fäller ut de arkiverade trådarna.",
   "e7de49df44a55333": "Kasta",
   "4eee0e126aaba815": "Stäng aviseringen Väckt",
   "2901319785f41e37": ["Kasta ", ["title"]],
@@ -13060,10 +13058,8 @@
   "efa198520bc8e843": "Öppnar tråden. Svep åt vänster för arkiverings- och snooze-åtgärder.",
   "5d62b7e79f946033": "Öppnar tråden. Svep åt vänster för att väcka.",
   "3f8eed427c97803b": "Öppnar tråden. Svep åt vänster för väcknings- och snooze-åtgärder.",
-  "3d487b1b50bfa8ae": "Öppnar tråden. Svep åt vänster för att markera som ej klar.",
-  "2dbe79234d049223": "Öppnar tråden. Svep åt vänster för att markera som ej klar eller snooza.",
-  "612d4933262f05d8": "Öppnar tråden. Svep åt vänster för att markera som klar.",
-  "b24786c2d168ef2b": "Öppnar tråden. Svep åt vänster för att markera som klar eller snooza.",
+  "d322e7773c9e7af1": "Öppnar tråden. Svep åt vänster för att avarkivera.",
+  "4c2c1436fe025957": "Öppnar tråden. Svep åt vänster för att avarkivera eller snooza.",
   "898d04352debc06e": "Öppnar tråden",
   "a94f4f487f873c7c": "Utkast",
   "79e1c2414afe8ab5": "Skickas vid återanslutning",
@@ -13112,13 +13108,13 @@
   "b93a0fc300745519": "Det gick inte att synkronisera meddelanden",
   "31bba4f1e8eedc76": "Synkroniserar meddelanden…",
   "df4264a13829e7f0": "Läser in meddelanden…",
-  "ed12ae36a17a12b7": [
+  "ea0bb156b80ebf05": [
     [
       "count",
       "plural",
       {
-        "one": ["Visa ", ["count"], " klar tråd till"],
-        "other": ["Visa ", ["count"], " klara trådar till"]
+        "one": ["Visa ", ["count"], " arkiverad tråd till"],
+        "other": ["Visa ", ["count"], " arkiverade trådar till"]
       }
     ]
   ],
@@ -13623,7 +13619,6 @@
   "53d86c6c1d6bd54c": "Lägg bara till den om datorn visar den här koden.",
   "ed5a32eddd489a9d": "Väntar på att datorn ansluter",
   "60886391b6fa0380": "Nyckeln i begäran matchar inte. Avvisa den.",
-  "305873990baf4738": "Gruppera trådar i sidofältet i projektmappar. Fästa trådar ligger överst, och Snoozade och Klara ligger under mapparna.",
   "76d55f86413808ad": "Gruppfärg som bakgrund",
   "36cb362e5532a52c": "Stäng av enkelt sidofält",
   "2538540e3b2f58ed": "Slå på enkelt sidofält",
@@ -13870,9 +13865,8 @@
   "eef86042b35e9374": "Markera trådar",
   "e881e0167d419c25": [["title"], " (markerad)"],
   "d94129ffe0e9924e": [["title"], " (inte markerad)"],
-  "4155b76a259950e4": ["Markera som klar (", ["count"], ")"],
-  "6b3182e820b112bf": ["Markera som ej klar (", ["count"], ")"],
   "9880288bddc83b5a": ["Arkivera (", ["count"], ")"],
+  "5157db43251dffc4": ["Avarkivera (", ["count"], ")"],
   "09c559484f1464e3": ["Snooza (", ["count"], ")"],
   "28fac855eaafbc19": ["Väck (", ["count"], ")"],
   "cf2eb95127c7b368": ["Fäst (", ["count"], ")"],
@@ -13892,26 +13886,6 @@
     ]
   ],
   "80573729671bc914": "Avbryt markering",
-  "f47d10ffa0b3695e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Kunde inte markera ", ["count"], " tråd som klar"],
-        "other": ["Kunde inte markera ", ["count"], " trådar som klara"]
-      }
-    ]
-  ],
-  "039627a71a320b43": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Kunde inte markera ", ["count"], " tråd som ej klar"],
-        "other": ["Kunde inte markera ", ["count"], " trådar som ej klara"]
-      }
-    ]
-  ],
   "0d201fedf15c35be": [
     [
       "count",
@@ -13984,6 +13958,16 @@
       }
     ]
   ],
+  "25c7666277a1d1b4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Kunde inte avarkivera ", ["count"], " tråd"],
+        "other": ["Kunde inte avarkivera ", ["count"], " trådar"]
+      }
+    ]
+  ],
   "67b15904fced4288": [
     [
       "count",
@@ -14011,16 +13995,6 @@
       {
         "one": ["Kunde inte ta bort ", ["count"], " tråd"],
         "other": ["Kunde inte ta bort ", ["count"], " trådar"]
-      }
-    ]
-  ],
-  "2e7823c3a1ea0564": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Markerade ", ["count"], " tråd som klar"],
-        "other": ["Markerade ", ["count"], " trådar som klara"]
       }
     ]
   ],

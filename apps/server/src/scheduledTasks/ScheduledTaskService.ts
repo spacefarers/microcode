@@ -2082,7 +2082,7 @@ export const layer = Layer.effect(
         }
         if (thread.archivedAt !== null) {
           return yield* taskError(
-            "That thread is archived. Unarchive it or pick another destination.",
+            "That thread is closed. Pick another destination.", // microcode: "archived" now means settled
             { taskId },
           );
         }

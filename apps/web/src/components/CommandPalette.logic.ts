@@ -63,7 +63,9 @@ export function buildLinkedThreadActionItems(
     threadRef: { environmentId: input.environmentId, threadId: thread.id },
     title: thread.title || resolve(msg("Untitled thread")),
     description:
-      thread.archivedAt === null ? resolve(msg("Linked thread")) : resolve(msg("Archived thread")),
+      thread.archivedAt === null && thread.settled !== true // microcode: settled reads as Archived
+        ? resolve(msg("Linked thread"))
+        : resolve(msg("Archived thread")),
     searchTerms: [input.query, thread.title],
     icon: input.icon,
     run: () => input.runThread({ environmentId: input.environmentId, id: thread.id }),

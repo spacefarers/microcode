@@ -650,7 +650,7 @@ describe("sidebar render isolation", () => {
     expect(router.state.location.pathname).toBe("/local/thread-1");
 
     await act(() => selection.clearSelection());
-    await userEvent.click(row(1).getByRole("button", { name: "Settle thread", exact: true }));
+    await userEvent.click(row(1).getByRole("button", { name: "Archive thread", exact: true }));
     expect(settle).toHaveBeenCalledExactlyOnceWith({
       environmentId: settledThread.environmentId,
       input: { threadId: settledThread.id },
@@ -708,7 +708,7 @@ describe("sidebar settle sweep", () => {
     const rowAt = (index: number) =>
       screen.container.querySelector<HTMLElement>(`[data-sidebar-row="${keys[index]}"]`)!;
     await expect.element(page.elementLocator(rowAt(3))).toBeInTheDocument();
-    const button = rowAt(0).querySelector<HTMLElement>('button[aria-label="Settle thread"]')!;
+    const button = rowAt(0).querySelector<HTMLElement>('button[aria-label="Archive thread"]')!;
     const start = button.getBoundingClientRect();
     const outsideX = rowAt(0).getBoundingClientRect().right + 400;
     const pointer = (type: string, x: number, y: number, buttons: number) =>

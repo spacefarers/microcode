@@ -1838,7 +1838,7 @@ const make = Effect.gen(function* () {
           return keep("a subagent thread's branch differs from this worktree's branch");
         if (yield* hasTerminal(guardedPaths)) return keep(waitForStop("open terminal"));
         if (members.some((member) => pendingSettleScripts.has(member.id)))
-          return keep(waitForStop("settle script is queued"));
+          return keep(waitForStop("archive script is queued")); // microcode
         if (
           [...group, ...settlementChain.slice(1)].some(
             (member) =>
@@ -1847,7 +1847,7 @@ const make = Effect.gen(function* () {
                 SETTLE_SCRIPT_GRACE_MS,
           )
         )
-          return keep(waitForStop("settled moments ago"));
+          return keep(waitForStop("archived moments ago")); // microcode
         const old =
           !deleted &&
           settings.worktreeAfterDays !== null &&
@@ -1869,20 +1869,20 @@ const make = Effect.gen(function* () {
           ? "thread was deleted"
           : old
             ? `inactive for ${formatDays(Math.floor((now - activityAt) / DAY_MS))}`
-            : `settled for ${formatDays(settledDays)}`;
+            : `archived for ${formatDays(settledDays)}`; // microcode
         const notDueReason =
           !deleted && settings.worktreeAfterDays !== null
             ? `inactive for ${Math.floor((now - activityAt) / DAY_MS)} of ${formatDays(settings.worktreeAfterDays)}`
             : settings.worktreeSettledAfterDays !== null
               ? settledFor === null
-                ? "not settled"
-                : `settled for ${settledDays} of ${formatDays(settings.worktreeSettledAfterDays)}`
+                ? "not archived" // microcode
+                : `archived for ${settledDays} of ${formatDays(settings.worktreeSettledAfterDays)}` // microcode
               : settings.worktreeOnMerge
                 ? "not merged"
                 : unchangedApplies
                   ? "has commits beyond the default branch"
                   : settings.worktreeUnchanged
-                    ? "not settled"
+                    ? "not archived" // microcode
                     : "no rules apply";
         // The merge and unchanged rules read Git, which a scratch folder does not have.
         if (scratch && !eligible)
@@ -1919,7 +1919,7 @@ const make = Effect.gen(function* () {
             ? latest.map((binding) => binding.threadId)
             : group.map((member) => member.id);
           if (latestThreadIds.some((threadId) => pendingSettleScripts.has(threadId)))
-            return waitForStop("settle script is queued");
+            return waitForStop("archive script is queued"); // microcode
           if (deleted) {
             if (
               !resolveWorktreeCleanup(yield* settingsService.getSettings, thread.projectId)
@@ -1987,7 +1987,7 @@ const make = Effect.gen(function* () {
                 !Equal.equals(latestSettlement?.settledAt, settledThread?.settledAt) ||
                 !Equal.equals(latestSettlement?.updatedAt, settledThread?.updatedAt)
               )
-                return "parent settlement changed since check";
+                return "parent archive changed since check"; // microcode
             }
           }
           // Sessions can outlive their run and can be shared across app threads.

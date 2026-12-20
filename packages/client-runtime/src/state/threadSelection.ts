@@ -223,17 +223,9 @@ export function resolveBulkThreadActions(input: {
     }
   }
 
+  // microcode: no thread-archive fallback; Settle is the only archive
   const primaryAction: BulkPrimaryThreadAction =
-    settle.length > 0
-      ? "settle"
-      : unsettle.length > 0
-        ? "unsettle"
-        : archive.length > 0 &&
-            input.threads.every(
-              (thread) => !input.settlementEnvironmentIds.has(thread.environmentId),
-            )
-          ? "archive"
-          : null;
+    settle.length > 0 ? "settle" : unsettle.length > 0 ? "unsettle" : null;
 
   const secondaryAction: BulkSecondaryThreadAction =
     input.threads.length > 0 && unsnooze.length === input.threads.length ? "unsnooze" : "snooze";

@@ -3,8 +3,7 @@ export const SETTINGS_PAGE_TARGETS = [
   "SettingsEnvironments",
   "SettingsNotifications",
   "SettingsThreads",
-  "SettingsAbout",
-  "SettingsArchive",
+  "SettingsAbout", // microcode: thread Archive page removed
   "SettingsAppearance",
   "SettingsLanguage",
   "SettingsNavigation",

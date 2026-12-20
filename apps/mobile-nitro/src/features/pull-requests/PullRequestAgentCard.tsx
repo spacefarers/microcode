@@ -56,7 +56,7 @@ export function PullRequestAgentCard(props: {
                 thread.archivedAt
                   ? m(msg("Archived thread"))
                   : thread.settled
-                    ? m(msg("Settled thread"))
+                    ? m(msg("Archived thread")) // microcode: Settle reads as Archive
                     : m(msg("Linked thread"))
               }
               onPress={() => agent.openThread(thread)}

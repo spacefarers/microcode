@@ -462,13 +462,7 @@ function OpenCommandPaletteContent() {
         searchTerms: ["limits", "accounts", "quota"],
         run: () => openAppLink({ kind: "usage" }),
       },
-      {
-        key: "archive",
-        kind: "action",
-        title: m(msg("Archived threads")),
-        searchTerms: ["restore", "history"],
-        run: () => openAppLink({ kind: "settings", screen: { name: "Archive" } }),
-      },
+      // microcode: Settings → Archive removed with the thread archive
     ];
 
     if (canToggleActiveInspector()) {

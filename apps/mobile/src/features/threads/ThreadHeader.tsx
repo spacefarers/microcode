@@ -119,10 +119,10 @@ export function ThreadHeader(props: {
         ? { title: gt`Wake thread`, icon: "clock" }
         : id === "unsettleThread"
           ? {
-              title: gt({ context: "verb, thread action" })`Un-settle`,
+              title: gt({ context: "verb, swipe action" })`Unarchive`, // microcode: Settle is called Archive
               icon: "arrow.uturn.backward",
             }
-          : { title: gt({ context: "verb, thread action" })`Settle`, icon: "checkmark" };
+          : { title: gt({ context: "verb, thread action" })`Archive`, icon: "checkmark" }; // microcode
     titleMenu.push({ id, ...action, onPress: () => void triage[id](thread) });
   }
   const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);

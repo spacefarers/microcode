@@ -5032,7 +5032,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           commandId: command.commandId,
           commandType: command.type,
           cause:
-            "The pull request watch ended, its thread settled or a push replaced its head while it was read.",
+            "The pull request watch ended, its thread was archived or a push replaced its head while it was read.", // microcode
         });
       }
       for (const { entry } of entries) {
@@ -5264,7 +5264,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       return yield* new OrchestratorDispatchError({
         commandId: command.commandId,
         commandType: command.type,
-        cause: `Thread ${command.threadId} is settled or archived and cannot watch pull requests.`,
+        cause: `Thread ${command.threadId} is archived and cannot watch pull requests.`, // microcode
       });
     }
     // Child tasks report to their parent, which owns PR monitoring; child watches would cause unrelated wakes.
@@ -5495,7 +5495,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         return yield* new OrchestratorDispatchError({
           commandId: command.commandId,
           commandType: command.type,
-          cause: "The thread received another run before settlement.",
+          cause: "The thread received another run before it was archived.", // microcode
         });
       }
       const queuedMessages = yield* projectionStore
@@ -5547,13 +5547,13 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           }),
         );
       const blocker = blockingRequestExists
-        ? "is waiting on an approval or question. Answer it before settling."
+        ? "is waiting on an approval or question. Answer it before archiving." // microcode: Settle is called Archive
         : runningRunExists
-          ? "is still running. Stop it before settling."
+          ? "is still running. Stop it before archiving."
           : queuedMessageExists
-            ? "has a queued message. Send it or remove it from the queue before settling."
+            ? "has a queued message. Send it or remove it from the queue before archiving."
             : awaitedSessionWorkExists
-              ? "is still running background agents or commands, and settling would end them. Wait for them to finish, or press Stop, then settle."
+              ? "is still running background agents or commands, and archiving would end them. Wait for them to finish, or press Stop, then archive."
               : null;
       if (blocker !== null) {
         return yield* new OrchestratorDispatchError({
@@ -5815,7 +5815,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         return yield* new OrchestratorDispatchError({
           commandId: command.commandId,
           commandType: command.type,
-          cause: "The thread is settled. Un-settle it to resume at the reset.",
+          cause: "The thread is archived. Unarchive it to resume at the reset.", // microcode
         });
       }
       if (

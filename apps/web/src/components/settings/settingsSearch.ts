@@ -179,7 +179,7 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
   {
     heading: msg("More"),
     headingHidden: true,
-    paths: ["/settings/maintenance", "/settings/labs", "/settings/about", "/settings/archived"],
+    paths: ["/settings/maintenance", "/settings/labs", "/settings/about"], // microcode
   },
 ];
 
@@ -303,7 +303,7 @@ const SETTINGS_SEARCH_ITEMS = [
       msg("Delete worktrees with deleted threads"),
       msg("Delete merged worktrees"),
       msg("Delete inactive worktrees"),
-      msg("Delete settled worktrees"),
+      msg("Delete archived worktrees"), // microcode: settle reads as Archive
       msg("Delete unchanged worktrees"),
       msg(
         "disk storage automatic delete deleted archived threads old inactive merged settled unchanged worktrees retention days project inherit off custom",
@@ -833,7 +833,7 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "auto-settle-inactive-threads",
-    title: msg("Auto-settle inactive threads"),
+    title: msg("Auto-archive inactive threads"), // microcode
     to: "/settings/threads",
     searchTerms: [msg("sidebar inactivity days no activity automatically")],
     requiresThreadAutoSettlement: true,
@@ -848,7 +848,7 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "auto-settle-merged-threads",
-    title: msg("Auto-settle merged threads"),
+    title: msg("Auto-archive merged threads"), // microcode
     to: "/settings/threads",
     searchTerms: [msg("pull request merge closed automatically sidebar")],
     requiresThreadAutoSettlement: true,
@@ -865,7 +865,7 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "days-before-auto-settle",
-    title: msg("Days of inactivity before auto-settle"),
+    title: msg("Days of inactivity before auto-archive"), // microcode
     to: "/settings/threads",
     targetId: "auto-settle-inactive-threads",
     searchTerms: [msg("thread timeout activity sidebar")],
@@ -1893,6 +1893,9 @@ export function filterAvailableSettingsSearchItems(
   const items: ReadonlyArray<SettingsSearchItem> = SETTINGS_SEARCH_ITEMS;
   return items.filter(
     (item) =>
+      // microcode: the old thread Archive page and its confirmation setting are gone
+      item.to !== "/settings/archived" &&
+      item.id !== "archive-confirmation" &&
       (!item.cloudOnly || availability.hasCloudPublicConfig) &&
       (!item.environmentOnly || availability.hasEnvironment) &&
       (!item.providerSettingsOnly || availability.hasProviderSettingsEnvironment) &&

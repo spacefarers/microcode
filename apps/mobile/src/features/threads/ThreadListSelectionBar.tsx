@@ -363,12 +363,13 @@ function ThreadListSelectionBar(props: {
     }
   };
 
+  // microcode: Settle is called Archive
   const settleLabel = isSubset(plan.settle.length)
-    ? gt`Settle (${{ count: plan.settle.length }})`
-    : gt({ context: "verb, thread action" })`Settle`;
+    ? gt`Archive (${{ count: plan.settle.length }})`
+    : gt({ context: "verb, thread action" })`Archive`;
   const unsettleLabel = isSubset(plan.unsettle.length)
-    ? gt`Un-settle (${{ count: plan.unsettle.length }})`
-    : gt({ context: "verb, thread action" })`Un-settle`;
+    ? gt`Unarchive (${{ count: plan.unsettle.length }})`
+    : gt({ context: "verb, swipe action" })`Unarchive`;
   const archiveLabel = isSubset(plan.archive.length)
     ? gt`Archive (${{ count: plan.archive.length }})`
     : gt({ context: "verb, thread action" })`Archive`;
@@ -450,9 +451,7 @@ function ThreadListSelectionBar(props: {
     ...(plan.markUnread.length > 0
       ? [{ id: "mark-unread", title: markUnreadLabel, image: "envelope.badge" }]
       : []),
-    ...(plan.primaryAction !== "archive" && plan.archive.length > 0
-      ? [{ id: "archive", title: archiveLabel, image: "archivebox" }]
-      : []),
+    // microcode: no bulk thread Archive; Archive is the Settle action
     ...(plan.delete.length > 0
       ? [
           {

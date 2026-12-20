@@ -742,23 +742,11 @@
   "f633934087f0e639": "Przypięte",
   "ea787f86d6102a07": "Aktywne",
   "0cf13c0cce4c25bc": "Uśpione",
-  "f8d9f7cd7fdae259": "Dokończone",
+  "916c0dae2ccb33e2": "Zarchiwizowane",
   "0a85b907cb9dc873": "Dokończone",
-  "e708e26a76b0d6d4": "Przeciągnij, aby zmienić kolejność, przypiąć lub dokończyć. Zmiany zapisują się po upuszczeniu.",
+  "a79e5b6e8a77d5df": "Przeciągnij, aby zmienić kolejność, przypiąć lub zarchiwizować. Zmiany zapisują się po upuszczeniu.",
   "d01cbbcbbb3545c6": "Przenieś w górę",
   "020d18c320e5dd3f": "Przenieś w dół",
-  "3869625fab56d674": [
-    [
-      "count",
-      "plural",
-      {
-        "few": ["Pokaż więcej (", ["count"], " dokończone ukryte)"],
-        "many": ["Pokaż więcej (", ["count"], " dokończonych ukrytych)"],
-        "one": ["Pokaż więcej (", ["count"], " dokończony ukryty)"],
-        "other": ["Pokaż więcej (", ["count"], " dokończonych ukrytych)"]
-      }
-    ]
-  ],
   "1f2a2df3d9d79339": [["section"], " (", ["count"], ")"],
   "d5b0e09ba936e07b": "Działające",
   "9d9449dceadb1b2c": [
@@ -798,20 +786,16 @@
   "b824dc7196e552ef": ["Zarchiwizuj ", ["title"]],
   "9a51a5f0242574c1": "Obudź",
   "15261d0bfcaedaa1": ["Obudź ", ["title"], " teraz"],
-  "a3f19ba5f71bb931": "Cofnij dokończenie",
-  "a7795d3f8e482c38": ["Cofnij dokończenie ", ["title"]],
-  "768276567a03861e": "Dokończ",
-  "aad5a5d9845ece1b": ["Dokończ ", ["title"]],
   "ab1555e69ea98628": "Nowy wątek na gałęzi",
   "646a8bc95b317f8c": "Kopiuj wątek",
   "90b4f7b247511d54": "Kopiuj ID wątku",
   "37217296b2d03faf": "Przenieś do projektu…",
   "08a29ac62ed7b44d": "Odepnij",
   "a0e3354bdf2fe7d5": "Przypnij",
-  "662e3aee2fab6995": "Zachowanie automatycznego dokańczania",
   "b342eb56e62beedd": "Zgodnie z ustawieniami",
   "14d96e3d6fdce978": "Nigdy",
   "675a7f43fe2f3eea": "Zmień nazwę",
+  "eb9566f48d32563e": "Zachowanie automatycznej archiwizacji",
   "3c857a9759c68dc6": "Ponowne generowanie…",
   "a63790d180d14271": "Wygeneruj tytuł ponownie",
   "9d28d58651b90271": "Oznacz jako nieprzeczytane",
@@ -831,17 +815,12 @@
   ],
   "a2412ead2d9184c9": "Nie udało się zarchiwizować wątku",
   "aaf8d3347f250eb2": "Nie udało się usunąć wątku",
-  "909243eceb30cb0f": "Nie udało się dokończyć wątku",
-  "285a81db1c306669": "Nie udało się cofnąć dokończenia wątku",
   "cd15620d82aebb2b": "Nie udało się zarchiwizować wątku.",
   "88bfd515a4849e8f": "Nie udało się usunąć wątku.",
-  "aee4f63ebd0a7bc5": "Nie udało się dokończyć wątku.",
-  "57e709214d46e57b": "Nie udało się cofnąć dokończenia wątku.",
   "e45dcf348dd8213e": "To połączenie nie może zmieniać wątków.",
-  "00fd39155f15d018": "Serwer tego środowiska nie obsługuje jeszcze dokańczania. Zaktualizuj serwer, aby używać funkcji Dokończ.",
   "1bc98082547bea7b": "Ten wątek pracuje. Najpierw go przerwij, a potem spróbuj ponownie.",
   "62665fcc9d0035d5": "Nie udało się cofnąć odpięcia",
-  "462b43405ff77a6b": "Nie udało się cofnąć dokończenia",
+  "db98f65ebe9c6601": "Nie udało się cofnąć archiwizacji",
   "d1d4186f433d5161": "Nie udało się przywrócić uśpienia",
   "94a3b12ed12fc440": "Nie udało się uśpić wątku.",
   "094a9abda77d1989": "Nie udało się cofnąć akcji wątku",
@@ -875,9 +854,9 @@
   "621572aad5273a78": "Nie udało się przypiąć wątku.",
   "c677590697eb04bc": "Nie udało się odpiąć wątku",
   "3dbe265bc0385cb2": "Nie udało się odpiąć wątku.",
-  "0e92865e18bc4a40": "Nie udało się zaktualizować automatycznego dokańczania",
-  "c773f8ffc9995bd7": "Serwer tego środowiska nie obsługuje jeszcze wyłączania automatycznego dokańczania dla pojedynczych wątków. Zaktualizuj serwer, aby z tego korzystać.",
-  "3a0028d38a615336": "Nie udało się zmienić ustawienia automatycznego dokańczania.",
+  "97e7554ed7bf3ff4": "Nie udało się zaktualizować automatycznej archiwizacji",
+  "5865dae447dc39ca": "Serwer tego środowiska nie obsługuje jeszcze wyłączania automatycznej archiwizacji dla pojedynczych wątków. Zaktualizuj serwer, aby z tego korzystać.",
+  "233c159ec681f5ed": "Nie udało się zmienić ustawienia automatycznej archiwizacji.",
   "6ed54762d4e20404": "Nie udało się ponownie wygenerować tytułu",
   "576d1af7592d38b6": "Serwer tego środowiska nie obsługuje jeszcze ponownego generowania tytułów. Zaktualizuj serwer, aby ponownie generować tytuły wątków.",
   "c5f3c59f030f5efb": "Nie udało się ponownie wygenerować tytułu wątku.",
@@ -895,9 +874,20 @@
   "2623428ac6566efa": [["count"], " godz."],
   "0494da6b334ce1dc": [["count"], " d."],
   "740d0e527a516259": [["count"], "w"],
-  "b4ccae094c938f64": "Wątek dokończony",
   "a8fc51f0b2663813": "Wątek uśpiony",
   "01d4c303ea0528cd": "Wątek odpięty",
+  "0d19b97dc2f0b3fb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Zarchiwizowano ", ["count"], " wątek"],
+        "few": ["Zarchiwizowano ", ["count"], " wątki"],
+        "many": ["Zarchiwizowano ", ["count"], " wątków"],
+        "other": ["Zarchiwizowano ", ["count"], " wątków"]
+      }
+    ]
+  ],
   "c9d86f68f5e2e61f": "Cofnij",
   "dd633616606eb095": "Szukaj etykiet",
   "fc859072a76ba3d6": "Szukaj osób",
@@ -1948,7 +1938,6 @@
   "479890264f91101c": "Usuń trochę kontekstu ze szkicu tego wątku, a następnie spróbuj ponownie.",
   "f2eb3f208fea4be1": "Zacznij nowy wątek",
   "52ac6b901825e792": [["title"], " · Archived"],
-  "bf71c45f4bc0373f": [["title"], " · Settled"],
   "c14ef1651db95d7f": "Otwórz wątek",
   "a79c4de5be78c27b": ["Stary wiersz ", ["line"]],
   "85f11a02707e14fa": ["Wiersz ", ["line"]],
@@ -2404,6 +2393,7 @@
   "65ff4c2423e824b4": "Łamanie słów",
   "47918b4364fd4f57": "Terminal",
   "7ce1b1a6af4ca98c": "Nie udało się odarchiwizować wątku.",
+  "b87c98755fc1ae9c": "Serwer tego środowiska nie obsługuje jeszcze archiwizacji. Zaktualizuj serwer, aby używać funkcji Zarchiwizuj.",
   "042e6c3043feea7e": "Nie udało się odarchiwizować wątku",
   "10cef7320fb0d0e9": "Przywróć z archiwum",
   "da15b6249d6f5e8c": ["Przywróć ", ["title"], " z archiwum"],
@@ -2675,6 +2665,7 @@
   "dc07aa37cbf0c321": "Grupowanie projektów",
   "8350874538c8d96b": "Used by Settings → Projects.",
   "6274c9c302ffafc6": "Pasek boczny",
+  "4b16417811e52e0a": "Grupuj wątki panelu bocznego w foldery projektów. Przypięte wątki zostają na górze, a Uśpione i Zarchiwizowane pod folderami.",
   "b7b0662e634f2b0f": "Fold working and monitoring threads into a Working section. They return to the top of the list when they need you. While this is on, active threads are ordered by time and cannot be moved.",
   "557a6e22489fb58d": "Sekcja robocza",
   "bd96d1be6b0a3e4e": "Nowe wątki",
@@ -2921,7 +2912,7 @@
       }
     ]
   ],
-  "113b1ebbf6d4e2c6": "Dni przed automatycznym dokańczaniem",
+  "f8640fb42f17469a": "Dni przed automatyczną archiwizacją",
   "9a835a956650e76e": "Nazewnictwo gałęzi worktree",
   "bb45f1f3e73b1a88": "Mieszane",
   "17e45d6cdbbb63c0": [
@@ -2966,13 +2957,13 @@
   "537b13fd9a0e132a": "Automatycznie wznawiaj wątki, gdy ich limity użycia się resetują. Możesz anulować automatyczne wznawianie w każdym wątku.",
   "f969738f6417c716": "Uśpij do resetu limitów",
   "a2311e0445c5d648": "Usypiaj wątki do czasu resetu ich limitów użycia. Włącz automatyczne wznawianie, aby kontynuować agenta po resecie.",
-  "c3f360650bc87130": "Automatyczne dokańczanie",
-  "b30df6c651944a20": "Automatycznie dokańczaj scalone wątki",
-  "2cbe9321e5d8acd4": "Automatycznie dokańczaj nieaktywne wątki",
+  "44873e18f9e3354a": "Automatyczna archiwizacja",
+  "e51c6054153ffd0e": "Automatycznie archiwizuj scalone wątki",
+  "c848e84ddf8a10e1": "Automatycznie archiwizuj nieaktywne wątki",
   "0aa9a814847ee5cd": "Inactive days",
   "330452831840724c": "We wszystkich środowiskach",
-  "3a974b8cdd5bd597": "Auto-settle defaults differ",
-  "5c596848e31e0797": "Zastosuj domyślne automatyczne dokańczanie",
+  "3d09b6a0772f9b72": "Domyślne ustawienia automatycznej archiwizacji różnią się",
+  "e808bc5918db8cb6": "Zastosuj domyślne ustawienia automatycznej archiwizacji",
   "c3634a39f8c033a6": "Cofnij zgodę",
   "fffe0c4762768026": "Resetuj wszystkie",
   "87fb3f6be3f8e816": ["Cofnij zgodę na użycie ", ["tool"]],
@@ -3086,6 +3077,7 @@
   "732ee0e54c1a3a7a": "domyślne uprawnienia",
   "be92b27f88d00bca": "strumieniowanie odpowiedzi",
   "1bc077d73c9484de": "dostęp do przeglądarki",
+  "0699e104c5e61105": "automatyczna archiwizacja",
   "9ee8326c8132871d": "automatyczne dokańczanie",
   "e3e59889b55da4b1": "automatyzacje",
   "d1b6ae22b856c2b1": "harmonogram",
@@ -3128,9 +3120,7 @@
   "fcb54082db0cc3b1": "prywatność",
   "d6707b91ee1c9dbe": "warunki",
   "580025218a9dbc7d": "licencje open source",
-  "3da73251e71a30f9": "Archiwum",
   "298e2b4f7b736140": "zarchiwizowane",
-  "7ad97e99a67c320a": "przywróć",
   "dbe4d4294fc7cffa": "odarchiwizuj",
   "851798a4c85015c2": "Sprawdzanie",
   "776b57ff6b80a04d": "Szukaj ustawień",
@@ -8924,7 +8914,6 @@
   "7c3356f5c9b20257": "<1 min",
   "99176868269d7231": "Więcej",
   "9d8419ae066f8832": "Zmień kolejność",
-  "912fa18b4e5bb780": "Cofnij dokończenie",
   "1fd83569bffef27c": "Obudź",
   "ffb70d35dc17a8fa": "Wybierz repozytoria",
   "3b547051bce84063": "Brak repozytoriów",
@@ -11054,9 +11043,9 @@
   "a0617ef433010e57": "PR",
   "c58b93a7d1fc5b54": "Zgłoszenie",
   "bbb46141e6b2842e": "ID lub link",
-  "b6696b946a92478c": [["name"], " (konfiguracja, przy dokończeniu)"],
+  "b353aa2dffcc74ab": [["name"], " (konfiguracja, przy archiwizacji)"],
   "28876a1af0f91aaf": [["name"], " (konfiguracja)"],
-  "88cabe9d3d76aa3c": [["name"], " (przy dokończeniu)"],
+  "d5873f691744e5f7": [["name"], " (przy archiwizacji)"],
   "1d532ae8b2574e59": [
     "Ten prompt ma więcej niż ",
     ["maxLength"],
@@ -12107,7 +12096,7 @@
       }
     ]
   ],
-  "758c8f730c4e347f": "Zarchiwizowane wątki nie mogą otrzymywać wiadomości. Przywróć wątek z archiwum, aby to wysłać.",
+  "51e661cc1dbae8bf": "Ten wątek nie może już otrzymywać wiadomości.",
   "464f5bbba5191b93": "Niektórych wiadomości w kolejce nie udało się wczytać",
   "b46a3ef705cfc770": "Nieczytelne rekordy i pliki załączników są nadal zapisane. Inne wiadomości nadal można wysyłać.",
   "a2727c6c78833ec4": "Nie udało się zachować wiadomości w kolejce.",
@@ -13031,7 +13020,6 @@
   "6412eceb5b20f04d": "Zachowaj commity i dodaj commit scalenia.",
   "150f968e128f81fd": "Dodaj commity bez commita scalenia.",
   "f540512317e4ec1a": "Dodaj commity takimi, jakie są. Wymaga, aby gałąź zawierała bazę.",
-  "96e36e0333af5535": "Wątki dokończone",
   "d640091c26cf252c": "Wideo",
   "89225c450ff7f5a6": [
     "Część zawartości plików jest niedostępna. Otwórz ",
@@ -13085,7 +13073,7 @@
       }
     ]
   ],
-  "f3174755b76d201b": ["Dokończone: ", ["title"]],
+  "8bb7de43e3860d01": ["Zarchiwizowano: ", ["title"]],
   "bffbde386696893e": "Nie udało się zapisać opisu",
   "f8b4193df470d2e8": "Nie udało się zaktualizować obejrzanych plików.",
   "67f3bf55b1e3c2b9": "Nie udało się przywrócić szkiców przeglądu. Otwórz ponownie ten ekran, aby spróbować ponownie.",
@@ -13413,7 +13401,7 @@
   "7a9aecbb0df4bf6b": ["Przenieś ", ["item"], " do: ", ["line"]],
   "2c1b72057929c0eb": ["Usuń: ", ["item"]],
   "c8c52fccfab3ed12": "Dni bezczynności",
-  "bd1801b4c1402c9f": "Domyślne automatyczne dokańczanie różni się",
+  "2ec84aea2441169b": "Domyślne ustawienia automatycznej archiwizacji różnią się",
   "a39859173ceced06": "Składaj wątki robocze i monitorujące do Sekcji roboczej. Wracają na górę listy, gdy Cię potrzebują. Gdy to jest włączone, aktywne wątki są uporządkowane według czasu i nie można ich przenosić.",
   "dd96626316161779": ["Pobrać ", ["model"], "?"],
   "99efdf5c165f63db": [
@@ -13863,9 +13851,21 @@
   "9f8dd2a1ed8088ef": ["Zmień kolejność ", ["title"]],
   "dc00611d101531f3": "Przenieś w górę i Przenieś w dół zmieniają kolejność w tej sekcji. Pozostałe działania przenoszą między sekcjami.",
   "667bf02685203ecc": "Zamknij uporządkowanie wątków",
+  "bee941181dbafa40": "Przeciągnij, aby zmienić kolejność, przypiąć lub zarchiwizować. Zmiany zapisują się po upuszczeniu.",
   "7f26d39b2e4645a9": "Ładowanie",
   "b655b62eded46c1a": "Nie udało się załadować starszych wątków. Ponów",
-  "aa485acaeb072b16": "Przeciągnij, aby zmienić kolejność, przypiąć lub dokończyć. Zmiany zapisują się po upuszczeniu.",
+  "ae4a6db949bfd574": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Pokaż więcej (", ["count"], " zarchiwizowany ukryty)"],
+        "few": ["Pokaż więcej (", ["count"], " zarchiwizowane ukryte)"],
+        "many": ["Pokaż więcej (", ["count"], " zarchiwizowanych ukrytych)"],
+        "other": ["Pokaż więcej (", ["count"], " zarchiwizowanych ukrytych)"]
+      }
+    ]
+  ],
   "9a471246c0b75e69": "Podagenci",
   "9aea90dd2673afd1": "Zmień wysokość danych wyjściowych polecenia",
   "a97a2bca7216d622": "Otwórz zatwierdzenie",
@@ -13924,10 +13924,10 @@
   "8464aaadfb90bbfd": "Zatrzymaj pracę w tle",
   "21e816caa15266ba": "Uśpione",
   "c92b6506debbe40f": ["Uśpione, pozostało ", ["time"]],
-  "26eefc67379c4b39": "Dokończone",
+  "f674ba5c60ff9751": "Zarchiwizowane",
   "a94e98bb5f6ae323": "Obudzone z uśpienia",
   "4a837115df4980bb": "Budzenie...",
-  "6f1c7414253a4eeb": "Cofanie dokończenia...",
+  "9045df74197b20c5": "Przywracanie z archiwum...",
   "172c38e93cdcebc6": "Odrzucanie...",
   "f65f3bee24798a3c": "Nie reaguje na Zatrzymaj",
   "5274e0fdc6fa45c5": "Zatrzymywanie…",
@@ -14197,20 +14197,20 @@
   ],
   "5ddd049321f44c54": "Zwija uśpione wątki.",
   "bae3401c359f4e86": "Rozwija uśpione wątki.",
-  "9a70900ce98fb00e": [
+  "23f2b7091d1bd769": [
     [
       "count",
       "plural",
       {
-        "few": [["count"], " dokończone wątki"],
-        "many": [["count"], " dokończonych wątków"],
-        "one": [["count"], " dokończony wątek"],
-        "other": [["count"], " dokończonych wątków"]
+        "one": [["count"], " zarchiwizowany wątek"],
+        "few": [["count"], " zarchiwizowane wątki"],
+        "many": [["count"], " zarchiwizowanych wątków"],
+        "other": [["count"], " zarchiwizowanych wątków"]
       }
     ]
   ],
-  "212c7a5ff1b4dcb4": "Zwija dokończone wątki.",
-  "09c38219cc596953": "Rozwija dokończone wątki.",
+  "9b746c0991128ddd": "Zwija zarchiwizowane wątki.",
+  "7c3877c482a88ed9": "Rozwija zarchiwizowane wątki.",
   "e7de49df44a55333": "Porzuć",
   "4eee0e126aaba815": "Odrzuć powiadomienie o obudzeniu",
   "2901319785f41e37": ["Porzuć ", ["title"]],
@@ -14236,10 +14236,8 @@
   "efa198520bc8e843": "Otwiera wątek. Przesuń w lewo, aby zarchiwizować lub uśpić.",
   "5d62b7e79f946033": "Otwiera wątek. Przesuń w lewo, aby obudzić.",
   "3f8eed427c97803b": "Otwiera wątek. Przesuń w lewo, aby obudzić lub uśpić.",
-  "3d487b1b50bfa8ae": "Otwiera wątek. Przesuń w lewo, aby cofnąć dokończenie.",
-  "2dbe79234d049223": "Otwiera wątek. Przesuń w lewo, aby cofnąć dokończenie lub uśpić.",
-  "612d4933262f05d8": "Otwiera wątek. Przesuń w lewo, aby dokończyć.",
-  "b24786c2d168ef2b": "Otwiera wątek. Przesuń w lewo, aby dokończyć lub uśpić.",
+  "d322e7773c9e7af1": "Otwiera wątek. Przesuń w lewo, aby przywrócić z archiwum.",
+  "4c2c1436fe025957": "Otwiera wątek. Przesuń w lewo, aby przywrócić z archiwum lub uśpić.",
   "898d04352debc06e": "Otwiera wątek",
   "a94f4f487f873c7c": "Szkic",
   "79e1c2414afe8ab5": "Wyśle po ponownym połączeniu",
@@ -14292,15 +14290,15 @@
   "b93a0fc300745519": "Nie udało się zsynchronizować wiadomości",
   "31bba4f1e8eedc76": "Synchronizowanie wiadomości…",
   "df4264a13829e7f0": "Ładowanie wiadomości…",
-  "ed12ae36a17a12b7": [
+  "ea0bb156b80ebf05": [
     [
       "count",
       "plural",
       {
-        "few": ["Pokaż jeszcze ", ["count"], " dokończone wątki"],
-        "many": ["Pokaż jeszcze ", ["count"], " dokończonych wątków"],
-        "one": ["Pokaż jeszcze ", ["count"], " dokończony wątek"],
-        "other": ["Pokaż jeszcze ", ["count"], " dokończonych wątków"]
+        "one": ["Pokaż jeszcze ", ["count"], " zarchiwizowany wątek"],
+        "few": ["Pokaż jeszcze ", ["count"], " zarchiwizowane wątki"],
+        "many": ["Pokaż jeszcze ", ["count"], " zarchiwizowanych wątków"],
+        "other": ["Pokaż jeszcze ", ["count"], " zarchiwizowanych wątków"]
       }
     ]
   ],
@@ -14814,7 +14812,6 @@
   "53d86c6c1d6bd54c": "Dodaj go tylko wtedy, gdy komputer pokazuje ten kod.",
   "ed5a32eddd489a9d": "Oczekiwanie na połączenie komputera",
   "60886391b6fa0380": "Klucz tego żądania się nie zgadza. Odrzuć je.",
-  "305873990baf4738": "Grupuj wątki panelu bocznego w foldery projektów. Przypięte wątki zostają na górze, a Uśpione i Dokończone pod folderami.",
   "76d55f86413808ad": "Tło w kolorze grupy",
   "36cb362e5532a52c": "Wyłącz nieciekawy panel boczny",
   "2538540e3b2f58ed": "Włącz nieciekawy panel boczny",
@@ -15067,9 +15064,8 @@
   "eef86042b35e9374": "Zaznacz wątki",
   "e881e0167d419c25": [["title"], " (zaznaczony)"],
   "d94129ffe0e9924e": [["title"], " (niezaznaczony)"],
-  "4155b76a259950e4": ["Dokończ (", ["count"], ")"],
-  "6b3182e820b112bf": ["Cofnij dokończenie (", ["count"], ")"],
   "9880288bddc83b5a": ["Zarchiwizuj (", ["count"], ")"],
+  "5157db43251dffc4": ["Przywróć z archiwum (", ["count"], ")"],
   "09c559484f1464e3": ["Uśpij (", ["count"], ")"],
   "28fac855eaafbc19": ["Obudź (", ["count"], ")"],
   "cf2eb95127c7b368": ["Przypnij (", ["count"], ")"],
@@ -15091,30 +15087,6 @@
     ]
   ],
   "80573729671bc914": "Anuluj zaznaczenie",
-  "f47d10ffa0b3695e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Nie udało się dokończyć ", ["count"], " wątku"],
-        "few": ["Nie udało się dokończyć ", ["count"], " wątków"],
-        "many": ["Nie udało się dokończyć ", ["count"], " wątków"],
-        "other": ["Nie udało się dokończyć ", ["count"], " wątków"]
-      }
-    ]
-  ],
-  "039627a71a320b43": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Nie udało się cofnąć dokończenia ", ["count"], " wątku"],
-        "few": ["Nie udało się cofnąć dokończenia ", ["count"], " wątków"],
-        "many": ["Nie udało się cofnąć dokończenia ", ["count"], " wątków"],
-        "other": ["Nie udało się cofnąć dokończenia ", ["count"], " wątków"]
-      }
-    ]
-  ],
   "0d201fedf15c35be": [
     [
       "count",
@@ -15201,6 +15173,18 @@
       }
     ]
   ],
+  "25c7666277a1d1b4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Nie udało się przywrócić ", ["count"], " wątku z archiwum"],
+        "few": ["Nie udało się przywrócić ", ["count"], " wątków z archiwum"],
+        "many": ["Nie udało się przywrócić ", ["count"], " wątków z archiwum"],
+        "other": ["Nie udało się przywrócić ", ["count"], " wątków z archiwum"]
+      }
+    ]
+  ],
   "67b15904fced4288": [
     [
       "count",
@@ -15242,18 +15226,6 @@
         "few": ["Nie udało się usunąć ", ["count"], " wątków"],
         "many": ["Nie udało się usunąć ", ["count"], " wątków"],
         "other": ["Nie udało się usunąć ", ["count"], " wątków"]
-      }
-    ]
-  ],
-  "2e7823c3a1ea0564": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Dokończono ", ["count"], " wątek"],
-        "few": ["Dokończono ", ["count"], " wątki"],
-        "many": ["Dokończono ", ["count"], " wątków"],
-        "other": ["Dokończono ", ["count"], " wątków"]
       }
     ]
   ],

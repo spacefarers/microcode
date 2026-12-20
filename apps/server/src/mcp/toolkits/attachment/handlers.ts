@@ -129,7 +129,7 @@ export const layer = McpToolAccess.toLayer(
             if (projection.thread.archivedAt !== null)
               return yield* new OrchestratorMcpFailure({
                 code: "invalid_request",
-                message: "Unarchive the target thread before sending attachments.",
+                message: "The target thread is closed and cannot receive attachments.", // microcode: "archived" now means settled
               });
             const attachments = yield* resolveAttachmentReferences(
               input.attachments,

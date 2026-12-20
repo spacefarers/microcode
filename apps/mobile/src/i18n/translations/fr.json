@@ -679,21 +679,11 @@
   "f633934087f0e639": "Épinglés",
   "ea787f86d6102a07": "Actifs",
   "0cf13c0cce4c25bc": "Reportés",
-  "f8d9f7cd7fdae259": "Clos",
+  "916c0dae2ccb33e2": "Archivés",
   "0a85b907cb9dc873": "Terminé",
-  "e708e26a76b0d6d4": "Faites glisser pour réordonner, épingler ou clore. Les modifications sont enregistrées au dépôt.",
+  "a79e5b6e8a77d5df": "Faites glisser pour réordonner, épingler ou archiver. Les modifications sont enregistrées au dépôt.",
   "d01cbbcbbb3545c6": "Monter",
   "020d18c320e5dd3f": "Descendre",
-  "3869625fab56d674": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Afficher plus (", ["count"], " clos masqué)"],
-        "other": ["Afficher plus (", ["count"], " clos masqués)"]
-      }
-    ]
-  ],
   "1f2a2df3d9d79339": [["section"], " (", ["count"], ")"],
   "d5b0e09ba936e07b": "En cours",
   "9d9449dceadb1b2c": [
@@ -731,20 +721,16 @@
   "b824dc7196e552ef": ["Archiver ", ["title"]],
   "9a51a5f0242574c1": "Réveiller",
   "15261d0bfcaedaa1": ["Réveiller ", ["title"], " maintenant"],
-  "a3f19ba5f71bb931": "Rouvrir",
-  "a7795d3f8e482c38": ["Rouvrir ", ["title"]],
-  "768276567a03861e": "Clore",
-  "aad5a5d9845ece1b": ["Clore ", ["title"]],
   "ab1555e69ea98628": "Nouveau fil sur une branche",
   "646a8bc95b317f8c": "Copier le fil",
   "90b4f7b247511d54": "Copier l’ID du fil",
   "37217296b2d03faf": "Déplacer vers un projet…",
   "08a29ac62ed7b44d": "Désépingler",
   "a0e3354bdf2fe7d5": "Épingler",
-  "662e3aee2fab6995": "Comportement de la clôture automatique",
   "b342eb56e62beedd": "Suivre les paramètres",
   "14d96e3d6fdce978": "Jamais",
   "675a7f43fe2f3eea": "Renommer",
+  "eb9566f48d32563e": "Comportement de l’archivage automatique",
   "3c857a9759c68dc6": "Régénération…",
   "a63790d180d14271": "Régénérer le titre",
   "9d28d58651b90271": "Marquer comme non lu",
@@ -762,17 +748,12 @@
   ],
   "a2412ead2d9184c9": "Impossible d’archiver le fil",
   "aaf8d3347f250eb2": "Impossible de supprimer le fil",
-  "909243eceb30cb0f": "Impossible de clore le fil",
-  "285a81db1c306669": "Impossible de rouvrir le fil",
   "cd15620d82aebb2b": "Le fil n’a pas pu être archivé.",
   "88bfd515a4849e8f": "Le fil n’a pas pu être supprimé.",
-  "aee4f63ebd0a7bc5": "Le fil n’a pas pu être clos.",
-  "57e709214d46e57b": "Le fil n’a pas pu être rouvert.",
   "e45dcf348dd8213e": "Cette connexion ne peut pas modifier les fils.",
-  "00fd39155f15d018": "Le serveur de cet environnement ne permet pas encore de clore les fils. Mettez à jour le serveur pour utiliser Clore.",
   "1bc98082547bea7b": "Ce fil est en cours. Interrompez-le d’abord, puis réessayez.",
   "62665fcc9d0035d5": "Impossible d’annuler le désépinglage",
-  "462b43405ff77a6b": "Impossible d’annuler la clôture",
+  "db98f65ebe9c6601": "Impossible d’annuler l’archivage",
   "d1d4186f433d5161": "Impossible de rétablir le report",
   "94a3b12ed12fc440": "Le fil n’a pas pu être reporté.",
   "094a9abda77d1989": "Impossible d’annuler l’action sur le fil",
@@ -806,9 +787,9 @@
   "621572aad5273a78": "Le fil n’a pas pu être épinglé.",
   "c677590697eb04bc": "Impossible de désépingler le fil",
   "3dbe265bc0385cb2": "Le fil n’a pas pu être désépinglé.",
-  "0e92865e18bc4a40": "Impossible de mettre à jour la clôture automatique",
-  "c773f8ffc9995bd7": "Le serveur de cet environnement ne permet pas encore de désactiver la clôture automatique par fil. Mettez à jour le serveur pour l’utiliser.",
-  "3a0028d38a615336": "Le paramètre de clôture automatique n’a pas pu être modifié.",
+  "97e7554ed7bf3ff4": "Impossible de mettre à jour l’archivage automatique",
+  "5865dae447dc39ca": "Le serveur de cet environnement ne permet pas encore de désactiver l’archivage automatique par fil. Mettez à jour le serveur pour l’utiliser.",
+  "233c159ec681f5ed": "Le paramètre d’archivage automatique n’a pas pu être modifié.",
   "6ed54762d4e20404": "Impossible de régénérer le titre",
   "576d1af7592d38b6": "Le serveur de cet environnement ne prend pas encore en charge la régénération des titres. Mettez à jour le serveur pour régénérer les titres des fils.",
   "c5f3c59f030f5efb": "Le titre du fil n’a pas pu être régénéré.",
@@ -826,9 +807,18 @@
   "2623428ac6566efa": [["count"], " h"],
   "0494da6b334ce1dc": [["count"], " j"],
   "740d0e527a516259": [["count"], " sem."],
-  "b4ccae094c938f64": "Fil clos",
   "a8fc51f0b2663813": "Fil reporté",
   "01d4c303ea0528cd": "Fil désépinglé",
+  "0d19b97dc2f0b3fb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fil archivé"],
+        "other": [["count"], " fils archivés"]
+      }
+    ]
+  ],
   "c9d86f68f5e2e61f": "Annuler",
   "dd633616606eb095": "Rechercher des labels",
   "fc859072a76ba3d6": "Rechercher des personnes",
@@ -1864,7 +1854,6 @@
   "479890264f91101c": "Retirez du contexte du brouillon de ce fil, puis réessayez.",
   "f2eb3f208fea4be1": "Démarrer un nouveau fil",
   "52ac6b901825e792": [["title"], " · Archivé"],
-  "bf71c45f4bc0373f": [["title"], " · Clos"],
   "c14ef1651db95d7f": "Ouvrir le fil",
   "a79c4de5be78c27b": ["Ancienne ligne ", ["line"]],
   "85f11a02707e14fa": ["Ligne ", ["line"]],
@@ -2302,6 +2291,7 @@
   "65ff4c2423e824b4": "Coupure des mots",
   "47918b4364fd4f57": "Terminal",
   "7ce1b1a6af4ca98c": "Le fil n’a pas pu être désarchivé.",
+  "b87c98755fc1ae9c": "Le serveur de cet environnement ne permet pas encore d’archiver les fils. Mettez à jour le serveur pour utiliser Archiver.",
   "042e6c3043feea7e": "Impossible de désarchiver le fil",
   "10cef7320fb0d0e9": "Désarchiver",
   "da15b6249d6f5e8c": ["Désarchiver ", ["title"]],
@@ -2582,6 +2572,7 @@
   "dc07aa37cbf0c321": "Regroupement des projets",
   "8350874538c8d96b": "Utilisé par Paramètres → Projets.",
   "6274c9c302ffafc6": "Barre latérale",
+  "4b16417811e52e0a": "Regroupe les fils de la barre latérale dans des dossiers de projet. Les fils épinglés restent en haut, les fils reportés et archivés restent sous les dossiers.",
   "b7b0662e634f2b0f": "Fold working and monitoring threads into a Working section. They return to the top of the list when they need you. While this is on, active threads are ordered by time and cannot be moved.",
   "557a6e22489fb58d": "Section En cours",
   "bd96d1be6b0a3e4e": "Nouveaux fils",
@@ -2833,7 +2824,7 @@
       }
     ]
   ],
-  "113b1ebbf6d4e2c6": "Jours avant la clôture automatique",
+  "f8640fb42f17469a": "Jours avant l’archivage automatique",
   "9a835a956650e76e": "Nommage des branches de worktree",
   "bb45f1f3e73b1a88": "Mixte",
   "17e45d6cdbbb63c0": [
@@ -2882,13 +2873,13 @@
   "537b13fd9a0e132a": "Reprend automatiquement les fils quand leurs limites d’utilisation sont réinitialisées. Vous pouvez annuler la reprise automatique dans chaque fil.",
   "f969738f6417c716": "Reporter jusqu’à la réinitialisation des limites",
   "a2311e0445c5d648": "Reporte les fils jusqu’à la réinitialisation de leurs limites d’utilisation. Activez la reprise automatique pour que l’agent continue après la réinitialisation.",
-  "c3f360650bc87130": "Clôture automatique",
-  "b30df6c651944a20": "Clore automatiquement les fils fusionnés",
-  "2cbe9321e5d8acd4": "Clore automatiquement les fils inactifs",
+  "44873e18f9e3354a": "Archivage automatique",
+  "e51c6054153ffd0e": "Archiver automatiquement les fils fusionnés",
+  "c848e84ddf8a10e1": "Archiver automatiquement les fils inactifs",
   "0aa9a814847ee5cd": "Inactive days",
   "330452831840724c": "Entre environnements",
-  "3a974b8cdd5bd597": "Auto-settle defaults differ",
-  "5c596848e31e0797": "Appliquer les valeurs par défaut de clôture automatique",
+  "3d09b6a0772f9b72": "Les valeurs par défaut d’archivage automatique diffèrent",
+  "e808bc5918db8cb6": "Appliquer les valeurs par défaut d’archivage automatique",
   "c3634a39f8c033a6": "Révoquer",
   "fffe0c4762768026": "Tout réinitialiser",
   "87fb3f6be3f8e816": ["Révoquer l’autorisation de ", ["tool"]],
@@ -3002,6 +2993,7 @@
   "732ee0e54c1a3a7a": "autorisations par défaut",
   "be92b27f88d00bca": "affichage progressif des réponses",
   "1bc077d73c9484de": "accès au navigateur",
+  "0699e104c5e61105": "archivage automatique",
   "9ee8326c8132871d": "clôture automatique",
   "e3e59889b55da4b1": "automatisations",
   "d1b6ae22b856c2b1": "planification",
@@ -3044,9 +3036,7 @@
   "fcb54082db0cc3b1": "confidentialité",
   "d6707b91ee1c9dbe": "conditions",
   "580025218a9dbc7d": "licences open source",
-  "3da73251e71a30f9": "Archives",
   "298e2b4f7b736140": "archivés",
-  "7ad97e99a67c320a": "restaurer",
   "dbe4d4294fc7cffa": "désarchiver",
   "851798a4c85015c2": "Vérification",
   "776b57ff6b80a04d": "Rechercher dans les paramètres",
@@ -8215,7 +8205,6 @@
   "7c3356f5c9b20257": "<1 min",
   "99176868269d7231": "Plus",
   "9d8419ae066f8832": "Réordonner",
-  "912fa18b4e5bb780": "Rouvrir",
   "1fd83569bffef27c": "Annuler le report",
   "ffb70d35dc17a8fa": "Choisir les dépôts",
   "3b547051bce84063": "Aucun dépôt",
@@ -10321,9 +10310,9 @@
   "a0617ef433010e57": "PR",
   "c58b93a7d1fc5b54": "Ticket",
   "bbb46141e6b2842e": "ID ou lien",
-  "b6696b946a92478c": [["name"], " (configuration, à la clôture)"],
+  "b353aa2dffcc74ab": [["name"], " (configuration, à l’archivage)"],
   "28876a1af0f91aaf": [["name"], " (configuration)"],
-  "88cabe9d3d76aa3c": [["name"], " (à la clôture)"],
+  "d5873f691744e5f7": [["name"], " (à l’archivage)"],
   "1d532ae8b2574e59": [
     "Ce prompt dépasse ",
     ["maxLength"],
@@ -11194,7 +11183,7 @@
       }
     ]
   ],
-  "758c8f730c4e347f": "Les fils archivés ne peuvent pas recevoir de messages. Désarchivez le fil pour envoyer ceci.",
+  "51e661cc1dbae8bf": "Ce fil ne peut plus recevoir de messages.",
   "464f5bbba5191b93": "Certains messages en file d’attente n’ont pas pu être chargés",
   "b46a3ef705cfc770": "Les enregistrements illisibles et les fichiers joints sont toujours sauvegardés. Les autres messages peuvent encore être envoyés.",
   "a2727c6c78833ec4": "Impossible de conserver les messages en file d’attente.",
@@ -12076,7 +12065,6 @@
   "6412eceb5b20f04d": "Garde les commits et ajoute un commit de fusion.",
   "150f968e128f81fd": "Ajoute les commits sans commit de fusion.",
   "f540512317e4ec1a": "Ajoute les commits tels quels. La branche doit contenir la base.",
-  "96e36e0333af5535": "Fils clos",
   "d640091c26cf252c": "Vidéo",
   "89225c450ff7f5a6": [
     "Le contenu de certains fichiers n’est pas disponible. Ouvrez la ",
@@ -12124,7 +12112,7 @@
       }
     ]
   ],
-  "f3174755b76d201b": ["Clos : ", ["title"]],
+  "8bb7de43e3860d01": ["Archivé : ", ["title"]],
   "bffbde386696893e": "Impossible d’enregistrer la description",
   "f8b4193df470d2e8": "Impossible de mettre à jour les fichiers consultés.",
   "67f3bf55b1e3c2b9": "Impossible de restaurer les brouillons de revue. Rouvrez cet écran pour réessayer.",
@@ -12446,7 +12434,7 @@
   "7a9aecbb0df4bf6b": ["Déplacer ", ["item"], " vers ", ["line"]],
   "2c1b72057929c0eb": ["Retirer ", ["item"]],
   "c8c52fccfab3ed12": "Jours d’inactivité",
-  "bd1801b4c1402c9f": "Les valeurs par défaut de clôture automatique diffèrent",
+  "2ec84aea2441169b": "Les valeurs par défaut d’archivage automatique diffèrent",
   "a39859173ceced06": "Regroupe les fils en cours et en surveillance dans une section En cours. Ils reviennent en haut de la liste quand ils ont besoin de vous. Tant que l’option est activée, les fils actifs sont triés par date et ne peuvent pas être déplacés.",
   "dd96626316161779": ["Télécharger ", ["model"], " ?"],
   "99efdf5c165f63db": [
@@ -12894,9 +12882,19 @@
   "9f8dd2a1ed8088ef": ["Réordonner ", ["title"]],
   "dc00611d101531f3": "Monter et Descendre réordonnent dans cette section. Les autres actions déplacent entre les sections.",
   "667bf02685203ecc": "Fermer l’organisation des fils",
+  "bee941181dbafa40": "Faites glisser pour réordonner, épingler ou archiver. Les modifications sont enregistrées au dépôt.",
   "7f26d39b2e4645a9": "Chargement",
   "b655b62eded46c1a": "Impossible de charger les fils plus anciens. Réessayer",
-  "aa485acaeb072b16": "Faites glisser pour réordonner, épingler ou clore. Les modifications sont enregistrées au dépôt.",
+  "ae4a6db949bfd574": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Afficher plus (", ["count"], " archivé masqué)"],
+        "other": ["Afficher plus (", ["count"], " archivés masqués)"]
+      }
+    ]
+  ],
   "9a471246c0b75e69": "Sous-agents",
   "9aea90dd2673afd1": "Redimensionner la sortie de la commande",
   "a97a2bca7216d622": "Ouvrir l’approbation",
@@ -12933,10 +12931,10 @@
   "8464aaadfb90bbfd": "Arrêter le travail en arrière-plan",
   "21e816caa15266ba": "Reporté",
   "c92b6506debbe40f": ["Reporté, encore ", ["time"]],
-  "26eefc67379c4b39": "Clos",
+  "f674ba5c60ff9751": "Archivé",
   "a94e98bb5f6ae323": "Sorti du report",
   "4a837115df4980bb": "Réveil...",
-  "6f1c7414253a4eeb": "Réouverture...",
+  "9045df74197b20c5": "Désarchivage...",
   "172c38e93cdcebc6": "Fermeture...",
   "f65f3bee24798a3c": "Ne répond pas à Arrêter",
   "5274e0fdc6fa45c5": "Arrêt…",
@@ -13193,18 +13191,18 @@
   ],
   "5ddd049321f44c54": "Réduit les fils reportés.",
   "bae3401c359f4e86": "Développe les fils reportés.",
-  "9a70900ce98fb00e": [
+  "23f2b7091d1bd769": [
     [
       "count",
       "plural",
       {
-        "one": [["count"], " fil clos"],
-        "other": [["count"], " fils clos"]
+        "one": [["count"], " fil archivé"],
+        "other": [["count"], " fils archivés"]
       }
     ]
   ],
-  "212c7a5ff1b4dcb4": "Réduit les fils clos.",
-  "09c38219cc596953": "Développe les fils clos.",
+  "9b746c0991128ddd": "Réduit les fils archivés.",
+  "7c3877c482a88ed9": "Développe les fils archivés.",
   "e7de49df44a55333": "Abandonner",
   "4eee0e126aaba815": "Ignorer la notification Réveillé",
   "2901319785f41e37": ["Supprimer ", ["title"]],
@@ -13228,10 +13226,8 @@
   "efa198520bc8e843": "Ouvre le fil. Balayez vers la gauche pour les actions d’archivage et de report.",
   "5d62b7e79f946033": "Ouvre le fil. Balayez vers la gauche pour le réveiller.",
   "3f8eed427c97803b": "Ouvre le fil. Balayez vers la gauche pour les actions de réveil et de report.",
-  "3d487b1b50bfa8ae": "Ouvre le fil. Balayez vers la gauche pour le rouvrir.",
-  "2dbe79234d049223": "Ouvre le fil. Balayez vers la gauche pour les actions de réouverture et de report.",
-  "612d4933262f05d8": "Ouvre le fil. Balayez vers la gauche pour le clore.",
-  "b24786c2d168ef2b": "Ouvre le fil. Balayez vers la gauche pour les actions de clôture et de report.",
+  "d322e7773c9e7af1": "Ouvre le fil. Balayez vers la gauche pour le désarchiver.",
+  "4c2c1436fe025957": "Ouvre le fil. Balayez vers la gauche pour les actions de désarchivage et de report.",
   "898d04352debc06e": "Ouvre le fil",
   "a94f4f487f873c7c": "Brouillon",
   "79e1c2414afe8ab5": "Envoi à la reconnexion",
@@ -13280,13 +13276,13 @@
   "b93a0fc300745519": "Impossible de synchroniser les messages",
   "31bba4f1e8eedc76": "Synchronisation des messages…",
   "df4264a13829e7f0": "Chargement des messages…",
-  "ed12ae36a17a12b7": [
+  "ea0bb156b80ebf05": [
     [
       "count",
       "plural",
       {
-        "one": ["Afficher ", ["count"], " autre fil clos"],
-        "other": ["Afficher ", ["count"], " autres fils clos"]
+        "one": ["Afficher ", ["count"], " autre fil archivé"],
+        "other": ["Afficher ", ["count"], " autres fils archivés"]
       }
     ]
   ],
@@ -13795,7 +13791,6 @@
   "53d86c6c1d6bd54c": "Ajoutez-la uniquement si la machine affiche ce code.",
   "ed5a32eddd489a9d": "En attente de la connexion de la machine",
   "60886391b6fa0380": "La clé de cette demande ne correspond pas. Refusez-la.",
-  "305873990baf4738": "Regroupe les fils de la barre latérale dans des dossiers de projet. Les fils épinglés restent en haut, les fils reportés et clos restent sous les dossiers.",
   "76d55f86413808ad": "Fond à la couleur du groupe",
   "36cb362e5532a52c": "Désactiver la barre latérale classique",
   "2538540e3b2f58ed": "Activer la barre latérale classique",
@@ -14046,9 +14041,8 @@
   "eef86042b35e9374": "Sélectionner des fils",
   "e881e0167d419c25": [["title"], " (sélectionné)"],
   "d94129ffe0e9924e": [["title"], " (non sélectionné)"],
-  "4155b76a259950e4": ["Clore (", ["count"], ")"],
-  "6b3182e820b112bf": ["Rouvrir (", ["count"], ")"],
   "9880288bddc83b5a": ["Archiver (", ["count"], ")"],
+  "5157db43251dffc4": ["Désarchiver (", ["count"], ")"],
   "09c559484f1464e3": ["Reporter (", ["count"], ")"],
   "28fac855eaafbc19": ["Réveiller (", ["count"], ")"],
   "cf2eb95127c7b368": ["Épingler (", ["count"], ")"],
@@ -14068,26 +14062,6 @@
     ]
   ],
   "80573729671bc914": "Annuler la sélection",
-  "f47d10ffa0b3695e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Impossible de clore ", ["count"], " fil"],
-        "other": ["Impossible de clore ", ["count"], " fils"]
-      }
-    ]
-  ],
-  "039627a71a320b43": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Impossible de rouvrir ", ["count"], " fil"],
-        "other": ["Impossible de rouvrir ", ["count"], " fils"]
-      }
-    ]
-  ],
   "0d201fedf15c35be": [
     [
       "count",
@@ -14160,6 +14134,16 @@
       }
     ]
   ],
+  "25c7666277a1d1b4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Impossible de désarchiver ", ["count"], " fil"],
+        "other": ["Impossible de désarchiver ", ["count"], " fils"]
+      }
+    ]
+  ],
   "67b15904fced4288": [
     [
       "count",
@@ -14195,16 +14179,6 @@
       {
         "one": ["Impossible de supprimer ", ["count"], " fil"],
         "other": ["Impossible de supprimer ", ["count"], " fils"]
-      }
-    ]
-  ],
-  "2e7823c3a1ea0564": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " fil clos"],
-        "other": [["count"], " fils clos"]
       }
     ]
   ],

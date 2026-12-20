@@ -390,7 +390,7 @@ export function ThreadRowStatus(props: {
 type UnresolvedMenuAction = Omit<MenuAction, "title"> & { readonly title: string | Msg };
 
 const CARD_MENU_ACTIONS: UnresolvedMenuAction[] = [
-  { id: "settle", title: msg({ context: "verb, thread action" })`Settle`, image: "checkmark" },
+  { id: "settle", title: msg({ context: "verb, thread action" })`Archive`, image: "checkmark" }, // microcode: Settle is called Archive
   {
     id: "delete",
     title: msg({ context: "verb, thread action" })`Delete`,
@@ -402,7 +402,7 @@ const CARD_MENU_ACTIONS: UnresolvedMenuAction[] = [
 const SLIM_MENU_ACTIONS: UnresolvedMenuAction[] = [
   {
     id: "unsettle",
-    title: msg({ context: "verb, thread action" })`Un-settle`,
+    title: msg({ context: "verb, swipe action" })`Unarchive`, // microcode: Settle is called Archive
     image: "arrow.uturn.backward",
   },
   {
@@ -504,17 +504,18 @@ const SHELF_COPY = {
     expand: msg("Expands the snoozed threads."),
   },
   settled: {
-    label: msg({ context: "thread list section" })`Settled`,
+    // microcode: Settled is called Archived
+    label: msg({ context: "thread list section" })`Archived`,
     count: ({ count }: { count: number }) =>
       msg`${plural(
         { count },
         {
-          one: part`${{ count }} settled thread`,
-          other: part`${{ count }} settled threads`,
+          one: part`${{ count }} archived thread`,
+          other: part`${{ count }} archived threads`,
         },
       )}`,
-    collapse: msg("Collapses the settled threads."),
-    expand: msg("Expands the settled threads."),
+    collapse: msg("Collapses the archived threads."),
+    expand: msg("Expands the archived threads."),
   },
 } as const;
 
@@ -1683,7 +1684,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         ? [
             {
               id: "auto-settle",
-              title: gt`Auto-settle behavior`,
+              title: gt`Auto-archive behavior`, // microcode: Settle is called Archive
               image: "timer",
               subactions: [
                 {
@@ -1832,12 +1833,11 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       { id: "copy-thread", title: gt`Copy thread`, image: "text.bubble" },
       { id: "copy-thread-id", title: gt`Copy thread ID`, image: "doc.on.doc" },
     ];
-    const archiveAction = localized(LEGACY_MENU_ACTIONS[0]!);
     const shared = {
       secondary: groupsUnderMore ? [...secondaryMetaItems, ...groupMenuItems] : secondaryMetaItems,
       handOff: handOffActions,
     };
-    const trailingWithArchive = [...copyActions, ...autoSettleMenuItems, archiveAction];
+    const trailingWithArchive = [...copyActions, ...autoSettleMenuItems]; // microcode: thread Archive removed
     if (snoozedRow) {
       return layoutThreadListRowMenuActions(
         {
@@ -1854,7 +1854,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       return layoutThreadListRowMenuActions(
         {
           ...shared,
-          direct: [archiveAction, ...pinMenuItems, ...quickTail],
+          direct: [...pinMenuItems, ...quickTail], // microcode
           organize: [...organizeBase, ...reorderMenuItems],
           trailing: copyActions,
           destructive: [localized(LEGACY_MENU_ACTIONS[1]!)],
@@ -2062,19 +2062,20 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     }
     return swipeActions.primary === "unsettle"
       ? {
-          accessibilityLabel: gt`Un-settle ${{ title: thread.title }}`,
+          // microcode: Settle is called Archive
+          accessibilityLabel: gt`Unarchive ${{ title: thread.title }}`,
           icon: "arrow.uturn.backward" as const,
-          label: gt({ context: "verb, thread action" })`Un-settle`,
-          swipeHint: gt`Opens the thread. Swipe left to un-settle.`,
-          swipeSnoozeHint: gt`Opens the thread. Swipe left for un-settle and snooze actions.`,
+          label: gt({ context: "verb, swipe action" })`Unarchive`,
+          swipeHint: gt`Opens the thread. Swipe left to unarchive.`,
+          swipeSnoozeHint: gt`Opens the thread. Swipe left for unarchive and snooze actions.`,
           onPress: handleUnsettle,
         }
       : {
-          accessibilityLabel: gt`Settle ${{ title: thread.title }}`,
+          accessibilityLabel: gt`Archive ${{ title: thread.title }}`,
           icon: "checkmark" as const,
-          label: gt({ context: "verb, thread action" })`Settle`,
-          swipeHint: gt`Opens the thread. Swipe left to settle.`,
-          swipeSnoozeHint: gt`Opens the thread. Swipe left for settle and snooze actions.`,
+          label: gt({ context: "verb, thread action" })`Archive`,
+          swipeHint: gt`Opens the thread. Swipe left to archive.`,
+          swipeSnoozeHint: gt`Opens the thread. Swipe left for archive and snooze actions.`,
           onPress: handleSettle,
         };
   }, [

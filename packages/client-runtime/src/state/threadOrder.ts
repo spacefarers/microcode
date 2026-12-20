@@ -388,10 +388,10 @@ export function threadDragAction(
 ) {
   if (destination === "snoozed") return null;
   if (destination === "settled")
-    return source === "settled" ? null : resolve(msg({ context: "verb, thread action" })`Settle`);
+    return source === "settled" ? null : resolve(msg({ context: "verb, thread action" })`Archive`); // microcode: Settle is called Archive
   if (source === destination) return resolve(msg({ context: "verb, thread action" })`Reorder`);
   if (destination === "pinned") return resolve(msg({ context: "verb, thread action" })`Pin`);
   if (source === "pinned") return resolve(msg({ context: "verb, thread action" })`Unpin`);
-  if (source === "settled") return resolve(msg({ context: "verb, thread action" })`Unsettle`);
+  if (source === "settled") return resolve(msg({ context: "verb, swipe action" })`Unarchive`); // microcode
   return resolve(msg({ context: "verb, thread action" })`Unsnooze`);
 }

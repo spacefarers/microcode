@@ -89,6 +89,7 @@ Releases are tagged `v<upstream version>-microcode.<n>`. The full user guide is 
 
 - **Theme.** A Microcode theme.
 - **Mobile side chats.** On iPhone, pull a thread up past its last message to start a side chat ([details](#side-chats-on-iphone)).
+- **Archive, not settle.** Upstream's Settle is called Archive, and there is no separate thread archive: threads you no longer want are deleted. Thread archives left from before are archived the new way when the server starts. Internal names (`thread.settle`, `runOnSettle` and `stopOnSettle` in `t3.json`) stay upstream's.
 
 Internal identifiers stay upstream's on purpose so merges stay cheap: the `@t3tools/*` package scope, `T3CODE_*` environment variables, `t3code:*` storage keys, Effect tags, file names such as `t3.json` and the `T3Wordmark` component name.
 

@@ -246,12 +246,13 @@ export function threadListShowMoreAccessibilityLabel(
   hiddenCount: number,
   resolve: MessageResolver = mSource,
 ): string {
+  // microcode: Settled is called Archived
   return resolve(
     msg`${plural(
       { count: Math.min(hiddenCount, THREAD_LIST_SETTLED_PAGE_COUNT) },
       {
-        one: gtPart`Show ${{ count: Math.min(hiddenCount, THREAD_LIST_SETTLED_PAGE_COUNT) }} more settled thread`,
-        other: gtPart`Show ${{ count: Math.min(hiddenCount, THREAD_LIST_SETTLED_PAGE_COUNT) }} more settled threads`,
+        one: gtPart`Show ${{ count: Math.min(hiddenCount, THREAD_LIST_SETTLED_PAGE_COUNT) }} more archived thread`,
+        other: gtPart`Show ${{ count: Math.min(hiddenCount, THREAD_LIST_SETTLED_PAGE_COUNT) }} more archived threads`,
       },
     )}`,
   );

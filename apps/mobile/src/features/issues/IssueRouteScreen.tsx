@@ -353,7 +353,7 @@ function LinkedThreads(props: { readonly params: IssueParams; readonly host: str
               <Text className="text-sm" numberOfLines={2}>
                 {title}
               </Text>
-              {thread.archivedAt !== null ? (
+              {thread.archivedAt !== null || thread.settled ? ( // microcode: Settled is called Archived
                 <Text className="text-2xs text-foreground-muted" numberOfLines={1}>
                   <T>Archived thread</T>
                 </Text>

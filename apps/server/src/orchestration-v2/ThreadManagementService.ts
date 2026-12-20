@@ -291,7 +291,7 @@ export class ThreadManagementThreadArchivedError extends Schema.TaggedError<Thre
   },
 ) {
   override get message(): string {
-    return `Thread ${this.threadId} is archived and cannot receive messages.`;
+    return `Thread ${this.threadId} is closed and cannot receive messages.`; // microcode: "archived" now means settled
   }
 }
 

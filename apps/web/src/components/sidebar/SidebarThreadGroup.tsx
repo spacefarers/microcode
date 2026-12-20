@@ -536,7 +536,8 @@ export function SidebarThreadGroup(props: {
           ) : null}
           <MenuItem disabled={!props.canSettle} onClick={props.onSettle}>
             {settled ? <Undo2Icon /> : <CircleCheckIcon />}
-            {settled ? <T>Reopen group</T> : <T>Settle group</T>}
+            {settled ? <T>Unarchive group</T> : <T>Archive group</T>}
+            {/* microcode: settle reads as Archive */}
           </MenuItem>
           {snoozed ? (
             <MenuItem disabled={!props.canSettle} onClick={props.onWake}>

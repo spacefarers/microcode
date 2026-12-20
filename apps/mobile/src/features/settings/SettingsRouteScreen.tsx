@@ -302,8 +302,7 @@ function useSettingsIndexSections(): SettingsListSection[] {
               : [],
         },
         page("SettingsLabs", "flask", gt`Labs`),
-        page("SettingsAbout", "info.circle", gt`About`),
-        page("SettingsArchive", "archivebox", gt`Archive`),
+        page("SettingsAbout", "info.circle", gt`About`), // microcode: thread Archive page removed
       ],
     },
   ];

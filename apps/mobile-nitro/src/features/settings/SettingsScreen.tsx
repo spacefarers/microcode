@@ -396,6 +396,8 @@ function settingsSections(input: {
             msg({ context: "settings search keyword" })`default permissions`,
             msg({ context: "settings search keyword" })`response streaming`,
             msg({ context: "settings search keyword" })`browser access`,
+            msg({ context: "settings search keyword" })`auto-archive`, // microcode: Settle reads as Archive
+            msg({ context: "settings search keyword" })`archived`, // microcode
             msg({ context: "settings search keyword" })`auto-settle`,
           ],
           open: serverPage("threads"),
@@ -521,17 +523,7 @@ function settingsSections(input: {
           ],
           open: openPage("About"),
         },
-        {
-          id: "archive",
-          icon: "archivebox",
-          title: m(msg("Archive")),
-          terms: [
-            msg({ context: "settings search keyword" })`archived`,
-            msg({ context: "settings search keyword" })`restore`,
-            msg({ context: "settings search keyword" })`unarchive`,
-          ],
-          open: openPage("Archive"),
-        },
+        // microcode: Settings → Archive removed with the thread archive
       ],
     },
   ];

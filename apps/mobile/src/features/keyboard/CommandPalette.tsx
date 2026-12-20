@@ -399,13 +399,7 @@ export function CommandPalette(props: {
         searchTerms: ["limits", "accounts", "quota"],
         run: () => openSettings(navigation, "SettingsUsage"),
       },
-      {
-        key: "archive",
-        kind: "action",
-        title: gt`Archived threads`,
-        searchTerms: ["restore", "history"],
-        run: () => openSettings(navigation, "SettingsArchive"),
-      },
+      // microcode: thread Archive page removed
     ];
     if (boringSidebarEnabled !== null) {
       actions.push({

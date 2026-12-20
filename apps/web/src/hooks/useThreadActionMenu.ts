@@ -288,10 +288,10 @@ export function useThreadActionMenu(input: {
         }
         case "settle":
           if (settleAndAdvance(threadRef)) return;
-          await reportFailure(m(msg("Failed to settle thread")), () => settleThread(threadRef));
+          await reportFailure(m(msg("Failed to archive thread")), () => settleThread(threadRef)); // microcode
           return;
         case "unsettle":
-          await reportFailure(m(msg("Failed to un-settle thread")), () =>
+          await reportFailure(m(msg("Failed to unarchive thread")), () =>
             unsettleThread(threadRef),
           );
           return;
@@ -309,7 +309,8 @@ export function useThreadActionMenu(input: {
         }
         case "auto-settle:enabled":
         case "auto-settle:disabled":
-          await reportFailure(m(msg("Failed to update auto-settle")), () =>
+          // microcode: settle reads as Archive
+          await reportFailure(m(msg("Failed to update auto-archive")), () =>
             setThreadAutoSettle(threadRef, action === "auto-settle:enabled"),
           );
           return;

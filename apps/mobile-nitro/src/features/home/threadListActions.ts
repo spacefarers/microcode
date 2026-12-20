@@ -54,15 +54,15 @@ const threadKey = (thread: Pick<Thread, "environmentId" | "id">) =>
 const ACTION_FAILURE_TITLES: Record<ListAction, string> = {
   archive: msg("Could not archive thread"),
   delete: msg("Could not delete thread"),
-  settle: msg("Could not settle thread"),
-  unsettle: msg("Could not un-settle thread"),
+  settle: msg("Could not archive thread"), // microcode: Settle reads as Archive
+  unsettle: msg("Could not unarchive thread"), // microcode
 };
 
 const ACTION_FAILURES: Record<ListAction, string> = {
   archive: msg("The thread could not be archived."),
   delete: msg("The thread could not be deleted."),
-  settle: msg("The thread could not be settled."),
-  unsettle: msg("The thread could not be un-settled."),
+  settle: msg("The thread could not be archived."), // microcode: Settle reads as Archive
+  unsettle: msg("The thread could not be unarchived."), // microcode
 };
 
 function failureText(cause: Cause.Cause<unknown>, fallback: string): string {
@@ -144,7 +144,7 @@ async function executeAction(
         title,
         m(
           msg(
-            "This environment's server does not support settling yet. Update the server to use Settle.",
+            "This environment's server does not support archiving yet. Update the server to use Archive.", // microcode
           ),
         ),
       );
@@ -240,7 +240,7 @@ async function runUndoPlan(
               ? m(msg("Could not restore snooze"))
               : action === "Unpinned"
                 ? m(msg("Could not undo unpin"))
-                : m(msg("Could not undo settle"));
+                : m(msg("Could not undo archive")); // microcode
           if (!checkPermission(thread, title, true)) return false;
           const result = await runAtomCommand(
             appAtomRegistry,
@@ -610,7 +610,7 @@ export async function unpinThread(input: Thread) {
 
 export async function setThreadAutoSettle(input: Thread, enabled: boolean) {
   const thread = liveThread(input);
-  const title = m(msg("Could not update auto-settle"));
+  const title = m(msg("Could not update auto-archive")); // microcode
   const capabilities = appAtomRegistry.get(environmentServerConfigsAtom).get(thread.environmentId)
     ?.environment.capabilities;
   if (capabilities?.threadAutoSettleOptOut !== true) {
@@ -618,7 +618,7 @@ export async function setThreadAutoSettle(input: Thread, enabled: boolean) {
       title,
       m(
         msg(
-          "This environment's server does not support turning auto-settle off per thread yet. Update the server to use it.",
+          "This environment's server does not support turning auto-archive off per thread yet. Update the server to use it.", // microcode
         ),
       ),
     );
@@ -634,7 +634,7 @@ export async function setThreadAutoSettle(input: Thread, enabled: boolean) {
   if (result._tag === "Failure") {
     alert(
       title,
-      failureText(result.cause, m(msg("The auto-settle setting could not be changed."))),
+      failureText(result.cause, m(msg("The auto-archive setting could not be changed."))), // microcode
     );
     return false;
   }
@@ -925,7 +925,7 @@ export async function settleThreads(inputThreads: ReadonlyArray<Thread>): Promis
       failures.push(
         m(
           msg(
-            "This environment's server does not support settling yet. Update the server to use Settle.",
+            "This environment's server does not support archiving yet. Update the server to use Archive.", // microcode
           ),
         ),
       );
@@ -971,8 +971,8 @@ export async function settleThreads(inputThreads: ReadonlyArray<Thread>): Promis
             msg`${plural(
               { count },
               {
-                one: part`Could not settle ${{ count }} thread`,
-                other: part`Could not settle ${{ count }} threads`,
+                one: part`Could not archive ${{ count }} thread`, // microcode
+                other: part`Could not archive ${{ count }} threads`, // microcode
               },
             )}`,
           ),
@@ -996,7 +996,7 @@ export async function unsettleThreads(inputThreads: ReadonlyArray<Thread>): Prom
       failures.push(
         m(
           msg(
-            "This environment's server does not support settling yet. Update the server to use Settle.",
+            "This environment's server does not support archiving yet. Update the server to use Archive.", // microcode
           ),
         ),
       );
@@ -1031,8 +1031,8 @@ export async function unsettleThreads(inputThreads: ReadonlyArray<Thread>): Prom
             msg`${plural(
               { count },
               {
-                one: part`Could not un-settle ${{ count }} thread`,
-                other: part`Could not un-settle ${{ count }} threads`,
+                one: part`Could not unarchive ${{ count }} thread`, // microcode
+                other: part`Could not unarchive ${{ count }} threads`, // microcode
               },
             )}`,
           ),

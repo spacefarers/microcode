@@ -1233,7 +1233,7 @@ const make = Effect.gen(function* () {
       if (thread.archivedAt !== null) {
         return yield* new ThreadHandoffError({
           reason: "refused",
-          message: "Unarchive the thread to move it.",
+          message: "This thread is closed and cannot be moved.", // microcode: "archived" now means settled
         });
       }
       // Moving on over a broader link would shed the limit this thread arrived with.
@@ -1301,7 +1301,7 @@ const make = Effect.gen(function* () {
       if (thread.archivedAt !== null) {
         return yield* new ThreadHandoffError({
           reason: "refused",
-          message: "Unarchive the thread to move it.",
+          message: "This thread is closed and cannot be moved.", // microcode: "archived" now means settled
         });
       }
       // Moving on over a broader link would shed the limit this thread arrived with.

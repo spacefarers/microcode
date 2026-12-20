@@ -687,21 +687,11 @@
   "f633934087f0e639": "Angeheftet",
   "ea787f86d6102a07": "Aktiv",
   "0cf13c0cce4c25bc": "Zurückgestellt",
-  "f8d9f7cd7fdae259": "Erledigt",
+  "916c0dae2ccb33e2": "Archiviert",
   "0a85b907cb9dc873": "Fertig",
-  "e708e26a76b0d6d4": "Ziehen zum Neuanordnen, Anheften oder Erledigen. Änderungen werden beim Loslassen gespeichert.",
+  "a79e5b6e8a77d5df": "Ziehen zum Neuanordnen, Anheften oder Archivieren. Änderungen werden beim Loslassen gespeichert.",
   "d01cbbcbbb3545c6": "Nach oben",
   "020d18c320e5dd3f": "Nach unten",
-  "3869625fab56d674": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Mehr anzeigen (", ["count"], " erledigter ausgeblendet)"],
-        "other": ["Mehr anzeigen (", ["count"], " erledigte ausgeblendet)"]
-      }
-    ]
-  ],
   "1f2a2df3d9d79339": [["section"], " (", ["count"], ")"],
   "d5b0e09ba936e07b": "In Arbeit",
   "9d9449dceadb1b2c": [
@@ -739,20 +729,16 @@
   "b824dc7196e552ef": [["title"], " archivieren"],
   "9a51a5f0242574c1": "Aufwecken",
   "15261d0bfcaedaa1": [["title"], " jetzt aufwecken"],
-  "a3f19ba5f71bb931": "Erledigt aufheben",
-  "a7795d3f8e482c38": ["Erledigt-Status von ", ["title"], " aufheben"],
-  "768276567a03861e": "Erledigen",
-  "aad5a5d9845ece1b": [["title"], " erledigen"],
   "ab1555e69ea98628": "Neuer Thread auf Branch",
   "646a8bc95b317f8c": "Thread kopieren",
   "90b4f7b247511d54": "Thread-ID kopieren",
   "37217296b2d03faf": "In ein Projekt verschieben…",
   "08a29ac62ed7b44d": "Loslösen",
   "a0e3354bdf2fe7d5": "Anheften",
-  "662e3aee2fab6995": "Verhalten beim automatischen Erledigen",
   "b342eb56e62beedd": "Einstellungen folgen",
   "14d96e3d6fdce978": "Nie",
   "675a7f43fe2f3eea": "Umbenennen",
+  "eb9566f48d32563e": "Verhalten beim automatischen Archivieren",
   "3c857a9759c68dc6": "Wird neu erzeugt…",
   "a63790d180d14271": "Titel neu erzeugen",
   "9d28d58651b90271": "Als ungelesen markieren",
@@ -770,17 +756,12 @@
   ],
   "a2412ead2d9184c9": "Thread konnte nicht archiviert werden",
   "aaf8d3347f250eb2": "Thread konnte nicht gelöscht werden",
-  "909243eceb30cb0f": "Thread konnte nicht erledigt werden",
-  "285a81db1c306669": "Erledigt-Status konnte nicht aufgehoben werden",
   "cd15620d82aebb2b": "Der Thread konnte nicht archiviert werden.",
   "88bfd515a4849e8f": "Der Thread konnte nicht gelöscht werden.",
-  "aee4f63ebd0a7bc5": "Der Thread konnte nicht erledigt werden.",
-  "57e709214d46e57b": "Der Erledigt-Status des Threads konnte nicht aufgehoben werden.",
   "e45dcf348dd8213e": "Diese Verbindung kann keine Threads ändern.",
-  "00fd39155f15d018": "Der Server dieser Umgebung unterstützt das Erledigen noch nicht. Aktualisiere den Server, um „Erledigen“ zu nutzen.",
   "1bc98082547bea7b": "Dieser Thread arbeitet gerade. Unterbrich ihn zuerst und versuch es dann erneut.",
   "62665fcc9d0035d5": "Loslösen konnte nicht rückgängig gemacht werden",
-  "462b43405ff77a6b": "Erledigen konnte nicht rückgängig gemacht werden",
+  "db98f65ebe9c6601": "Archivieren konnte nicht rückgängig gemacht werden",
   "d1d4186f433d5161": "Zurückstellen konnte nicht wiederhergestellt werden",
   "94a3b12ed12fc440": "Der Thread konnte nicht zurückgestellt werden.",
   "094a9abda77d1989": "Thread-Aktion konnte nicht rückgängig gemacht werden",
@@ -814,9 +795,9 @@
   "621572aad5273a78": "Der Thread konnte nicht angeheftet werden.",
   "c677590697eb04bc": "Thread konnte nicht losgelöst werden",
   "3dbe265bc0385cb2": "Der Thread konnte nicht losgelöst werden.",
-  "0e92865e18bc4a40": "Automatisches Erledigen konnte nicht aktualisiert werden",
-  "c773f8ffc9995bd7": "Der Server dieser Umgebung unterstützt das Abschalten des automatischen Erledigens pro Thread noch nicht. Aktualisiere den Server, um es zu nutzen.",
-  "3a0028d38a615336": "Die Einstellung für automatisches Erledigen konnte nicht geändert werden.",
+  "97e7554ed7bf3ff4": "Automatisches Archivieren konnte nicht aktualisiert werden",
+  "5865dae447dc39ca": "Der Server dieser Umgebung unterstützt das Abschalten des automatischen Archivierens pro Thread noch nicht. Aktualisiere den Server, um es zu nutzen.",
+  "233c159ec681f5ed": "Die Einstellung für automatisches Archivieren konnte nicht geändert werden.",
   "6ed54762d4e20404": "Titel konnte nicht neu generiert werden",
   "576d1af7592d38b6": "Der Server dieser Umgebung unterstützt das Neugenerieren von Titeln noch nicht. Aktualisiere den Server, um Thread-Titel neu zu generieren.",
   "c5f3c59f030f5efb": "Der Thread-Titel konnte nicht neu generiert werden.",
@@ -834,9 +815,18 @@
   "2623428ac6566efa": [["count"], " Std."],
   "0494da6b334ce1dc": [["count"], " T."],
   "740d0e527a516259": [["count"], " Wo."],
-  "b4ccae094c938f64": "Erledigter Thread",
   "a8fc51f0b2663813": "Zurückgestellter Thread",
   "01d4c303ea0528cd": "Losgelöster Thread",
+  "0d19b97dc2f0b3fb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Thread archiviert"],
+        "other": [["count"], " Threads archiviert"]
+      }
+    ]
+  ],
   "c9d86f68f5e2e61f": "Rückgängig",
   "dd633616606eb095": "Labels durchsuchen",
   "fc859072a76ba3d6": "Personen suchen",
@@ -1834,7 +1824,6 @@
   "479890264f91101c": "Entferne einen Teil des Kontexts aus dem Entwurf dieses Threads und versuch es dann erneut.",
   "f2eb3f208fea4be1": "Neuen Thread starten",
   "52ac6b901825e792": [["title"], " · Archiviert"],
-  "bf71c45f4bc0373f": [["title"], " · Erledigt"],
   "c14ef1651db95d7f": "Thread öffnen",
   "a79c4de5be78c27b": ["Alte Zeile ", ["line"]],
   "85f11a02707e14fa": ["Zeile ", ["line"]],
@@ -2257,6 +2246,7 @@
   "65ff4c2423e824b4": "Wortumbruch",
   "47918b4364fd4f57": "Terminal",
   "7ce1b1a6af4ca98c": "Der Thread konnte nicht aus dem Archiv wiederhergestellt werden.",
+  "b87c98755fc1ae9c": "Der Server dieser Umgebung unterstützt das Archivieren noch nicht. Aktualisiere den Server, um „Archivieren“ zu nutzen.",
   "042e6c3043feea7e": "Thread konnte nicht wiederhergestellt werden",
   "10cef7320fb0d0e9": "Wiederherstellen",
   "da15b6249d6f5e8c": [["title"], " aus dem Archiv holen"],
@@ -2539,6 +2529,7 @@
   "dc07aa37cbf0c321": "Projektgruppierung",
   "8350874538c8d96b": "Wird von Einstellungen → Projekte verwendet.",
   "6274c9c302ffafc6": "Seitenleiste",
+  "4b16417811e52e0a": "Threads in der Seitenleiste in Projektordnern gruppieren. Angeheftete Threads bleiben oben, Zurückgestellte und Archivierte bleiben unter den Ordnern.",
   "b7b0662e634f2b0f": "Fold working and monitoring threads into a Working section. They return to the top of the list when they need you. While this is on, active threads are ordered by time and cannot be moved.",
   "557a6e22489fb58d": "Bereich „In Arbeit“",
   "bd96d1be6b0a3e4e": "Neue Threads",
@@ -2786,7 +2777,7 @@
       }
     ]
   ],
-  "113b1ebbf6d4e2c6": "Tage bis zum automatischen Erledigen",
+  "f8640fb42f17469a": "Tage bis zum automatischen Archivieren",
   "9a835a956650e76e": "Benennung von Worktree-Branches",
   "bb45f1f3e73b1a88": "Gemischt",
   "17e45d6cdbbb63c0": [
@@ -2835,13 +2826,13 @@
   "537b13fd9a0e132a": "Threads automatisch fortsetzen, wenn ihre Nutzungslimits zurückgesetzt werden. Du kannst das automatische Fortsetzen in jedem Thread abbrechen.",
   "f969738f6417c716": "Bis zum Zurücksetzen der Limits zurückstellen",
   "a2311e0445c5d648": "Threads zurückstellen, bis ihre Nutzungslimits zurückgesetzt werden. Aktiviere automatisches Fortsetzen, damit der Agent nach dem Zurücksetzen weiterarbeitet.",
-  "c3f360650bc87130": "Automatisch erledigen",
-  "b30df6c651944a20": "Gemergte Threads automatisch erledigen",
-  "2cbe9321e5d8acd4": "Inaktive Threads automatisch erledigen",
+  "44873e18f9e3354a": "Automatisch archivieren",
+  "e51c6054153ffd0e": "Gemergte Threads automatisch archivieren",
+  "c848e84ddf8a10e1": "Inaktive Threads automatisch archivieren",
   "0aa9a814847ee5cd": "Inactive days",
   "330452831840724c": "Umgebungsübergreifend",
-  "3a974b8cdd5bd597": "Auto-settle defaults differ",
-  "5c596848e31e0797": "Standards für automatisches Erledigen anwenden",
+  "3d09b6a0772f9b72": "Standards für automatisches Archivieren unterscheiden sich",
+  "e808bc5918db8cb6": "Standards für automatisches Archivieren anwenden",
   "c3634a39f8c033a6": "Widerrufen",
   "fffe0c4762768026": "Alle zurücksetzen",
   "87fb3f6be3f8e816": ["Genehmigung für ", ["tool"], " widerrufen"],
@@ -2955,6 +2946,7 @@
   "732ee0e54c1a3a7a": "standardberechtigungen",
   "be92b27f88d00bca": "antwort-streaming",
   "1bc077d73c9484de": "browserzugriff",
+  "0699e104c5e61105": "automatisch archivieren",
   "9ee8326c8132871d": "automatisch erledigen",
   "e3e59889b55da4b1": "automatisierungen",
   "d1b6ae22b856c2b1": "zeitplan",
@@ -2997,9 +2989,7 @@
   "fcb54082db0cc3b1": "datenschutz",
   "d6707b91ee1c9dbe": "nutzungsbedingungen",
   "580025218a9dbc7d": "open-source-lizenzen",
-  "3da73251e71a30f9": "Archivieren",
   "298e2b4f7b736140": "archiviert",
-  "7ad97e99a67c320a": "wiederherstellen",
   "dbe4d4294fc7cffa": "aus archiv holen",
   "851798a4c85015c2": "Wird geprüft",
   "776b57ff6b80a04d": "Einstellungen durchsuchen",
@@ -8186,7 +8176,6 @@
   "7c3356f5c9b20257": "<1 Min.",
   "99176868269d7231": "Mehr",
   "9d8419ae066f8832": "Neu anordnen",
-  "912fa18b4e5bb780": "Erledigt aufheben",
   "1fd83569bffef27c": "Zurückstellen aufheben",
   "ffb70d35dc17a8fa": "Repositorys auswählen",
   "3b547051bce84063": "Keine Repositorys",
@@ -10312,9 +10301,9 @@
   "a0617ef433010e57": "PR",
   "c58b93a7d1fc5b54": "Issue",
   "bbb46141e6b2842e": "ID oder Link",
-  "b6696b946a92478c": [["name"], " (Setup, beim Erledigen)"],
+  "b353aa2dffcc74ab": [["name"], " (Setup, beim Archivieren)"],
   "28876a1af0f91aaf": [["name"], " (Setup)"],
-  "88cabe9d3d76aa3c": [["name"], " (beim Erledigen)"],
+  "d5873f691744e5f7": [["name"], " (beim Archivieren)"],
   "1d532ae8b2574e59": [
     "Dieser Prompt ist länger als ",
     ["maxLength"],
@@ -11173,7 +11162,7 @@
       }
     ]
   ],
-  "758c8f730c4e347f": "Archivierte Threads können keine Nachrichten empfangen. Hole den Thread aus dem Archiv, um dies zu senden.",
+  "51e661cc1dbae8bf": "Dieser Thread kann keine Nachrichten mehr empfangen.",
   "464f5bbba5191b93": "Einige eingereihte Nachrichten konnten nicht geladen werden",
   "b46a3ef705cfc770": "Unlesbare Einträge und Anhangsdateien bleiben gespeichert. Andere Nachrichten können weiterhin gesendet werden.",
   "a2727c6c78833ec4": "Eingereihte Nachrichten konnten nicht beibehalten werden.",
@@ -12055,7 +12044,6 @@
   "6412eceb5b20f04d": "Die Commits behalten und einen Merge-Commit hinzufügen.",
   "150f968e128f81fd": "Die Commits ohne Merge-Commit hinzufügen.",
   "f540512317e4ec1a": "Die Commits unverändert hinzufügen. Der Branch muss die Basis enthalten.",
-  "96e36e0333af5535": "Erledigte Threads",
   "d640091c26cf252c": "Video",
   "89225c450ff7f5a6": [
     [
@@ -12101,7 +12089,7 @@
       }
     ]
   ],
-  "f3174755b76d201b": ["Erledigt: ", ["title"]],
+  "8bb7de43e3860d01": ["Archiviert: ", ["title"]],
   "bffbde386696893e": "Die Beschreibung konnte nicht gespeichert werden",
   "f8b4193df470d2e8": "Angesehene Dateien konnten nicht aktualisiert werden.",
   "67f3bf55b1e3c2b9": "Review-Entwürfe konnten nicht wiederhergestellt werden. Öffne diese Ansicht erneut, um es noch einmal zu versuchen.",
@@ -12420,7 +12408,7 @@
   "7a9aecbb0df4bf6b": [["item"], " nach ", ["line"], " verschieben"],
   "2c1b72057929c0eb": [["item"], " entfernen"],
   "c8c52fccfab3ed12": "Inaktive Tage",
-  "bd1801b4c1402c9f": "Standards für automatisches Erledigen unterscheiden sich",
+  "2ec84aea2441169b": "Standards für automatisches Archivieren unterscheiden sich",
   "a39859173ceced06": "Laufende und überwachende Threads im Bereich „In Arbeit“ bündeln. Sie rücken in der Liste wieder nach oben, sobald sie dich brauchen. Solange das aktiv ist, werden aktive Threads nach Zeit sortiert und können nicht verschoben werden.",
   "dd96626316161779": [["model"], " herunterladen?"],
   "99efdf5c165f63db": [
@@ -12875,9 +12863,19 @@
   "9f8dd2a1ed8088ef": [["title"], " neu anordnen"],
   "dc00611d101531f3": "„Nach oben“ und „Nach unten“ ordnen innerhalb dieses Bereichs neu. Andere Aktionen verschieben zwischen Bereichen.",
   "667bf02685203ecc": "Threads anordnen schließen",
+  "bee941181dbafa40": "Ziehen zum Neuanordnen, Anheften oder Archivieren. Änderungen werden beim Loslassen gespeichert.",
   "7f26d39b2e4645a9": "Wird geladen",
   "b655b62eded46c1a": "Ältere Threads konnten nicht geladen werden. Erneut versuchen",
-  "aa485acaeb072b16": "Ziehen zum Neuanordnen, Anheften oder Erledigen. Änderungen werden beim Loslassen gespeichert.",
+  "ae4a6db949bfd574": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Mehr anzeigen (", ["count"], " archivierter ausgeblendet)"],
+        "other": ["Mehr anzeigen (", ["count"], " archivierte ausgeblendet)"]
+      }
+    ]
+  ],
   "9a471246c0b75e69": "Subagenten",
   "9aea90dd2673afd1": "Höhe der Befehlsausgabe ändern",
   "a97a2bca7216d622": "Genehmigung öffnen",
@@ -12930,10 +12928,10 @@
   "8464aaadfb90bbfd": "Hintergrundarbeit stoppen",
   "21e816caa15266ba": "Zurückgestellt",
   "c92b6506debbe40f": ["Zurückgestellt, noch ", ["time"]],
-  "26eefc67379c4b39": "Erledigt",
+  "f674ba5c60ff9751": "Archiviert",
   "a94e98bb5f6ae323": "Aus dem Zurückstellen geweckt",
   "4a837115df4980bb": "Wird geweckt...",
-  "6f1c7414253a4eeb": "Erledigt wird aufgehoben...",
+  "9045df74197b20c5": "Wird aus dem Archiv geholt...",
   "172c38e93cdcebc6": "Wird geschlossen...",
   "f65f3bee24798a3c": "Reagiert nicht auf Stopp",
   "5274e0fdc6fa45c5": "Wird gestoppt…",
@@ -13190,18 +13188,18 @@
   ],
   "5ddd049321f44c54": "Klappt die zurückgestellten Threads ein.",
   "bae3401c359f4e86": "Klappt die zurückgestellten Threads aus.",
-  "9a70900ce98fb00e": [
+  "23f2b7091d1bd769": [
     [
       "count",
       "plural",
       {
-        "one": [["count"], " erledigter Thread"],
-        "other": [["count"], " erledigte Threads"]
+        "one": [["count"], " archivierter Thread"],
+        "other": [["count"], " archivierte Threads"]
       }
     ]
   ],
-  "212c7a5ff1b4dcb4": "Klappt die erledigten Threads ein.",
-  "09c38219cc596953": "Klappt die erledigten Threads aus.",
+  "9b746c0991128ddd": "Klappt die archivierten Threads ein.",
+  "7c3877c482a88ed9": "Klappt die archivierten Threads aus.",
   "e7de49df44a55333": "Verwerfen",
   "4eee0e126aaba815": "Aufgeweckt-Hinweis schließen",
   "2901319785f41e37": [["title"], " verwerfen"],
@@ -13225,10 +13223,8 @@
   "efa198520bc8e843": "Öffnet den Thread. Nach links wischen für Archivieren und Zurückstellen.",
   "5d62b7e79f946033": "Öffnet den Thread. Nach links wischen zum Aufwecken.",
   "3f8eed427c97803b": "Öffnet den Thread. Nach links wischen für Aufwecken und Zurückstellen.",
-  "3d487b1b50bfa8ae": "Öffnet den Thread. Nach links wischen, um Erledigt aufzuheben.",
-  "2dbe79234d049223": "Öffnet den Thread. Nach links wischen für Erledigt aufheben und Zurückstellen.",
-  "612d4933262f05d8": "Öffnet den Thread. Nach links wischen zum Erledigen.",
-  "b24786c2d168ef2b": "Öffnet den Thread. Nach links wischen für Erledigen und Zurückstellen.",
+  "d322e7773c9e7af1": "Öffnet den Thread. Nach links wischen, um ihn aus dem Archiv zu holen.",
+  "4c2c1436fe025957": "Öffnet den Thread. Nach links wischen, um ihn aus dem Archiv zu holen oder zurückzustellen.",
   "898d04352debc06e": "Öffnet den Thread",
   "a94f4f487f873c7c": "Entwurf",
   "79e1c2414afe8ab5": "Wird bei Verbindung gesendet",
@@ -13277,13 +13273,13 @@
   "b93a0fc300745519": "Nachrichten konnten nicht synchronisiert werden",
   "31bba4f1e8eedc76": "Nachrichten werden synchronisiert…",
   "df4264a13829e7f0": "Nachrichten werden geladen…",
-  "ed12ae36a17a12b7": [
+  "ea0bb156b80ebf05": [
     [
       "count",
       "plural",
       {
-        "one": [["count"], " weiteren erledigten Thread anzeigen"],
-        "other": [["count"], " weitere erledigte Threads anzeigen"]
+        "one": [["count"], " weiteren archivierten Thread anzeigen"],
+        "other": [["count"], " weitere archivierte Threads anzeigen"]
       }
     ]
   ],
@@ -13791,7 +13787,6 @@
   "53d86c6c1d6bd54c": "Füge ihn nur hinzu, wenn der Rechner diesen Code anzeigt.",
   "ed5a32eddd489a9d": "Warten auf die Verbindung des Rechners",
   "60886391b6fa0380": "Der Schlüssel dieser Anfrage passt nicht. Lehne sie ab.",
-  "305873990baf4738": "Threads in der Seitenleiste in Projektordnern gruppieren. Angeheftete Threads bleiben oben, Zurückgestellte und Erledigte bleiben unter den Ordnern.",
   "76d55f86413808ad": "Gruppenfarbe als Hintergrund",
   "36cb362e5532a52c": "Schlichte Seitenleiste ausschalten",
   "2538540e3b2f58ed": "Schlichte Seitenleiste einschalten",
@@ -14042,9 +14037,8 @@
   "eef86042b35e9374": "Threads auswählen",
   "e881e0167d419c25": [["title"], " (ausgewählt)"],
   "d94129ffe0e9924e": [["title"], " (nicht ausgewählt)"],
-  "4155b76a259950e4": ["Erledigen (", ["count"], ")"],
-  "6b3182e820b112bf": ["Erledigt aufheben (", ["count"], ")"],
   "9880288bddc83b5a": ["Archivieren (", ["count"], ")"],
+  "5157db43251dffc4": ["Aus dem Archiv holen (", ["count"], ")"],
   "09c559484f1464e3": ["Zurückstellen (", ["count"], ")"],
   "28fac855eaafbc19": ["Aufwecken (", ["count"], ")"],
   "cf2eb95127c7b368": ["Anheften (", ["count"], ")"],
@@ -14064,26 +14058,6 @@
     ]
   ],
   "80573729671bc914": "Auswahl abbrechen",
-  "f47d10ffa0b3695e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " Thread konnte nicht erledigt werden"],
-        "other": [["count"], " Threads konnten nicht erledigt werden"]
-      }
-    ]
-  ],
-  "039627a71a320b43": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Erledigt-Status von ", ["count"], " Thread konnte nicht aufgehoben werden"],
-        "other": ["Erledigt-Status von ", ["count"], " Threads konnte nicht aufgehoben werden"]
-      }
-    ]
-  ],
   "0d201fedf15c35be": [
     [
       "count",
@@ -14156,6 +14130,16 @@
       }
     ]
   ],
+  "25c7666277a1d1b4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Thread konnte nicht aus dem Archiv geholt werden"],
+        "other": [["count"], " Threads konnten nicht aus dem Archiv geholt werden"]
+      }
+    ]
+  ],
   "67b15904fced4288": [
     [
       "count",
@@ -14191,16 +14175,6 @@
       {
         "one": [["count"], " Thread konnte nicht gelöscht werden"],
         "other": [["count"], " Threads konnten nicht gelöscht werden"]
-      }
-    ]
-  ],
-  "2e7823c3a1ea0564": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " Thread erledigt"],
-        "other": [["count"], " Threads erledigt"]
       }
     ]
   ],

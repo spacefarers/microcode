@@ -120,7 +120,8 @@ export function SettingsLabsRouteScreen() {
             />
           </SettingsSection>
           <Text className="px-2 text-sm text-foreground-muted">
-            {gt`Group sidebar threads into project folders. Pinned threads stay on top, and Snoozed and Settled stay below the folders.`}
+            {/* microcode: Settled is called Archived */}
+            {gt`Group sidebar threads into project folders. Pinned threads stay on top, and Snoozed and Archived stay below the folders.`}
           </Text>
         </View>
         <MachineBetaSection
@@ -253,17 +254,18 @@ export function AutoSettleSettingsRows(props: {
           />
         </SettingsSection>
       ) : null}
-      <SettingsSection title={gt`Auto-settle`}>
+      {/* microcode: Settle is called Archive */}
+      <SettingsSection title={gt`Auto-archive`}>
         <SettingsSwitchRow
           icon="arrow.triangle.branch"
-          label={gt`Auto-settle merged threads`}
+          label={gt`Auto-archive merged threads`}
           value={referenceSettings.sidebarAutoSettleOnMerge}
           disabled={disabledFor("sidebarAutoSettleOnMerge")}
           onValueChange={(value) => writeToAll({ sidebarAutoSettleOnMerge: value })}
         />
         <SettingsSwitchRow
           icon="clock"
-          label={gt`Auto-settle inactive threads`}
+          label={gt`Auto-archive inactive threads`}
           value={afterDays !== null}
           disabled={disabledFor("sidebarAutoSettleAfterDays")}
           onValueChange={(value) =>
@@ -288,13 +290,14 @@ export function AutoSettleSettingsRows(props: {
         <SettingsSection title={gt`Across environments`}>
           <View className="gap-3 p-4">
             <Text className="text-base text-foreground">
-              <T>Auto-settle defaults differ</T>
+              <T>Auto-archive defaults differ</T>
+              {/* microcode */}
             </Text>
             <Text className="text-sm text-foreground-muted">
               {mismatches.map((mismatch) => mismatch.label).join(", ")}
             </Text>
             <Button
-              label={gt`Apply auto-settle defaults`}
+              label={gt`Apply auto-archive defaults`} // microcode
               tone="secondary"
               disabled={disabledFor("sidebarAutoSettleOnMerge", "sidebarAutoSettleAfterDays")}
               onPress={() => writeToAll(autoSettlePatch)}

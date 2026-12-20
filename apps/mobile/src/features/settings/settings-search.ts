@@ -145,6 +145,11 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`response streaming`,
     msg({ context: "settings search keyword" })`preview browser`,
     msg({ context: "settings search keyword" })`browser access`,
+    // microcode: Settle is called Archive; the old names stay as search aliases
+    msg({ context: "settings search keyword" })`auto-archive`,
+    msg({ context: "settings search keyword" })`archive`,
+    msg({ context: "settings search keyword" })`archived`,
+    msg({ context: "settings search keyword" })`unarchive`,
     msg({ context: "settings search keyword" })`auto-settle`,
     msg({ context: "settings search keyword" })`settle`,
     msg({ context: "settings search keyword" })`snooze`,
@@ -169,12 +174,7 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`vibration`,
     msg({ context: "settings search keyword" })`vibrate`,
   ],
-  SettingsArchive: [
-    msg({ context: "settings search keyword" })`archive`,
-    msg({ context: "settings search keyword" })`archived`,
-    msg({ context: "settings search keyword" })`restore`,
-    msg({ context: "settings search keyword" })`unarchive`,
-  ],
+  // microcode: SettingsArchive is no longer a settings page target
   SettingsProviderAccounts: [
     msg({ context: "settings search keyword" })`provider accounts`,
     "codex",

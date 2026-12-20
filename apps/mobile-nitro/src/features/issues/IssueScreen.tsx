@@ -491,7 +491,10 @@ function LinkedThreads(props: Rows["linkedThreads"]) {
             icon="bubble.left"
             iconColor={theme.iconMuted}
             title={title}
-            subtitle={thread.archivedAt !== null ? m(msg("Archived thread")) : null}
+            // microcode: Settled threads are what users now call Archived
+            subtitle={
+              thread.settled || thread.archivedAt !== null ? m(msg("Archived thread")) : null
+            }
             onPress={() =>
               navigation.push("Thread", {
                 environmentId,

@@ -112,7 +112,7 @@ export function decideGuestShareCommand(input: {
 
   switch (command.type) {
     case "thread.guest-share.open": {
-      if (thread.archivedAt !== null) return Result.fail("Archived threads cannot be shared.");
+      if (thread.archivedAt !== null) return Result.fail("Closed threads cannot be shared."); // microcode
       if (share?.messages.some((message) => message.status === "pending")) {
         return Result.fail("Answer or dismiss waiting guest messages before replacing this link.");
       }

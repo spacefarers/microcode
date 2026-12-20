@@ -2025,17 +2025,17 @@ describe("subagent worktree ownership", () => {
         outcome: removed ? "removed" : "kept",
         reason: removed
           ? scenario === "immediate"
-            ? "Settled for 0 days"
-            : "Settled for 20 days"
+            ? "Archived for 0 days" // microcode: Settle is called Archive
+            : "Archived for 20 days"
           : scenario === "settle-grace"
-            ? "Settled moments ago"
+            ? "Archived moments ago"
             : scenario === "recent-settle"
-              ? "Settled for 0 of 8 days"
+              ? "Archived for 0 of 8 days"
               : scenario === "recent-child-activity"
-                ? "Settled for 2 of 8 days"
+                ? "Archived for 2 of 8 days"
                 : scenario === "running-child" || scenario === "pending-child"
                   ? "Thread is running or has pending work"
-                  : "Not settled",
+                  : "Not archived",
       });
     }).pipe(Effect.provide(cleanupTestLayer)),
   );
@@ -2242,7 +2242,7 @@ describe("subagent worktree ownership", () => {
         yield* Deferred.succeed(fixture.resume, undefined);
         expect((yield* Fiber.join(run)).entries[0]).toMatchObject({
           outcome: "kept",
-          reason: "Parent settlement changed since check",
+          reason: "Parent archive changed since check", // microcode
         });
         expect(yield* fixture.fs.exists(fixture.worktree)).toBe(true);
       }),
@@ -2375,7 +2375,7 @@ describe("subagent worktree ownership", () => {
         threadId: shared ? child.id : root.id,
         outcome: removed ? "removed" : "kept",
         reason: removed
-          ? "Settled for 20 days"
+          ? "Archived for 20 days" // microcode
           : ["running", "pending", "branchless-running"].includes(scenario)
             ? "Thread is running or has pending work"
             : shared
@@ -2383,14 +2383,14 @@ describe("subagent worktree ownership", () => {
               : scenario === "null-branch" || scenario === "stale-branch"
                 ? "A subagent thread's branch differs from this worktree's branch"
                 : scenario === "recent-activity"
-                  ? "Settled for 2 of 8 days"
+                  ? "Archived for 2 of 8 days" // microcode
                   : scenario === "recent-inactive"
                     ? "Inactive for 2 of 8 days"
                     : ["recent-grace", "recent-settle", "child-settled-now"].includes(scenario)
-                      ? "Settled moments ago"
+                      ? "Archived moments ago" // microcode
                       : scenario === "branchless"
                         ? "Thread has no branch"
-                        : "Not settled",
+                        : "Not archived",
       });
     }).pipe(Effect.provide(cleanupTestLayer)),
   );
@@ -2661,7 +2661,7 @@ describe("deleted thread worktrees", () => {
       expect(report.entries[0]).toMatchObject({
         threadId: owner.id,
         outcome: "kept",
-        reason: "Settled moments ago",
+        reason: "Archived moments ago", // microcode
       });
       expect(yield* fixture.fs.exists(fixture.worktree)).toBe(true);
     }).pipe(Effect.provide(cleanupTestLayer)),
@@ -2848,7 +2848,7 @@ describe("orphan worktree reports", () => {
         fixture.setPendingSettleScripts([shell().id]);
         expect((yield* fixture.service.runNow).entries[0]).toMatchObject({
           outcome: "kept",
-          reason: "Settle script is queued",
+          reason: "Archive script is queued", // microcode
         });
         fixture.setPendingSettleScripts([]);
         expect((yield* fixture.service.runNow).entries[0]).toMatchObject({ outcome: "removed" });

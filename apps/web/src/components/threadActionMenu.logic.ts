@@ -404,11 +404,11 @@ export function buildSidebarThreadMenuItems(
           state.isSettled
             ? {
                 id: "unsettle" as const,
-                label: resolve(msg({ context: "verb, un-settle the thread" })`Un-settle`),
+                label: resolve(msg("Unarchive")), // microcode: settle reads as Archive
               }
             : {
                 id: "settle" as const,
-                label: resolve(msg({ context: "verb, settle the thread" })`Settle`),
+                label: resolve(msg({ context: "verb, archive the thread" })`Archive`), // microcode
               },
         ]
       : []),
@@ -515,11 +515,7 @@ export function buildSidebarThreadMenuItems(
       },
     ],
     [
-      {
-        id: "archive",
-        label: resolve(msg({ context: "verb, archive the thread" })`Archive`),
-        disabled: state.isRunning,
-      },
+      // microcode: thread Archive removed; Settle is now called Archive
       {
         id: "delete",
         label: state.confirmsDelete
@@ -581,10 +577,14 @@ export function buildThreadActionMenuItems(
           state.isSettled
             ? {
                 id: "unsettle" as const,
-                label: resolve(msg("Un-settle thread")),
+                label: resolve(msg("Unarchive thread")), // microcode: settle reads as Archive
                 icon: "circle-check",
               }
-            : { id: "settle" as const, label: resolve(msg("Settle thread")), icon: "circle-check" },
+            : {
+                id: "settle" as const,
+                label: resolve(msg("Archive thread")),
+                icon: "circle-check",
+              },
         ]
       : []),
     ...(state.supports.snooze
@@ -663,7 +663,7 @@ export function buildThreadActionMenuItems(
       ? [
           {
             id: "auto-settle" as const,
-            label: resolve(msg("Auto-settle behavior")),
+            label: resolve(msg("Auto-archive behavior")), // microcode: settle reads as Archive
             icon: "timer",
             children: [
               {
@@ -693,18 +693,13 @@ export function buildThreadActionMenuItems(
       children: copyChildren(state.branch, resolve),
     },
     { id: "project-settings", label: resolve(msg("Project settings")), icon: "settings" },
-    {
-      id: "archive",
-      label: resolve(msg("Archive thread")),
-      icon: "archive",
-      disabled: state.isRunning,
-      separatorBefore: true,
-    },
+    // microcode: thread Archive removed; Settle is now called Archive
     {
       id: "delete",
       label: resolve(msg({ context: "verb, delete the thread" })`Delete`),
       destructive: true,
       icon: "trash",
+      separatorBefore: true, // microcode
     },
   ];
   const items = withShortcutDetails(menuItems, state.shortcutLabel);

@@ -27,7 +27,7 @@ import { ungroupThreadGroup } from "./threadGroupActions.ts";
 const SHELF_LABELS = {
   working: msg({ context: "thread list section" })`Working`,
   snoozed: msg({ context: "thread list section" })`Snoozed`,
-  settled: msg({ context: "thread list section" })`Settled`,
+  settled: msg({ context: "thread list section" })`Archived`, // microcode: Settle reads as Archive
 } as const;
 
 // apps/mobile's sidebar pane: an 8 pt list gutter plus 0.75 rem (10.5 pt) of row padding.

@@ -1942,14 +1942,14 @@ const SWIPE_BUTTONS = {
     accessibilityLabel: (title: string) => msg`Wake ${{ title }} now`,
   },
   unsettle: {
-    label: msg({ context: "verb, thread action" })`Un-settle`,
+    label: msg({ context: "verb, swipe action" })`Unarchive`, // microcode: Settle reads as Archive
     icon: "arrow.uturn.backward",
-    accessibilityLabel: (title: string) => msg`Un-settle ${{ title }}`,
+    accessibilityLabel: (title: string) => msg`Unarchive ${{ title }}`, // microcode
   },
   settle: {
-    label: msg({ context: "verb, thread action" })`Settle`,
+    label: msg({ context: "verb, thread action" })`Archive`, // microcode
     icon: "checkmark",
-    accessibilityLabel: (title: string) => msg`Settle ${{ title }}`,
+    accessibilityLabel: (title: string) => msg`Archive ${{ title }}`, // microcode
   },
 } as const;
 
@@ -1984,11 +1984,7 @@ function threadRowMenu(input: {
     image: "trash",
     destructive: true,
   };
-  const ARCHIVE: RowMenuAction = {
-    id: "archive",
-    title: m(msg({ context: "verb, thread action" })`Archive`),
-    image: "archivebox",
-  };
+  // microcode: no thread Archive item; Archive is the Settle action
   const quickTail: RowMenuAction[] = [
     {
       id: "select",
@@ -2035,7 +2031,7 @@ function threadRowMenu(input: {
     ? [
         {
           id: "auto-settle",
-          title: m(msg("Auto-settle behavior")),
+          title: m(msg("Auto-archive behavior")), // microcode
           image: "timer",
           subactions: [
             {
@@ -2162,7 +2158,7 @@ function threadRowMenu(input: {
     handOff,
     destructive: [DELETE],
   };
-  const trailingWithArchive = [...copy, ...autoSettle, ARCHIVE];
+  const trailingWithArchive = [...copy, ...autoSettle]; // microcode: thread archive removed
   const layout = (parts: Parameters<typeof layoutThreadListRowMenuActions<RowMenuAction>>[0]) =>
     layoutThreadListRowMenuActions<RowMenuAction>(parts, m).map(toMenuEntry);
   if (input.snoozed) {
@@ -2176,7 +2172,7 @@ function threadRowMenu(input: {
   if (!context.settlementSupported) {
     return layout({
       ...shared,
-      direct: [ARCHIVE, ...pin, ...quickTail],
+      direct: [...pin, ...quickTail], // microcode
       organize: [...organizeBase, ...reorder],
       trailing: copy,
     });
@@ -2187,7 +2183,7 @@ function threadRowMenu(input: {
       direct: [
         {
           id: "unsettle",
-          title: m(msg({ context: "verb, thread action" })`Un-settle`),
+          title: m(msg({ context: "verb, swipe action" })`Unarchive`), // microcode
           image: "arrow.uturn.backward",
         },
         ...pin,
@@ -2214,7 +2210,7 @@ function threadRowMenu(input: {
     direct: [
       {
         id: "settle",
-        title: m(msg({ context: "verb, thread action" })`Settle`),
+        title: m(msg({ context: "verb, thread action" })`Archive`), // microcode
         image: "checkmark",
       },
       ...snooze,

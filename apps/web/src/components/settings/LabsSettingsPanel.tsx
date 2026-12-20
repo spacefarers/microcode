@@ -144,7 +144,7 @@ function BoringSidebarRow() {
     <SettingsRow
       {...searchableSetting("boring-sidebar")}
       devicePreference
-      description={gt`Group sidebar threads into project folders. Pinned threads stay on top, and Snoozed and Settled stay below the folders.`}
+      description={gt`Group sidebar threads into project folders. Pinned threads stay on top, and Snoozed and Archived stay below the folders.`} // microcode
       control={
         <Switch
           checked={settings.boringSidebarEnabled}

@@ -166,7 +166,7 @@ const SETTINGS_PAGES: Readonly<Record<string, SettingsLinkScreen>> = {
   "open-source-licenses": { name: "Licenses" },
   legal: { name: "Legal" },
   labs: { name: "Labs" },
-  archive: { name: "Archive" },
+  archive: { name: "ServerSettings", page: "threads" }, // microcode: thread archive removed
 };
 
 function decode(segment: string | undefined): string | null {

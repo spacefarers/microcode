@@ -242,11 +242,8 @@ export function resolveThreadListSwipeActions(input: {
   if (input.snoozed === true) {
     return { primary: "unsnooze", secondary: null };
   }
-  const primary = input.settlementSupported
-    ? input.variant === "slim"
-      ? "unsettle"
-      : "settle"
-    : "archive";
+  // microcode: no thread-archive fallback; Settle is the only archive
+  const primary = input.variant === "slim" ? "unsettle" : "settle";
   return {
     primary,
     secondary: input.snoozeSupported && input.snoozable ? "snooze" : null,

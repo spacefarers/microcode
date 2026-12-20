@@ -321,7 +321,8 @@ const SETTINGS_SCREENS = {
   }),
   SettingsThreads: createNativeStackScreen({
     screen: SettingsThreadsRouteScreen,
-    linking: "settings/thread-preferences",
+    // microcode: thread Archive removed; old Archive links open Threads settings
+    linking: { path: "settings/thread-preferences", alias: ["settings/archive"] },
     options: settingsPage(),
   }),
   SettingsAbout: createNativeStackScreen({
@@ -335,8 +336,7 @@ const SETTINGS_SCREENS = {
     options: settingsPage(),
   }),
   SettingsArchive: createNativeStackScreen({
-    screen: ArchivedThreadsRouteScreen,
-    linking: "settings/archive",
+    screen: ArchivedThreadsRouteScreen, // microcode: unlinked; nothing opens it
     options: settingsPage(),
   }),
   SettingsNavigation: createNativeStackScreen({
