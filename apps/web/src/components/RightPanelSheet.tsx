@@ -1,5 +1,5 @@
 import { T } from "gt-react";
-import { type ReactNode } from "react";
+import { type ReactNode, useRef } from "react";
 
 import { Sheet, SheetHeader, SheetPopup, SheetTitle } from "./ui/sheet";
 
@@ -9,6 +9,7 @@ export function RightPanelSheet(props: {
   open: boolean;
   onClose: () => void;
 }) {
+  const popupRef = useRef<HTMLDivElement>(null); // microcode
   return (
     <Sheet
       open={props.open}
@@ -26,6 +27,11 @@ export function RightPanelSheet(props: {
         side="right"
         showCloseButton={false}
         keepMounted
+        // microcode: focus the panel itself. The first tabbable is a tab's close button (or a side
+        // chat's "Add to chat", whose tooltip then covers the chat), and focusing it scrolls the
+        // tab strip back to the start, hiding the active tab.
+        ref={popupRef}
+        initialFocus={popupRef}
         className="w-[min(42vw,28rem)] min-w-80 max-w-[28rem] max-[760px]:w-[min(88vw,24rem)] max-[760px]:min-w-0 wco:mt-(--workspace-topbar-height) wco:h-[calc(100%-var(--workspace-topbar-height))] wco:max-h-[calc(100%-var(--workspace-topbar-height))]"
       >
         <SheetHeader className="sr-only">

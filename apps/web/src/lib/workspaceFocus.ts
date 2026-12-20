@@ -156,7 +156,7 @@ export function createWorkspaceFocusController(doc: Document) {
     // A nested timeline stands in only for its own area, never ahead of that input.
     const preferred = Array.from(
       area.querySelectorAll<HTMLElement>(
-        '[data-workspace-focus-default], [data-sidebar-row][aria-current="page"], [data-settings-section][aria-current="page"], .xterm-helper-textarea, [contenteditable="true"]',
+        '[data-workspace-focus-default], [data-sidebar-row][aria-current="page"], [data-settings-section][aria-current="page"], .xterm-helper-textarea, [contenteditable="true"], [data-chat-composer-transition-prompt]', // microcode: a phone's collapsed composer row stands in for the input
       ),
     ).find((element) =>
       nested && !standsInFor(element, area) ? usable(element) : belongs(element),
