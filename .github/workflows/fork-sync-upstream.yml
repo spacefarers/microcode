@@ -93,9 +93,11 @@ jobs:
           bash fork/sync-upstream.sh --ref "$SYNC_REF" --base HEAD 2>&1 | tee "$RUNNER_TEMP/sync.txt"
           status=${PIPESTATUS[0]}
           set -e
-          echo "status=$status" >> "$GITHUB_OUTPUT"
-          echo "branch=$(git branch --show-current)" >> "$GITHUB_OUTPUT"
-          echo "target=$(sed -n 's/^Target: //p' "$RUNNER_TEMP/sync.txt" | head -n 1)" >> "$GITHUB_OUTPUT"
+          {
+            echo "status=$status"
+            echo "branch=$(git branch --show-current)"
+            echo "target=$(sed -n 's/^Target: //p' "$RUNNER_TEMP/sync.txt" | head -n 1)"
+          } >> "$GITHUB_OUTPUT"
           # 0 merged, 3 already up to date, 2 conflicts left; anything else is a failure.
           case "$status" in 0 | 2 | 3) ;; *) exit "$status" ;; esac
 

@@ -1,6 +1,7 @@
 import {
   APP_ID,
   APP_ID_DEV,
+  HOSTED_APP_URL,
   PRODUCT_NAME,
   URL_SCHEME,
   URL_SCHEME_DEV,
@@ -39,7 +40,7 @@ it.each(["prod"])("rejects APP_VARIANT=%j before selecting production IDs", asyn
 });
 
 // microcode: the fork's ids and schemes, and nothing that reaches T3's Apple team, Expo project,
-// Clerk instance or hosted app unless the fork configures its own.
+// Clerk instance or hosted app; app links go to the fork's own hosted origin.
 it.each([
   [undefined, APP_ID, URL_SCHEME],
   ["production", APP_ID, URL_SCHEME],
@@ -51,8 +52,14 @@ it.each([
   expect(config.scheme).toBe(scheme);
   expect(config.name.startsWith(PRODUCT_NAME)).toBe(true);
   expect(config.ios?.appleTeamId).toBeUndefined();
-  expect(config.ios?.associatedDomains).toBeUndefined();
-  expect(config.android?.intentFilters).toEqual([]);
+  // Thread links open the app from the fork's own hosted origin.
+  const hostedHost = HOSTED_APP_URL === null ? null : new URL(HOSTED_APP_URL).host;
+  expect(config.ios?.associatedDomains).toEqual(
+    hostedHost === null ? undefined : [`applinks:${hostedHost}`],
+  );
+  expect(config.android?.intentFilters?.[0]?.data ?? []).toEqual(
+    hostedHost === null ? [] : [{ scheme: "https", host: hostedHost, pathPrefix: "/threads/" }],
+  );
   expect(config.owner).toBeUndefined();
   expect(config.extra?.eas?.projectId).toBeUndefined();
   expect(config.updates?.enabled).toBe(false);

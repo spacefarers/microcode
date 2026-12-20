@@ -18,12 +18,17 @@ It is built from the [T3 Code](https://github.com/pingdotgg/t3code) source code 
 - **No telemetry.** Upstream's product analytics and diagnostic uploads are removed or turned off.
 - **Self-hosted relay.** Remote access through your own Microcode Connect relay, not a hosted service.
 - **Its own look.** A Microcode theme and icons.
-- **Side chats on mobile.** Open a side chat from a thread with a gesture.
+- **Side chats on mobile.** Pull a thread up past its end on iPhone to start a side chat.
 - **Runs beside T3 Code.** Its own `microcode` command, `~/.microcode` state folder, port 3883 and app ids, so both can be installed on one machine.
 
-## Build and run
+## Get started
 
-Microcode is built from source. Start with the [development runbook](./docs/operations/00_development.md#first-checkout); [MICROCODE.md](./MICROCODE.md) lists what differs from upstream's instructions.
+```bash
+curl -fsSL https://app.microcode.yangm.tech/install.sh | sh
+microcode up
+```
+
+Then open <https://app.microcode.yangm.tech>. [Getting started](./MICROCODE.md#getting-started) covers Microcode Connect, the desktop and iPhone apps, and updates. To build from source, start with the [development runbook](./docs/operations/00_development.md#first-checkout).
 
 ## License
 

@@ -30,6 +30,7 @@ import {
 } from "@t3tools/client-runtime/connection";
 import * as Option from "effect/Option";
 import { mSource, msg, T, useGT, useMessages, plural, part } from "gt-react";
+import { CLI_COMMAND } from "@t3tools/shared/productIdentity"; // microcode
 import type { MessageResolver } from "../../i18n/messages";
 
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
@@ -873,12 +874,12 @@ function ConfiguredCloudLinkRow({
       ) : linkRevoked ? (
         <SettingsRow
           title={setting("t3-connect").title}
-          description={gt`This environment was removed from T3 Connect. Run \`t3 connect link\` on the host to link it again.`}
+          description={gt`This environment was removed from T3 Connect. Run \`${{ command: `${CLI_COMMAND} connect link` }}\` on the host to link it again.`}
         />
       ) : (
         <SettingsRow
           title={setting("t3-connect").title}
-          description={gt`Run \`t3 connect link\` on the host, then restart T3 Code there.`}
+          description={gt`Run \`${{ command: `${CLI_COMMAND} connect link` }}\` on the host, then restart T3 Code there.`}
         />
       )}
       {signedOut && showSwitch ? null : (

@@ -1,8 +1,8 @@
 import type { SVGProps } from "react";
 
 // microcode: the Microcode glyph ("µ" and a block cursor), drawn by scripts/fork/brand/mark.ts.
-// Callers pair it with a "Code" label, which reads as µCode. The box spans the x-height, so the
-// label's baseline lines up; the µ's stem hangs below it like a descender.
+// Upstream keeps it as an inline icon; product lockups use MicrocodeWordmark instead. The box
+// spans the x-height and the µ's stem hangs below it like a descender.
 export function T3Wordmark(props: SVGProps<SVGSVGElement>) {
   return (
     <svg {...props} viewBox="0 0 60 37" overflow="visible" xmlns="http://www.w3.org/2000/svg">

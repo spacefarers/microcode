@@ -2,7 +2,7 @@
 // literals. Code, identifiers, comments and module specifiers are left as written.
 import { parseSync } from "vite-plus";
 
-import { hasBrandText, rewriteBrandText } from "./brandText.ts";
+import { type BrandRewriteOptions, hasBrandText, rewriteBrandText } from "./brandText.ts";
 import { rewriteBrandInJson } from "./catalog.ts";
 
 interface AstNode {
@@ -44,7 +44,7 @@ function isModuleSpecifier(node: AstNode, parent: AstNode | null, key: string): 
   );
 }
 
-function collectEdits(code: string, root: AstNode): Edit[] {
+function collectEdits(code: string, root: AstNode, options: BrandRewriteOptions): Edit[] {
   const edits: Edit[] = [];
   const visit = (node: AstNode, parent: AstNode | null, key: string) => {
     const isText =
@@ -53,7 +53,7 @@ function collectEdits(code: string, root: AstNode): Edit[] {
       node.type === "JSXText";
     if (isText && !isModuleSpecifier(node, parent, key)) {
       const raw = code.slice(node.start, node.end);
-      const text = rewriteBrandText(raw);
+      const text = rewriteBrandText(raw, options);
       if (text !== raw) edits.push({ start: node.start, end: node.end, text });
       return;
     }
@@ -73,20 +73,24 @@ function collectEdits(code: string, root: AstNode): Edit[] {
  * Returns the module with upstream's product names rebranded, or null when nothing changes.
  * `id` picks the parser (TS, TSX or JS with JSX); JSON modules are display data throughout.
  */
-export function rewriteBrandInModule(code: string, id: string): string | null {
+export function rewriteBrandInModule(
+  code: string,
+  id: string,
+  options: BrandRewriteOptions = {},
+): string | null {
   const file = id.split("?", 1)[0]!;
   if (file.endsWith(".json") && /^\s*[[{]/.test(code)) {
-    const output = rewriteBrandInJson(file, code);
+    const output = rewriteBrandInJson(file, code, options);
     return output === code ? null : output;
   }
-  if (!hasBrandText(code)) return null;
+  if (!hasBrandText(code, options)) return null;
   // A late bundler hook hands over a .tsx module already compiled to JS; fall back to JS then.
   let parsed = parseSync(file, code, { lang: langFor(file), sourceType: "module" });
   if (parsed.errors.length > 0) {
     parsed = parseSync(file, code, { lang: "jsx", sourceType: "module" });
   }
   if (parsed.errors.length > 0) return null;
-  const edits = collectEdits(code, parsed.program as unknown as AstNode);
+  const edits = collectEdits(code, parsed.program as unknown as AstNode, options);
   if (edits.length === 0) return null;
   let output = code;
   for (const edit of edits.toSorted((a, b) => b.start - a.start)) {

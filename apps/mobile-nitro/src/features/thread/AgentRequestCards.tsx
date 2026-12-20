@@ -448,12 +448,12 @@ function PendingFeedbackRequest(props: {
     <Card>
       <View layout={{ gap: 4 }}>
         <Text fontSize={16} fontWeight="bold" color={theme.foreground}>
-          {m(msg("Send this report to the T3 team?"))}
+          {m(msg("Save this report on this machine?")) /* microcode */}
         </Text>
         <RequestNote>
           {m(
             msg(
-              "This is everything that leaves your machine. Nothing is sent unless you tap Send.",
+              "Reports are never sent anywhere. Nothing is saved unless you tap Save.", // microcode
             ),
           )}
         </RequestNote>
@@ -478,18 +478,22 @@ function PendingFeedbackRequest(props: {
         <RequestError message={error} />
       ) : !canAnswer ? (
         <RequestNote>
-          {m(msg("Only someone who can run agents on this machine can send or decline it."))}
+          {
+            m(
+              msg("Only someone who can run agents on this machine can save or decline it."),
+            ) /* microcode */
+          }
         </RequestNote>
       ) : null}
       <Button
-        label={m(msg("Send"))}
+        label={m(msg("Save")) /* microcode */}
         tone="primary"
         fullWidth
         disabled={disabled}
         onPress={() => void send("send")}
       />
       <Button
-        label={m(msg("Don't send"))}
+        label={m(msg("Don't save")) /* microcode */}
         tone="text"
         fullWidth
         disabled={disabled}

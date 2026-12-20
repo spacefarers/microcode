@@ -1,8 +1,13 @@
 import { describe, expect, it } from "@effect/vitest";
 import { vi } from "vite-plus/test";
 
+import {
+  BUILD_CHECK_ALLOWLIST,
+  deniedEgressHost,
+  deniedEgressRule,
+} from "@t3tools/shared/fork/phoneHomeDenylist";
+
 import { connectTarget, EgressBlockedError, guardFetch } from "./egressGuard.ts";
-import { BUILD_CHECK_ALLOWLIST, deniedEgressHost, deniedEgressRule } from "./phoneHomeDenylist.ts";
 
 describe("phone-home denylist", () => {
   it.each([

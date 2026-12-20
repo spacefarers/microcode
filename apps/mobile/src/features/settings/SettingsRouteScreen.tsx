@@ -1,4 +1,5 @@
 import { overflowNavigationTabs } from "../layout/workspace/navigation-tab-order";
+import { PRODUCT_NAME } from "@t3tools/shared/productIdentity"; // microcode
 import {
   NAVIGATION_TAB_ICONS,
   WORKSPACE_TAB_LABELS,
@@ -128,7 +129,7 @@ function ConfiguredSettingsRouteScreen() {
         {
           id: "account",
           icon: "person.crop.circle",
-          label: gt`T3 Account`,
+          label: gt`${{ product: PRODUCT_NAME }} Account`,
           value: accountLabel,
           disabled: !isLoaded,
           onPress: openAccount,

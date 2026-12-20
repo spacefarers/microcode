@@ -74,6 +74,7 @@ import {
   URL_SCHEME,
   URL_SCHEME_DEV,
 } from "@t3tools/shared/productIdentity";
+import { DESKTOP_UPDATE_FEED_URL } from "@t3tools/shared/fork/releaseMirror"; // microcode
 import { rewriteBrandText } from "./fork/brand/brandText.ts";
 
 const LINUX_ICON_SIZES = [16, 22, 24, 32, 48, 64, 128, 256, 512] as const;
@@ -2996,6 +2997,9 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
           url: resolveMockUpdateServerUrl(mockUpdateServerPort),
         },
       ];
+    } else {
+      // microcode: the fork's GitHub releases are private, so installs update from its mirror.
+      buildConfig.publish = [{ provider: "generic", url: DESKTOP_UPDATE_FEED_URL }];
     }
   }
 

@@ -1,4 +1,5 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { PRODUCT_NAME } from "@t3tools/shared/productIdentity"; // microcode
 import {
   AcpRegistryOperationError,
   AuthOrchestrationOperateScope,
@@ -443,7 +444,7 @@ function InstanceSessionManagement(
     <div className="grid gap-3">
       <SettingsRow
         title={gt`Native sessions`}
-        description={gt`Resume agent-owned conversations as T3 threads.`}
+        description={gt`Resume agent-owned conversations as ${{ product: PRODUCT_NAME }} threads.`}
         status={
           canList && props.projects.length === 0
             ? gt`Add a project before importing sessions.`

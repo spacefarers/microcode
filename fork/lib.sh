@@ -112,7 +112,7 @@ fork_ensure_vp() {
   command -v vp >/dev/null 2>&1
 }
 
-# "TERM<TAB>ERE" for each rule of EGRESS_DENYLIST in `$1` (apps/server/src/fork/phoneHomeDenylist.ts),
+# "TERM<TAB>ERE" for each rule of EGRESS_DENYLIST in `$1` (packages/shared/src/fork/phoneHomeDenylist.ts),
 # read straight from the TypeScript source. TERM is the host plus any path prefix.
 fork_denylist_terms() {
   local rule host prefix re

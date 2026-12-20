@@ -1,4 +1,5 @@
 import { useGT } from "gt-react-native";
+import { PRODUCT_NAME } from "@t3tools/shared/productIdentity"; // microcode
 import { AppBar } from "../../components/ui/AppBar";
 import { Button } from "../../components/ui/Button";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
@@ -98,7 +99,7 @@ function ConfiguredConnectOnboardingRouteScreen() {
         ) : (
           <View collapsable={false} className="rounded-[24px] bg-grouped-card p-5">
             <Text className="text-sm leading-normal text-foreground-muted">
-              {gt`Sign in to your T3 account to set up ${{ product: "T3 Connect" }}.`}
+              {gt`Sign in to your ${{ account: PRODUCT_NAME }} account to set up ${{ product: "T3 Connect" }}.`}
             </Text>
           </View>
         )}

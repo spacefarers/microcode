@@ -179,9 +179,11 @@ private fun saveToMediaLibrary(context: Context, source: Uri, mimeType: String, 
   val values = ContentValues().apply {
     put(MediaStore.MediaColumns.DISPLAY_NAME, name)
     put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
+    // microcode: PRODUCT_NAME (packages/shared/src/productIdentity.ts); the save toast names this
+    // folder from it and src/lib/androidMediaFolder.test.ts keeps the two in step.
     put(
       MediaStore.MediaColumns.RELATIVE_PATH,
-      "${if (video) Environment.DIRECTORY_MOVIES else Environment.DIRECTORY_PICTURES}/T3 Code"
+      "${if (video) Environment.DIRECTORY_MOVIES else Environment.DIRECTORY_PICTURES}/Microcode"
     )
     put(MediaStore.MediaColumns.IS_PENDING, 1)
   }

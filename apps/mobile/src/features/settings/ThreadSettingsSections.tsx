@@ -1,4 +1,5 @@
 import { backgroundCompactionDescription } from "@t3tools/client-runtime/contract-labels";
+import { PRODUCT_NAME } from "@t3tools/shared/productIdentity"; // microcode
 import { T, useGT, useMessages } from "gt-react-native";
 import { Button } from "../../components/ui/Button";
 import { SymbolView } from "../../components/ui/AppSymbol";
@@ -138,7 +139,7 @@ export function SettingsLabsRouteScreen() {
           icon="bolt.circle"
           capability="fastWorktreeCheckout"
           setting="fastWorktreeCheckout"
-          description={gt`On a Mac, clone new worktrees from a checkout cached in the T3 home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.`}
+          description={gt`On a Mac, clone new worktrees from a checkout cached in the ${{ product: PRODUCT_NAME }} home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.`}
         />
         <MachineBetaSection
           title={gt`Background compaction`}

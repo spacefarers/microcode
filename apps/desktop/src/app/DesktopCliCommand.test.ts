@@ -21,7 +21,7 @@ import * as DesktopCliCommand from "./DesktopCliCommand.ts";
 import * as DesktopCliShim from "./DesktopCliShim.ts";
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
 // microcode: the launcher and its PATH links use the fork's command name (WSL keeps upstream's).
-import { CLI_COMMAND } from "@t3tools/shared/productIdentity";
+import { CLI_COMMAND, STATE_DIR_NAME } from "@t3tools/shared/productIdentity";
 
 const environmentFor = (
   path: Path.Path,
@@ -390,7 +390,7 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
         yield* fs.remove(aliasDir, { recursive: true });
 
         // Each app version stages a new runtime and prunes old ones; the backend moves `current`.
-        const runtimes = path.join(linuxHome, ".t3", "wsl-runtime");
+        const runtimes = path.join(linuxHome, STATE_DIR_NAME, "wsl-runtime"); // microcode
         for (const id of ["sha256-old", "sha256-new"]) {
           yield* fs.makeDirectory(path.join(runtimes, id), { recursive: true });
           yield* fs.writeFileString(

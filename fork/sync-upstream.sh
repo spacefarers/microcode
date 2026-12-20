@@ -41,7 +41,7 @@ done
 
 REMOTE="$FORK_UPSTREAM_REMOTE"
 WORKFLOW_DIR=.github/workflows
-DENYLIST=apps/server/src/fork/phoneHomeDenylist.ts
+DENYLIST=packages/shared/src/fork/phoneHomeDenylist.ts
 
 is_upstream_workflow() { [[ "$1" == "$WORKFLOW_DIR"/* && "${1##*/}" != fork-* ]]; }
 matches_list() { [[ -n "$(printf '%s\n' "$1" | fork_filter_globs "$2")" ]]; }

@@ -15,9 +15,11 @@ const SUPPORTED = ["darwin-arm64", "linux-arm64", "linux-x64", "win32-arm64", "w
 const TERMINATE_GRACE_MS = 5_000;
 
 // microcode: this file ships standalone and cannot import packages/shared/src/productIdentity.ts;
-// keep these values in step with STATE_DIR_NAME and RELEASE_DEFAULT_BASE_URL there.
+// keep these values in step with the constants of the same names there.
+const PRODUCT_NAME = "Microcode";
 const STATE_DIR_NAME = ".microcode";
 const RELEASE_REPOSITORY_URL = "https://github.com/spacefarers/microcode";
+const RELEASE_DEFAULT_BASE_URL = "https://app.microcode.yangm.tech/releases";
 
 function t3Home() {
   const raw = (process.env.T3CODE_HOME || "").trim();
@@ -69,7 +71,7 @@ async function download(url, file) {
         shown = step;
         const percent = total ? ` ${step}%` : "";
         process.stderr.write(
-          `\r\x1b[2Kt3: downloading T3 Code ${version}${percent} (${(received / 1048576).toFixed(1)} MB)`,
+          `\r\x1b[2Kt3: downloading ${PRODUCT_NAME} ${version}${percent} (${(received / 1048576).toFixed(1)} MB)`, // microcode
         );
       }
     }
@@ -84,9 +86,7 @@ const executable = (dir) => path.join(dir, process.platform === "win32" ? "t3.ex
 
 async function install(dir, key) {
   const archive = `t3-${version}-${key}.${process.platform === "win32" ? "zip" : "tar.gz"}`;
-  const base = (
-    process.env.T3CODE_RELEASE_BASE_URL || `${RELEASE_REPOSITORY_URL}/releases/download`
-  ) // microcode
+  const base = (process.env.T3CODE_RELEASE_BASE_URL || RELEASE_DEFAULT_BASE_URL) // microcode
     .replace(/\/+$/, "");
   const sums = await (await get(`${base}/v${version}/SHA256SUMS`)).text();
   const expected = /^([0-9a-f]{64})\s+\*?(.+)$/im;
@@ -185,7 +185,7 @@ async function main() {
   const key = `${process.platform}-${process.arch}`;
   if (!SUPPORTED.includes(key)) {
     throw new Error(
-      `no T3 Code CLI build is available for ${key} (supported: ${SUPPORTED.join(", ")}).\n` +
+      `no ${PRODUCT_NAME} CLI build is available for ${key} (supported: ${SUPPORTED.join(", ")}).\n` + // microcode
         `The desktop app is at ${RELEASE_REPOSITORY_URL}/releases`, // microcode
     );
   }
@@ -243,7 +243,7 @@ function killTree(child) {
 
 function executableError(key, detail) {
   return new Error(
-    `could not run T3 Code ${version} for ${key}: ${detail}` +
+    `could not run ${PRODUCT_NAME} ${version} for ${key}: ${detail}` + // microcode
       (process.platform === "linux"
         ? "\nThe Linux release requires glibc; musl-based systems such as Alpine are not supported. Use a glibc-based Linux environment."
         : ""),

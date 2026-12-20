@@ -341,14 +341,15 @@ export async function queryInstalledFontFamilies(): Promise<InstalledFontFamilie
 }
 
 // microcode: a theme's css can set its own faces (Microcode bundles Inter and JetBrains Mono).
-// Those, not the system stacks above, are the defaults that render while the theme is active.
+// Those, not the system stacks above, are the defaults that render while the theme is active;
+// null where the theme sets none.
 export function themeDefaultFontStacks(themeCss: string | undefined): {
-  readonly sans: string;
-  readonly code: string;
+  readonly sans: string | null;
+  readonly code: string | null;
 } {
   return {
-    sans: themeCssFontStack(themeCss, "--font-sans") ?? DEFAULT_SANS_FONT_STACK,
-    code: themeCssFontStack(themeCss, "--font-mono") ?? DEFAULT_CODE_FONT_STACK,
+    sans: themeCssFontStack(themeCss, "--font-sans"),
+    code: themeCssFontStack(themeCss, "--font-mono"),
   };
 }
 
@@ -358,7 +359,7 @@ function themeCssFontStack(css: string | undefined, variable: string): string | 
 }
 
 // microcode: bundled @font-face families count before they first load; canvas probes miss them.
-export function isBundledFontFamily(family: string): boolean {
+function isBundledFontFamily(family: string): boolean {
   if (typeof document === "undefined" || !document.fonts) return false;
   for (const face of document.fonts) {
     if (face.family.replace(/^(['"])(.*)\1$/, "$2") === family) return true;

@@ -1,4 +1,5 @@
 import type { EnvironmentId, ThreadId, TurnItemId } from "@t3tools/contracts";
+import { PRODUCT_NAME } from "@t3tools/shared/productIdentity"; // microcode
 import {
   makeMcpAppHost,
   McpAppHostRefusal,
@@ -270,7 +271,9 @@ export function McpAppFrame(props: {
       flushSync(() => setDisplayMode("inline"));
       const approved = await requestConfirmDialog(message);
       if (approved === undefined) {
-        throw new McpAppHostRefusal({ message: "T3 could not ask for approval here." });
+        throw new McpAppHostRefusal({
+          message: `${PRODUCT_NAME} could not ask for approval here.`,
+        });
       }
       return approved;
     };

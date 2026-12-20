@@ -1,14 +1,18 @@
 // oxlint-disable effecttsgo/global-console, effecttsgo/extends-native-error -- Installed from binMain before any Effect runtime exists; callers see a plain network failure.
-// microcode: blocks upstream phone-home endpoints (phoneHomeDenylist.ts) process-wide. fetch checks
-// full URLs; net/tls connect check hosts, which also covers every undici dispatcher (including a
-// later setGlobalDispatcher) and node:http. Blocked requests fail like network errors.
+// microcode: blocks upstream phone-home endpoints (@t3tools/shared/fork/phoneHomeDenylist)
+// process-wide. fetch checks full URLs; net/tls connect check hosts, which also covers every
+// undici dispatcher (including a later setGlobalDispatcher) and node:http. Blocked requests fail
+// like network errors.
 import * as NodeModule from "node:module";
 import type * as NodeNet from "node:net";
 import type * as NodeTls from "node:tls";
 
+import {
+  deniedEgressHost,
+  deniedEgressRule,
+  type EgressRule,
+} from "@t3tools/shared/fork/phoneHomeDenylist";
 import { PRODUCT_NAME } from "@t3tools/shared/productIdentity";
-
-import { deniedEgressHost, deniedEgressRule, type EgressRule } from "./phoneHomeDenylist.ts";
 
 const GUARD_INSTALLED = Symbol.for("microcode.egressGuard.installed");
 

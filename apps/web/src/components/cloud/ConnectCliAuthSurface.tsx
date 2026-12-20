@@ -1,6 +1,7 @@
 import { useAuth, useClerk } from "@clerk/react";
 import { readConnectAuthorizeRequest } from "@t3tools/shared/connectAuth";
 import { msg, T, useGT, useMessages } from "gt-react";
+import { CLI_COMMAND } from "@t3tools/shared/productIdentity"; // microcode
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import {
@@ -16,9 +17,7 @@ import { Button } from "../ui/button";
 const invalidLinkMessage = {
   context: msg("Authorization request"),
   title: msg("This connect link is incomplete"),
-  description: msg(
-    "The link is missing its authorization request. Re-run `t3 connect` in your terminal and open the freshly printed URL.",
-  ),
+  description: msg`The link is missing its authorization request. Re-run \`${{ command: `${CLI_COMMAND} connect` }}\` in your terminal and open the freshly printed URL.`,
 } as const;
 
 export function ConnectCliAuthorizeSurface() {

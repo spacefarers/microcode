@@ -1,4 +1,5 @@
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { CLI_COMMAND as PRODUCT_CLI_COMMAND } from "@t3tools/shared/productIdentity"; // microcode
 import { pipe } from "effect/Function";
 import {
   isAtomCommandInterrupted,
@@ -20,7 +21,7 @@ import {
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import { usePrepareTriage } from "./usePrepareTriage";
 
-const CLI_COMMAND = "npx t3 triage";
+const CLI_COMMAND = `${PRODUCT_CLI_COMMAND} triage`; // microcode: no npm package
 
 /**
  * In-app `t3 triage`, as on web: the server writes the session files and

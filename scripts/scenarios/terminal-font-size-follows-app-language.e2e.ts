@@ -1,4 +1,5 @@
 import { expect } from "e2e";
+import { APP_ID_DEV, URL_SCHEME_DEV } from "@t3tools/shared/productIdentity"; // microcode
 
 import { IOS, test } from "./t3-mobile.ts";
 
@@ -14,7 +15,7 @@ test(
     await screen.getByText("Terminal work", { exact: false }).first().waitFor({ timeout: 120_000 });
 
     const openSettings = async (page: string) => {
-      await device.openLink(`t3code-dev://settings/${page}`, { app: "com.t3tools.t3code.dev" });
+      await device.openLink(`${URL_SCHEME_DEV}://settings/${page}`, { app: APP_ID_DEV }); // microcode
       await device.alert("accept").catch(() => {});
     };
     await openSettings("language");

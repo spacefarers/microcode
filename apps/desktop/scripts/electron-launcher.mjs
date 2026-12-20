@@ -13,6 +13,7 @@ import {
   URL_SCHEME,
   URL_SCHEME_DEV,
 } from "@t3tools/shared/productIdentity";
+import { BRAND_ASSET_PATHS } from "../../../scripts/lib/brand-assets.ts";
 
 const isDevelopment = Boolean(process.env.VITE_DEV_SERVER_URL);
 const __dirname = NodePath.dirname(NodeURL.fileURLToPath(import.meta.url));
@@ -27,13 +28,12 @@ const APP_DISPLAY_NAME = isDevelopment ? `${PRODUCT_NAME} (Dev)` : `${PRODUCT_NA
 const APP_BUNDLE_ID = isDevelopment ? `${APP_ID_DEV}.${devBundleIdSuffix || "local"}` : APP_ID;
 const APP_PROTOCOL_SCHEMES = isDevelopment ? [URL_SCHEME_DEV] : [URL_SCHEME];
 const LAUNCHER_VERSION = 22;
+// microcode: the fork's icons, from the shared brand asset map.
 const developmentMacIconPngPath = NodePath.join(
   repoRoot,
-  "assets",
-  "dev",
-  "blueprint-macos-1024.png",
+  BRAND_ASSET_PATHS.developmentDesktopIconPng,
 );
-const productionMacIconPngPath = NodePath.join(repoRoot, "assets", "prod", "black-macos-1024.png");
+const productionMacIconPngPath = NodePath.join(repoRoot, BRAND_ASSET_PATHS.productionMacIconPng);
 // oxlint-disable-next-line t3code/no-global-process-runtime -- Standalone launcher script has no Effect runtime.
 const hostPlatform = NodeOS.platform();
 

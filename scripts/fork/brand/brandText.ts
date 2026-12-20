@@ -7,6 +7,13 @@ import {
   CONNECT_PRODUCT_NAME,
   PRODUCT_NAME,
 } from "../../../packages/shared/src/productIdentity.ts";
+import { hasCliCommandText, rewriteCliCommandText } from "./cliCommandText.ts";
+
+/** Opt-in rules beyond the product names. */
+export interface BrandRewriteOptions {
+  /** Also rename the CLI command (`t3 up` -> CLI_COMMAND); for bundles that print CLI hints. */
+  readonly cliCommand?: boolean;
+}
 
 /** Upstream display names and the fork's replacements, keyed by the word after "T3". */
 const REPLACEMENTS: Readonly<Record<string, string>> = {
@@ -28,17 +35,18 @@ const PRESERVED_MODULES = new Set([
 
 const SOURCE_EXTENSION = /\.(?:[cm]?[jt]sx?|json)$/;
 
-export function hasBrandText(text: string): boolean {
+export function hasBrandText(text: string, options: BrandRewriteOptions = {}): boolean {
   BRAND_PATTERN.lastIndex = 0;
-  return BRAND_PATTERN.test(text);
+  return BRAND_PATTERN.test(text) || (options.cliCommand === true && hasCliCommandText(text));
 }
 
 /**
  * Rewrites upstream's product names in display text. A match that spans a line break keeps its
  * line break so source maps and JSX whitespace collapsing still line up.
  */
-export function rewriteBrandText(text: string): string {
-  return text.replace(BRAND_PATTERN, (_match, whitespace: string, word: string) => {
+export function rewriteBrandText(text: string, options: BrandRewriteOptions = {}): string {
+  const branded = options.cliCommand === true ? rewriteCliCommandText(text) : text;
+  return branded.replace(BRAND_PATTERN, (_match, whitespace: string, word: string) => {
     const replacement = REPLACEMENTS[word] ?? PRODUCT_NAME;
     if (!whitespace.includes("\n")) return replacement;
     const space = replacement.indexOf(" ");
@@ -58,6 +66,16 @@ export function shouldRewriteModule(id: string | undefined | null): id is string
   const relative = normalized.slice(REPO_ROOT.length + 1).split(NodePath.sep);
   if (relative.includes("node_modules") || relative[0] === ".repos") return false;
   return !PRESERVED_MODULES.has(normalized);
+}
+
+/** Fork-authored modules (a `fork` folder) name CLI_COMMAND themselves; a `t3` there is upstream's. */
+export function isForkAuthoredModule(id: string): boolean {
+  const file = NodePath.normalize(id.split("?", 1)[0]!);
+  if (!file.startsWith(REPO_ROOT + NodePath.sep)) return false;
+  return file
+    .slice(REPO_ROOT.length + 1)
+    .split(NodePath.sep)
+    .includes("fork");
 }
 
 /** Tests and test runners keep upstream's strings so upstream assertions keep passing. */

@@ -35,7 +35,7 @@ while (($#)); do
   esac
 done
 
-DENYLIST=apps/server/src/fork/phoneHomeDenylist.ts
+DENYLIST=packages/shared/src/fork/phoneHomeDenylist.ts
 BASELINE=fork/phone-home-baseline.txt
 TEST_GLOB='(^|/)(__tests__|test|tests|testkit)/|\.(test|spec|browser\.test)\.[cm]?[jt]sx?$|\.test\.(cjs|mjs|py)$'
 
@@ -106,11 +106,17 @@ if [[ ! -f "$DENYLIST" ]]; then
 else
   hits="$(source_hits | LC_ALL=C sort -t$'\t' -k3,3 -k2,2)"
   if ((update_baseline)); then
+    # Keeps each entry's review note (4th column); new entries get a TODO until someone reviews them.
+    reviewed="$(fork_list "$BASELINE" 2>/dev/null || true)"
     {
       printf '# microcode: phone-home references in source that were reviewed and accepted (links,\n'
       printf '# ids, disabled code). fork/check-fork.sh fails on any new or larger entry.\n'
+      printf '# Columns: count, denylist term, file, why it is harmless (TODO until reviewed).\n'
       printf '# Regenerate after review: fork/check-fork.sh --update-baseline\n'
-      printf '%s\n' "$hits" | grep .
+      printf '%s\n' "$hits" | grep . | awk -F'\t' -v OFS='\t' '
+        NR == FNR { note[$2 "\t" $3] = $4; next }
+        { print $1, $2, $3, (note[$2 "\t" $3] != "" ? note[$2 "\t" $3] : "TODO: fix it, or say why it is harmless") }
+      ' <(printf '%s\n' "$reviewed") -
     } >"$BASELINE"
     printf '  wrote %s (%s entries)\n' "$BASELINE" "$(printf '%s\n' "$hits" | grep -c . || true)"
   else
@@ -127,6 +133,8 @@ else
       gone="$(fork_list "$BASELINE" | awk -F'\t' 'NR == FNR { seen[$2 "\t" $3] = 1; next } !seen[$2 "\t" $3]' \
         <(printf '%s\n' "$hits") - | grep -c . || true)"
       ((gone == 0)) || warn "$gone baseline entries no longer match; refresh with --update-baseline"
+      unreviewed="$(fork_list "$BASELINE" | awk -F'\t' '$4 == "" || $4 ~ /^TODO/' | grep -c . || true)"
+      ((unreviewed == 0)) || warn "$unreviewed baseline entries have no review note in $BASELINE"
     fi
   fi
   if ((builds)); then

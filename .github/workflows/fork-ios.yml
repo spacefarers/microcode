@@ -4,8 +4,10 @@
 #
 # Repository variables or secrets: T3CODE_RELAY_URL (else fork/deploy.env's relay),
 # T3CODE_CLERK_PUBLISHABLE_KEY, T3CODE_CLERK_JWT_TEMPLATE, T3CODE_CLERK_CLI_OAUTH_CLIENT_ID.
-# Optional deploy: secret MICROCODE_DEPLOY_SSH_KEY plus variable MICROCODE_DEPLOY_HOST (and
-# MICROCODE_DEPLOY_USER) publish the IPA and altstore.json under the releases URL.
+# Mirror: with the MICROCODE_DEPLOY_SSH_KEY secret, the IPA and altstore.json are copied to
+# <MICROCODE_DEPLOY_RELEASES_DIR>/ios on the host in fork/deploy.env, which Caddy serves at
+# <MICROCODE_RELEASES_URL>/ios (variables MICROCODE_DEPLOY_HOST, MICROCODE_DEPLOY_USER and
+# MICROCODE_DEPLOY_KNOWN_HOSTS override the host).
 name: Fork iOS
 
 on:
@@ -93,7 +95,7 @@ jobs:
       - name: Select Xcode
         run: |
           xcode=/Applications/Xcode_27.1.app
-          [[ -d "$xcode" ]] || xcode="$(ls -d /Applications/Xcode_*.app | sort -V | tail -n 1)"
+          [[ -d "$xcode" ]] || xcode="$(printf '%s\n' /Applications/Xcode_*.app | sort -V | tail -n 1)"
           sudo xcode-select -s "$xcode/Contents/Developer"
           xcodebuild -version
 
@@ -110,7 +112,8 @@ jobs:
       - name: Archive without signing
         working-directory: apps/mobile/ios
         run: |
-          workspace="$(ls -d *.xcworkspace | head -n 1)"
+          workspaces=(./*.xcworkspace)
+          workspace="${workspaces[0]#./}"
           scheme="${workspace%.xcworkspace}"
           xcodebuild archive \
             -workspace "$workspace" \
@@ -125,7 +128,8 @@ jobs:
       - id: ipa
         name: Package the IPA
         run: |
-          app="$(ls -d "$RUNNER_TEMP"/app.xcarchive/Products/Applications/*.app | head -n 1)"
+          apps=("$RUNNER_TEMP"/app.xcarchive/Products/Applications/*.app)
+          app="${apps[0]}"
           for plist in "$app/Info.plist" "$app"/PlugIns/*.appex/Info.plist; do
             [[ -f "$plist" ]] && /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $GITHUB_RUN_NUMBER" "$plist"
           done
@@ -166,19 +170,18 @@ jobs:
             gh release view "$RELEASE_TAG" >/dev/null
           gh release upload "$RELEASE_TAG" dist-ios/*.ipa dist-ios/altstore.json --clobber
 
-      - name: Publish to the release host
+      - id: ssh
+        name: Connect to the release host
         env:
-          SSH_KEY: ${{ secrets.MICROCODE_DEPLOY_SSH_KEY }}
+          MICROCODE_DEPLOY_SSH_KEY: ${{ secrets.MICROCODE_DEPLOY_SSH_KEY }}
           MICROCODE_DEPLOY_HOST: ${{ vars.MICROCODE_DEPLOY_HOST }}
           MICROCODE_DEPLOY_USER: ${{ vars.MICROCODE_DEPLOY_USER }}
           MICROCODE_DEPLOY_KNOWN_HOSTS: ${{ vars.MICROCODE_DEPLOY_KNOWN_HOSTS }}
+        run: bash fork/deploy-ssh.sh
+
+      - name: Publish to the release host
+        if: steps.ssh.outputs.ready == 'true'
         run: |
-          if [[ -z "$SSH_KEY" || -z "$MICROCODE_DEPLOY_HOST" ]]; then
-            echo "No MICROCODE_DEPLOY_SSH_KEY secret or MICROCODE_DEPLOY_HOST variable; skipping."
-            exit 0
-          fi
-          export MICROCODE_DEPLOY_SSH_KEY_FILE="$RUNNER_TEMP/deploy_key"
-          (umask 077 && printf '%s\n' "$SSH_KEY" > "$MICROCODE_DEPLOY_SSH_KEY_FILE")
           # The IPA first, so the source never lists a file that is not there yet.
           bash fork/publish.sh "${{ steps.ipa.outputs.path }}" MICROCODE_DEPLOY_RELEASES_DIR/ios
           bash fork/publish.sh dist-ios/altstore.json MICROCODE_DEPLOY_RELEASES_DIR/ios

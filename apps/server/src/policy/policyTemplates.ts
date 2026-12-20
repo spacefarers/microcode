@@ -1,5 +1,6 @@
 import type { ManagedPolicyDocument } from "@t3tools/contracts";
 import {
+  MANAGED_POLICY_NAMES, // microcode
   WINDOWS_POLICY_KEY,
   WINDOWS_POLICY_GROUPS,
   WINDOWS_POLICY_LISTS,
@@ -7,7 +8,7 @@ import {
 } from "@t3tools/shared/managedPolicyFile";
 
 import { knownDriverLabels } from "./managedProviders.ts";
-import { APP_ID } from "@t3tools/shared/productIdentity"; // microcode
+import { APP_ID, HOSTED_APP_URL } from "@t3tools/shared/productIdentity"; // microcode
 
 type ValueName = keyof typeof WINDOWS_POLICY_VALUES;
 type ListKey = keyof typeof WINDOWS_POLICY_LISTS;
@@ -97,7 +98,7 @@ const policies = (): ReadonlyArray<Policy> => [
         kind: "checkbox",
         list: "Clients",
         name: "remote",
-        label: "Remote: phones, other computers, app.t3.codes",
+        label: `Remote: phones, other computers, ${HOSTED_APP_URL === null ? "the hosted web app" : new URL(HOSTED_APP_URL).host}`, // microcode
         defaultChecked: false,
       },
     ],
@@ -207,6 +208,8 @@ const escapeXml = (text: string) =>
 
 // ADMX keys are relative to the hive the policy class picks.
 const ADMX_KEY = WINDOWS_POLICY_KEY.replace(/^HKLM\\/, "");
+// microcode: the fork's namespace and ids, so its templates sit beside T3 Code's.
+const ADMX_CATEGORY = MANAGED_POLICY_NAMES.admxCategory;
 const elementId = (element: Element) =>
   element.kind === "checkbox" && element.list !== undefined
     ? `${element.list}_${element.name}`
@@ -239,7 +242,7 @@ const admxElement = (element: Element) => {
 export function windowsAdmx(): string {
   const body = policies().map((policy) => {
     const head = `<policy name="${policy.id}" class="Machine" displayName="$(string.${policy.id})" explainText="$(string.${policy.id}_Help)" key="${ADMX_KEY}"`;
-    const common = `<parentCategory ref="T3Code" />\n      <supportedOn ref="SUPPORTED_T3Code" />`;
+    const common = `<parentCategory ref="${ADMX_CATEGORY}" />\n      <supportedOn ref="SUPPORTED_${ADMX_CATEGORY}" />`; // microcode
     if (policy.toggle !== undefined) {
       return `    ${head} valueName="${policy.toggle}">
       ${common}
@@ -258,16 +261,16 @@ export function windowsAdmx(): string {
   return `<?xml version="1.0" encoding="utf-8"?>
 <policyDefinitions xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.0" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
   <policyNamespaces>
-    <target prefix="t3code" namespace="T3Tools.Policies.T3Code" />
+    <target prefix="${MANAGED_POLICY_NAMES.admxPrefix}" namespace="${MANAGED_POLICY_NAMES.admxNamespace}" />
   </policyNamespaces>
   <resources minRequiredRevision="1.0" />
   <supportedOn>
     <definitions>
-      <definition name="SUPPORTED_T3Code" displayName="$(string.SUPPORTED_T3Code)" />
+      <definition name="SUPPORTED_${ADMX_CATEGORY}" displayName="$(string.SUPPORTED_${ADMX_CATEGORY})" />
     </definitions>
   </supportedOn>
   <categories>
-    <category name="T3Code" displayName="$(string.T3Code)" />
+    <category name="${ADMX_CATEGORY}" displayName="$(string.${ADMX_CATEGORY})" />
   </categories>
   <policies>
 ${body.join("\n")}
@@ -291,8 +294,8 @@ const presentationElement = (element: Element) => {
 /** The en-US strings and dialog layouts for `windowsAdmx`. */
 export function windowsAdml(): string {
   const strings: Array<readonly [string, string]> = [
-    ["T3Code", "T3 Code"],
-    ["SUPPORTED_T3Code", "T3 Code with managed policy support"],
+    [ADMX_CATEGORY, "T3 Code"], // microcode
+    [`SUPPORTED_${ADMX_CATEGORY}`, "T3 Code with managed policy support"], // microcode
   ];
   const presentations: Array<string> = [];
   for (const policy of policies()) {

@@ -594,6 +594,10 @@
       "types": "./src/productIdentity.ts",
       "import": "./src/productIdentity.ts"
     },
+    "./fork/*": {
+      "types": "./src/fork/*.ts",
+      "import": "./src/fork/*.ts"
+    },
     "./diffCutLines": {
       "types": "./src/diffCutLines.ts",
       "import": "./src/diffCutLines.ts"

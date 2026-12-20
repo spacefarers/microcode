@@ -1,4 +1,5 @@
 import { BUILT_IN_THEMES } from "@t3tools/shared/themePalettes";
+import { withDefaultThemeFirst } from "@t3tools/shared/mobileTheme"; // microcode
 import { msg, T, useGT, useMessages } from "gt-react";
 import { MonitorIcon, MoonIcon, PaletteIcon, SunIcon } from "lucide-react";
 
@@ -43,7 +44,8 @@ function useThemeCards() {
   const customThemes = useCustomThemes();
   const environmentThemes = useEnvironmentThemeDefinitions();
   const seen = new Set<string>();
-  return [
+  // microcode: the fork default theme leads.
+  return withDefaultThemeFirst([
     ...STANDARD_THEME_CARDS.map((card) => ({ ...card, id: null })),
     ...[...BUILT_IN_THEMES, ...customThemes, ...environmentThemes]
       .filter((definition) => {
@@ -52,7 +54,7 @@ function useThemeCards() {
         return true;
       })
       .map(getThemeCardDefinition),
-  ];
+  ]);
 }
 
 export function useCommandPaletteThemeItems() {

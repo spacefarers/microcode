@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { PRODUCT_NAME } from "@t3tools/shared/productIdentity"; // microcode
 import { msg, type Msg } from "gt-i18n";
 import { useMemo, useState } from "react";
 import { Platform } from "nitro-ui-core";
@@ -184,7 +185,7 @@ function settingsSections(input: {
         {
           id: "account",
           icon: "person.crop.circle",
-          title: m(msg("T3 Account")),
+          title: m(msg`${{ product: PRODUCT_NAME }} Account`),
           detail: input.accountLabel,
           disabled: !input.accountLoaded,
           terms: [

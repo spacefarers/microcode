@@ -5,7 +5,7 @@ import type { CustomFrontendSource } from "../app/DesktopCustomFrontend.ts";
 import { m } from "../i18n/messages.ts";
 
 export const PICKER_ORIGIN = "https://frontend-picker.invalid";
-// microcode: the fork's own docs and notice instead of t3.codes.
+// microcode: the fork's own docs and notice instead of upstream's website.
 export const GUIDE = `${RELEASE_REPOSITORY_URL}/blob/main/docs/user/custom-frontends.md`;
 export const TERMS = `${RELEASE_REPOSITORY_URL}/blob/main/MICROCODE.md`;
 

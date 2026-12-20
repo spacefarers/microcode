@@ -1,4 +1,5 @@
 import { expect } from "e2e";
+import { APP_ID_DEV, URL_SCHEME_DEV } from "@t3tools/shared/productIdentity"; // microcode
 
 import { MOBILE } from "../e2e.config.ts";
 import { environmentId, runPromise } from "./t3.ts";
@@ -16,8 +17,8 @@ test(
     const environment = await runPromise(
       environmentId(`http://${MOBILE.host}:${MOBILE.serverPort}`),
     );
-    await device.openLink(`t3code-dev://threads/${environment}/${threadId}/terminal`, {
-      app: "com.t3tools.t3code.dev",
+    await device.openLink(`${URL_SCHEME_DEV}://threads/${environment}/${threadId}/terminal`, {
+      app: APP_ID_DEV, // microcode
     });
     await device.alert("accept").catch(() => {});
 

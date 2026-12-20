@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { CLI_COMMAND } from "@t3tools/shared/productIdentity"; // microcode
 import { hasRelayRoute } from "@t3tools/client-runtime/connection";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import * as Cause from "effect/Cause";
@@ -145,7 +146,9 @@ export function AddEnvironmentScreen() {
   const light = theme.appearance === "light";
   const overlay = light ? "rgba(0, 0, 0, 0.7)" : "rgba(255, 255, 255, 0.8)";
 
-  const scanHint = m(msg`On desktop, open Sharing & access or run ${{ command: "t3 pair" }}.`);
+  const scanHint = m(
+    msg`On desktop, open Sharing & access or run ${{ command: `${CLI_COMMAND} pair` }}.`,
+  );
   const signIn = showSignIn ? (
     <View key="sign-in" layout={{ gap: 8 }}>
       <Button

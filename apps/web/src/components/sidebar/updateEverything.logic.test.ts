@@ -3,6 +3,7 @@ import {
   ProviderDriverKind,
   type ServerSelfUpdateCapability,
 } from "@t3tools/contracts";
+import { CLI_COMMAND } from "@t3tools/shared/productIdentity"; // microcode
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -179,7 +180,7 @@ describe("collectChannelSwitchTargets", () => {
     ]);
     expect(targets.every((target) => target.targetDatabaseMigration === 69)).toBe(true);
     expect(skipped.map((entry) => [entry.label, entry.reason])).toEqual([
-      ["newer-service", "run `t3 update --channel stable --allow-downgrade` there"],
+      ["newer-service", `run \`${CLI_COMMAND} update --channel stable --allow-downgrade\` there`], // microcode
       [
         "new-service",
         "its database has changes 0.1.3 does not support yet; stay on Nightly until Stable has them",

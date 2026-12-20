@@ -1,4 +1,5 @@
 import { expect } from "e2e";
+import { PRODUCT_NAME } from "@t3tools/shared/productIdentity"; // microcode
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 
@@ -41,7 +42,7 @@ test(
 
     const threadRow = browser.locator(`[data-sidebar-row$=":${thread.threadId}"]`);
     await threadRow.waitFor({ timeout: 120_000 });
-    await screen.getByRole("link", "T3 Code home").click();
+    await screen.getByRole("link", `${PRODUCT_NAME} home`).click(); // microcode
     await browser.locator("[data-draft-project-trigger]").waitFor();
 
     await screen.getByRole("combobox", "Projects", { exact: true }).click();

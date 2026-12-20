@@ -15,7 +15,11 @@ import {
   downloadAndShareAttachment,
   downloadAttachmentForPreview,
 } from "../../lib/attachmentDownload";
-import { mediaLibraryKind, saveToMediaLibrary } from "../../lib/saveToMediaLibrary";
+import {
+  androidMediaLibraryFolder, // microcode
+  mediaLibraryKind,
+  saveToMediaLibrary,
+} from "../../lib/saveToMediaLibrary";
 import { assetEnvironment } from "../../state/assets";
 import { usePreparedConnection } from "../../state/session";
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
@@ -71,7 +75,7 @@ export function useFileChipShare(
         if (AsyncResult.isFailure(saved)) throw squashAtomCommandFailure(saved);
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
         if (Platform.OS === "android") {
-          const folder = libraryKind === "video" ? "Movies/T3 Code" : "Pictures/T3 Code";
+          const folder = androidMediaLibraryFolder(libraryKind === "video" ? "video" : "image"); // microcode
           ToastAndroid.show(gt`Saved to ${{ folder }}`, ToastAndroid.SHORT);
         } else if (Platform.OS === "ios") {
           if (onSavedToPhotos) onSavedToPhotos();

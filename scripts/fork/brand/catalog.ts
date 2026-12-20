@@ -7,7 +7,12 @@ import * as NodeFS from "node:fs";
 import * as NodeModule from "node:module";
 import * as NodePath from "node:path";
 
-import { REPO_ROOT, hasBrandText, rewriteBrandText } from "./brandText.ts";
+import {
+  type BrandRewriteOptions,
+  REPO_ROOT,
+  hasBrandText,
+  rewriteBrandText,
+} from "./brandText.ts";
 
 interface GtProject {
   /** Matches a catalog path; group 1 is the locale. */
@@ -70,11 +75,13 @@ function projectForCatalog(file: string): GtProject | null {
   }
 }
 
-function rewriteTree(value: unknown): unknown {
-  if (typeof value === "string") return rewriteBrandText(value);
-  if (Array.isArray(value)) return value.map(rewriteTree);
+function rewriteTree(value: unknown, options: BrandRewriteOptions): unknown {
+  if (typeof value === "string") return rewriteBrandText(value, options);
+  if (Array.isArray(value)) return value.map((item) => rewriteTree(item, options));
   if (typeof value === "object" && value !== null) {
-    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, rewriteTree(item)]));
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [key, rewriteTree(item, options)]),
+    );
   }
   return value;
 }
@@ -83,9 +90,10 @@ const aliasCache = new Map<string, { readonly mtimeMs: number; readonly aliases:
 type Aliases = ReadonlyMap<string, string>;
 
 /** Upstream key -> rebranded key, for source messages whose key is their plain runtime hash. */
-function aliasesFor(sourceCatalogPath: string): Aliases {
+function aliasesFor(sourceCatalogPath: string, options: BrandRewriteOptions): Aliases {
   const { mtimeMs } = NodeFS.statSync(sourceCatalogPath);
-  const cached = aliasCache.get(sourceCatalogPath);
+  const cacheKey = `${sourceCatalogPath}\0${options.cliCommand === true}`;
+  const cached = aliasCache.get(cacheKey);
   if (cached?.mtimeMs === mtimeMs) return cached.aliases;
   const hash = hashSource();
   const aliases = new Map<string, string>();
@@ -94,12 +102,12 @@ function aliasesFor(sourceCatalogPath: string): Aliases {
     unknown
   >;
   for (const [key, tree] of Object.entries(source)) {
-    if (!hasBrandText(JSON.stringify(tree))) continue;
+    if (!hasBrandText(JSON.stringify(tree), options)) continue;
     // A message with a context or length limit hashes with them; the catalog does not record them.
     if (hash({ source: tree, dataFormat: "MESSAGE_TREE" }) !== key) continue;
-    aliases.set(key, hash({ source: rewriteTree(tree), dataFormat: "MESSAGE_TREE" }));
+    aliases.set(key, hash({ source: rewriteTree(tree, options), dataFormat: "MESSAGE_TREE" }));
   }
-  aliasCache.set(sourceCatalogPath, { mtimeMs, aliases });
+  aliasCache.set(cacheKey, { mtimeMs, aliases });
   return aliases;
 }
 
@@ -107,13 +115,17 @@ function aliasesFor(sourceCatalogPath: string): Aliases {
  * Rebrands a GT translation catalog (raw JSON) and adds rebranded-hash aliases. Returns null when
  * `file` is not a catalog of a GT project in this repo.
  */
-export function rewriteBrandInCatalog(file: string, json: string): string | null {
+export function rewriteBrandInCatalog(
+  file: string,
+  json: string,
+  options: BrandRewriteOptions = {},
+): string | null {
   const project = projectForCatalog(NodePath.normalize(file));
   if (!project) return null;
   const catalog = JSON.parse(json) as Record<string, unknown>;
-  const aliases = aliasesFor(project.sourceCatalogPath);
+  const aliases = aliasesFor(project.sourceCatalogPath, options);
   const output: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(catalog)) output[key] = rewriteTree(value);
+  for (const [key, value] of Object.entries(catalog)) output[key] = rewriteTree(value, options);
   for (const key of Object.keys(catalog)) {
     const alias = aliases.get(key);
     if (alias !== undefined && !(alias in output)) output[alias] = output[key];
@@ -122,7 +134,14 @@ export function rewriteBrandInCatalog(file: string, json: string): string | null
 }
 
 /** Rebrands a raw JSON module: catalogs with their aliases, anything else as plain text. */
-export function rewriteBrandInJson(file: string, json: string): string {
+export function rewriteBrandInJson(
+  file: string,
+  json: string,
+  options: BrandRewriteOptions = {},
+): string {
   // A catalog needs its aliases even when no translation in it names the product.
-  return rewriteBrandInCatalog(file, json) ?? (hasBrandText(json) ? rewriteBrandText(json) : json);
+  return (
+    rewriteBrandInCatalog(file, json, options) ??
+    (hasBrandText(json, options) ? rewriteBrandText(json, options) : json)
+  );
 }

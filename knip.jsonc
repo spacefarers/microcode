@@ -16,6 +16,8 @@
         ".github/scripts/thread-transfer-report.cjs",
         ".github/scripts/pr-limits.cjs",
         ".github/scripts/test-delta.cjs",
+        // microcode: upstream workflows the fork deletes ran these by path; kept for merges.
+        ".github/scripts/{mirror-play-apk,mobile-ios-preview-record,mobile-preview-comment}.cjs",
       ],
       "vite": { "entry": [".github/**/*.test.cjs"] },
       "vitest": { "entry": [".github/**/*.test.cjs"] },
@@ -54,6 +56,8 @@
         "fork/check-no-phone-home.ts",
         "fork/brand/generate-assets.ts",
         "fork/altstore-source.ts",
+        // microcode: upstream's release workflow, which the fork deletes, ran this by path.
+        "resolve-nightly-release.ts",
       ],
       // The `t3` npm package's files: copied into the package, never imported.
       "ignore": ["npm-launcher/**"],
@@ -115,7 +119,13 @@
     "apps/web": {
       // Worktree setup (scripts/setup-worktree.ts) runs this directly, and evidence
       // fixtures run under node.
-      "entry": ["src/epubPreviewMain.tsx!", "scripts/warm-dep-cache.ts", "test/fixtures/**/*.mjs"],
+      "entry": [
+        "src/epubPreviewMain.tsx!",
+        "scripts/warm-dep-cache.ts",
+        "test/fixtures/**/*.mjs",
+        // microcode: upstream's CI and release workflows, which the fork deletes, ran these by path.
+        "scripts/verify-{built-boot,eager-chunks}.ts",
+      ],
       // UI component modules are copied and adapted as cohesive sets. Keep their
       // named subcomponents even before they have callers; the file audit still
       // reports an entire component module when nothing imports it.
@@ -133,7 +143,12 @@
     "apps/mobile-nitro": {
       // A ui primitive the trial's thread and PR screens adopt next; nothing renders it yet.
       // Nitro UI loads the bundler plugin by its path in app.json.
-      "ignore": ["src/ui/EnvironmentConnectionNotice.tsx", "bundler/stripImportMetaEnv.ts"],
+      "ignore": [
+        "src/ui/EnvironmentConnectionNotice.tsx",
+        "bundler/stripImportMetaEnv.ts",
+        // microcode: upstream's Nitro release workflow, which the fork deletes, ran this by path.
+        "scripts/ios-release-identity.ts",
+      ],
     },
     "apps/mobile": {
       // Expo loads plugins and the fingerprint config by string; Metro embeds the browser entry in the native WebView.
@@ -178,7 +193,14 @@
     },
     "infra/relay": {
       // Alchemy loads src/worker.ts as the Worker entry and reads its default export.
-      "entry": ["alchemy.run.ts!", "src/persistence/schema.ts!", "src/worker.ts!"],
+      "entry": [
+        "alchemy.run.ts!",
+        "src/persistence/schema.ts!",
+        "src/worker.ts!",
+        // microcode: the self-hosted Node relay, bundled by deploy/vite.config.ts (`build:node`).
+        "src/node/main.ts!",
+        "deploy/vite.config.ts",
+      ],
       "vitest": { "entry": ["{src,stories}/**/*.{test,story}.ts"] },
     },
     "packages/*": {

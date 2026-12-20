@@ -7,6 +7,7 @@
 export const PRODUCT_NAME = "Microcode";
 /** The upstream "T3 Connect" relay feature. */
 export const CONNECT_PRODUCT_NAME = "Microcode Connect";
+/** @public Attribution line for notices; no source module imports it yet. */
 export const UPSTREAM_ATTRIBUTION =
   "Microcode is an unofficial fork of T3 Code; not affiliated with T3 Tools, Inc.";
 
@@ -53,13 +54,24 @@ export const RELEASE_REPOSITORY_URL = `https://github.com/${RELEASE_REPOSITORY}`
  * SSH bootstrap, npm launcher). Point it at the self-hosted release mirror.
  */
 export const RELEASE_BASE_URL_ENV = "T3CODE_RELEASE_BASE_URL";
-/** Download base when the override is unset: the fork's own GitHub releases. */
-export const RELEASE_DEFAULT_BASE_URL = `${RELEASE_REPOSITORY_URL}/releases/download`;
+/** Public origin of the self-hosted web app and release mirror (served by Caddy on Lightsail). */
+export const PUBLIC_APP_ORIGIN = "https://app.microcode.yangm.tech";
+/**
+ * Public origin of the self-hosted Microcode Connect relay. Build-time env may still override.
+ * @public Builds read the relay from T3CODE_RELAY_URL (fork/ci-env.sh); no module imports it yet.
+ */
+export const DEFAULT_RELAY_URL = "https://relay.microcode.yangm.tech";
+/**
+ * Download base when the override is unset. The GitHub repo is private, so release archives are
+ * mirrored to the public app origin (layout `<base>/v<version>/<file>`, like GitHub releases).
+ */
+export const RELEASE_DEFAULT_BASE_URL = `${PUBLIC_APP_ORIGIN}/releases`;
 
 /**
- * The hosted web app origin (upstream: `https://app.t3.codes`). Microcode has none by default;
- * set `T3CODE_HOSTED_APP_URL` / `VITE_HOSTED_APP_URL` to self-host one.
+ * The hosted web app origin (upstream: `https://app.t3.codes`). `T3CODE_HOSTED_APP_URL` /
+ * `VITE_HOSTED_APP_URL` still override it.
+ * @alias PUBLIC_APP_ORIGIN, typed nullable for upstream's "no hosted app" checks.
  */
-export const HOSTED_APP_URL: string | null = null;
+export const HOSTED_APP_URL: string | null = PUBLIC_APP_ORIGIN;
 /** Stand-in for callers that need some origin; `.invalid` never resolves (RFC 6761). */
 export const UNSET_HOSTED_APP_URL = "https://hosted-app.invalid";

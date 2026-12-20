@@ -1,4 +1,5 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { CLI_COMMAND } from "@t3tools/shared/productIdentity"; // microcode
 import { useAuth } from "@clerk/react";
 import { useAtomValue } from "@effect/atom-react";
 import {
@@ -479,7 +480,7 @@ function GateScreen({
             <p className="text-sm text-muted-foreground">{turnOnHere.reason}</p>
           ) : (
             <div className="space-y-2 text-sm">
-              <CommandBlock command="t3 connect link" />
+              <CommandBlock command={`${CLI_COMMAND} connect link`} />
               <p>
                 <T>
                   Restart T3 Code on <Var>{name}</Var>.

@@ -1,4 +1,5 @@
 import * as NodeModule from "node:module";
+import { URL_SCHEME, URL_SCHEME_DEV, URL_SCHEME_PREVIEW } from "@t3tools/shared/productIdentity"; // microcode
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import type { NavigationState } from "@react-navigation/native";
@@ -14,9 +15,12 @@ import {
 } from "./appLinking";
 
 describe("shouldHandleAppLink", () => {
-  it.each(["t3code://"])("ignores scheme-only URL %s", (url) => {
-    expect(shouldHandleAppLink(url, true)).toBe(false);
-  });
+  it.each([URL_SCHEME, URL_SCHEME_DEV, URL_SCHEME_PREVIEW].map((scheme) => `${scheme}://`))(
+    "ignores scheme-only URL %s" /* microcode */,
+    (url) => {
+      expect(shouldHandleAppLink(url, true)).toBe(false);
+    },
+  );
 
   it.each(["t3code://threads/env-1/thread-1", "t3code://pair?pairingUrl=x"])(
     "handles path-bearing URL %s",

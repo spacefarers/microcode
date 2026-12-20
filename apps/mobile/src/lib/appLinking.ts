@@ -1,4 +1,10 @@
 import type { NavigationState, PartialState } from "@react-navigation/native";
+import { URL_SCHEME, URL_SCHEME_DEV, URL_SCHEME_PREVIEW } from "@t3tools/shared/productIdentity"; // microcode
+
+// microcode: Microcode's schemes instead of T3 Code's.
+const SCHEME_ONLY_URL = new RegExp(
+  `^(?:${[URL_SCHEME, URL_SCHEME_DEV, URL_SCHEME_PREVIEW].join("|")}):\\/*$`,
+);
 
 /**
  * The Expo dev client launches the app via
@@ -12,7 +18,7 @@ export function shouldHandleAppLink(url: string, cloudConfigured: boolean): bool
   return (
     !route.includes("://expo-development-client") &&
     !route.includes("://expo-sharing") &&
-    !/^t3code(-dev|-preview)?:\/*$/.test(url) &&
+    !SCHEME_ONLY_URL.test(url) && // microcode
     (cloudConfigured || !CLOUD_ONLY_LINK_PATH.test(route))
   );
 }

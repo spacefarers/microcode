@@ -18,6 +18,8 @@ import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings"
 import { isMacPlatform } from "../../lib/utils";
 import { Input } from "../ui/input";
 import {
+  DEFAULT_CODE_FONT_STACK,
+  DEFAULT_SANS_FONT_STACK,
   isFontFamilyAvailable,
   isMonospaceFamily,
   resolveDefaultFamilyLabel,
@@ -55,8 +57,8 @@ function resolveFontDefaultFamilies() {
   if (fontDefaultFamilies !== undefined) return fontDefaultFamilies;
   const stacks = themeDefaultFontStacks(themeCss);
   const families = {
-    sans: resolveDefaultFamilyLabel(stacks.sans) ?? null,
-    code: resolveDefaultFamilyLabel(stacks.code) ?? null,
+    sans: resolveDefaultFamilyLabel(stacks.sans ?? DEFAULT_SANS_FONT_STACK) ?? null, // microcode
+    code: resolveDefaultFamilyLabel(stacks.code ?? DEFAULT_CODE_FONT_STACK) ?? null, // microcode
   };
   if (document.fonts.status === "loaded") fontDefaultFamilies = families;
   return families;
