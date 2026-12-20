@@ -1120,7 +1120,8 @@ export function GeneralSettingsPanel() {
         {isElectron ? (
           <SettingsRow
             {...setting("quit-confirmation")}
-            description={<T>Hold mode also quits on two quick presses.</T>}
+            // microcode: hold mode ignores a double press
+            description={<T>Hold mode quits only when you hold the shortcut.</T>}
             resetAction={
               settings.confirmQuit !== DEFAULT_UNIFIED_SETTINGS.confirmQuit ? (
                 <SettingResetButton

@@ -155,7 +155,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/mobile/src/features/cloud/CloudAuthProvider.tsx`                                 | M      | Clerk SDK telemetry off                                                                             |
 | `apps/mobile/src/features/observability/{observe.ts,ConnectionTracesSwitch.tsx}`       | M      | Crash reports and connection traces never sent; switches hidden                                     |
 | `apps/web/src/components/onboarding/WelcomePage.tsx`                                   | M      | No telemetry notice; the phone QR adds the AltStore source, iPhone only                             |
-| `apps/web/src/components/settings/SettingsPanels.tsx`                                  | M      | States that no usage data is collected; Microcode default theme                                     |
+| `apps/web/src/components/settings/SettingsPanels.tsx`                                  | M      | States that no usage data is collected; Microcode default theme; hold-to-quit copy                  |
 | `scripts/fork/check-no-phone-home.ts`                                                  | A      | Fails builds whose output names a denylisted endpoint                                               |
 | `docs/user/{telemetry,faq}.md`                                                         | M      | Fork privacy statement and self-hosted relay                                                        |
 | `docs/internals/08_product-analytics.md`                                               | M      | Fork note above upstream's analytics docs                                                           |
@@ -299,5 +299,11 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | Path                 | Change | Reason                                                      |
 | -------------------- | ------ | ----------------------------------------------------------- |
 | `**/*.test.{ts,tsx}` | A/M    | Upstream tests updated for the fork's identity and defaults |
+
+### Quit shortcut
+
+| Path                                          | Change | Reason                                                                            |
+| --------------------------------------------- | ------ | --------------------------------------------------------------------------------- |
+| `apps/web/src/components/QuitHoldOverlay.tsx` | M      | Hold mode hint no longer promises a double press, which upstream stopped honoring |
 
 <!-- ledger:end -->
