@@ -20,6 +20,8 @@ import * as DesktopWslEnvironment from "../wsl/DesktopWslEnvironment.ts";
 import * as DesktopCliCommand from "./DesktopCliCommand.ts";
 import * as DesktopCliShim from "./DesktopCliShim.ts";
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
+// microcode: the launcher and its PATH links use the fork's command name (WSL keeps upstream's).
+import { CLI_COMMAND } from "@t3tools/shared/productIdentity";
 
 const environmentFor = (
   path: Path.Path,
@@ -142,7 +144,7 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
       const path = yield* Path.Path;
       const home = yield* fs.makeTempDirectoryScoped();
       const command = yield* commandIn({ home, env });
-      const link = path.join(home, ".local", "bin", "t3");
+      const link = path.join(home, ".local", "bin", CLI_COMMAND);
 
       expect(yield* command.state).toEqual({
         supported: true,
@@ -154,9 +156,9 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
       expect((yield* command.state).installedPath).toBe(link);
       const installed = yield* command.install;
       expect(installed.installedPath).toBe(link);
-      expect(installed.launcherPath).toBe(path.join(home, ".t3", "bin", "t3"));
+      expect(installed.launcherPath).toBe(path.join(home, ".t3", "bin", CLI_COMMAND));
       expect(installed.pathSetup).toEqual({ file: "~/.zshrc", added: false });
-      expect(yield* fs.readLink(link)).toBe(path.join(home, ".t3", "bin", "t3"));
+      expect(yield* fs.readLink(link)).toBe(path.join(home, ".t3", "bin", CLI_COMMAND));
       expect((yield* command.install).installedPath).toBe(link);
 
       // Add to PATH appends one line, once, and keeps a final line with no newline intact.
@@ -175,7 +177,7 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
 
       expect((yield* command.uninstall).installedPath).toBeNull();
       expect(yield* fs.exists(link)).toBe(false);
-      expect(yield* fs.exists(path.join(home, ".t3", "bin", "t3"))).toBe(true);
+      expect(yield* fs.exists(path.join(home, ".t3", "bin", CLI_COMMAND))).toBe(true);
       // Removed stays removed: first launch never installs again.
       yield* command.installOnFirstLaunch;
       expect(yield* fs.exists(link)).toBe(false);
@@ -186,18 +188,18 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
       yield* later.install;
       yield* later.uninstall;
       yield* later.installOnFirstLaunch;
-      expect(yield* fs.exists(path.join(laterHome, ".local", "bin", "t3"))).toBe(false);
+      expect(yield* fs.exists(path.join(laterHome, ".local", "bin", CLI_COMMAND))).toBe(false);
 
       // An app that ran before left its settings or launcher. Its user may have removed t3 or
       // chosen another, so first launch leaves it to Settings, where Install still works.
-      for (const left of ["userdata/desktop-settings.json", "bin/t3"]) {
+      for (const left of ["userdata/desktop-settings.json", `bin/${CLI_COMMAND}`]) {
         const upgradedHome = yield* fs.makeTempDirectoryScoped();
         const leftFile = path.join(upgradedHome, ".t3", left);
         yield* fs.makeDirectory(path.dirname(leftFile), { recursive: true });
         yield* fs.writeFileString(leftFile, `#!/bin/sh\n# ${DesktopCliShim.MARKER}\n`);
         const upgraded = yield* commandIn({ home: upgradedHome, env });
         yield* upgraded.installOnFirstLaunch;
-        const upgradedLink = path.join(upgradedHome, ".local", "bin", "t3");
+        const upgradedLink = path.join(upgradedHome, ".local", "bin", CLI_COMMAND);
         expect(yield* fs.exists(upgradedLink)).toBe(false);
         expect((yield* upgraded.install).installedPath).toBe(upgradedLink);
       }
@@ -211,32 +213,32 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
       const path = yield* Path.Path;
       const home = yield* fs.makeTempDirectoryScoped();
       const command = yield* commandIn({ home, env });
-      const theirs = path.join(home, ".local", "bin", "t3");
+      const theirs = path.join(home, ".local", "bin", CLI_COMMAND);
       yield* fs.makeDirectory(path.dirname(theirs), { recursive: true });
       yield* fs.writeFileString(theirs, "npm's t3\n");
       yield* fs.makeDirectory(path.join(home, "bin"), { recursive: true });
-      yield* fs.symlink(path.join(home, "gone"), path.join(home, "bin", "t3"));
+      yield* fs.symlink(path.join(home, "gone"), path.join(home, "bin", CLI_COMMAND));
 
       const error = yield* Effect.flip(command.install);
       expect(error.message).toContain("Another t3 command is already in");
       yield* command.uninstall;
       expect(yield* fs.readFileString(theirs)).toBe("npm's t3\n");
-      expect(yield* fs.readLink(path.join(home, "bin", "t3"))).toBe(path.join(home, "gone"));
+      expect(yield* fs.readLink(path.join(home, "bin", CLI_COMMAND))).toBe(path.join(home, "gone"));
 
       // A fresh install beside someone else's t3 (even off PATH or a dangling link) adds no second
       // t3 in ~/bin.
       for (const dangling of [false, true]) {
         const besideHome = yield* fs.makeTempDirectoryScoped();
-        const other = path.join(besideHome, ".local", "bin", "t3");
+        const other = path.join(besideHome, ".local", "bin", CLI_COMMAND);
         yield* fs.makeDirectory(path.dirname(other), { recursive: true });
         yield* dangling
           ? fs.symlink(path.join(besideHome, "gone"), other)
           : fs.writeFileString(other, "npm's t3\n");
         yield* (yield* commandIn({ home: besideHome })).installOnFirstLaunch;
-        expect(yield* fs.exists(path.join(besideHome, "bin", "t3"))).toBe(false);
+        expect(yield* fs.exists(path.join(besideHome, "bin", CLI_COMMAND))).toBe(false);
       }
 
-      const launcher = path.join(home, ".t3", "bin", "t3");
+      const launcher = path.join(home, ".t3", "bin", CLI_COMMAND);
       yield* fs.writeFileString(launcher, "npm's t3\n");
       env.PATH = path.dirname(launcher);
       expect(yield* command.state).toMatchObject({ onPath: false, shadowedBy: launcher });
@@ -262,7 +264,7 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
       registry.failReads = false;
       const launcherDir = DesktopCliShim.launcherPath(
         environmentFor(yield* Path.Path, { home, baseDir: `${home}/.t3`, platform: "win32" }),
-      ).replace(/[\\/]t3\.cmd$/, "");
+      ).replace(/[\\/][^\\/]+\.cmd$/, ""); // microcode: any launcher name
       yield* command.install;
       expect(registry.path).toBe(`${userPath};${launcherDir}`);
       yield* command.uninstall;
@@ -292,7 +294,7 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
       const home = yield* fs.makeTempDirectoryScoped();
       const launcherDir = DesktopCliShim.launcherPath(
         environmentFor(path, { home, baseDir: `${home}/.t3`, platform: "win32" }),
-      ).replace(/[\\/]t3\.cmd$/, "");
+      ).replace(/[\\/][^\\/]+\.cmd$/, ""); // microcode: any launcher name
       const native = { path: "C:\\Tools", fail: false };
       const store: DesktopCliCommand.WindowsUserPathStoreService = {
         read: async () => {
@@ -412,7 +414,7 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
         expect(yield* fs.exists(installed)).toBe(false);
         expect(yield* fs.readFileString(theirs)).toBe("npm's t3\n");
         // The launcher the Windows command uses is never written in WSL-only mode.
-        expect(yield* fs.exists(path.join(home, ".t3", "bin", "t3.cmd"))).toBe(false);
+        expect(yield* fs.exists(path.join(home, ".t3", "bin", `${CLI_COMMAND}.cmd`))).toBe(false);
       }),
   );
   it.effect.skipIf(!hasPosixShell)(
@@ -422,7 +424,7 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
         const home = yield* fs.makeTempDirectoryScoped();
-        const launcher = path.join(home, ".t3", "bin", "t3.cmd");
+        const launcher = path.join(home, ".t3", "bin", `${CLI_COMMAND}.cmd`);
         yield* fs.makeDirectory(path.dirname(launcher), { recursive: true });
         yield* fs.writeFileString(launcher, "");
         // A distro that fails to start prints nothing.

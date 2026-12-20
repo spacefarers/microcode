@@ -17,6 +17,7 @@ export async function runCliCommand() {
     await import("./outboundHttp.ts");
   ignoreMacosTypeOfServiceEinval();
   extendConnectionAttemptTimeout();
+  (await import("./fork/egressGuard.ts")).installEgressGuard(); // microcode: block upstream phone-home endpoints
   if (command === "__remove-worktree-contents") {
     const { removeWorktreeContents } = await import("./vcs/worktreeContentsWorker.ts");
     removeWorktreeContents(process.argv[3]!);

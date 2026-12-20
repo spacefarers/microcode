@@ -64,6 +64,12 @@ vi.mock("./uuid", () => ({ uuidv4: () => `import-${++mocks.sequence}` }));
 import { importComposerContextClipboard } from "./composerContextClipboard";
 import { createComposerContextHistory } from "./composerContext";
 
+// microcode: the fork has no hosted app by default; exercise hosted links with upstream's origin.
+vi.mock("@t3tools/shared/productIdentity", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@t3tools/shared/productIdentity")>()),
+  HOSTED_APP_URL: "https://app.t3.codes",
+}));
+
 const image = {
   version: 1 as const,
   kind: "image" as const,

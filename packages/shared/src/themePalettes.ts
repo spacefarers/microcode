@@ -1,4 +1,16 @@
-export const BUILT_IN_THEME_IDS = ["t3-chat", "grove", "ocean", "ember", "iris"] as const;
+// microcode: register the fork default theme (packages/shared/src/themes/microcode.ts).
+import { MICROCODE_THEME, MICROCODE_THEME_ID } from "./themes/microcode.ts";
+export { MICROCODE_THEME, MICROCODE_THEME_ID };
+
+// microcode: listed first so pickers lead with the default.
+export const BUILT_IN_THEME_IDS = [
+  MICROCODE_THEME_ID,
+  "t3-chat",
+  "grove",
+  "ocean",
+  "ember",
+  "iris",
+] as const;
 
 export const MOBILE_DEFAULT_THEME_ID = "t3-code";
 
@@ -919,6 +931,7 @@ export const IRIS_THEME: ThemeDefinition = {
 };
 
 export const BUILT_IN_THEMES: ReadonlyArray<ThemeDefinition> = [
+  MICROCODE_THEME, // microcode: fork default theme
   T3_CHAT_THEME,
   GROVE_THEME,
   OCEAN_THEME,

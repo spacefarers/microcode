@@ -367,6 +367,7 @@ import {
   useQuietThreadShellSelector,
 } from "../../state/entities";
 import { useThreadChipIcons } from "./useThreadChipIcons";
+import type { SideChatPullScrollHandlers } from "./useSideChatPullGesture"; // microcode
 import { useEnvironmentPresentation } from "../../state/presentation";
 import { useThreadSelection } from "../../state/use-thread-selection";
 import { useEnvironmentQuery } from "../../state/query";
@@ -515,6 +516,8 @@ export interface ThreadFeedProps {
   readonly onUseArtifactTemplate?: (template: CodexArtifactTemplate) => void;
   readonly onCiteAssistantText?: (citation: AssistantCitation) => void;
   readonly onAttachPreviewFile?: AttachPreviewFile | undefined;
+  /** microcode: the pull-past-the-end side chat gesture, fed from this list's scroll events. */
+  readonly sideChatPull?: SideChatPullScrollHandlers;
 }
 
 const USER_MESSAGE_COPY_MENU_ACTIONS = [
@@ -4742,6 +4745,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   });
   const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { nativeEvent } = event;
+    props.sideChatPull?.onScroll(event); // microcode
     reportHeaderMaterialVisibility(
       nativeEvent.contentOffset.y + (usesNativeAutomaticInsets ? barInset : 0) > 6,
     );
@@ -5431,6 +5435,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             onScroll={handleScroll}
             onScrollBeginDrag={(event) => {
               isDraggingRef.current = true;
+              props.sideChatPull?.onScrollBeginDrag(event); // microcode
               keyboardDismissDragOriginRef.current =
                 Platform.OS === "ios" && KeyboardController.isVisible()
                   ? event.nativeEvent.contentOffset.y
@@ -5445,6 +5450,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             }}
             onScrollEndDrag={() => {
               isDraggingRef.current = false;
+              props.sideChatPull?.onScrollEndDrag(); // microcode
               keyboardDismissDragOriginRef.current = null;
             }}
             scrollEventThrottle={16}

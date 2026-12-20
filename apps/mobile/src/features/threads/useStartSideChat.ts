@@ -33,6 +33,11 @@ import { appAtomRegistry } from "../../state/atom-registry";
 import { environmentServerConfigsAtom } from "../../state/server";
 import { environmentThreadShells, threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
+// microcode: empty side chats (pull gesture, header menu) take the parent's draft model.
+import { updateComposerDraftSettings } from "../../state/use-composer-drafts";
+import { scopedThreadKey } from "../../lib/scopedEntities";
+import { markEmptySideChat } from "./useDiscardUnusedSideChat";
+import { PRODUCT_NAME } from "@t3tools/shared/productIdentity";
 import { armAgentAwarenessLiveActivityForLocalWork } from "../agent-awareness/remoteRegistration";
 import { waitForThreadShell } from "./threadForkNavigation";
 import { useOpenLinkedThread } from "./useOpenLinkedThread";
@@ -82,7 +87,7 @@ export function useStartSideChat() {
 
   const start = async (
     source: ScopedThreadRef,
-    message: SideChatMessage,
+    message: SideChatMessage | undefined, // microcode: undefined opens an empty side chat
     settings: { readonly runtimeMode: RuntimeMode; readonly modelSelection: ModelSelection },
     reuseUnconfirmed = true,
   ): Promise<boolean> => {
@@ -90,7 +95,7 @@ export function useStartSideChat() {
       appAtomRegistry.get(
         environmentThreadShells.threadShellAtom(scopeThreadRef(source.environmentId, threadId)),
       );
-    const turnKey = sideChatTurnKey(message);
+    const turnKey = message === undefined ? undefined : sideChatTurnKey(message); // microcode
     const reused = reuseUnconfirmed
       ? unconfirmedForks.readReusable(source, readShell, turnKey)
       : null;
@@ -105,7 +110,7 @@ export function useStartSideChat() {
         threadTitle: title,
         projectTitle:
           appAtomRegistry.get(environmentServerConfigsAtom).get(source.environmentId)?.environment
-            .label ?? "T3 Code",
+            .label ?? PRODUCT_NAME, // microcode
       });
 
     if (reused?.messageId !== undefined) {
@@ -135,7 +140,7 @@ export function useStartSideChat() {
       unconfirmedForks.clear(source, commandId, turnKey);
       const shell = readShell(targetThreadId);
       if (shell && threadRuntimeIsActive(shell.runtime))
-        armActivity(message.titleSeed || shell.title);
+        armActivity(message?.titleSeed || shell.title); // microcode
       openLinkedThread(targetRef);
       return true;
     }
@@ -198,6 +203,15 @@ export function useStartSideChat() {
         return false;
       }
     }
+    // microcode: an empty side chat opens with the parent's draft model and no turn, like web.
+    if (message === undefined) {
+      updateComposerDraftSettings(scopedThreadKey(source.environmentId, targetThreadId), {
+        modelSelection: settings.modelSelection,
+      });
+      if (reused === null) markEmptySideChat(targetRef);
+      openLinkedThread(targetRef);
+      return true;
+    }
     const { titleSeed, draftAttachments: _draftAttachments, ...content } = message;
     const turnId = CommandId.make(uuidv4());
     const messageId = MessageId.make(uuidv4());
@@ -230,9 +244,18 @@ export function useStartSideChat() {
     openLinkedThread(targetRef);
     return true;
   };
-  return (
-    source: ScopedThreadRef,
-    message: SideChatMessage,
-    settings: { readonly runtimeMode: RuntimeMode; readonly modelSelection: ModelSelection },
-  ) => start(source, message, settings);
+  // microcode: `openEmpty` forks and opens an empty side chat, mirroring web `useSideChat().open()`.
+  return Object.assign(
+    (
+      source: ScopedThreadRef,
+      message: SideChatMessage,
+      settings: { readonly runtimeMode: RuntimeMode; readonly modelSelection: ModelSelection },
+    ) => start(source, message, settings),
+    {
+      openEmpty: (
+        source: ScopedThreadRef,
+        settings: { readonly runtimeMode: RuntimeMode; readonly modelSelection: ModelSelection },
+      ) => start(source, undefined, settings),
+    },
+  );
 }

@@ -872,10 +872,11 @@ describe("DesktopWindow", () => {
         if (!willNavigate) {
           return yield* Effect.die("will-navigate listener was not registered");
         }
+        // microcode: the renderer's origin uses the fork's dev scheme.
         for (const [url, expectedPrevented] of [
-          ["t3code-dev://app/threads?id=1#latest", false],
-          ["t3code-dev://other/", true],
-          ["t3code://app/", true],
+          ["microcode-dev://app/threads?id=1#latest", false],
+          ["microcode-dev://other/", true],
+          ["microcode://app/", true],
         ] as const) {
           const preventDefault = vi.fn();
           willNavigate({ preventDefault }, url);

@@ -8,7 +8,8 @@ import type {
   DesktopSshEnvironmentTarget,
 } from "@t3tools/contracts";
 import { waitForHttpReady as waitForHttpReadyShared } from "@t3tools/shared/httpReadiness";
-import { cliReleaseDownloadBaseUrl } from "@t3tools/shared/cliRelease";
+import { CLI_RELEASES_PAGE_URL, cliReleaseDownloadBaseUrl } from "@t3tools/shared/cliRelease"; // microcode
+import { CLI_COMMAND, DEFAULT_SERVER_PORT, STATE_DIR_NAME } from "@t3tools/shared/productIdentity"; // microcode
 import {
   DATABASE_MIGRATION_PROGRESS_MESSAGE,
   DATABASE_MIGRATIONS_FINISHED_MESSAGE,
@@ -61,7 +62,7 @@ import {
   SshReadinessError,
 } from "./errors.ts";
 
-const DEFAULT_REMOTE_PORT = 3773;
+const DEFAULT_REMOTE_PORT = DEFAULT_SERVER_PORT; // microcode
 const REMOTE_PORT_SCAN_WINDOW = 200;
 const SSH_READY_TIMEOUT_MS = 20_000;
 const SSH_READY_PROBE_TIMEOUT_MS = 1_000;
@@ -277,6 +278,21 @@ function stripTrailingNewlines(value: string): string {
   return value.replace(/\n+$/u, "");
 }
 
+// microcode: a remote host may run a real T3 Code too, so every remote script uses the fork's home
+// folder and only reuses a host CLI installed under the fork's command name. Idempotent, since
+// scripts nest (the runner is a value in the launch script).
+const forkRemoteIdentity = (template: string): string =>
+  template
+    .replaceAll("$HOME/.t3", `$HOME/${STATE_DIR_NAME}`)
+    .replaceAll("readlink .t3)", `readlink ${STATE_DIR_NAME})`)
+    .replaceAll("command -v t3 ", `command -v ${CLI_COMMAND} `)
+    .replaceAll('"t3 v$T3_ARCHIVE_VERSION"', `"${CLI_COMMAND} v$T3_ARCHIVE_VERSION"`)
+    // Upstream's install.sh installs T3 Code, which this runner would never use.
+    .replaceAll(
+      "install t3 %s on it with https://t3.codes/install.sh (T3CODE_VERSION=%s;",
+      `install ${CLI_COMMAND} %s on it from ${CLI_RELEASES_PAGE_URL} (version %s;`,
+    );
+
 function applyScriptPlaceholders(
   template: string,
   replacements: Readonly<Record<string, string>>,
@@ -286,7 +302,7 @@ function applyScriptPlaceholders(
     // A replacer function keeps `$$` and other `$` patterns in the value literal.
     result = result.replaceAll(`@@${token}@@`, () => value);
   }
-  return result;
+  return forkRemoteIdentity(result); // microcode
 }
 
 const REMOTE_PICK_PORT_SCRIPT = `const fs = require("node:fs");

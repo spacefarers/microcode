@@ -1,6 +1,7 @@
 import { fromLenientJson } from "@t3tools/shared/schemaJson";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import { LINUX_DESKTOP_ENTRY_ID } from "@t3tools/shared/productIdentity"; // microcode
 
 import {
   DEFAULT_LINUX_PASSWORD_STORE,
@@ -31,7 +32,10 @@ export interface EarlyLinuxElectronOptions {
 }
 
 export const resolveLinuxDesktopEntryName = (isDevelopment: boolean): string =>
-  isDevelopment ? "com.t3tools.T3Code.Development.desktop" : "com.t3tools.T3Code.desktop";
+  // microcode: matches the packaged entry's StartupWMClass in scripts/build-desktop-artifact.ts.
+  isDevelopment
+    ? `${LINUX_DESKTOP_ENTRY_ID}.Development.desktop`
+    : `${LINUX_DESKTOP_ENTRY_ID}.desktop`;
 
 const trimNonEmpty = (value: string | undefined): string | null => {
   const trimmed = value?.trim();

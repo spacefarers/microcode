@@ -10,3 +10,8 @@ module.exports = function (api) {
     presets: [["babel-preset-expo", { unstable_transformImportMeta: true }]],
   };
 };
+
+// microcode: rebrand upstream display strings after GT hashes them (scripts/fork/brand).
+module.exports = require("../../scripts/fork/brand/babelPlugin.ts").withMicrocodeBrandBabel(
+  module.exports,
+);

@@ -10,6 +10,7 @@ import {
   UploadIcon,
 } from "lucide-react";
 import { useState, type ReactElement } from "react";
+import { MICROCODE_THEME } from "@t3tools/shared/themePalettes"; // microcode
 import { useEnvironmentThemeDefinitions } from "../../hooks/useEnvironmentTheme";
 import { readThemeHalvesRaw } from "../../hooks/useTheme";
 import { cn } from "../../lib/utils";
@@ -57,6 +58,7 @@ import { ThemeWireframe } from "./ThemeWireframe";
 import { T, useGT, plural, part } from "gt-react";
 
 const MAINTAINER_THEMES: ReadonlyArray<ThemeDefinition> = [
+  MICROCODE_THEME, // microcode: fork default theme
   T3_CHAT_THEME,
   GROVE_THEME,
   OCEAN_THEME,

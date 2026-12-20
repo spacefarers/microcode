@@ -1499,7 +1499,8 @@ export const ServerSettings = Schema.Struct({
   ),
   agentFeedback: Schema.Struct({
     mode: AgentFeedbackMode.pipe(
-      Schema.withDecodingDefaultKey(Effect.succeed("on-request" as const)),
+      // microcode: off by default; Microcode has no feedback destination.
+      Schema.withDecodingDefaultKey(Effect.succeed("off" as const)),
     ),
   }).pipe(Schema.withDecodingDefault(Effect.succeed({}))),
   enableProviderUpdateChecks: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),

@@ -1,13 +1,17 @@
 import { isLoopbackHost } from "./preview.ts";
+import { HOSTED_APP_URL, URL_SCHEME, URL_SCHEME_DEV } from "./productIdentity.ts"; // microcode
 
 export function providerAuthReturnUrl(value: string | undefined): string | undefined {
   if (!value) return undefined;
   try {
     const url = new URL(value);
-    const desktop = ["t3code:", "t3code-dev:"].includes(url.protocol) && url.host === "app";
+    // microcode: the fork's desktop schemes and its hosted app, if one is configured.
+    const desktop =
+      [`${URL_SCHEME}:`, `${URL_SCHEME_DEV}:`].includes(url.protocol) && url.host === "app";
     const web =
       ["http:", "https:"].includes(url.protocol) &&
-      (isLoopbackHost(url.hostname) || url.origin === "https://app.t3.codes");
+      (isLoopbackHost(url.hostname) ||
+        (HOSTED_APP_URL !== null && url.origin === new URL(HOSTED_APP_URL).origin));
     if (
       url.username ||
       url.password ||

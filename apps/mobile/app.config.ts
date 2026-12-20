@@ -2,6 +2,13 @@ import type { ExpoConfig } from "expo/config";
 
 import { BRAND_ASSET_PATHS } from "../../scripts/lib/brand-assets.ts";
 import { loadRepoEnv } from "../../scripts/lib/public-config.ts";
+// microcode: fork names, ids and env-driven Apple/Expo/Clerk/hosted-app settings.
+import {
+  MOBILE_SLUG,
+  MOBILE_VARIANT_IDENTITY,
+  rebrandConfigStrings,
+  resolveMobileForkIdentity,
+} from "./fork.identity.ts";
 
 type AppVariant = "development" | "preview" | "production";
 
@@ -21,9 +28,9 @@ const IOS_BUNDLE_IDENTIFIER_PATTERN = /^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/;
 
 // Compiled into the native project. Without a relay, Observe's native side could dispatch to
 // Expo's own ingest before observe.ts turns it off; `.invalid` never resolves (RFC 6761).
-const observeEndpointUrl = repoEnv.T3CODE_RELAY_URL?.trim()
-  ? new URL("/v1/mobile/observe", repoEnv.T3CODE_RELAY_URL.trim()).toString()
-  : "https://observe.invalid";
+// microcode: crash and diagnostic reporting is always off, relay or not.
+const observeEndpointUrl = "https://observe.invalid";
+const forkIdentity = resolveMobileForkIdentity(repoEnv); // microcode
 
 const fromRepoRoot = (relativePath: string) => `../../${relativePath}`;
 const androidAdaptiveForeground = "./assets/android-icon-foreground.png";
@@ -111,9 +118,23 @@ function resolveAppVariant(value: string | undefined): AppVariant {
   }
 }
 
-const variant = VARIANT_CONFIG[APP_VARIANT];
-// Copied thread links open the app. app.t3.codes/.well-known lists every variant's identifiers.
-const HOSTED_APP_HOST = "app.t3.codes";
+// microcode: the fork's names, schemes and ids override upstream's; VARIANT_CONFIG supplies assets.
+const variant = {
+  ...VARIANT_CONFIG[APP_VARIANT],
+  appName: MOBILE_VARIANT_IDENTITY[APP_VARIANT].appName,
+  scheme: MOBILE_VARIANT_IDENTITY[APP_VARIANT].scheme,
+  iosBundleIdentifier: MOBILE_VARIANT_IDENTITY[APP_VARIANT].bundleIdentifier,
+  androidPackage: MOBILE_VARIANT_IDENTITY[APP_VARIANT].bundleIdentifier,
+};
+// Copied thread links open the app. The hosted app's /.well-known must list every variant's identifiers.
+const HOSTED_APP_HOST = forkIdentity.hostedAppHost; // microcode: unset by default
+// microcode: universal links and Clerk web credentials only for domains the fork configures.
+const associatedDomains = [
+  ...(forkIdentity.clerkDomain
+    ? [`applinks:${forkIdentity.clerkDomain}`, `webcredentials:${forkIdentity.clerkDomain}`]
+    : []),
+  ...(HOSTED_APP_HOST ? [`applinks:${HOSTED_APP_HOST}`] : []),
+];
 const iosBundleIdentifier = isIosPersonalTeamBuild
   ? personalTeamBundleIdentifier!
   : variant.iosBundleIdentifier;
@@ -238,7 +259,7 @@ const microphonePermission =
 
 const config: ExpoConfig = {
   name: variant.appName,
-  slug: "t3-code",
+  slug: MOBILE_SLUG, // microcode
   platforms: ["ios", "android"],
   scheme: variant.scheme,
   version: repoEnv.T3CODE_MOBILE_VERSION ?? "2.6.2",
@@ -249,9 +270,10 @@ const config: ExpoConfig = {
   orientation: "portrait",
   icon: variant.assets.appIcon,
   userInterfaceStyle: "automatic",
+  // microcode: OTA updates only from the fork's own EAS project.
   updates: {
-    enabled: repoEnv.T3CODE_MOBILE_UPDATES_ENABLED !== "0",
-    url: "https://u.expo.dev/d763fcb8-d37c-41ea-a773-b54a0ab4a454",
+    enabled: forkIdentity.updatesUrl !== undefined && repoEnv.T3CODE_MOBILE_UPDATES_ENABLED !== "0",
+    ...(forkIdentity.updatesUrl ? { url: forkIdentity.updatesUrl } : {}),
     checkAutomatically: "ON_LOAD",
     fallbackToCacheTimeout: 0,
   },
@@ -261,12 +283,9 @@ const config: ExpoConfig = {
     requireFullScreen: process.env.T3_SHOWCASE_CAPTURE_BUILD === "1",
     bundleIdentifier: iosBundleIdentifier,
     // Avoid Personal Team fallback: it cannot sign App Groups, Apple sign-in or push entitlements.
-    appleTeamId: "ARK85ZXQ4Z",
-    associatedDomains: [
-      `applinks:${variant.relyingParty}`,
-      `webcredentials:${variant.relyingParty}`,
-      `applinks:${HOSTED_APP_HOST}`,
-    ],
+    // microcode: the fork's own team, from env.
+    ...(forkIdentity.appleTeamId ? { appleTeamId: forkIdentity.appleTeamId } : {}),
+    ...(associatedDomains.length > 0 ? { associatedDomains } : {}),
     entitlements: {
       "keychain-access-groups": [`$(AppIdentifierPrefix)${variant.iosBundleIdentifier}`],
     },
@@ -319,14 +338,17 @@ const config: ExpoConfig = {
     predictiveBackGestureEnabled: true,
     // expo-sensors declares this for its pedometer, which the app does not use.
     blockedPermissions: ["android.permission.ACTIVITY_RECOGNITION"],
-    intentFilters: [
-      {
-        action: "VIEW",
-        autoVerify: true,
-        data: [{ scheme: "https", host: HOSTED_APP_HOST, pathPrefix: "/threads/" }],
-        category: ["BROWSABLE", "DEFAULT"],
-      },
-    ],
+    // microcode: only with a configured hosted app.
+    intentFilters: HOSTED_APP_HOST
+      ? [
+          {
+            action: "VIEW",
+            autoVerify: true,
+            data: [{ scheme: "https", host: HOSTED_APP_HOST, pathPrefix: "/threads/" }],
+            category: ["BROWSABLE", "DEFAULT"],
+          },
+        ]
+      : [],
   },
   web: {
     favicon: variant.assets.appIcon,
@@ -507,20 +529,21 @@ const config: ExpoConfig = {
     EXPO_PUBLIC_CLERK_GOOGLE_ANDROID_CLIENT_ID: repoEnv.EXPO_PUBLIC_CLERK_GOOGLE_ANDROID_CLIENT_ID,
     EXPO_PUBLIC_CLERK_GOOGLE_IOS_URL_SCHEME: repoEnv.EXPO_PUBLIC_CLERK_GOOGLE_IOS_URL_SCHEME,
     observability: {
-      tracesUrl: repoEnv.EXPO_PUBLIC_OTLP_TRACES_URL ?? "https://api.axiom.co/v1/traces",
+      tracesUrl: repoEnv.EXPO_PUBLIC_OTLP_TRACES_URL ?? null, // microcode: no default collector
       tracesDataset: repoEnv.EXPO_PUBLIC_OTLP_TRACES_DATASET ?? null,
       tracesToken: repoEnv.EXPO_PUBLIC_OTLP_TRACES_TOKEN ?? null,
     },
     eas: {
-      projectId: "d763fcb8-d37c-41ea-a773-b54a0ab4a454",
+      // microcode: the fork's own EAS project and owner, from env.
+      ...(forkIdentity.easProjectId ? { projectId: forkIdentity.easProjectId } : {}),
       observe: { endpointUrl: observeEndpointUrl },
     },
   },
-  owner: "pingdotgg",
+  ...(forkIdentity.easOwner ? { owner: forkIdentity.easOwner } : {}), // microcode
   experiments: {
     // Metro only runs babel-plugin-react-compiler when this is set; see src/reactCompilerCoverage.test.ts.
     reactCompiler: true,
   },
 };
 
-export default config;
+export default rebrandConfigStrings(config); // microcode: permission and widget copy

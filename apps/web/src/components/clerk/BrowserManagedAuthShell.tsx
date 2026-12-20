@@ -13,7 +13,8 @@ export default function BrowserManagedAuthShell({
   readonly children: ReactNode;
 }) {
   return (
-    <ClerkProvider appearance={clerkAppearance} publishableKey={publishableKey}>
+    // microcode: no Clerk SDK telemetry.
+    <ClerkProvider appearance={clerkAppearance} publishableKey={publishableKey} telemetry={false}>
       <ManagedRelayAuthProvider>{children}</ManagedRelayAuthProvider>
     </ClerkProvider>
   );

@@ -1,7 +1,15 @@
 import { EnvironmentId, type ScopedThreadRef, ThreadId } from "@t3tools/contracts";
 import { describe, expect, it } from "@effect/vitest";
+import { vi } from "vite-plus/test"; // microcode
 
 import { messageLinkTarget, threadLinkRef } from "./messageLinks.ts";
+
+// microcode: the fork has no hosted app by default; exercise hosted links with upstream's origin.
+// oxlint-disable-next-line t3code/no-mock-soup-in-tests -- microcode: restores a hosted app; the fork has none by default.
+vi.mock("@t3tools/shared/productIdentity", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@t3tools/shared/productIdentity")>()),
+  HOSTED_APP_URL: "https://app.t3.codes",
+}));
 
 const here = EnvironmentId.make("env-here");
 const there = EnvironmentId.make("env-there");

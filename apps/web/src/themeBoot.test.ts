@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vite-plus/test";
+import { MICROCODE_THEME, MICROCODE_THEME_ID } from "@t3tools/shared/themePalettes"; // microcode
 
 import indexHtml from "../index.html?raw";
 import {
@@ -108,7 +109,7 @@ function runtimeResolvedAppearance(
   invalidateCustomThemes();
   try {
     const raw = storage[THEME_STORAGE_KEY] ?? null;
-    const theme = raw !== null && isKnownThemePreference(raw) ? raw : "system";
+    const theme = raw !== null && isKnownThemePreference(raw) ? raw : MICROCODE_THEME_ID; // microcode
     const followRaw = storage[THEME_FOLLOW_SYSTEM_STORAGE_KEY] ?? null;
     const appearanceRaw = storage[THEME_APPEARANCE_MODE_STORAGE_KEY] ?? null;
     const appearanceMode =
@@ -118,7 +119,7 @@ function runtimeResolvedAppearance(
           ? "system"
           : followRaw === "false"
             ? null
-            : theme === "system"
+            : theme === "system" || theme === MICROCODE_THEME_ID // microcode
               ? "system"
               : null;
     const followSystem = appearanceMode === "system";
@@ -200,7 +201,15 @@ describe("index.html boot script", () => {
   });
 
   it("keeps every built-in boot splash in sync with the real palettes", () => {
-    for (const theme of [T3_CHAT_THEME, GROVE_THEME, OCEAN_THEME, EMBER_THEME, IRIS_THEME]) {
+    // microcode: MICROCODE_THEME added.
+    for (const theme of [
+      MICROCODE_THEME,
+      T3_CHAT_THEME,
+      GROVE_THEME,
+      OCEAN_THEME,
+      EMBER_THEME,
+      IRIS_THEME,
+    ]) {
       expect(theme.appearance).toBe("light");
       for (const mode of ["light", "dark"] as const) {
         const colors = getThemeColorsForMode(theme, mode);
@@ -220,6 +229,22 @@ describe("index.html boot script", () => {
         expect(boot.backgroundColor).toBe(colors!.chrome);
         expect(boot.metaContent).toBe(colors!.chrome);
       }
+    }
+  });
+
+  // microcode: unset and unresolvable ids boot the fork default theme, following the OS.
+  it.each([
+    { name: "nothing stored", storage: {} },
+    { name: "an unknown theme id", storage: { [THEME_STORAGE_KEY]: "removed-theme" } },
+  ])("boots the Microcode theme with $name", ({ storage }) => {
+    for (const mode of ["light", "dark"] as const) {
+      const boot = runBootScript({ storage, prefersDark: mode === "dark" });
+      const colors = getThemeColorsForMode(MICROCODE_THEME, mode);
+      expect(boot.themeId).toBe(MICROCODE_THEME_ID);
+      expect(boot.isDark).toBe(mode === "dark");
+      expect(boot.isDark).toBe(runtimeResolvedAppearance(storage, mode === "dark") === "dark");
+      expect(boot.bootVariables["--boot-background"]).toBe(colors!.canvas);
+      expect(boot.backgroundColor).toBe(colors!.chrome);
     }
   });
 });

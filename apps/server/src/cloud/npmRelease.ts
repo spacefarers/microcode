@@ -128,4 +128,9 @@ export const make = Effect.fn("NpmRelease.make")(function* () {
   });
 });
 
-export const layer = Layer.effect(NpmRelease, make()).pipe(Layer.provide(ProcessRunner.layer));
+// microcode: never ask npm about upstream's `t3` package; Microcode publishes no npm release,
+// so every track reads as unpublished. `make` stays for upstream's tests.
+export const layer = Layer.succeed(
+  NpmRelease,
+  NpmRelease.of({ get: Effect.fn("NpmRelease.get")(() => Effect.succeed(null)) }),
+);

@@ -7,6 +7,13 @@ import { toastManager } from "../components/ui/toast";
 import { copyActiveReference, resolveActiveReferenceCopyTarget } from "../lib/copyThreadReference";
 import { writePngToClipboard, writeTextToClipboard } from "./useCopyToClipboard";
 
+// microcode: the fork has no hosted app by default; exercise hosted links with upstream's origin.
+// oxlint-disable-next-line t3code/no-mock-soup-in-tests -- microcode: restores a hosted app; the fork has none by default.
+vi.mock("@t3tools/shared/productIdentity", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@t3tools/shared/productIdentity")>()),
+  HOSTED_APP_URL: "https://app.t3.codes",
+}));
+
 describe("writeTextToClipboard", () => {
   afterEach(() => {
     vi.unstubAllGlobals();

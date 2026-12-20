@@ -1,4 +1,5 @@
 import { readHashParams } from "./remote.ts";
+import { HOSTED_APP_URL, UNSET_HOSTED_APP_URL } from "./productIdentity.ts"; // microcode
 
 const CONNECT_AUTH_STATE_PARAM = "state";
 const CONNECT_AUTH_CHALLENGE_PARAM = "challenge";
@@ -7,7 +8,8 @@ const CONNECT_LOOPBACK_CALLBACK_PATH = "/callback";
 
 const CONNECT_AUTHORIZE_PATH = "/connect";
 
-export const DEFAULT_HOSTED_APP_URL = "https://app.t3.codes";
+// microcode: no upstream hosted app; an unset fork URL falls back to a never-resolving origin.
+export const DEFAULT_HOSTED_APP_URL = HOSTED_APP_URL ?? UNSET_HOSTED_APP_URL;
 
 export const CONNECT_OAUTH_SCOPES = ["openid", "profile", "email", "offline_access"] as const;
 

@@ -393,7 +393,7 @@ export function WelcomePage({
                 </Button>
               </div>
             </div>
-            <TelemetryNotice environmentId={environmentId} />
+            {/* microcode: no telemetry notice; Microcode collects no usage data. */}
           </div>
         </div>
       </div>
@@ -442,7 +442,8 @@ function WelcomeHeadline({
   );
 }
 
-function TelemetryNotice({ environmentId }: { readonly environmentId: EnvironmentId }) {
+// microcode: no longer rendered; kept so upstream edits to it merge cleanly.
+function _TelemetryNotice({ environmentId }: { readonly environmentId: EnvironmentId }) {
   const messages = useMessages();
   const telemetryOff = managedTelemetryOffMessage(useManagedPolicy(environmentId), messages);
   return (

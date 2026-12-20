@@ -14,9 +14,14 @@ const SUPPORTED = ["darwin-arm64", "linux-arm64", "linux-x64", "win32-arm64", "w
 // Well inside launchd's 20 s ExitTimeOut, which SIGKILLs only the launcher and orphans the runtime.
 const TERMINATE_GRACE_MS = 5_000;
 
+// microcode: this file ships standalone and cannot import packages/shared/src/productIdentity.ts;
+// keep these values in step with STATE_DIR_NAME and RELEASE_DEFAULT_BASE_URL there.
+const STATE_DIR_NAME = ".microcode";
+const RELEASE_REPOSITORY_URL = "https://github.com/spacefarers/microcode";
+
 function t3Home() {
   const raw = (process.env.T3CODE_HOME || "").trim();
-  if (raw === "") return path.join(os.homedir(), ".t3");
+  if (raw === "") return path.join(os.homedir(), STATE_DIR_NAME); // microcode
   if (raw === "~") return os.homedir();
   if (raw.startsWith("~/") || raw.startsWith("~\\")) return path.join(os.homedir(), raw.slice(2));
   return path.resolve(raw);
@@ -80,8 +85,9 @@ const executable = (dir) => path.join(dir, process.platform === "win32" ? "t3.ex
 async function install(dir, key) {
   const archive = `t3-${version}-${key}.${process.platform === "win32" ? "zip" : "tar.gz"}`;
   const base = (
-    process.env.T3CODE_RELEASE_BASE_URL || "https://github.com/pingdotgg/t3code/releases/download"
-  ).replace(/\/+$/, "");
+    process.env.T3CODE_RELEASE_BASE_URL || `${RELEASE_REPOSITORY_URL}/releases/download`
+  ) // microcode
+    .replace(/\/+$/, "");
   const sums = await (await get(`${base}/v${version}/SHA256SUMS`)).text();
   const expected = /^([0-9a-f]{64})\s+\*?(.+)$/im;
   const line = sums
@@ -180,7 +186,7 @@ async function main() {
   if (!SUPPORTED.includes(key)) {
     throw new Error(
       `no T3 Code CLI build is available for ${key} (supported: ${SUPPORTED.join(", ")}).\n` +
-        "The desktop app is at https://github.com/pingdotgg/t3code/releases",
+        `The desktop app is at ${RELEASE_REPOSITORY_URL}/releases`, // microcode
     );
   }
   const dir = path.join(t3Home(), "runtime", "versions", version);

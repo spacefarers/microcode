@@ -2753,7 +2753,8 @@ export function AboutSettingsPanel() {
           {...setting("privacy-policy")}
           description={
             telemetryOff === undefined
-              ? gt`How we handle your data, including the pseudonymous product usage data T3 Code collects.`
+              ? // microcode: the fork sends no usage data or telemetry.
+                gt`No usage data or telemetry is collected or sent.`
               : gt`How we handle your data. ${{ telemetryOff }}`
           }
           control={

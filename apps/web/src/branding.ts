@@ -1,4 +1,6 @@
 import type { DesktopAppBranding } from "@t3tools/contracts";
+// microcode: product identity lives in one shared module.
+import { PRODUCT_NAME, RELEASE_REPOSITORY_URL } from "@t3tools/shared/productIdentity";
 import {
   formatAppDisplayName,
   resolveHostedAppChannelLabel,
@@ -19,7 +21,7 @@ const hostedAppChannel = import.meta.env.VITE_HOSTED_APP_CHANNEL?.trim().toLower
 export const HOSTED_APP_CHANNEL =
   hostedAppChannel === "latest" || hostedAppChannel === "nightly" ? hostedAppChannel : null;
 export const HOSTED_APP_CHANNEL_LABEL = resolveHostedAppChannelLabel(HOSTED_APP_CHANNEL);
-export const APP_BASE_NAME = injectedDesktopAppBranding?.baseName ?? "T3 Code";
+export const APP_BASE_NAME = injectedDesktopAppBranding?.baseName ?? PRODUCT_NAME; // microcode
 export const APP_STAGE_LABEL =
   injectedDesktopAppBranding?.stageLabel ??
   resolveWebAppStageLabel({
@@ -30,6 +32,6 @@ export const APP_DISPLAY_NAME =
   injectedDesktopAppBranding?.displayName ??
   formatAppDisplayName({ baseName: APP_BASE_NAME, stageLabel: APP_STAGE_LABEL });
 export const APP_VERSION = import.meta.env.APP_VERSION || "0.0.0";
-export const DESKTOP_DOWNLOAD_URL = "https://t3.codes/download";
-// Redirects to the App Store or Google Play to match the phone that opens it.
-export const MOBILE_APP_URL = "https://t3.codes/mobile";
+// microcode: the fork ships from its own releases; its mobile app is built from source, not a store.
+export const DESKTOP_DOWNLOAD_URL = `${RELEASE_REPOSITORY_URL}/releases/latest`;
+export const MOBILE_APP_URL = `${RELEASE_REPOSITORY_URL}/blob/main/MICROCODE.md#mobile`;

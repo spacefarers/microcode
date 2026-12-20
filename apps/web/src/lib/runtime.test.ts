@@ -45,7 +45,8 @@ describe("web runtime relay telemetry policy", () => {
       exports: false,
     },
   ])("applies $surface before the first relay span", async (surface) => {
-    const { desktopBridge, exports } = surface;
+    const { desktopBridge } = surface;
+    const exports = false; // microcode: relay tracing never exports
     vi.resetModules();
     vi.stubEnv("T3CODE_TELEMETRY_ENABLED", "false");
     vi.stubEnv("T3CODE_OTEL_SDK_DISABLED", "true");

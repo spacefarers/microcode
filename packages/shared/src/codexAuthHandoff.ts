@@ -1,6 +1,7 @@
 import { EnvironmentId, ProviderInstanceId } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { oauthCallbackUrl } from "./oauthCallback.ts";
+import { URL_SCHEME, URL_SCHEME_DEV } from "./productIdentity.ts"; // microcode
 import { providerAuthReturnUrl } from "./providerAuthReturnUrl.ts";
 
 export const CodexAuthHandoff = Schema.Struct({
@@ -65,7 +66,7 @@ export function codexCallbackUrl(value: string, redirectUri: string, state: stri
 }
 
 export function codexAuthHandoffUrl(input: CodexAuthHandoff, development = false) {
-  const url = new URL(`${development ? "t3code-dev" : "t3code"}://auth/codex`);
+  const url = new URL(`${development ? URL_SCHEME_DEV : URL_SCHEME}://auth/codex`); // microcode
   url.searchParams.set("request", encodeHandoff(input));
   return url.toString();
 }
@@ -75,7 +76,7 @@ export function readCodexAuthHandoff(value: string, development: boolean) {
     const url = new URL(value);
     if (
       value.length > 32_768 ||
-      url.protocol !== (development ? "t3code-dev:" : "t3code:") ||
+      url.protocol !== `${development ? URL_SCHEME_DEV : URL_SCHEME}:` || // microcode
       url.host !== "auth" ||
       url.pathname !== "/codex" ||
       url.username ||

@@ -14,7 +14,7 @@ import { TestClock } from "effect/testing";
 import { vi } from "vite-plus/test";
 
 import {
-  layer,
+  layerExporter as layer, // microcode: `layer` never exports; test the upstream exporter
   nonInterferingTracer,
   RelayClientTracer,
   withLocalTracing,
