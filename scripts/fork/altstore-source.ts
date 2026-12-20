@@ -108,7 +108,10 @@ function main(): void {
   const versions = [
     current,
     ...previousVersions(values.merge, bundleIdentifier).filter(
-      (entry) => entry.version !== version || entry.buildVersion !== buildVersion,
+      // A rebuild of the same version replaces the IPA at the same URL, so its older entries are gone.
+      (entry) =>
+        (entry.version !== version || entry.buildVersion !== buildVersion) &&
+        entry.downloadURL !== current.downloadURL,
     ),
   ].slice(0, MAX_VERSIONS);
 
