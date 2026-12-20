@@ -61,11 +61,7 @@ const MICROCODE_CSS = `
 :root {
   --font-sans: "Inter Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", "SF Mono", "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
-  --font-composer: var(--font-mono);
   --radius: 0.375rem;
-}
-[data-work-entry-id] {
-  font-family: var(--font-mono);
 }
 :root,
 :root.dark {
