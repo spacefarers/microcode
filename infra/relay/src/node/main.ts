@@ -16,8 +16,10 @@ import * as Stream from "effect/Stream";
 import type * as Scope from "effect/Scope";
 import * as Base64 from "effect/encoding/Base64";
 import * as Base64Url from "effect/encoding/Base64Url";
+import * as Headers from "effect/http/Headers";
 import * as HttpMiddleware from "effect/http/HttpMiddleware";
 import * as HttpServer from "effect/http/HttpServer";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import { Command } from "effect/cli";
 import * as Config from "effect/Config";
@@ -179,6 +181,19 @@ const startCrons = Effect.fn("RelayNode.startCrons")(function* (
   );
 });
 
+// Caddy terminates TLS, so Node sees http://127.0.0.1:8787/... DPoP proofs sign the public URL
+// (htu), so requests take their scheme and host from RELAY_PUBLIC_ORIGIN, as on the Worker.
+const withPublicOrigin = <E, R>(
+  httpEffect: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>,
+  publicOrigin: string,
+) => {
+  const origin = new URL(publicOrigin);
+  const protocol = origin.protocol === "https:" ? "https" : "http";
+  return Effect.updateService(httpEffect, HttpServerRequest.HttpServerRequest, (request) =>
+    request.modify({ protocol, headers: Headers.set(request.headers, "host", origin.host) }),
+  );
+};
+
 // Untraced: request fibers inherit the serving fiber's span, and each request must start its own trace.
 const serveRelay = Effect.fnUntraced(function* (scope: Scope.Scope) {
   const settings = yield* RelayEnv.loadNodeRelaySettings;
@@ -208,7 +223,9 @@ const serveRelay = Effect.fnUntraced(function* (scope: Scope.Scope) {
     }),
     scope,
   );
-  yield* HttpServer.serveEffect()(Effect.provide(httpEffect, runtime)).pipe(
+  yield* HttpServer.serveEffect()(
+    withPublicOrigin(Effect.provide(httpEffect, runtime), settings.relay.relayIssuer),
+  ).pipe(
     // The relay's own request span applies redaction; skip the server's duplicate.
     Effect.provideService(HttpMiddleware.TracerDisabledWhen, () => true),
     Effect.provide(server),
