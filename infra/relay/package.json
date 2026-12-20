@@ -5,6 +5,9 @@
   "scripts": {
     "plan": "alchemy plan",
     "deploy": "alchemy deploy",
+    "build:node": "cd deploy && vp pack",
+    "start:node": "node dist-node/relay.mjs",
+    "migrate:node": "node dist-node/relay.mjs migrate",
     "push:android:smoke": "node scripts/android-push-smoke.ts",
     "push:android:watch": "node scripts/android-push-watch.ts",
     "tunnels:census": "node scripts/tunnel-census.ts",
@@ -30,7 +33,8 @@
     "@t3tools/shared": "workspace:*",
     "alchemy": "catalog:",
     "drizzle-orm": "1.0.0-rc.5",
-    "effect": "catalog:"
+    "effect": "catalog:",
+    "undici": "catalog:"
   },
   "devDependencies": {
     "@alchemy.run/test": "catalog:",

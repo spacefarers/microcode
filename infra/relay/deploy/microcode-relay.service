@@ -1,0 +1,52 @@
+[Unit]
+Description=Microcode relay (self-hosted T3 Connect relay)
+Documentation=file:///opt/microcode-relay/README.md
+Wants=network-online.target
+After=network-online.target postgresql.service
+Requires=postgresql.service
+
+[Service]
+Type=simple
+User=microcode-relay
+Group=microcode-relay
+WorkingDirectory=/opt/microcode-relay
+EnvironmentFile=/etc/microcode-relay/relay.env
+ExecStart=/usr/bin/node /opt/microcode-relay/relay.mjs
+Restart=always
+RestartSec=3
+# A clean SIGTERM stops the HTTP server and lets in-flight requests finish.
+KillSignal=SIGTERM
+TimeoutStopSec=20
+
+# Resource limits for a 2 GB VM shared with Postgres and Caddy.
+MemoryMax=700M
+MemoryHigh=600M
+Environment=NODE_OPTIONS=--max-old-space-size=512
+LimitNOFILE=65536
+
+# State: /var/lib/microcode-relay (webhook inboxes). Everything else is read-only.
+StateDirectory=microcode-relay
+StateDirectoryMode=0700
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+RestrictNamespaces=true
+LockPersonality=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

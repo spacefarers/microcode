@@ -1,0 +1,95 @@
+# Caddy in front of the Microcode relay and the hosted web app on the Lightsail VM.
+# Install to /etc/caddy/Caddyfile. Caddy obtains and renews Let's Encrypt certificates itself:
+# point both hostnames' A/AAAA records at the VM (Cloudflare DNS "DNS only", not proxied) and
+# open ports 80 and 443.
+
+{
+	# Used for Let's Encrypt registration and expiry notices.
+	# email you@example.com
+}
+
+relay.microcode.yangm.tech {
+	encode zstd gzip
+
+	# The relay caps hook bodies at 1 MiB and drops app telemetry; nothing needs more.
+	request_body {
+		max_size 4MB
+	}
+
+	reverse_proxy 127.0.0.1:8787 {
+		# Host-request rate limits key on the caller's address, which the relay reads from
+		# Cf-Connecting-Ip (the Worker's edge header). Overwrite anything the client sent.
+		header_up Cf-Connecting-Ip {remote_host}
+	}
+
+	log {
+		output file /var/log/caddy/relay.log {
+			roll_size 20MiB
+			roll_keep 5
+		}
+		# Webhook URLs carry their secret token (/v1/hooks/<endpoint>/<hook>/<token>). Redact it
+		# the same way the relay does in its own traces. Caddy already redacts Authorization.
+		format filter {
+			request>uri regexp ^(/v1/hooks/[^/?]+/[^/?]+)[/?].*$ ${1}/redacted
+			wrap json
+		}
+	}
+}
+
+app.microcode.yangm.tech {
+	encode zstd gzip
+
+	# Desktop and CLI release artifacts and update feeds.
+	handle_path /releases/* {
+		root * /srv/microcode/releases
+		@feeds path *.yml *.yaml *.json
+		@artifacts not path *.yml *.yaml *.json
+		header @feeds Cache-Control "no-cache"
+		header @artifacts Cache-Control "public, max-age=3600"
+		file_server
+	}
+
+	handle {
+		root * /srv/microcode/web
+
+		# Apple fetches it without an extension (Associated Domains); serve the JSON file as JSON.
+		@aasa path /.well-known/apple-app-site-association
+		rewrite @aasa /.well-known/apple-app-site-association.json
+		header @aasa Content-Type application/json
+
+		# Vite's content-hashed bundles never change.
+		@hashed path /assets/*
+		header @hashed Cache-Control "public, max-age=31536000, immutable"
+
+		# Everything else (index.html, manifest, icons) revalidates so a deploy shows up at once.
+		@unhashed not path /assets/*
+		header @unhashed Cache-Control "no-cache"
+
+		# Single-page app: unknown paths render index.html, missing assets stay 404.
+		@spa {
+			not path /assets/*
+			not file
+		}
+		rewrite @spa /index.html
+		file_server
+	}
+
+	# Errors (a missing asset or release) must not inherit the long cache lifetimes above.
+	handle_errors {
+		header Cache-Control "no-store"
+	}
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+
+	log {
+		output file /var/log/caddy/app.log {
+			roll_size 20MiB
+			roll_keep 5
+		}
+		format json
+	}
+}
