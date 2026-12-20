@@ -1,5 +1,6 @@
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 
+import { MOBILE_APP_STORES } from "../../fork/mobileAppStores"; // microcode
 import { AndroidIcon, AppleIcon } from "../Icons";
 import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../ui/popover";
@@ -7,7 +8,8 @@ import { QRCodeSvg } from "../ui/qr-code";
 import { SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 
-const stores = [
+// microcode: replaced by MOBILE_APP_STORES; kept so upstream edits merge cleanly.
+const _upstreamStores = [
   {
     label: msg("iPhone and iPad"),
     store: "App Store",
@@ -32,7 +34,8 @@ export function MobileAppSettingsRow() {
       description={gt`Connect to your server from your phone or tablet.`}
       control={
         <div className="flex items-center gap-2">
-          {stores.map(({ label, store, url, Icon }) => (
+          {MOBILE_APP_STORES.map(({ label, store, url, Icon }) => (
+            // microcode
             <Popover key={store}>
               <PopoverTrigger render={<Button size="sm" variant="outline" />}>
                 <Icon />

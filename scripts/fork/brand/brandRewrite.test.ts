@@ -53,6 +53,24 @@ describe("rewriteBrandText", () => {
     }
   });
 
+  it("renames a bare T3 that names the product, not other T3s", () => {
+    expect(rewriteBrandText("Open pages in T3's browser.")).toBe(
+      `Open pages in ${PRODUCT_NAME}'s browser.`,
+    );
+    expect(rewriteBrandText("Start T3 to finish. The T3 home is free.")).toBe(
+      `Start ${PRODUCT_NAME} to finish. The ${PRODUCT_NAME} home is free.`,
+    );
+    for (const text of [
+      "Link T3 Chat",
+      "const { workflow } = T3;",
+      "T3-Link-Expires-At",
+      "[!T3-INSIGHT-1]",
+      "Add-Type -Namespace T3 -PassThru",
+    ]) {
+      expect(rewriteBrandText(text)).toBe(text);
+    }
+  });
+
   it("matches next to non-Latin text", () => {
     expect(rewriteBrandText("T3 Code の更新")).toBe(`${PRODUCT_NAME} の更新`);
     expect(rewriteBrandText("(T3 Code)")).toBe(`(${PRODUCT_NAME})`);

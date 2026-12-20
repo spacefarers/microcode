@@ -25,6 +25,10 @@ const REPLACEMENTS: Readonly<Record<string, string>> = {
 // A source that writes the name with an escape (`T3\u0020Code`) never matches: that is the
 // way to keep upstream's name on purpose.
 const BRAND_PATTERN = /(?<![A-Za-z0-9_])T3(\s+)(Code|Connect)(?![A-Za-z0-9_])/g;
+// Upstream also calls its product a bare "T3" in prose: "T3's browser", "the T3 server", "Start T3
+// to finish". Only a possessive or a following lowercase word counts, so "T3 Chat" (another
+// product), `= T3;` in sample code, header names (`T3-Link`) and env vars stay as written.
+const BARE_NAME_PATTERN = /(?<![\w!./@$-])T3(?=['’]s(?![A-Za-z])|[ \t]+[a-z])/g;
 
 export const REPO_ROOT = NodePath.resolve(import.meta.dirname, "../../..");
 
@@ -37,7 +41,12 @@ const SOURCE_EXTENSION = /\.(?:[cm]?[jt]sx?|json)$/;
 
 export function hasBrandText(text: string, options: BrandRewriteOptions = {}): boolean {
   BRAND_PATTERN.lastIndex = 0;
-  return BRAND_PATTERN.test(text) || (options.cliCommand === true && hasCliCommandText(text));
+  BARE_NAME_PATTERN.lastIndex = 0;
+  return (
+    BRAND_PATTERN.test(text) ||
+    BARE_NAME_PATTERN.test(text) ||
+    (options.cliCommand === true && hasCliCommandText(text))
+  );
 }
 
 /**
@@ -46,14 +55,16 @@ export function hasBrandText(text: string, options: BrandRewriteOptions = {}): b
  */
 export function rewriteBrandText(text: string, options: BrandRewriteOptions = {}): string {
   const branded = options.cliCommand === true ? rewriteCliCommandText(text) : text;
-  return branded.replace(BRAND_PATTERN, (_match, whitespace: string, word: string) => {
-    const replacement = REPLACEMENTS[word] ?? PRODUCT_NAME;
-    if (!whitespace.includes("\n")) return replacement;
-    const space = replacement.indexOf(" ");
-    return space === -1
-      ? `${whitespace}${replacement}`
-      : `${replacement.slice(0, space)}${whitespace}${replacement.slice(space + 1)}`;
-  });
+  return branded
+    .replace(BRAND_PATTERN, (_match, whitespace: string, word: string) => {
+      const replacement = REPLACEMENTS[word] ?? PRODUCT_NAME;
+      if (!whitespace.includes("\n")) return replacement;
+      const space = replacement.indexOf(" ");
+      return space === -1
+        ? `${whitespace}${replacement}`
+        : `${replacement.slice(0, space)}${whitespace}${replacement.slice(space + 1)}`;
+    })
+    .replace(BARE_NAME_PATTERN, PRODUCT_NAME);
 }
 
 /** Whether a bundler module id is first-party source the rebrand should read. */

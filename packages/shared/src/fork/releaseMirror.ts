@@ -5,3 +5,6 @@ import { RELEASE_DEFAULT_BASE_URL } from "../productIdentity.ts";
 
 /** electron-updater's generic feed: `latest*.yml` and the installers they name, side by side. */
 export const DESKTOP_UPDATE_FEED_URL = `${RELEASE_DEFAULT_BASE_URL}/desktop`;
+
+/** AltStore / SideStore source for the unsigned iPhone build (fork-ios.yml publishes it). */
+export const IOS_ALTSTORE_SOURCE_URL = `${RELEASE_DEFAULT_BASE_URL}/ios/altstore.json`;

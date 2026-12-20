@@ -1,5 +1,5 @@
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import { CLI_COMMAND } from "@t3tools/shared/productIdentity"; // microcode
+import { CLI_COMMAND, RELEASE_REPOSITORY } from "@t3tools/shared/productIdentity"; // microcode
 import {
   CLI_RELEASE_BASE_URL_ENV,
   CLI_RELEASE_CHANNELS,
@@ -163,7 +163,7 @@ export const resolveNewestVersion = Effect.fn("cli.update.resolve_newest")(funct
       reason:
         githubToken === undefined
           ? `No published preview release was found. If it's behind auth, run \`${command}\`.`
-          : "No preview release was found. Make sure your GitHub token has access to pingdotgg/t3code.",
+          : `No preview release was found. Make sure your GitHub token has access to ${RELEASE_REPOSITORY}.`, // microcode
     });
   }
   return yield* new CliUpdateError({ reason: `No published ${channel} release was found.` });
@@ -675,7 +675,7 @@ export const runUpdate = Effect.fn("cli.update.run")(function* (input: {
       }
       return Effect.fail(
         new CliUpdateError({
-          reason: `No release archive was found for t3@${targetVersion}. Make sure the release exists and your GitHub token has access to pingdotgg/t3code.`,
+          reason: `No release archive was found for ${CLI_COMMAND}@${targetVersion}. Make sure the release exists and your GitHub token has access to ${RELEASE_REPOSITORY}.`, // microcode
         }),
       );
     }),

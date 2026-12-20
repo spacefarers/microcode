@@ -94,12 +94,12 @@ Internal identifiers stay upstream's on purpose so merges stay cheap: the `@t3to
 
 ## Branding
 
-**Name.** Upstream names its product in about 1,200 source lines and about 5,000 translation lines. Microcode does not edit them. A build step renames "T3 Code" to "Microcode" and "T3 Connect" to "Microcode Connect" in string, template and JSX text literals, in the translation catalogs of every locale and in `index.html`. Code, identifiers, comments, URLs and module paths are left alone. The step lives in [`scripts/fork/brand`](./scripts/fork/brand) and is registered in the web, desktop and server Vite configs and the mobile Babel and Metro configs; each registration carries a `microcode:` comment.
+**Name.** Upstream names its product in about 1,200 source lines and about 5,000 translation lines. Microcode does not edit them. A build step renames "T3 Code" to "Microcode", "T3 Connect" to "Microcode Connect" and a bare "T3" used as the product ("T3's browser", "the T3 server") to "Microcode" in string, template and JSX text literals, in the translation catalogs of every locale and in `index.html`. Code, identifiers, comments, URLs and module paths are left alone. The step lives in [`scripts/fork/brand`](./scripts/fork/brand) and is registered in the web, desktop and server Vite configs and the mobile Babel and Metro configs; each registration carries a `microcode:` comment. The web, desktop and server bundles also rename the CLI in command hints (`t3 pair` to `microcode pair`).
 
 - GT looks translations up by a hash of the English text. Source is rewritten after GT's compiler has hashed tagged templates, and each catalog entry that names the product is also stored under the hash of its rebranded English, which is what GT computes at runtime for plain `msg("...")` calls, in `vp dev` and in the desktop main process. Only messages with a GT context or length limit that are hashed at runtime fall back to English in other locales.
 - Tests run without it, so upstream's tests keep asserting upstream's strings.
 - Servers and desktop run from source in development (no bundling), so their own messages still say "T3 Code" there.
-- To keep upstream's name in a string on purpose, write it with an escape: `"T3\u0020Code"`. The identity module is never rewritten because its attribution line names T3 Code.
+- To keep upstream's name in a string on purpose, write it with an escape: `"T3\u0020Code"` (or `t3\u0020or` for a `t3` that is not the command). The identity module is never rewritten because its attribution line names T3 Code.
 
 **Logo.** The mark is a monospace "µ" followed by a block cursor: µ, as in micro, then the cursor waiting for code. Next to the "Code" label upstream's layouts already show, it reads µCode. Colors: ink `#1C1B19`, ivory `#F5F1E8`, terracotta `#D9774A`. Production icons are ink, development builds a dark terracotta brown with a faint grid, nightly builds a night blue with stars.
 

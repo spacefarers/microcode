@@ -424,7 +424,7 @@ export default defineConfig(({ command, mode }) => {
     assetsInclude: ["**/*.wasm"],
     plugins: [
       bootstrapTitlePlugin(),
-      microcodeBrandVitePlugin(), // microcode: runs last (enforce: "post")
+      microcodeBrandVitePlugin({ cliCommand: true }), // microcode: runs last (enforce: "post")
       devCompressionPlugin(),
       desktopFrontendPlugin(),
       chunkCycleGuardPlugin(),
