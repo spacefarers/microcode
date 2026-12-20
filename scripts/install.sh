@@ -204,7 +204,20 @@ if [ -z "$version" ]; then
       /"draft": *true/ { tag = "" }
       END { if (tag != "") print tag }' "$1" | grep -E '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'
   }
-  # microcode: the repository is private, so its release list needs a token, as `microcode update` does.
+  # microcode: the stable feed on the mirror names the newest stable release (fork/release-feeds.sh
+  # writes one per platform); the private repository's release list is the fallback and needs a token.
+  if [ "$channel" = stable ]; then
+    case "${platform}-${arch}" in
+      linux-x64) feed="latest-linux.yml" ;;
+      linux-arm64) feed="latest-linux-arm64.yml" ;;
+      darwin-*) feed="latest-mac.yml" ;;
+    esac
+    tmp_feed="$(mktemp)"
+    if fetch "${base_url}/${feed}" "$tmp_feed"; then
+      version="$(sed -n "s/^version: *['\"]*\([0-9][^'\" ]*\).*/\1/p" "$tmp_feed" | head -n 1)"
+    fi
+    rm -f "$tmp_feed"
+  fi
   token="${GH_TOKEN:-${GITHUB_TOKEN:-}}"
   tmp_index="$(mktemp)"
   page=1
