@@ -1,5 +1,10 @@
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import { CLI_COMMAND, RELEASE_REPOSITORY } from "@t3tools/shared/productIdentity"; // microcode
+import {
+  CLI_COMMAND,
+  PRODUCT_NAME,
+  RELEASE_DEFAULT_BASE_URL,
+  RELEASE_REPOSITORY,
+} from "@t3tools/shared/productIdentity"; // microcode
 import {
   CLI_RELEASE_BASE_URL_ENV,
   CLI_RELEASE_CHANNELS,
@@ -111,6 +116,16 @@ export const resolveNewestVersion = Effect.fn("cli.update.resolve_newest")(funct
   const httpClient = yield* HttpClient.HttpClient;
   const environment = yield* HostProcess.Environment;
   const githubToken = resolveGithubToken(explicitGithubToken, environment);
+  // microcode: the fork's GitHub releases are private; without a token, read its mirror's feed.
+  if (githubToken === undefined && channel !== "preview") {
+    return yield* resolveMirrorVersion(
+      {
+        organization: PRODUCT_NAME,
+        feedUrl: environment[CLI_RELEASE_BASE_URL_ENV]?.trim() || RELEASE_DEFAULT_BASE_URL,
+      },
+      channel,
+    );
+  }
   // GitHub includes every asset and release note. Try a short first page for frequent
   // background checks, then restart at page one at full size to avoid skipping releases.
   const recentCount = channel === "nightly" ? 5 : 20;

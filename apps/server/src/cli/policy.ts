@@ -10,6 +10,8 @@ import { Argument, Command, Flag, GlobalFlag } from "effect/cli";
 import * as CliError from "effect/cli/CliError";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 
+import { MANAGED_POLICY_NAMES } from "@t3tools/shared/fork/managedPolicyNames"; // microcode
+import { SERVICE_NAME } from "@t3tools/shared/productIdentity"; // microcode
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import { listManageableSettings } from "../policy/managedSettings.ts";
 import { macosProfile, windowsAdml, windowsAdmx } from "../policy/policyTemplates.ts";
@@ -161,9 +163,16 @@ const templatesCommand = Command.make("templates", {
       }
       const outputDir = yield* expandHomePath(directory);
       const files = [
-        [path.join(outputDir, "windows", "t3code.admx"), windowsAdmx()],
-        [path.join(outputDir, "windows", "en-US", "t3code.adml"), windowsAdml()],
-        [path.join(outputDir, "macos", "t3code.mobileconfig"), profile.profile],
+        // microcode: file names from the fork's policy names, beside T3 Code's templates.
+        [
+          path.join(outputDir, "windows", `${MANAGED_POLICY_NAMES.admxFileName}.admx`),
+          windowsAdmx(),
+        ],
+        [
+          path.join(outputDir, "windows", "en-US", `${MANAGED_POLICY_NAMES.admxFileName}.adml`),
+          windowsAdml(),
+        ],
+        [path.join(outputDir, "macos", `${SERVICE_NAME}.mobileconfig`), profile.profile],
       ] as const;
       for (const [file, contents] of files) {
         yield* fs.makeDirectory(path.dirname(file), { recursive: true });

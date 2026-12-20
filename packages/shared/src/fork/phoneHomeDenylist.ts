@@ -21,7 +21,7 @@ export interface EgressRule {
 export const EGRESS_DENYLIST: ReadonlyArray<EgressRule> = [
   {
     id: "t3-infrastructure",
-    reason: "T3 analytics ingest, relay, hosted app and sign-in",
+    reason: "T3\u0020analytics ingest, relay, hosted app and sign-in",
     host: "t3.codes",
     subdomains: true,
   },
@@ -49,13 +49,13 @@ export const EGRESS_DENYLIST: ReadonlyArray<EgressRule> = [
   },
   {
     id: "upstream-releases",
-    reason: "would install upstream T3 Code binaries",
+    reason: "would install upstream T3\u0020Code binaries",
     host: "github.com",
     pathPrefix: "/pingdotgg/t3code/releases",
   },
   {
     id: "upstream-releases",
-    reason: "would install upstream T3 Code binaries",
+    reason: "would install upstream T3\u0020Code binaries",
     host: "api.github.com",
     pathPrefix: "/repos/pingdotgg/t3code/releases",
   },

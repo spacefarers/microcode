@@ -562,7 +562,11 @@ export default defineConfig(({ command, mode }) => {
         },
       },
     },
-    worker: { format: "es", plugins: () => [wholeCjkFontsOnlyPlugin()] },
+    worker: {
+      format: "es",
+      // microcode: production worker bundles skip the main plugin list, so rebrand them too.
+      plugins: () => [wholeCjkFontsOnlyPlugin(), ...microcodeBrandVitePlugin({ cliCommand: true })],
+    },
     test: {
       projects: [
         ...(namesUnitTest === false ? [] : [defineProject(unitTestProject)]),

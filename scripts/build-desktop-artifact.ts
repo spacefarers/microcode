@@ -2998,8 +2998,11 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
         },
       ];
     } else {
-      // microcode: the fork's GitHub releases are private, so installs update from its mirror.
-      buildConfig.publish = [{ provider: "generic", url: DESKTOP_UPDATE_FEED_URL }];
+      // microcode: the fork's GitHub releases are private, so installs update from its mirror. An
+      // explicit channel keeps electron-builder from naming feeds after the -microcode prerelease tag.
+      buildConfig.publish = [
+        { provider: "generic", url: DESKTOP_UPDATE_FEED_URL, channel: updateChannel },
+      ];
     }
   }
 
