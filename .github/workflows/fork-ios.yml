@@ -1,6 +1,12 @@
-# microcode: builds an unsigned iPhone app for sideloading with AltStore or SideStore, which re-sign
-# it with a free Apple ID (Personal Team) every 7 days. No Apple developer account or EAS needed.
-# Personal Team builds leave out widgets, the share extension, push and Sign in with Apple.
+# microcode: builds the iPhone app twice from the same tag, in parallel jobs.
+# - Unsigned IPA: for sideloading with AltStore or SideStore, which re-sign it with a free Apple ID
+#   (Personal Team) every 7 days. Leaves out widgets, the share extension, push and Sign in with Apple.
+# - TestFlight: the full app, signed for the App Store with manual signing and uploaded to App Store
+#   Connect. Skipped with a notice until secret IOS_DISTRIBUTION_P12 is set. Then it also needs secrets
+#   IOS_DISTRIBUTION_P12_PASSWORD, APPLE_API_KEY (.p8 contents), APPLE_API_KEY_ID, APPLE_API_ISSUER and
+#   variable APPLE_TEAM_ID. The .p12 (base64, legacy encryption) holds the Apple Distribution
+#   certificate and key. Provisioning profiles are not secrets: the job fetches the newest active
+#   App Store profile of each app and extension bundle id from the App Store Connect API.
 #
 # Repository variables or secrets: T3CODE_RELAY_URL (else fork/deploy.env's relay),
 # T3CODE_CLERK_PUBLISHABLE_KEY, T3CODE_CLERK_JWT_TEMPLATE, T3CODE_CLERK_CLI_OAUTH_CLIENT_ID.
@@ -48,7 +54,8 @@ jobs:
       NODE_OPTIONS: --max-old-space-size=8192
       RELEASE_TAG: ${{ inputs.release_tag || (github.ref_type == 'tag' && github.ref_name) || '' }}
     steps:
-      - name: Checkout
+      - &checkout
+        name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           sparse-checkout: |
@@ -56,7 +63,8 @@ jobs:
             !/.repos/
           sparse-checkout-cone-mode: false
 
-      - name: Setup dependencies
+      - &setup-deps
+        name: Setup dependencies
         uses: ./.github/actions/setup-ci-deps
         with:
           install-args: --filter=@t3tools/mobile... --filter=@t3tools/scripts...
@@ -70,7 +78,8 @@ jobs:
           echo "T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID=$(sed -n 's/^MICROCODE_APP_ID=//p' "$GITHUB_ENV" | tail -n 1)" >> "$GITHUB_ENV"
 
       # app.config.ts reads public client config from the root .env.local (scripts/lib/public-config.ts).
-      - name: Write client config
+      - &client-config
+        name: Write client config
         env:
           CLERK_PUBLISHABLE_KEY: ${{ vars.T3CODE_CLERK_PUBLISHABLE_KEY || secrets.T3CODE_CLERK_PUBLISHABLE_KEY }}
           CLERK_JWT_TEMPLATE: ${{ vars.T3CODE_CLERK_JWT_TEMPLATE || secrets.T3CODE_CLERK_JWT_TEMPLATE }}
@@ -99,11 +108,13 @@ jobs:
           sudo xcode-select -s "$xcode/Contents/Developer"
           xcodebuild -version
 
-      - name: Generate the native project
+      - &prebuild
+        name: Generate the native project
         working-directory: apps/mobile
         run: vp exec expo prebuild --platform ios --clean --no-install
 
-      - name: Install pods
+      - &pods
+        name: Install pods
         working-directory: apps/mobile/ios
         run: |
           command -v pod >/dev/null || sudo gem install cocoapods --no-document
@@ -186,3 +197,198 @@ jobs:
           bash fork/publish.sh "${{ steps.ipa.outputs.path }}" MICROCODE_DEPLOY_RELEASES_DIR/ios
           bash fork/publish.sh dist-ios/altstore.json MICROCODE_DEPLOY_RELEASES_DIR/ios
           echo "AltStore source: $MICROCODE_RELEASES_URL/ios/altstore.json" >> "$GITHUB_STEP_SUMMARY"
+
+  # Secrets cannot gate a job, so this decides without starting a macOS runner.
+  testflight-secrets:
+    name: TestFlight secrets
+    runs-on: ubuntu-latest
+    permissions: {}
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - id: check
+        name: Check the TestFlight secrets
+        env:
+          IOS_DISTRIBUTION_P12: ${{ secrets.IOS_DISTRIBUTION_P12 != '' }}
+          IOS_DISTRIBUTION_P12_PASSWORD: ${{ secrets.IOS_DISTRIBUTION_P12_PASSWORD != '' }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY != '' }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID != '' }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER != '' }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID != '' }}
+        run: |
+          if [[ "$IOS_DISTRIBUTION_P12" != true ]]; then
+            echo "::notice::IOS_DISTRIBUTION_P12 is not set; skipping the TestFlight upload."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          missing=()
+          for name in IOS_DISTRIBUTION_P12_PASSWORD APPLE_API_KEY APPLE_API_KEY_ID APPLE_API_ISSUER APPLE_TEAM_ID; do
+            [[ "${!name}" == true ]] || missing+=("$name")
+          done
+          if ((${#missing[@]} > 0)); then
+            echo "::error::TestFlight also needs ${missing[*]}."
+            exit 1
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+  testflight:
+    name: TestFlight
+    needs: testflight-secrets
+    if: needs.testflight-secrets.outputs.ready == 'true'
+    runs-on: macos-26
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    env:
+      APP_VARIANT: production
+      EXPO_NO_GIT_STATUS: "1"
+      NODE_OPTIONS: --max-old-space-size=8192
+      MICROCODE_APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+      # App Store Connect needs a new CFBundleVersion for every upload, reruns included.
+      T3CODE_IOS_BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
+    steps:
+      - *checkout
+
+      # The ipa job saves the pnpm store; both jobs would reserve the same cache key.
+      - name: Setup dependencies
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=@t3tools/mobile... --filter=@t3tools/scripts...
+          save-pnpm-store: "false"
+
+      - name: Load fork settings
+        env:
+          T3CODE_RELAY_URL: ${{ vars.T3CODE_RELAY_URL || secrets.T3CODE_RELAY_URL }}
+        run: bash fork/ci-env.sh
+
+      - *client-config
+
+      # The unsigned job's Xcode, except that App Store Connect rejects builds from a beta SDK.
+      # Runner images name beta installs Xcode_<version>_beta*.app; build numbers cannot tell.
+      - name: Select Xcode
+        run: |
+          xcode=/Applications/Xcode_27.1.app
+          [[ -d "$xcode" ]] || xcode="$(printf '%s\n' /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -n 1)"
+          if [[ ! -d "$xcode" ]]; then
+            echo "::error::No release Xcode is installed; App Store Connect rejects beta builds."
+            exit 1
+          fi
+          sudo xcode-select -s "$xcode/Contents/Developer"
+          version="$(xcodebuild -version)"
+          echo "$version"
+          if [[ "$xcode $(cd "$xcode" && pwd -P) $version" == *[Bb]eta* ]]; then
+            echo "::error::$xcode is a beta; App Store Connect rejects builds made with it."
+            exit 1
+          fi
+
+      - *prebuild
+      - *pods
+
+      # No secrets here: this step may install gems.
+      - id: targets
+        name: Find the signed bundle ids
+        run: |
+          ruby -rxcodeproj -e '' 2>/dev/null || gem install --user-install --no-document xcodeproj
+          projects=(apps/mobile/ios/*.xcodeproj)
+          bundle_ids="$(ruby scripts/fork/ios-manual-signing.rb bundle-ids "${projects[0]}")"
+          echo "$bundle_ids"
+          echo "bundle_ids=$bundle_ids" >> "$GITHUB_OUTPUT"
+
+      - name: Install provisioning profiles
+        env:
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          BUNDLE_IDS: ${{ steps.targets.outputs.bundle_ids }}
+        run: |
+          node scripts/fork/app-store-connect.ts install-profiles --bundle-ids "$BUNDLE_IDS" \
+            --out "$RUNNER_TEMP/profiles.json"
+
+      # Per target, so the Pods targets are not asked for a provisioning profile.
+      - name: Use manual signing
+        run: |
+          projects=(apps/mobile/ios/*.xcodeproj)
+          ruby scripts/fork/ios-manual-signing.rb apply "${projects[0]}" "$MICROCODE_APPLE_TEAM_ID" \
+            "$RUNNER_TEMP/profiles.json"
+          # expo-widgets writes a development push entitlement; App Store profiles grant production.
+          for entitlements in apps/mobile/ios/*/*.entitlements; do
+            if /usr/libexec/PlistBuddy -c 'Print :aps-environment' "$entitlements" >/dev/null 2>&1; then
+              /usr/libexec/PlistBuddy -c 'Set :aps-environment production' "$entitlements"
+            fi
+          done
+
+      - name: Import the distribution certificate
+        env:
+          IOS_DISTRIBUTION_P12: ${{ secrets.IOS_DISTRIBUTION_P12 }}
+          IOS_DISTRIBUTION_P12_PASSWORD: ${{ secrets.IOS_DISTRIBUTION_P12_PASSWORD }}
+        run: |
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          p12="$RUNNER_TEMP/distribution.p12"
+          password="$(openssl rand -hex 24)"
+          (umask 077 && printf '%s' "$IOS_DISTRIBUTION_P12" | base64 --decode > "$p12")
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$p12" -k "$keychain" -f pkcs12 -P "$IOS_DISTRIBUTION_P12_PASSWORD" \
+            -T /usr/bin/codesign -T /usr/bin/security
+          rm -f "$p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" >/dev/null
+          # shellcheck disable=SC2046 # One keychain path per line, none with spaces.
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          identities="$(security find-identity -v -p codesigning "$keychain")"
+          echo "$identities"
+          if ! grep -q '"Apple Distribution: ' <<<"$identities"; then
+            echo "::error::IOS_DISTRIBUTION_P12 has no Apple Distribution identity."
+            exit 1
+          fi
+
+      - name: Archive
+        working-directory: apps/mobile/ios
+        run: |
+          workspaces=(./*.xcworkspace)
+          workspace="${workspaces[0]#./}"
+          scheme="${workspace%.xcworkspace}"
+          xcodebuild archive \
+            -workspace "$workspace" \
+            -scheme "$scheme" \
+            -configuration Release \
+            -destination generic/platform=iOS \
+            -archivePath "$RUNNER_TEMP/app.xcarchive" \
+            | tail -n 200
+
+      - name: Upload to TestFlight
+        env:
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: |
+          key_path="$RUNNER_TEMP/AuthKey_${APPLE_API_KEY_ID}.p8"
+          (umask 077 && printf '%s' "$APPLE_API_KEY" > "$key_path")
+          jq -n --arg team "$MICROCODE_APPLE_TEAM_ID" --slurpfile profiles "$RUNNER_TEMP/profiles.json" '{
+            method: "app-store-connect",
+            destination: "upload",
+            teamID: $team,
+            signingStyle: "manual",
+            signingCertificate: "Apple Distribution",
+            provisioningProfiles: $profiles[0],
+            uploadSymbols: true,
+            manageAppVersionAndBuildNumber: false
+          }' > "$RUNNER_TEMP/ExportOptions.json"
+          plutil -convert xml1 -o "$RUNNER_TEMP/ExportOptions.plist" "$RUNNER_TEMP/ExportOptions.json"
+          # The API key authenticates the upload; signing stays manual with the profiles above.
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/app.xcarchive" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$key_path" \
+            -authenticationKeyID "$APPLE_API_KEY_ID" \
+            -authenticationKeyIssuerID "$APPLE_API_ISSUER"
+          version="$(/usr/libexec/PlistBuddy -c 'Print :ApplicationProperties:CFBundleShortVersionString' "$RUNNER_TEMP/app.xcarchive/Info.plist")"
+          echo "Uploaded $PRODUCT_NAME $version ($T3CODE_IOS_BUILD_NUMBER) to App Store Connect for TestFlight." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove signing material
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/signing.keychain-db" 2>/dev/null || true
+          rm -f "$RUNNER_TEMP"/AuthKey_*.p8 "$RUNNER_TEMP/distribution.p12"

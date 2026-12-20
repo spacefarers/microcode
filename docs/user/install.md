@@ -62,9 +62,9 @@ Select a WSL distro in **Settings → Sharing & access** to run agents and proje
 
 ## Mobile app
 
-<!-- microcode: no store listings; the iPhone app is sideloaded. -->
+<!-- microcode: no store listings; the iPhone app is sideloaded or installed from TestFlight. -->
 
-Microcode is not in the App Store or Google Play. Sideload the iPhone app with [AltStore](https://altstore.io) or [SideStore](https://sidestore.io): add the source `https://app.microcode.yangm.tech/releases/ios/altstore.json`, then install Microcode. See [Getting started](../../MICROCODE.md#getting-started) for the steps. There is no Android build. The mobile app connects to a server on another machine via [remote access](./remote-access.md).
+Microcode is not in the App Store or Google Play. If you were invited to test Microcode in TestFlight, install it from the TestFlight app; that build has push notifications, widgets and the share extension, and needs no weekly refresh. Otherwise, sideload the iPhone app with [AltStore](https://altstore.io) or [SideStore](https://sidestore.io): add the source `https://app.microcode.yangm.tech/releases/ios/altstore.json`, then install Microcode. See [Getting started](../../MICROCODE.md#getting-started) for the steps. There is no Android build. The mobile app connects to a server on another machine via [remote access](./remote-access.md).
 
 - Free Apple ID signing expires after 7 days; let AltStore or SideStore refresh the app at least once a week. Sideloaded builds have no push notifications, widgets, or share extension.
 - If the mobile app crashes on launch, open **Settings → Diagnostics** on the next launch to copy recent startup crash reports.

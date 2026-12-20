@@ -48,7 +48,7 @@ The desktop app can also run a server of its own and bundles the `microcode` com
 
 ### 6. iPhone app (AltStore or SideStore)
 
-Microcode is not in the App Store. The iPhone build is an unsigned `.ipa` that [AltStore](https://altstore.io) or [SideStore](https://sidestore.io) signs with your free Apple ID when it installs it.
+Microcode is not in the App Store. Testers added in App Store Connect install the full app from TestFlight, which needs none of the steps below. Everyone else uses the unsigned `.ipa`, which [AltStore](https://altstore.io) or [SideStore](https://sidestore.io) signs with your free Apple ID when it installs it.
 
 1. Install AltStore or SideStore on the iPhone and sign in with your Apple ID.
 2. In its **Sources** tab, add `https://app.microcode.yangm.tech/releases/ios/altstore.json`, then install Microcode. You can also download the `.ipa` from the GitHub release and open it in AltStore or SideStore.
@@ -66,7 +66,7 @@ To ask a quick question without adding it to a thread, pull the conversation up 
 - **Server:** `microcode update --github-token "$(gh auth token)"` finds and installs the newest release. Finding it reads the private GitHub repository, so it needs a token; or name the version, `microcode update 0.1.17-microcode.1`, which needs none. The background service updates too, and the command asks before restarting (`--yes` skips the question).
 - **Web app:** Each release replaces it; reload the page.
 - **Desktop app:** Download the new AppImage and replace the old one.
-- **iPhone:** AltStore or SideStore lists new builds from the source as updates.
+- **iPhone:** TestFlight offers each release build; AltStore or SideStore lists new builds from the source as updates.
 
 Releases are tagged `v<upstream version>-microcode.<n>`. The full user guide is in [`docs/user`](./docs/user/README.md).
 
@@ -114,7 +114,7 @@ That regenerates `assets/microcode/` (SVG mark, wordmark and lockups, and every 
 
 ## Mobile
 
-There is no App Store or Play listing. Install the iPhone app with AltStore or SideStore (see [Getting started](#6-iphone-app-altstore-or-sidestore)). For push notifications and widgets, build `apps/mobile` with a paid Apple developer team and set the APNs keys on your relay ([`infra/relay/deploy/README.md`](./infra/relay/deploy/README.md)). There is no Android build.
+There is no App Store or Play listing. Install the iPhone app from TestFlight or with AltStore or SideStore (see [Getting started](#6-iphone-app-altstore-or-sidestore)). Only the TestFlight build has push notifications, widgets and the share extension; push also needs the APNs keys on your relay ([`infra/relay/deploy/README.md`](./infra/relay/deploy/README.md)). There is no Android build.
 
 ## Syncing with upstream
 
@@ -142,7 +142,7 @@ Releases are built by GitHub Actions in the private `spacefarers/microcode` repo
 git tag v0.1.17-microcode.1 && git push origin v0.1.17-microcode.1
 ```
 
-**Fork release** then builds the `microcode` CLI archives (Linux x64 and arm64, macOS arm64) with `SHA256SUMS`, the Linux desktop AppImage and `.deb`, and the web app. It attaches them to a GitHub release, copies them to `/releases/v<version>/` and replaces the hosted web app. **Fork iOS** builds the iPhone app from the same tag. Both can also be started by hand from the Actions tab.
+**Fork release** then builds the `microcode` CLI archives (Linux x64 and arm64, macOS arm64) with `SHA256SUMS`, the Linux desktop AppImage and `.deb`, and the web app. It attaches them to a GitHub release, copies them to `/releases/v<version>/` and replaces the hosted web app. **Fork iOS** builds the iPhone app from the same tag, unsigned for AltStore and, once its signing secrets are set, signed for TestFlight. Both can also be started by hand from the Actions tab.
 
 Because the repository is private, installs and updates download from the mirror by default (`RELEASE_DEFAULT_BASE_URL` in `productIdentity.ts`). Set `T3CODE_RELEASE_BASE_URL` to use another mirror.
 
@@ -155,8 +155,11 @@ Repository settings the workflows read (Settings, then Secrets and variables, th
 | `MICROCODE_DEPLOY_HOST`, `MICROCODE_DEPLOY_USER`                                                | variable           | Lightsail host for the mirror; the user defaults to `ubuntu`                                                |
 | `MICROCODE_DEPLOY_SSH_KEY`                                                                      | secret             | Private key for that user; without it the mirror step is skipped                                            |
 | `MICROCODE_DEPLOY_KNOWN_HOSTS`                                                                  | variable           | Optional `known_hosts` lines for that host (`ssh-keyscan <host>`); without it the first key seen is trusted |
+| `IOS_DISTRIBUTION_P12`, `IOS_DISTRIBUTION_P12_PASSWORD`                                         | secret             | TestFlight signing certificate (see `fork-ios.yml`); without it the TestFlight job is skipped               |
+| `APPLE_API_KEY`, `APPLE_API_KEY_ID`, `APPLE_API_ISSUER`                                         | secret             | App Store Connect API key for TestFlight profiles and uploads, and macOS notarization                       |
+| `APPLE_TEAM_ID`                                                                                 | variable           | Apple team that signs the TestFlight build and the macOS app                                                |
 | `FORK_SYNC_TOKEN`                                                                               | secret             | Optional; see Syncing with upstream                                                                         |
 
 ### Installing on an iPhone
 
-See [Getting started](#6-iphone-app-altstore-or-sidestore). **Fork iOS** publishes the `.ipa` and the AltStore source (`altstore.json`) to `/releases/ios/` on the mirror and attaches both to the GitHub release. The source keeps earlier versions listed, so AltStore or SideStore offers each new build as an update.
+See [Getting started](#6-iphone-app-altstore-or-sidestore). **Fork iOS** publishes the `.ipa` and the AltStore source (`altstore.json`) to `/releases/ios/` on the mirror and attaches both to the GitHub release. The source keeps earlier versions listed, so AltStore or SideStore offers each new build as an update. With the TestFlight secrets set, it also uploads the full app to App Store Connect with build number `<run number>.<attempt>`; add testers to a TestFlight group there. The job signs with the newest active App Store provisioning profile of the app, widget and share extension bundle ids, fetched with the API key, so a renewed profile needs no secret change.

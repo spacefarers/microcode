@@ -50,13 +50,15 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `README.md`                             | M      | Describes the fork and links upstream's README                                                   |
 | `CLAUDE.md`                             | M      | Adds `@FORK.md` so agents load the fork rules                                                    |
 | `fork/**`                               | A      | Fork maintenance: sync, checks, ledger, release and deploy helpers                               |
-| `.github/workflows/fork-*.yml`          | A      | Fork CI, monthly upstream sync, release and unsigned iOS builds                                  |
+| `.github/workflows/fork-*.yml`          | A      | Fork CI, monthly upstream sync, release, and iOS builds (AltStore IPA and TestFlight)            |
 | `.github/workflows/*.yml`               | D      | Upstream automation: needs upstream secrets and Blacksmith runners, and its crons would run here |
 | `knip.jsonc`                            | M      | Entry points: fork scripts and the Node relay, and upstream scripts only deleted workflows ran   |
 | `package.json`                          | M      | `fork:*` scripts                                                                                 |
 | `pnpm-lock.yaml`                        | M      | Fork dependencies (JetBrains Mono and Public Sans fonts, relay's undici); regenerated on sync    |
 | `scripts/fork/altstore-source.ts`       | A      | Writes the AltStore / SideStore source JSON for iOS builds                                       |
 | `scripts/fork/check-bundle-requires.ts` | A      | Fails builds whose shipped JS still loads a workspace package at runtime                         |
+| `scripts/fork/app-store-connect.ts`     | A      | Installs the App Store provisioning profiles fork-ios.yml's TestFlight job signs with            |
+| `scripts/fork/ios-manual-signing.rb`    | A      | Gives the generated iPhone app and extension targets manual App Store signing for TestFlight     |
 
 ### Identity and coexistence
 
@@ -94,7 +96,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `scripts/npm-launcher/t3.mjs`                                                                                                   | M      | Standalone launcher uses `~/.microcode` and the fork's releases                                       |
 | `scripts/dev-runner.ts`                                                                                                         | M      | Dev ports offset from T3 Code's; live home `~/.microcode`                                             |
 | `apps/mobile/fork.identity.ts`                                                                                                  | A      | Mobile names, bundle ids, schemes and env-driven Apple, Expo and Clerk settings                       |
-| `apps/mobile/app.config.ts`                                                                                                     | M      | Applies fork.identity.ts; Observe off; OTA only from the fork's EAS project; icon backgrounds         |
+| `apps/mobile/app.config.ts`                                                                                                     | M      | Applies fork.identity.ts; Observe off; OTA only from the fork's EAS; icon backgrounds; build number   |
 | `apps/mobile/eas.json`                                                                                                          | M      | Drops upstream's App Store Connect app id                                                             |
 | `apps/mobile/src/{App.tsx,features/connection/pairing.ts}`                                                                      | M      | Deep links use the fork's schemes                                                                     |
 | `apps/mobile/src/widgets/{AgentActivity,AgentActivityWidget}.tsx`                                                               | M      | Widget links use the fork's scheme                                                                    |

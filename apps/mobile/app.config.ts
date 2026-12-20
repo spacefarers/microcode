@@ -288,6 +288,8 @@ const config: ExpoConfig = {
     supportsTablet: true,
     requireFullScreen: process.env.T3_SHOWCASE_CAPTURE_BUILD === "1",
     bundleIdentifier: iosBundleIdentifier,
+    // microcode: each TestFlight upload needs a new build number (fork-ios.yml).
+    ...(repoEnv.T3CODE_IOS_BUILD_NUMBER ? { buildNumber: repoEnv.T3CODE_IOS_BUILD_NUMBER } : {}),
     // Avoid Personal Team fallback: it cannot sign App Groups, Apple sign-in or push entitlements.
     // microcode: the fork's own team, from env.
     ...(forkIdentity.appleTeamId ? { appleTeamId: forkIdentity.appleTeamId } : {}),

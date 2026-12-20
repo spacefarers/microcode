@@ -49,7 +49,7 @@ Turn on **Automatically update provider CLIs** in **Settings → Providers → A
 ## Mobile updates
 
 - Update connected environments and providers from **Settings → Environments** on mobile.
-- Update the iPhone app from AltStore or SideStore, which offers new builds from the Microcode source.
+- Update the iPhone app from TestFlight, or from AltStore or SideStore, which offers new builds from the Microcode source.
 
 ## Troubleshooting
 
