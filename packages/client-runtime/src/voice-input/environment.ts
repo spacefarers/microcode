@@ -25,6 +25,7 @@ import type {
   SpeechModelUnloadTimeout,
   SpeechTranscriptionOptions,
   SpeechPostProcessingOptions,
+  VoiceCallRequest,
 } from "@t3tools/contracts";
 
 import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
@@ -237,6 +238,26 @@ export const transcribeCloudPcm = (
     ),
   );
 };
+
+/** microcode: answers a WebRTC offer with a voice call, run by the environment's agents. */
+export const startEnvironmentVoiceCall = (
+  prepared: PreparedConnection,
+  payload: typeof VoiceCallRequest.Type,
+) =>
+  request({
+    group: "voice",
+    prepared,
+    method: "POST",
+    path: (urls) => urls.startCall(),
+    run: ({ client, headers }) => client.startCall({ headers, payload }),
+  }).pipe(
+    // The provider's own reason ("Add your OpenAI API key…") is what the person can act on.
+    Effect.mapError((error) =>
+      error._tag === "RemoteEnvironmentAuthFetchError" && isCloudSpeechError(error.cause)
+        ? error.cause
+        : error,
+    ),
+  );
 
 export const getEnvironmentSpeechStreamUrl = (prepared: PreparedConnection) => {
   let endpoint = prepared.httpBaseUrl;

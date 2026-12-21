@@ -87,6 +87,7 @@ Releases are tagged `v<upstream version>-microcode.<n>`. The full user guide is 
   | Releases           | `pingdotgg/t3code`     | `spacefarers/microcode`, downloaded from `app.microcode.yangm.tech/releases` |
 
 - **Theme.** A Microcode theme.
+- **Voice calls.** Talk to your agents from the web, desktop and iPhone apps ([details](./docs/user/voice-calls.md)).
 - **Mobile side chats.** On iPhone, pull a thread up past its last message to start a side chat ([details](#side-chats-on-iphone)).
 - **Archive, not settle.** Upstream's Settle is called Archive, and there is no separate thread archive: threads you no longer want are deleted. Thread archives left from before are archived the new way when the server starts. Internal names (`thread.settle`, `runOnSettle` and `stopOnSettle` in `t3.json`) stay upstream's.
 
