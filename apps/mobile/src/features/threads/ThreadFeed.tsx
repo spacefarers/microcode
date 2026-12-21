@@ -209,7 +209,12 @@ import { MARKDOWN_IMAGE_MAX_WIDTH, resolveMarkdownImageDisplaySize } from "./mar
 import { FilePreviewModal, type FilePreviewSource } from "../../components/ui/FilePreviewModal";
 import { inlineFilePreviewKind, isPdfFile } from "../../lib/filePreview";
 import { ThreadInlineFilePreview } from "./ThreadInlineFilePreview";
-import { flattenThemeColor, themeColorWithContrast } from "../../lib/mobileTheme";
+import {
+  flattenThemeColor,
+  themeColorContrastRatio,
+  themeColorWithContrast,
+  type MobileThemeVariables,
+} from "../../lib/mobileTheme";
 import { PresentationSource } from "../../components/ui/NativePresentation";
 import { NativeScrollViewMarker } from "../../native/NativeScrollViewMarker";
 import Animated, {
@@ -221,39 +226,6 @@ import Animated, {
   type SharedValue,
 } from "react-native-reanimated";
 
-const USER_MESSAGE_SEND_EASING = Easing.bezier(0.22, 1, 0.36, 1);
-const USER_MESSAGE_SEND_ENTERING: EntryExitAnimationFunction = () => {
-  "worklet";
-  return {
-    initialValues: {
-      opacity: 0,
-      transform: [{ translateY: 64 }, { scale: 0.9 }],
-    },
-    animations: {
-      opacity: withTiming(1, {
-        duration: 180,
-        easing: Easing.out(Easing.quad),
-        reduceMotion: ReduceMotion.System,
-      }),
-      transform: [
-        {
-          translateY: withTiming(0, {
-            duration: 360,
-            easing: USER_MESSAGE_SEND_EASING,
-            reduceMotion: ReduceMotion.System,
-          }),
-        },
-        {
-          scale: withTiming(1, {
-            duration: 360,
-            easing: USER_MESSAGE_SEND_EASING,
-            reduceMotion: ReduceMotion.System,
-          }),
-        },
-      ],
-    },
-  };
-};
 import { useUniwindTheme } from "../../lib/useUniwindTheme";
 import { useConsoleStyle, type ConsoleStyle } from "../../fork/consoleStyle"; // microcode
 import { scopedThreadKey } from "../../lib/scopedEntities";
@@ -481,6 +453,37 @@ const TURN_FOLD_HEIGHT = 42;
 const REFLOW_ANCHOR_TTL_MS = 1_000;
 const FEED_PADDING_TOP = 12;
 const VIEWED_IMAGE_GAP = 8;
+
+function userMessageEntrance(theme: MobileThemeVariables): EntryExitAnimationFunction {
+  const bubble = theme["--color-user-bubble"];
+  const composer = flattenThemeColor(theme["--color-composer-surface"], theme["--color-screen"]);
+  // The native markdown keeps the bubble's text color throughout the entrance.
+  const startColor =
+    themeColorContrastRatio(theme["--color-user-bubble-foreground"], composer) >= 4.5
+      ? composer
+      : bubble;
+  return () => {
+    "worklet";
+    const timing = {
+      duration: 220,
+      easing: Easing.bezier(0.2, 0.8, 0.2, 1),
+      reduceMotion: ReduceMotion.System,
+    };
+    return {
+      initialValues: {
+        backgroundColor: startColor,
+        opacity: 0.85,
+        transform: [{ translateY: 24 }, { scale: 0.98 }],
+      },
+      animations: {
+        backgroundColor: withTiming(bubble, timing),
+        opacity: withTiming(1, timing),
+        transform: [{ translateY: withTiming(0, timing) }, { scale: withTiming(1, timing) }],
+      },
+    };
+  };
+}
+
 const USER_BUBBLE_HORIZONTAL_PADDING = 3.5 * 3.5;
 const ASSISTANT_ROW_HORIZONTAL_PADDING = 3.5;
 // Virtualization remounts old rows; only newly created content should replay an entrance.
@@ -2349,6 +2352,7 @@ function renderFeedEntry(
     readonly replyActionSize: { readonly button: number; readonly icon: number };
     readonly screenColor: string;
     readonly userBubbleColor: string | import("react-native").ColorValue;
+    readonly userBubbleEntering: EntryExitAnimationFunction | undefined;
     readonly userBubbleStyle: ConsoleStyle["userBubble"] | undefined; // microcode
     readonly turnFoldRule: ConsoleStyle["turnFoldRule"] | undefined; // microcode
     readonly markdownStyles: MarkdownStyleSets;
@@ -2767,7 +2771,8 @@ function renderFeedEntry(
       );
     }
     if (isUser) {
-      const enterAnimated = isFreshTimestamp(message.createdAt);
+      const enterAnimated =
+        presentation.attribution === null && isFreshTimestamp(message.createdAt);
       const bubbleContentMaxWidth = props.userBubbleMaxWidth - USER_BUBBLE_HORIZONTAL_PADDING * 2;
       const foldRowId = presentation.attribution === "agent" ? `agent:${message.id}` : null;
       // A linked environment's agent sent it from a thread there.
@@ -2827,10 +2832,9 @@ function renderFeedEntry(
           renderedText.trim().length > 0 ||
           visibleAttachments.length + pendingBubbleAttachments.length > 0);
       return (
-        <Animated.View
+        <View
           // A prompt sits close to its own response; the answer's margin separates turns.
           className={cn("items-end", entry.userMessageGrouping.groupedWithNext ? "mb-1" : "mb-2")}
-          {...(enterAnimated ? { entering: USER_MESSAGE_SEND_ENTERING } : {})}
         >
           {presentation.attribution === "t3code" ? (
             <Text className="mb-1 pr-1 font-t3-medium text-2xs text-foreground-muted opacity-60">
@@ -2886,7 +2890,10 @@ function renderFeedEntry(
             </View>
           ) : null}
           {hasBubble ? (
-            <View
+            <Animated.View
+              {...(enterAnimated && !voiceOnly && props.userBubbleEntering
+                ? { entering: props.userBubbleEntering }
+                : {})}
               className="min-w-0 rounded-[20px]"
               style={{
                 backgroundColor: voiceOnly ? undefined : userBubbleColor,
@@ -3036,7 +3043,7 @@ function renderFeedEntry(
                   ) : null}
                 </View>
               ) : null}
-            </View>
+            </Animated.View>
           ) : null}
           {bubbleBodyVisible ? (
             <View className="mt-1 flex-row items-center justify-end gap-1 pr-0.5">
@@ -3115,7 +3122,7 @@ function renderFeedEntry(
               ) : null}
             </View>
           ) : null}
-        </Animated.View>
+        </View>
       );
     }
 
@@ -3817,6 +3824,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   );
   const screenColor = theme["--color-screen"];
   const userBubbleColor = theme["--color-user-bubble"];
+  const userBubbleEntering = reduceMotion ? undefined : userMessageEntrance(theme);
   const consoleStyle = useConsoleStyle(); // microcode
   const userBubbleStyle = consoleStyle?.userBubble; // microcode
   const turnFoldRule = consoleStyle?.turnFoldRule; // microcode
@@ -4458,6 +4466,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     reviewCommentColors,
     themeAppearance,
     userBubbleColor,
+    userBubbleEntering,
     userBubbleStyle, // microcode
     turnFoldRule, // microcode
     viewportWidth,
@@ -5376,6 +5385,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             replyActionSize,
             screenColor,
             userBubbleColor,
+            userBubbleEntering,
             userBubbleStyle, // microcode
             turnFoldRule, // microcode
             markdownStyles,
