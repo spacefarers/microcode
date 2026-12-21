@@ -18,6 +18,7 @@ import * as NodeURL from "node:url";
 import { PNG } from "pngjs";
 
 import { APP_ID, PRODUCT_NAME, URL_SCHEME } from "@t3tools/shared/productIdentity"; // microcode
+import { captureIosShowcaseFailure } from "./fork/showcase-diagnostics.ts"; // microcode
 
 import showcaseConfig, {
   type ShowcaseAppearance,
@@ -1207,7 +1208,17 @@ async function captureIos(
     if (sceneIndex > 0) await NodeFSP.rm(readyPath, { force: true });
     await NodeFSP.writeFile(scenePath, scene);
     const waitForScene = (timeoutMs?: number) => {
-      const ready = waitForIosShowcaseScene(simulator.udid, scene, timeoutMs);
+      const ready = waitForIosShowcaseScene(simulator.udid, scene, timeoutMs).catch(
+        async (error: unknown) => {
+          await captureIosShowcaseFailure({
+            udid: simulator.udid,
+            processName: IOS_PROJECT_NAME,
+            directory: showcaseCaptureDirectory(outputDirectory, capture),
+            scene,
+          });
+          throw error;
+        },
+      ); // microcode: keep a screenshot and log when a scene never reports ready
       return scene === "agent-activity"
         ? allowIosNotificationsUntilReady(simulator.udid, ready)
         : ready;

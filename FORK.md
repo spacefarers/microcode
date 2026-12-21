@@ -59,6 +59,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `scripts/fork/check-bundle-requires.ts` | A      | Fails builds whose shipped JS still loads a workspace package at runtime                              |
 | `scripts/fork/app-store-connect.ts`     | A      | Installs the App Store provisioning profiles fork-ios.yml's TestFlight job signs with                 |
 | `scripts/fork/ios-manual-signing.rb`    | A      | Gives the generated iPhone app and extension targets manual App Store signing for TestFlight          |
+| `scripts/fork/showcase-diagnostics.ts`  | A      | Keeps a screenshot and app log when an iOS showcase scene never reports ready                         |
 
 ### Identity and coexistence
 
