@@ -7,6 +7,8 @@ import {
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { requestCustomSnooze } from "../components/customSnoozeDialogStore";
+import { botToggle } from "../fork/SidebarBots"; // microcode
+import { isBotThread } from "@t3tools/shared/fork/threadBots"; // microcode
 import { openGuestShareDialog } from "../components/chat/guestShareDialogState";
 import {
   type AtomCommandResult,
@@ -175,6 +177,7 @@ export function useThreadActionMenu(input: {
         canContinueElsewhere:
           threadCanStartHandoff(thread.handoff) && readCanMoveThreads(threadRef.environmentId),
         canTurnIntoProject: canTurnThreadIntoProject(threadRef),
+        isBot: isBotThread(thread), // microcode
         ...(shortcutLabel ? { shortcutLabel } : {}),
       },
       m,
@@ -234,6 +237,9 @@ export function useThreadActionMenu(input: {
           return;
         case "ungroup":
           void setThreadGroups(ungrouped([thread]));
+          return;
+        case "bot": // microcode
+          void setThreadGroups(botToggle(thread));
           return;
         case "find":
           onFind?.(threadRef);

@@ -390,6 +390,10 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/mobile/src/components/ui/ListSection.tsx`                     | M      | Console section header typography and hairline grouped cards            |
 | `apps/mobile/src/components/ui/Chip.tsx`                            | M      | Hairline architectural filter chips under the Microcode Console theme   |
 | `apps/mobile/src/features/threads/useSendMotion.tsx`                | A      | Floats a sent message from the composer into the thread                 |
+| `apps/mobile/src/features/home/HomeScreen.tsx`                      | M      | Shows HomeBots above the thread list                                    |
+| `apps/mobile/src/fork/HomeBots.tsx`                                 | A      | Lists bots and the threads they started, apart from the person's own    |
+| `apps/mobile/src/fork/botThreads.ts`                                | A      | Keeps bots' threads out of the main list                                |
+| `apps/mobile/src/state/threads.ts`                                  | M      | Splits bots' threads from the main list                                 |
 
 ### Server
 
@@ -403,6 +407,9 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/server/src/fork/LiveCalls.ts`                | A      | Voice calls: GPT-Live sessions, the tools they use on threads, and spoken agent replies  |
 | `apps/server/src/fork/liveCallPrompt.ts`           | A      | Voice and backend instructions and tool definitions for calls                            |
 | `apps/server/src/speech/http.ts`                   | M      | `POST /api/voice/calls`                                                                  |
+| `apps/server/src/fork/botCommand.ts`               | A      | `microcode bot add` and `remove`, for bridges and scripts                                |
+| `apps/server/src/mcp/McpInvocationContext.ts`      | M      | Offers the thread group tool to the owner's CLI, which assigns bots with it              |
+| `apps/server/src/mcp/spawnGroup.ts`                | M      | What a bot launches joins the bot                                                        |
 
 ### Web
 
@@ -439,6 +446,9 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/web/src/fork/warmAudioContext.ts`                   | A      | Loads the recording audio engine while the Fn press is confirmed and the microphone opens      |
 | `apps/web/src/speech/browserPcmCapture.ts`                | M      | Uses warmAudioContext.ts, so the engine and the microphone open together                       |
 | `apps/web/src/themePalette.ts`                            | M      | Colors for the sent-message motion                                                             |
+| `apps/web/src/components/CommandPaletteThreadActions.tsx` | M      | Icon for the bot action                                                                        |
+| `apps/web/src/contextMenuFallback.ts`                     | M      | Icon for the bot action                                                                        |
+| `apps/web/src/fork/SidebarBots.tsx`                       | A      | Lists bots and the threads they started below the user's own threads                           |
 
 ### Shared packages
 
@@ -457,6 +467,10 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `packages/client-runtime/src/voice-input/environment.ts` | M      | Request that answers a call offer                                                              |
 | `packages/contracts/src/ipc.ts`                          | M      | macOS Fn dictation IPC event and Chrome parity browser IPC contracts                           |
 | `packages/client-runtime/src/sendMotion.ts`              | A      | Shared timing of the sent-message motion                                                       |
+| `packages/client-runtime/src/state/threadGroups.ts`      | M      | Group pickers leave out bots                                                                   |
+| `packages/client-runtime/src/state/threadShell.ts`       | M      | Bots stay grouped while Thread groups is off                                                   |
+| `packages/contracts/src/orchestrationV2.ts`              | M      | `bot` flag on a thread group                                                                   |
+| `packages/shared/src/fork/threadBots.ts`                 | A      | What a bot is, and how lists arrange bots                                                      |
 
 ### Other
 

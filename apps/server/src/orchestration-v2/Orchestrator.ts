@@ -118,6 +118,7 @@ import { outputRequestProblem } from "./runOutput.ts";
 import { userFacingDispatchErrorMessage } from "./UserFacingErrors.ts";
 import * as WorktreeSetupTracker from "../project/WorktreeSetupTracker.ts";
 import { withoutParentSpan } from "../serverActivation.ts";
+import { isBotGroup } from "@t3tools/shared/fork/threadBots"; // microcode
 import { recordThreadOpen } from "@t3tools/shared/paletteSearch";
 import { isSlashCommand } from "@t3tools/shared/composerTrigger";
 import {
@@ -4798,7 +4799,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     // Clients hide groups while the setting is off. A thread one still asks to group starts ungrouped.
     const group =
       command.group !== undefined &&
-      (yield* serverSettings.getSettings.pipe(Effect.orDie)).threadGroupsEnabled
+      (isBotGroup(command.group) || // microcode
+        (yield* serverSettings.getSettings.pipe(Effect.orDie)).threadGroupsEnabled)
         ? command.group
         : undefined;
     const thread: OrchestrationV2AppThread = {
@@ -5305,7 +5307,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       const sameGroup = (group: ThreadGroup | null | undefined) =>
         group?.id === thread.group?.id && group?.name === thread.group?.name;
       // Clients hide groups while the setting is off. This refuses one that still writes.
-      if (!(yield* serverSettings.getSettings.pipe(Effect.orDie)).threadGroupsEnabled) {
+      if (
+        !isBotGroup(command.group ?? thread.group) && // microcode
+        !(yield* serverSettings.getSettings.pipe(Effect.orDie)).threadGroupsEnabled
+      ) {
         return yield* new OrchestratorDispatchError({
           commandId: command.commandId,
           commandType: command.type,
@@ -7262,6 +7267,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       command.sideChat !== true &&
       !sourceDeleted &&
       canShareGroup(sourceProjection.thread) &&
+      !isBotGroup(sourceProjection.thread.group) && // microcode: a fork of a bot's thread is the user's
       (yield* serverSettings.getSettings.pipe(Effect.orDie)).threadGroupsEnabled;
     const sourceGroup = sourceProjection.thread.group ?? undefined;
     const madeGroup =

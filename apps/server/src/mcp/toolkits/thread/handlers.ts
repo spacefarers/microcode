@@ -14,6 +14,7 @@ import { INDEFINITE_SNOOZE_UNTIL } from "@t3tools/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import { isBotGroup } from "@t3tools/shared/fork/threadBots"; // microcode
 import { modelSelectionCommandType } from "@t3tools/shared/model";
 import { topOfPinnedRunOrderKey } from "@t3tools/shared/pinOrderKey";
 
@@ -551,8 +552,8 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
   ),
   t3_thread_group: writesThread((input) =>
     Effect.gen(function* () {
-      yield* threadGroupsOn;
       const { threads, projection } = yield* readThread(input.threadId);
+      if (!isBotGroup(input.group ?? projection.thread.group)) yield* threadGroupsOn; // microcode
       const common = { commandId: yield* newCommandId(), threadId: projection.thread.id };
       const current = projection.thread.group ?? null;
       if (input.action === "group" && !input.group) {

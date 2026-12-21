@@ -51,6 +51,14 @@ Enabled by default (**Settings → General → Working section**, per device). U
 
 On web and desktop, drag a thread in **Active** to change its position. When a thread returns from **Working**, it goes to the top of **Active**. The other threads keep their order.
 
+### Bots
+
+A bot is an automation with its own threads, such as a chat bridge or an alert watcher. Its threads leave your main list and appear under **Bots** at the bottom of the sidebar, or at the top of the list on your phone. Open the bot to see its main conversation, and expand it to see the threads it started.
+
+To make a bot, open a thread's menu and choose **Turn into bot** (in the sidebar, it is under **Organize**). Every thread it starts from then on joins it automatically, and the bot's name shows if any of them needs you. Choose **Move out of bot** to put a thread back in your main list. Forking a bot's thread gives you a copy in your main list.
+
+Scripts can do the same with `microcode bot add <thread> "<name>"`. Threads added under one name share one bot. Bots do not need the Thread groups setting.
+
 ### Thread groups (beta)
 
 Enable **Settings → Labs → Thread groups** for each machine. The setting belongs to the machine, so web, desktop, and mobile all follow it. A group keeps threads with a shared goal together in the sidebar. Its threads can be in different projects and on different machines.

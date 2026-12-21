@@ -1,0 +1,171 @@
+import { useAtomValue } from "@effect/atom-react";
+import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import type { ScopedThreadRef } from "@t3tools/contracts";
+import { botGroup, isBotThread, listBots, type ListedBot } from "@t3tools/shared/fork/threadBots";
+import { useGT } from "gt-react";
+import { BotIcon, ChevronRightIcon } from "lucide-react";
+import * as Schema from "effect/Schema";
+
+import { ThreadGroupIcon } from "../components/ProjectFavicon";
+import { CollapsibleSectionHeader } from "../components/ui/collapsible-section-header";
+import { resolveHeadingStatus } from "../components/sidebar/SidebarThreadGroup";
+import {
+  resolveThreadStatusPresentation,
+  TopStatusIcon,
+} from "../components/sidebar/SidebarThreadRow";
+import { useLocalStorage } from "../hooks/useLocalStorage";
+import { cn } from "../lib/utils";
+import { environmentThreadShells } from "../state/threads";
+import { useUiStateStore } from "../uiStateStore";
+
+const OPEN_KEY = "microcode:sidebar-bots-open:v1";
+const EXPANDED_KEY = "microcode:sidebar-bots-expanded:v1";
+const ExpandedBots = Schema.Array(Schema.String);
+
+/** The user's own threads. Search keeps every thread, so a bot's stay findable. */
+export function threadsOutsideBots(
+  threads: ReadonlyArray<EnvironmentThreadShell>,
+  searching: boolean,
+): ReadonlyArray<EnvironmentThreadShell> {
+  return searching || !threads.some(isBotThread)
+    ? threads
+    : threads.filter((thread) => !isBotThread(thread));
+}
+
+/** Makes the thread a bot named after it, or lists a bot's thread among the user's own again. */
+export const botToggle = (thread: EnvironmentThreadShell) => [
+  { thread, group: isBotThread(thread) ? null : botGroup(thread.title) },
+];
+
+function BotStatus({ threads }: { threads: readonly EnvironmentThreadShell[] }) {
+  const gt = useGT();
+  const visited = useUiStateStore((state) => state.threadLastVisitedAtById);
+  const urgent = resolveHeadingStatus(threads, visited);
+  const shown = urgent && resolveThreadStatusPresentation(gt, { ...urgent, woke: false });
+  if (!shown) return null;
+  return (
+    <span className={cn("flex shrink-0 items-center gap-1 text-xs", shown.className)}>
+      <TopStatusIcon icon={shown.icon} />
+      {shown.label}
+    </span>
+  );
+}
+
+const rowClass = (active: boolean) =>
+  cn(
+    "flex h-8 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md px-2 text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70",
+    active
+      ? "bg-sidebar-row-active text-sidebar-foreground"
+      : "text-sidebar-foreground/80 hover:bg-sidebar-row-hover hover:text-sidebar-foreground",
+  );
+
+function BotRow(props: {
+  bot: ListedBot<EnvironmentThreadShell>;
+  expanded: boolean;
+  onToggle: () => void;
+  activeKey: string | null;
+  onOpen: (ref: ScopedThreadRef) => void;
+}) {
+  const gt = useGT();
+  const { bot, expanded, activeKey } = props;
+  const refOf = (thread: EnvironmentThreadShell) => scopeThreadRef(thread.environmentId, thread.id);
+  const isActive = (thread: EnvironmentThreadShell) => scopedThreadKey(refOf(thread)) === activeKey;
+  const listed = expanded ? [bot.main] : [bot.main, ...bot.others];
+  return (
+    <li className="list-none">
+      <div className="flex items-center gap-0.5">
+        <button
+          type="button"
+          aria-current={isActive(bot.main) ? "page" : undefined}
+          className={rowClass(isActive(bot.main))}
+          onClick={() => props.onOpen(refOf(bot.main))}
+        >
+          {bot.group.icon ? (
+            <ThreadGroupIcon icon={bot.group.icon} className="size-4 shrink-0" />
+          ) : (
+            <BotIcon aria-hidden className="size-4 shrink-0 text-(--sidebar-icon-color)" />
+          )}
+          <span className="min-w-0 flex-1 truncate">{bot.group.name}</span>
+          <BotStatus threads={listed} />
+        </button>
+        {bot.others.length > 0 ? (
+          <button
+            type="button"
+            aria-expanded={expanded}
+            aria-label={gt`Threads started by ${{ bot: bot.group.name }}`}
+            className="flex h-8 shrink-0 cursor-pointer items-center gap-0.5 rounded-md px-1.5 text-xs tabular-nums text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
+            onClick={props.onToggle}
+          >
+            {bot.others.length}
+            <ChevronRightIcon
+              aria-hidden
+              className={cn("size-3 transition-transform", expanded && "rotate-90")}
+            />
+          </button>
+        ) : null}
+      </div>
+      {expanded && bot.others.length > 0 ? (
+        <ul className="ms-4 border-s border-sidebar-border/50 ps-1">
+          {bot.others.map((thread) => (
+            <li key={scopedThreadKey(refOf(thread))} className="flex list-none">
+              <button
+                type="button"
+                aria-current={isActive(thread) ? "page" : undefined}
+                className={rowClass(isActive(thread))}
+                onClick={() => props.onOpen(refOf(thread))}
+              >
+                <span className="min-w-0 flex-1 truncate">{thread.title}</span>
+                <BotStatus threads={[thread]} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </li>
+  );
+}
+
+/** Automations' threads, apart from the user's own and below them. */
+export function SidebarBots(props: {
+  activeThreadRef: ScopedThreadRef | null;
+  onOpen: (ref: ScopedThreadRef) => void;
+}) {
+  const gt = useGT();
+  const bots = listBots(useAtomValue(environmentThreadShells.navigationThreadShellsAtom));
+  const [open, setOpen] = useLocalStorage(OPEN_KEY, true, Schema.Boolean);
+  const [expanded, setExpanded] = useLocalStorage(EXPANDED_KEY, [], ExpandedBots);
+  if (bots.length === 0) return null;
+  const activeKey = props.activeThreadRef ? scopedThreadKey(props.activeThreadRef) : null;
+  return (
+    <section data-testid="sidebar-bots" className="shrink-0 px-2 pb-1">
+      <CollapsibleSectionHeader
+        expanded={open}
+        onClick={() => setOpen(!open)}
+        accessory={<span className="font-normal tabular-nums">{bots.length}</span>}
+      >
+        {gt({ context: "sidebar section: automations with their own threads" })`Bots`}
+      </CollapsibleSectionHeader>
+      {open ? (
+        <ul className="flex max-h-[40vh] flex-col gap-px overflow-y-auto">
+          {bots.map((bot) => (
+            <BotRow
+              key={bot.group.id}
+              bot={bot}
+              expanded={expanded.includes(bot.group.id)}
+              onToggle={() =>
+                setExpanded(
+                  expanded.includes(bot.group.id)
+                    ? expanded.filter((id) => id !== bot.group.id)
+                    : [...expanded, bot.group.id],
+                )
+              }
+              activeKey={activeKey}
+              onOpen={props.onOpen}
+            />
+          ))}
+        </ul>
+      ) : null}
+    </section>
+  );
+}

@@ -269,7 +269,9 @@ export const hiddenWhileLinksOff = (): boolean => {
 export const hiddenWhileThreadGroupsOff = (): boolean => {
   const fiber = Fiber.getCurrent();
   const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
-  return scope?.threadGroups === true;
+  // microcode: the CLI and other clients the owner signed in assign bots with this tool
+  const ownerClient = scope?.client !== undefined && scope.client.linked !== true;
+  return scope?.threadGroups === true || (ownerClient && scope.thread === undefined);
 };
 
 /** `McpSchema.EnabledWhen` for agent feedback tools, for every client including `t3 feedback`. */

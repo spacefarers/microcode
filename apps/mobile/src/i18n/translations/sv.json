@@ -10592,6 +10592,8 @@
   "8bac05ba4a2e72e0": ["Kunde inte migrera den lokala anslutningskatalogen: ", ["cause"]],
   "fae7a198c6fa085d": ["Kunde inte läsa in den mobila enhetsidentiteten: ", ["cause"]],
   "4a7775ae5fe46d1b": [["feature"], "-miljöer är bara tillgängliga i skrivbordsappen."],
+  "1030bd90b7424d8e": "Botar",
+  "5f7f8574b44545a1": ["Trådar startade av ", ["bot"]],
   "706bb5028cfc3e64": "Ett samtal pågår",
   "06c377502812747b": "Starta röstsamtal",
   "0c60ab1c2c9dbca1": "Ringer…",

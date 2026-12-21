@@ -1,5 +1,6 @@
 import { resolveSidebarRowLayout, type SidebarRowLayout } from "../threadRowLayout.ts";
 import type { ProjectIconColor, ThreadGroup } from "@t3tools/contracts";
+import { isBotThread } from "@t3tools/shared/fork/threadBots"; // microcode
 import {
   legacyThreadPullRequestKey,
   resolveThreadCurrentPullRequestLink,
@@ -260,6 +261,7 @@ type Listed = Grouped & {
 function listedThreadGroups(threads: readonly Listed[]): ThreadGroup[] {
   // A member that joined from an older client may lack the icon.
   return [...threadGroups(threads.filter((thread) => thread.archivedAt === null)).values()]
+    .filter((members) => !isBotThread(members[0]!)) // microcode: only a bot adds to a bot
     .filter((members) => members.some((thread) => thread.settledOverride !== "settled"))
     .map((members) => (members.find((thread) => thread.group?.icon) ?? members[0]!).group!)
     .sort((a, b) => a.name.localeCompare(b.name));

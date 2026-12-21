@@ -495,6 +495,7 @@ ${cssConsoleVariables(MICROCODE_CONSOLE.dark)}
   letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
 }
+:root [data-testid="sidebar-bots"] > button,
 :root [data-testid="sidebar-settled-header"] button {
   font-family: var(--font-mono);
   font-size: 11px;

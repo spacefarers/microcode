@@ -6,6 +6,7 @@ import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 
+import { isBotGroup } from "@t3tools/shared/fork/threadBots"; // microcode
 import { canShareGroup, newGroupFor } from "../orchestration-v2/threadGroups.ts";
 import type * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import type { McpInvocationScope } from "./McpInvocationContext.ts";
@@ -104,6 +105,17 @@ export const groupSpawnedThread = Effect.fn("SpawnGroup.groupSpawnedThread")(fun
   joinChild: (group: ThreadGroup) => Effect.Effect<unknown, E, R>,
   once?: string,
 ) {
+  // microcode: what a bot or its subagents launch stays under the bot, with Thread groups off too
+  const bot = yield* threads.getThreadShell(parentId).pipe(
+    Effect.flatMap((parent) =>
+      threads.getThreadShell(
+        parent !== null && !canShareGroup(parent) ? parent.lineage.rootThreadId : parentId,
+      ),
+    ),
+    Effect.map((owner) => owner?.group),
+    Effect.orElseSucceed(() => null),
+  );
+  if (isBotGroup(bot)) return yield* joinChild(bot).pipe(Effect.ignore);
   if (scope.threadGroups !== true) return;
   yield* Effect.acquireUseRelease(
     enterBatch(parentId),

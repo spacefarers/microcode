@@ -57,6 +57,7 @@ import * as DocumentText from "../provider/DocumentText.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as McpHttpServer from "./McpHttpServer.ts";
 import * as McpInvocationContext from "./McpInvocationContext.ts";
+import { botGroup } from "@t3tools/shared/fork/threadBots"; // microcode
 import * as SpawnGroup from "./spawnGroup.ts";
 
 // A linked environment's session drives this one's real orchestrator through
@@ -561,6 +562,13 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
           threadId,
           group,
         });
+
+      // microcode: a bot keeps what it launches, with Thread groups off too.
+      const bot = botGroup("Slack helper")!;
+      yield* setGroup(parent, bot);
+      assert.deepEqual(yield* groupOf(yield* launch(agent(false), "Bot worker")), bot);
+      assert.deepEqual(yield* groupOf(parent), bot);
+      yield* setGroup(parent, null);
 
       // On: a launch puts the parent and the new thread in one group named after the parent.
       assert.isTrue((yield* offered(agent(true))).some((tool) => tool.name === "t3_thread_group"));

@@ -10681,6 +10681,8 @@
     ["feature"],
     " solo están disponibles en la app de escritorio."
   ],
+  "1030bd90b7424d8e": "Bots",
+  "5f7f8574b44545a1": ["Hilos iniciados por ", ["bot"]],
   "706bb5028cfc3e64": "Hay una llamada en curso",
   "06c377502812747b": "Iniciar llamada de voz",
   "0c60ab1c2c9dbca1": "Llamando…",

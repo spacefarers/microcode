@@ -9,6 +9,7 @@ export type ThreadActionMenuId =
   | "popout"
   | "new-thread-on-branch"
   | "turn-into-project"
+  | "bot" // microcode
   | "project-settings"
   | "pin"
   | "unpin"
@@ -140,6 +141,8 @@ export interface ThreadActionMenuState {
   readonly canMoveWorkspace?: boolean;
   /** A No project thread with its own folder, on a server that can promote it. */
   readonly canTurnIntoProject?: boolean;
+  /** microcode: whether the thread lists under a bot. */
+  readonly isBot?: boolean;
   /** Only for the open thread's menu: elsewhere these shortcuts would act on another thread. */
   readonly shortcutLabel?: (command: KeybindingCommand) => string | null;
 }
@@ -203,6 +206,18 @@ export function isThreadTriageAction(action: string): boolean {
     action === "unsnooze" ||
     action.startsWith("snooze:")
   );
+}
+
+// microcode
+function botMenuItems(state: { readonly isBot?: boolean }, resolve: MessageResolver) {
+  if (state.isBot === undefined) return [];
+  return [
+    {
+      id: "bot" as const,
+      label: state.isBot ? resolve(msg("Move out of bot")) : resolve(msg("Turn into bot")),
+      icon: "bot",
+    },
+  ];
 }
 
 /** Lists the groups to join. With none to join, the entry opens the dialog for a new group. */
@@ -446,6 +461,7 @@ export function buildSidebarThreadMenuItems(
           },
         ]
       : []),
+    ...botMenuItems(state, resolve), // microcode
   ];
   const handOff: ReadonlyArray<ContextMenuItem<ThreadActionMenuId>> = [
     ...(state.canContinueElsewhere
@@ -659,6 +675,7 @@ export function buildThreadActionMenuItems(
           },
         ]
       : []),
+    ...botMenuItems(state, resolve), // microcode
     ...(state.supports.autoSettleOptOut
       ? [
           {

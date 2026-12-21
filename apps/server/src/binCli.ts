@@ -35,6 +35,7 @@ import type { servicePreflightCommand } from "./cli/servicePreflight.ts";
 import type { speechWorkerCommand } from "./cli/speechWorker.ts";
 import type { sshHelperCommand } from "./cli/sshHelper.ts";
 import type { themeCommand } from "./cli/theme.ts";
+import type { botCommand } from "./fork/botCommand.ts"; // microcode
 import type { threadCommand } from "./cli/thread.ts";
 import type { traceCommand } from "./cli/trace.ts";
 import type { triageCommand } from "./cli/triage.ts";
@@ -128,6 +129,7 @@ type LoadedCliSubcommand =
   | typeof browserCommand
   | typeof projectCommand
   | typeof threadCommand
+  | typeof botCommand // microcode
   | typeof feedbackCommand
   | typeof usageCommand
   | typeof workflowCommand
@@ -230,6 +232,12 @@ function makeSubcommandEntries(
       name: "thread",
       description: "Start, message, and read threads on the running server.",
       load: () => import("./cli/thread.ts").then((m) => m.threadCommand),
+    },
+    // microcode
+    {
+      name: "bot",
+      description: "Keep an automation's threads out of your own thread list.",
+      load: () => import("./fork/botCommand.ts").then((m) => m.botCommand),
     },
     {
       name: "usage",
