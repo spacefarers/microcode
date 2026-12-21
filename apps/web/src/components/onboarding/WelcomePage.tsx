@@ -1258,15 +1258,15 @@ function PhoneSection({ environmentId }: { readonly environmentId: EnvironmentId
             <ol className="min-w-0 flex-1 space-y-5">
               <PhoneStep step={1}>
                 <p className="text-sm text-foreground">
-                  {/* microcode: the iPhone app installs through AltStore */}
-                  <T>Install AltStore on your iPhone, then scan to add the app.</T>
+                  {/* microcode: the iPhone app ships through TestFlight */}
+                  <T>Scan to get TestFlight, then open your invite to add the app.</T>
                 </p>
               </PhoneStep>
               <PhoneStep step={2}>
                 <PhoneConnectLink environmentId={environmentId} />
               </PhoneStep>
             </ol>
-            {/* microcode: the code opens AltStore and offers to add the fork's source. */}
+            {/* microcode: the code opens TestFlight on the App Store. */}
             <div className="shrink-0 rounded-lg bg-white p-1.5">
               <QRCodeSvg
                 value={MOBILE_APP_URL}

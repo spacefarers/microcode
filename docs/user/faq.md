@@ -39,7 +39,7 @@ Your agents run wherever the Microcode server runs (desktop, server, or VPS). Ru
 
 ## How do I use Microcode on my phone?
 
-Install the iPhone app from TestFlight if you were invited, or sideload it with AltStore or SideStore ([Getting started](../../MICROCODE.md#getting-started)) and connect it to your computer with Microcode Connect or a pairing link. There is no Android build. The phone is a remote control—your host computer runs the agents and must stay on. See [Mobile app](./install.md#mobile-app) and [Remote access](./remote-access.md).
+Install the iPhone app from TestFlight ([Getting started](../../MICROCODE.md#getting-started)) and connect it to your computer with Microcode Connect or a pairing link. There is no Android build. The phone is a remote control—your host computer runs the agents and must stay on. See [Mobile app](./install.md#mobile-app) and [Remote access](./remote-access.md).
 
 ## Why does Microcode Connect keep disconnecting?
 

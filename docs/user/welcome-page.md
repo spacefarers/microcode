@@ -29,7 +29,7 @@ Projects and the phone open once one agent is ready. Click **Start** then, or **
 
 ## Phone
 
-Install the iPhone app from TestFlight or with AltStore or SideStore ([Getting started](../../MICROCODE.md#getting-started)), then sign in to Microcode Connect on both devices. If Microcode Connect is unavailable or disabled by policy, pair with a code from **Settings → Sharing & access**.
+Install the iPhone app from TestFlight ([Getting started](../../MICROCODE.md#getting-started)), then sign in to Microcode Connect on both devices. If Microcode Connect is unavailable or disabled by policy, pair with a code from **Settings → Sharing & access**.
 
 ## Projects and conversation import
 

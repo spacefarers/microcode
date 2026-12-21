@@ -1,19 +1,13 @@
-# microcode: builds the iPhone app twice from the same tag, in parallel jobs.
-# - Unsigned IPA: for sideloading with AltStore or SideStore, which re-sign it with a free Apple ID
-#   (Personal Team) every 7 days. Leaves out widgets, the share extension, push and Sign in with Apple.
-# - TestFlight: the full app, signed for the App Store with manual signing and uploaded to App Store
-#   Connect. Skipped with a notice until secret IOS_DISTRIBUTION_P12 is set. Then it also needs secrets
-#   IOS_DISTRIBUTION_P12_PASSWORD, APPLE_API_KEY (.p8 contents), APPLE_API_KEY_ID, APPLE_API_ISSUER and
-#   variable APPLE_TEAM_ID. The .p12 (base64, legacy encryption) holds the Apple Distribution
-#   certificate and key. Provisioning profiles are not secrets: the job fetches the newest active
-#   App Store profile of each app and extension bundle id from the App Store Connect API.
+# microcode: builds the iPhone app from a release tag, signs it for the App Store with manual signing
+# and uploads it to App Store Connect for TestFlight, the fork's only iPhone channel. Skipped with a
+# notice until secret IOS_DISTRIBUTION_P12 is set. Then it also needs secrets
+# IOS_DISTRIBUTION_P12_PASSWORD, APPLE_API_KEY (.p8 contents), APPLE_API_KEY_ID, APPLE_API_ISSUER and
+# variable APPLE_TEAM_ID. The .p12 (base64, legacy encryption) holds the Apple Distribution
+# certificate and key. Provisioning profiles are not secrets: the job fetches the newest active
+# App Store profile of each app and extension bundle id from the App Store Connect API.
 #
 # Repository variables or secrets: T3CODE_RELAY_URL (else fork/deploy.env's relay),
 # T3CODE_CLERK_PUBLISHABLE_KEY, T3CODE_CLERK_JWT_TEMPLATE, T3CODE_CLERK_CLI_OAUTH_CLIENT_ID.
-# Mirror: with the MICROCODE_DEPLOY_SSH_KEY secret, the IPA and altstore.json are copied to
-# <MICROCODE_DEPLOY_RELEASES_DIR>/ios on the host in fork/deploy.env, which Caddy serves at
-# <MICROCODE_RELEASES_URL>/ios (variables MICROCODE_DEPLOY_HOST, MICROCODE_DEPLOY_USER and
-# MICROCODE_DEPLOY_KNOWN_HOSTS override the host).
 name: Fork iOS
 
 on:
@@ -26,13 +20,9 @@ on:
         description: "App version (X.Y.Z). Empty keeps the one in apps/mobile/app.config.ts."
         required: false
         type: string
-      release_tag:
-        description: "Also attach the IPA to this GitHub release tag (created if missing)."
-        required: false
-        type: string
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: fork-ios-${{ github.ref }}
@@ -43,161 +33,6 @@ defaults:
     shell: bash
 
 jobs:
-  ipa:
-    name: Unsigned IPA
-    runs-on: xcode-27 # Older SDKs run in compatibility mode on newer iPhones.
-    timeout-minutes: 120
-    env:
-      APP_VARIANT: production
-      T3CODE_IOS_PERSONAL_TEAM: "1"
-      EXPO_NO_GIT_STATUS: "1"
-      NODE_OPTIONS: --max-old-space-size=8192
-      RELEASE_TAG: ${{ inputs.release_tag || (github.ref_type == 'tag' && github.ref_name) || '' }}
-    steps:
-      - &checkout
-        name: Checkout
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-        with:
-          sparse-checkout: |
-            /*
-            !/.repos/
-          sparse-checkout-cone-mode: false
-
-      - &setup-deps
-        name: Setup dependencies
-        uses: ./.github/actions/setup-ci-deps
-        with:
-          install-args: --filter=@t3tools/mobile... --filter=@t3tools/scripts...
-
-      # Names, ids and hosts come from productIdentity.ts and fork/deploy.env, never from this file.
-      - name: Load fork settings
-        env:
-          T3CODE_RELAY_URL: ${{ vars.T3CODE_RELAY_URL || secrets.T3CODE_RELAY_URL }}
-        run: |
-          bash fork/ci-env.sh
-          echo "T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID=$(sed -n 's/^MICROCODE_APP_ID=//p' "$GITHUB_ENV" | tail -n 1)" >> "$GITHUB_ENV"
-
-      # app.config.ts reads public client config from the root .env.local (scripts/lib/public-config.ts).
-      - &client-config
-        name: Write client config
-        env:
-          CLERK_PUBLISHABLE_KEY: ${{ vars.T3CODE_CLERK_PUBLISHABLE_KEY || secrets.T3CODE_CLERK_PUBLISHABLE_KEY }}
-          CLERK_JWT_TEMPLATE: ${{ vars.T3CODE_CLERK_JWT_TEMPLATE || secrets.T3CODE_CLERK_JWT_TEMPLATE }}
-          CLERK_CLI_OAUTH_CLIENT_ID: ${{ vars.T3CODE_CLERK_CLI_OAUTH_CLIENT_ID || secrets.T3CODE_CLERK_CLI_OAUTH_CLIENT_ID }}
-          MOBILE_VERSION: ${{ inputs.version }}
-        run: |
-          if [[ -n "$MOBILE_VERSION" && ! "$MOBILE_VERSION" =~ ^[0-9]+(\.[0-9]+){1,2}$ ]]; then
-            echo "::error::version must look like X.Y.Z"
-            exit 1
-          fi
-          {
-            echo "T3CODE_RELAY_URL=$T3CODE_RELAY_URL"
-            [[ -n "$CLERK_PUBLISHABLE_KEY" ]] && echo "T3CODE_CLERK_PUBLISHABLE_KEY=$CLERK_PUBLISHABLE_KEY"
-            [[ -n "$CLERK_JWT_TEMPLATE" ]] && echo "T3CODE_CLERK_JWT_TEMPLATE=$CLERK_JWT_TEMPLATE"
-            [[ -n "$CLERK_CLI_OAUTH_CLIENT_ID" ]] && echo "T3CODE_CLERK_CLI_OAUTH_CLIENT_ID=$CLERK_CLI_OAUTH_CLIENT_ID"
-            [[ -n "$MOBILE_VERSION" ]] && echo "T3CODE_MOBILE_VERSION=$MOBILE_VERSION"
-            true
-          } > .env.local
-          sed 's/=.*/=(set)/' .env.local
-
-      # The EAS image in apps/mobile/eas.json uses Xcode 27.1; fall back to the newest installed.
-      - name: Select Xcode
-        run: |
-          xcode=/Applications/Xcode_27.1.app
-          [[ -d "$xcode" ]] || xcode="$(printf '%s\n' /Applications/Xcode_*.app | sort -V | tail -n 1)"
-          sudo xcode-select -s "$xcode/Contents/Developer"
-          xcodebuild -version
-
-      - &prebuild
-        name: Generate the native project
-        working-directory: apps/mobile
-        run: vp exec expo prebuild --platform ios --clean --no-install
-
-      - &pods
-        name: Install pods
-        working-directory: apps/mobile/ios
-        run: |
-          command -v pod >/dev/null || sudo gem install cocoapods --no-document
-          pod install
-
-      - name: Archive without signing
-        working-directory: apps/mobile/ios
-        run: |
-          workspaces=(./*.xcworkspace)
-          workspace="${workspaces[0]#./}"
-          scheme="${workspace%.xcworkspace}"
-          xcodebuild archive \
-            -workspace "$workspace" \
-            -scheme "$scheme" \
-            -configuration Release \
-            -destination generic/platform=iOS \
-            -archivePath "$RUNNER_TEMP/app.xcarchive" \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            | tail -n 200
-
-      # AltStore tells builds apart by CFBundleVersion, so every run gets its own build number.
-      - id: ipa
-        name: Package the IPA
-        run: |
-          apps=("$RUNNER_TEMP"/app.xcarchive/Products/Applications/*.app)
-          app="${apps[0]}"
-          for plist in "$app/Info.plist" "$app"/PlugIns/*.appex/Info.plist; do
-            [[ -f "$plist" ]] && /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $GITHUB_RUN_NUMBER" "$plist"
-          done
-          plutil -convert json -o "$RUNNER_TEMP/Info.json" "$app/Info.plist"
-          version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Info.plist")"
-          mkdir -p dist-ios/Payload
-          cp -R "$app" dist-ios/Payload/
-          ipa="$PRODUCT_NAME-$version.ipa"
-          (cd dist-ios && zip -qry "$ipa" Payload && rm -rf Payload)
-          echo "path=dist-ios/$ipa" >> "$GITHUB_OUTPUT"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          ls -l dist-ios
-
-      # Keeps earlier versions listed when a source is already published.
-      - name: Write the AltStore source
-        env:
-          IPA: ${{ steps.ipa.outputs.path }}
-        run: |
-          curl -fsSL "$MICROCODE_RELEASES_URL/ios/altstore.json" -o "$RUNNER_TEMP/previous.json" || true
-          node scripts/fork/altstore-source.ts --ipa "$IPA" --info-plist "$RUNNER_TEMP/Info.json" \
-            --merge "$RUNNER_TEMP/previous.json" --out dist-ios/altstore.json
-
-      - name: Upload artifact
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ios-ipa
-          path: dist-ios/*
-          if-no-files-found: error
-          compression-level: 0
-
-      - name: Attach to the GitHub release
-        if: env.RELEASE_TAG != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release view "$RELEASE_TAG" >/dev/null 2>&1 ||
-            gh release create "$RELEASE_TAG" --verify-tag --title "$PRODUCT_NAME $RELEASE_TAG" --notes "" ||
-            gh release view "$RELEASE_TAG" >/dev/null
-          gh release upload "$RELEASE_TAG" dist-ios/*.ipa dist-ios/altstore.json --clobber
-
-      - id: ssh
-        name: Connect to the release host
-        env:
-          MICROCODE_DEPLOY_SSH_KEY: ${{ secrets.MICROCODE_DEPLOY_SSH_KEY }}
-          MICROCODE_DEPLOY_HOST: ${{ vars.MICROCODE_DEPLOY_HOST }}
-          MICROCODE_DEPLOY_USER: ${{ vars.MICROCODE_DEPLOY_USER }}
-          MICROCODE_DEPLOY_KNOWN_HOSTS: ${{ vars.MICROCODE_DEPLOY_KNOWN_HOSTS }}
-        run: bash fork/deploy-ssh.sh
-
-      - name: Publish to the release host
-        if: steps.ssh.outputs.ready == 'true'
-        run: |
-          # The IPA first, so the source never lists a file that is not there yet.
-          bash fork/publish.sh "${{ steps.ipa.outputs.path }}" MICROCODE_DEPLOY_RELEASES_DIR/ios
-          bash fork/publish.sh dist-ios/altstore.json MICROCODE_DEPLOY_RELEASES_DIR/ios
-          echo "AltStore source: $MICROCODE_RELEASES_URL/ios/altstore.json" >> "$GITHUB_STEP_SUMMARY"
-
   # Secrets cannot gate a job, so this decides without starting a macOS runner.
   testflight-secrets:
     name: TestFlight secrets
@@ -237,8 +72,6 @@ jobs:
     if: needs.testflight-secrets.outputs.ready == 'true'
     runs-on: xcode-27 # Older SDKs run in compatibility mode on newer iPhones.
     timeout-minutes: 120
-    permissions:
-      contents: read
     env:
       APP_VARIANT: production
       EXPO_NO_GIT_STATUS: "1"
@@ -247,23 +80,46 @@ jobs:
       # App Store Connect needs a new CFBundleVersion for every upload, reruns included.
       T3CODE_IOS_BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
     steps:
-      - *checkout
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          sparse-checkout: |
+            /*
+            !/.repos/
+          sparse-checkout-cone-mode: false
 
-      # The ipa job saves the pnpm store; both jobs would reserve the same cache key.
       - name: Setup dependencies
         uses: ./.github/actions/setup-ci-deps
         with:
           install-args: --filter=@t3tools/mobile... --filter=@t3tools/scripts...
-          save-pnpm-store: "false"
 
       - name: Load fork settings
         env:
           T3CODE_RELAY_URL: ${{ vars.T3CODE_RELAY_URL || secrets.T3CODE_RELAY_URL }}
         run: bash fork/ci-env.sh
 
-      - *client-config
+      - name: Write client config
+        env:
+          CLERK_PUBLISHABLE_KEY: ${{ vars.T3CODE_CLERK_PUBLISHABLE_KEY || secrets.T3CODE_CLERK_PUBLISHABLE_KEY }}
+          CLERK_JWT_TEMPLATE: ${{ vars.T3CODE_CLERK_JWT_TEMPLATE || secrets.T3CODE_CLERK_JWT_TEMPLATE }}
+          CLERK_CLI_OAUTH_CLIENT_ID: ${{ vars.T3CODE_CLERK_CLI_OAUTH_CLIENT_ID || secrets.T3CODE_CLERK_CLI_OAUTH_CLIENT_ID }}
+          MOBILE_VERSION: ${{ inputs.version }}
+        run: |
+          if [[ -n "$MOBILE_VERSION" && ! "$MOBILE_VERSION" =~ ^[0-9]+(\.[0-9]+){1,2}$ ]]; then
+            echo "::error::version must look like X.Y.Z"
+            exit 1
+          fi
+          {
+            echo "T3CODE_RELAY_URL=$T3CODE_RELAY_URL"
+            [[ -n "$CLERK_PUBLISHABLE_KEY" ]] && echo "T3CODE_CLERK_PUBLISHABLE_KEY=$CLERK_PUBLISHABLE_KEY"
+            [[ -n "$CLERK_JWT_TEMPLATE" ]] && echo "T3CODE_CLERK_JWT_TEMPLATE=$CLERK_JWT_TEMPLATE"
+            [[ -n "$CLERK_CLI_OAUTH_CLIENT_ID" ]] && echo "T3CODE_CLERK_CLI_OAUTH_CLIENT_ID=$CLERK_CLI_OAUTH_CLIENT_ID"
+            [[ -n "$MOBILE_VERSION" ]] && echo "T3CODE_MOBILE_VERSION=$MOBILE_VERSION"
+            true
+          } > .env.local
+          sed 's/=.*/=(set)/' .env.local
 
-      # The unsigned job's Xcode, except that App Store Connect rejects builds from a beta SDK.
+      # App Store Connect rejects builds from a beta SDK.
       # Runner images name beta installs Xcode_<version>_beta*.app; build numbers cannot tell.
       - name: Select Xcode
         run: |
@@ -281,8 +137,15 @@ jobs:
             exit 1
           fi
 
-      - *prebuild
-      - *pods
+      - name: Generate the native project
+        working-directory: apps/mobile
+        run: vp exec expo prebuild --platform ios --clean --no-install
+
+      - name: Install pods
+        working-directory: apps/mobile/ios
+        run: |
+          command -v pod >/dev/null || sudo gem install cocoapods --no-document
+          pod install
 
       # No secrets here: this step may install gems.
       - id: targets

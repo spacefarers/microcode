@@ -9,7 +9,7 @@ Welcome to Microcode. This guide explains how Microcode works, what you need bef
 
 ## How Microcode works
 
-Microcode is an open-source control plane for coding agents. It gives the coding agents already installed on your computer (or server) one fast, unified interface across **desktop**, **web** (`app.microcode.yangm.tech` or local), and **mobile** (iPhone, sideloaded).
+Microcode is an open-source control plane for coding agents. It gives the coding agents already installed on your computer (or server) one fast, unified interface across **desktop**, **web** (`app.microcode.yangm.tech` or local), and **mobile** (iPhone, through TestFlight).
 
 ![Desktop, web, and phone clients connect to the Microcode server on your host, which drives the coding agents installed there; agents talk directly to your provider](./images/how-it-works.svg)
 

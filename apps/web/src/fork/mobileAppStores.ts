@@ -1,10 +1,9 @@
 // microcode: Microcode is in neither the App Store nor Google Play, and has no Android build. The
-// iPhone app installs through AltStore or SideStore; each link adds the fork's source to that app.
-import { iosAddSourceLink } from "@t3tools/shared/fork/releaseMirror";
-
+// iPhone app ships through TestFlight to invited testers, so the link opens TestFlight itself.
 import { AppleIcon } from "../components/Icons";
 
+export const IOS_TESTFLIGHT_URL = "https://apps.apple.com/app/testflight/id899247664";
+
 export const MOBILE_APP_STORES = [
-  { label: "AltStore", store: "AltStore", url: iosAddSourceLink("altstore"), Icon: AppleIcon },
-  { label: "SideStore", store: "SideStore", url: iosAddSourceLink("sidestore"), Icon: AppleIcon },
+  { label: "TestFlight", store: "TestFlight", url: IOS_TESTFLIGHT_URL, Icon: AppleIcon },
 ];

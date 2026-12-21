@@ -4,7 +4,7 @@
 #   fork/publish.sh <local file or dir> <remote dir>            add or overwrite files in <remote dir>
 #   fork/publish.sh --replace <local dir> <remote dir>          make <remote dir> an exact copy, swapped in at once
 #
-# <remote dir> may name a fork/deploy.env key instead of a path, e.g. MICROCODE_DEPLOY_RELEASES_DIR/ios.
+# <remote dir> may name a fork/deploy.env key instead of a path, e.g. MICROCODE_DEPLOY_RELEASES_DIR/v<version>.
 # Connects as `ssh <MICROCODE_DEPLOY_SSH_ALIAS>` (fork/deploy.env), an ~/.ssh/config alias that
 # fork/deploy-ssh.sh writes in workflows. Files end up owned by MICROCODE_DEPLOY_OWNER (default
 # caddy:caddy) and world-readable. Needs only ssh and tar locally; the remote user needs passwordless sudo.

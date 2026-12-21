@@ -39,13 +39,12 @@ relay.microcode.yangm.tech {
 app.microcode.yangm.tech {
 	encode zstd gzip
 
-	# Release mirror (fork-release.yml, fork-ios.yml): CLI archives and SHA256SUMS under
-	# v<version>/, the desktop update feed and installers under desktop/, the iPhone app and
-	# AltStore source under ios/, and update feeds (latest*.yml) at the root.
+	# Release mirror (fork-release.yml): CLI archives and SHA256SUMS under v<version>/, the
+	# desktop update feed and installers under desktop/, and update feeds (latest*.yml) at the root.
 	handle_path /releases/* {
 		root * /srv/microcode/releases
 		# A version's files never change. Everything else keeps its name across releases (feeds,
-		# Microcode-x86_64.AppImage, the IPA), so it must revalidate or an updater would fetch a
+		# Microcode-x86_64.AppImage), so it must revalidate or an updater would fetch a
 		# stale installer that fails its feed's checksum.
 		@versioned path /v*
 		@unversioned not path /v*

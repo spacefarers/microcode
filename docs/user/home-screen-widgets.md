@@ -1,6 +1,6 @@
 # Home Screen widgets
 
-> Home Screen widgets are in preview. Start the Microcode server with `T3CODE_FEATURE_FLAGS=home_widgets` to give agents the widget tools. Placing a widget also needs a mobile build that includes widgets; the sideloaded iPhone build leaves them out.
+> Home Screen widgets are in preview. Start the Microcode server with `T3CODE_FEATURE_FLAGS=home_widgets` to give agents the widget tools. Placing a widget also needs the TestFlight build, which includes widgets.
 
 Ask any agent to make a widget for your phone, such as "a widget with my open PRs and which ones fail CI" or "a scoreboard for tonight's game". The agent gathers the data and lays it out as text, gauges and checklists. You then place it on your iOS or Android Home Screen with the Microcode app.
 

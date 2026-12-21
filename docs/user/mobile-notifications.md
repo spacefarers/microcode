@@ -4,7 +4,7 @@ Get push alerts, Live Activities, and home-screen widgets on iOS and Android whe
 
 <!-- microcode -->
 
-> The sideloaded iPhone build (see [Getting started](../../MICROCODE.md#getting-started)) is signed with a free Apple ID, which cannot use push notifications or widgets. These features need a build signed with a paid Apple developer account and APNs configured on your relay. There is no Android build.
+> Push notifications need APNs configured on your relay as well as the TestFlight build (see [Getting started](../../MICROCODE.md#getting-started)). There is no Android build.
 
 ## Prerequisites
 
