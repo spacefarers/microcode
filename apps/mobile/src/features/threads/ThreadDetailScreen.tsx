@@ -1611,7 +1611,6 @@ function ThreadDetailBody(
             );
           }
         : undefined;
-    let dismissingKeyboard = false;
     const messageId = await props.onSendMessage(
       followUp,
       declineBeforeDispatch,
@@ -1636,7 +1635,6 @@ function ThreadDetailBody(
         )
           return;
         setSendingWithKeyboard(true);
-        dismissingKeyboard = true;
       },
     );
     if (messageId === null || scope.aborted) {
@@ -1654,18 +1652,21 @@ function ThreadDetailBody(
       deliveryDeferred: props.connectionStateLabel !== "connected",
     });
     setAnchorMessageId(nextAnchorMessageId);
-    if (!dismissingKeyboard) composerEditorRef.current?.blur();
-    const followSubmission =
-      contentPresentationKind === "ready" &&
-      (dismissingKeyboard || nextAnchorMessageId === messageId);
-    if (dismissingKeyboard || followSubmission) {
-      // Commit the optimistic row before UIKit chooses the closing scroll offset.
+    // microcode: sending always goes to the new message, together with the closing keyboard.
+    // Waiting for the keyboard first left the message below the visible thread until it closed.
+    if (contentPresentationKind !== "ready") {
+      composerEditorRef.current?.blur();
+    } else {
+      // Commit the optimistic row first, so the end includes it.
       requestAnimationFrame(() => {
         if (scope.aborted) return;
-        // Scrolling freezes the keyboard inset, so wait until dismissal has removed it.
-        void KeyboardController.dismiss()
+        // A first message holds the top of the thread; its blank space is sized after it lays out.
+        const closeKeyboard = nextAnchorMessageId === null && KeyboardController.isVisible();
+        void (closeKeyboard ? Promise.resolve() : KeyboardController.dismiss())
+          .then(() => scrollMessageToEnd({ animated: !reduceMotion, closeKeyboard }))
           .then(() => {
-            if (!followSubmission || scope.aborted) return;
+            // The feed follows new rows again only now, so catch up with any added meanwhile.
+            if (!closeKeyboard || scope.aborted) return;
             return scrollMessageToEnd({ animated: !reduceMotion, closeKeyboard: false });
           })
           .catch(() => {

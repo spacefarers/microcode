@@ -5471,8 +5471,10 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             keyboardOffset={props.keyboardOffset}
             {...(usesNativeAutomaticInsets ? { contentInset: { top: anchorTopInset } } : {})}
             freeze={props.freeze}
-            // A send with the keyboard open scrolls to the end once the keyboard has closed; following
-            // the new row while it closes jumps the feed against the keyboard.
+            // microcode: a tap by the clock is easy to misfire and lands far back in the history
+            scrollsToTop={false}
+            // A send with the keyboard open scrolls to the end as the keyboard closes; following
+            // the new row as well would jump the feed against the keyboard.
             maintainScrollAtEnd={
               jumpReady || props.sendingWithKeyboard ? false : THREAD_FEED_MAINTAIN_SCROLL_AT_END
             }
