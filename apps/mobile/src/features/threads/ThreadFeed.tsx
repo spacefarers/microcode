@@ -212,7 +212,48 @@ import { ThreadInlineFilePreview } from "./ThreadInlineFilePreview";
 import { flattenThemeColor, themeColorWithContrast } from "../../lib/mobileTheme";
 import { PresentationSource } from "../../components/ui/NativePresentation";
 import { NativeScrollViewMarker } from "../../native/NativeScrollViewMarker";
-import Animated, { FadeIn, FadeInDown, type SharedValue } from "react-native-reanimated";
+import Animated, {
+  Easing,
+  FadeIn,
+  ReduceMotion,
+  withTiming,
+  type EntryExitAnimationFunction,
+  type SharedValue,
+} from "react-native-reanimated";
+
+const USER_MESSAGE_SEND_EASING = Easing.bezier(0.22, 1, 0.36, 1);
+const USER_MESSAGE_SEND_ENTERING: EntryExitAnimationFunction = () => {
+  "worklet";
+  return {
+    initialValues: {
+      opacity: 0,
+      transform: [{ translateY: 64 }, { scale: 0.9 }],
+    },
+    animations: {
+      opacity: withTiming(1, {
+        duration: 180,
+        easing: Easing.out(Easing.quad),
+        reduceMotion: ReduceMotion.System,
+      }),
+      transform: [
+        {
+          translateY: withTiming(0, {
+            duration: 360,
+            easing: USER_MESSAGE_SEND_EASING,
+            reduceMotion: ReduceMotion.System,
+          }),
+        },
+        {
+          scale: withTiming(1, {
+            duration: 360,
+            easing: USER_MESSAGE_SEND_EASING,
+            reduceMotion: ReduceMotion.System,
+          }),
+        },
+      ],
+    },
+  };
+};
 import { useUniwindTheme } from "../../lib/useUniwindTheme";
 import { useConsoleStyle, type ConsoleStyle } from "../../fork/consoleStyle"; // microcode
 import { scopedThreadKey } from "../../lib/scopedEntities";
@@ -2789,7 +2830,7 @@ function renderFeedEntry(
         <Animated.View
           // A prompt sits close to its own response; the answer's margin separates turns.
           className={cn("items-end", entry.userMessageGrouping.groupedWithNext ? "mb-1" : "mb-2")}
-          {...(enterAnimated ? { entering: FadeInDown.duration(220) } : {})}
+          {...(enterAnimated ? { entering: USER_MESSAGE_SEND_ENTERING } : {})}
         >
           {presentation.attribution === "t3code" ? (
             <Text className="mb-1 pr-1 font-t3-medium text-2xs text-foreground-muted opacity-60">
