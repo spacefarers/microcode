@@ -644,7 +644,7 @@ export function useThreadComposerState(input: {
       text: string,
       hasAttachmentsOrContext: boolean,
     ) => Promise<boolean | "responded">,
-    onWillEnqueue?: () => void,
+    onWillEnqueue?: (messageId: MessageId, text: string, animate: boolean) => void,
   ) => {
     if (
       selectedThreadShell &&
@@ -928,7 +928,14 @@ export function useThreadComposerState(input: {
       appAtomRegistry.get(fullHistoryThreadKeysAtom)[threadKey] !== true &&
       resumeCompactionTokens(modelSelection, text, metadata.createdAt) !== null;
     const messageId = MessageId.make(metadata.messageId);
-    onWillEnqueue?.();
+    onWillEnqueue?.(
+      messageId,
+      text,
+      !compactBeforeSend &&
+        followUpDispatchMode !== "queue" &&
+        !attachments.length &&
+        !draft.context?.records.length,
+    );
     clearThreadComposerError(threadKey);
     const enqueuePromise = enqueueThreadOutboxMessage({
       environmentId: selectedThreadShell.environmentId,

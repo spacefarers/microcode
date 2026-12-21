@@ -1572,7 +1572,9 @@ export function useComposerSend(input: ComposerSendInput) {
     // message is never shown, so tracking them would keep them alive past the thread.
     if (currentRouteThreadKeyRef.current === routeThreadKey) {
       optimisticBlobPreviews.track(optimisticMessage);
-      if (!shouldQueueBehindActiveRun && trimmed) markMessageForEntrance(optimisticMessage);
+      if (!shouldQueueBehindActiveRun && trimmed && !optimisticAttachments.length) {
+        markMessageForEntrance(optimisticMessage, composerRef.current?.getComposerSurface());
+      }
     } else {
       optimisticBlobPreviews.release(optimisticMessage);
     }

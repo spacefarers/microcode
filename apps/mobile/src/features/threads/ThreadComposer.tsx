@@ -43,7 +43,8 @@ import {
   useState,
   type RefObject,
 } from "react";
-import { Keyboard, Platform, View } from "react-native";
+import type { SendOrigin } from "./useSendMotion";
+import { Keyboard, Platform, View, type ViewInstance } from "react-native";
 import { composerImageGallery } from "../../lib/composerImageGallery";
 import { filePreviewGallery } from "../../lib/filePreviewGallery";
 import { FilePreviewModal, type FilePreviewSource } from "../../components/ui/FilePreviewModal";
@@ -214,6 +215,7 @@ export interface ThreadComposerProps {
   readonly canSteerActiveTurn: boolean;
   readonly hidden: boolean;
   readonly editorRef?: RefObject<ComposerEditorHandle | null>;
+  readonly sendingText?: boolean;
   readonly onChangeDraftMessage: (value: string) => void;
   readonly onPickDraftMedia: (source: ComposerMediaSource) => Promise<void>;
   readonly onPickDraftFiles: () => Promise<void>;
@@ -227,6 +229,7 @@ export interface ThreadComposerProps {
   readonly onSendMessage: (
     followUp?: ActiveTurnComposerAction,
     stillSendable?: () => boolean,
+    getSendOrigin?: () => SendOrigin | null,
   ) => Promise<MessageId | null>;
   readonly onShowUsageLimits: (report: UsageLimitsReport | null) => void;
   readonly canSwitchProvider: boolean;
@@ -306,6 +309,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   const navigation = useNavigation();
   const foregroundColor = useUniwindTheme()["--color-foreground"];
   const bodyText = useComposerTextRole();
+  const editorFrame = useRef<ViewInstance>(null);
   const fallbackInputRef = useRef<ComposerEditorHandle>(null);
   const inputRef = props.editorRef ?? fallbackInputRef;
   const { rowRef, rowHeight } = props;
@@ -777,7 +781,13 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         )
       );
     };
-    const sent = await settlePromise(() => onSendMessage(followUp, stillSendable));
+    const getSendOrigin = () => {
+      const rect = editorFrame.current?.getBoundingClientRect();
+      if (!rect?.width || compactEditor.editorProps.scrollEnabled) return null;
+      const inset = compactEditor.editorProps.contentInsetVertical;
+      return { left: rect.left, top: rect.top + inset, width: rect.width };
+    };
+    const sent = await settlePromise(() => onSendMessage(followUp, stillSendable, getSendOrigin));
     inFlightThreadIdsRef.current.delete(threadKey);
     if (AsyncResult.isFailure(sent)) {
       console.error("[composer] send failed", squashAtomCommandFailure(sent));
@@ -1104,7 +1114,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                 ]}
               ></Animated.View>
               {/* TalkBack orders siblings by position; outside this row the editor reads after Send. */}
-              <Animated.View style={compactEditor.editorStyle}>
+              <Animated.View ref={editorFrame} style={compactEditor.editorStyle}>
                 <ComposerEditor
                   hidden={props.hidden}
                   draftKey={composerDraftKey}
@@ -1233,8 +1243,8 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                     }
                     insertPaste();
                   }}
-                  placeholder={editorPlaceholder}
-                  placeholderHint={editorPlaceholderHint}
+                  placeholder={props.sendingText ? "" : editorPlaceholder}
+                  placeholderHint={props.sendingText ? "" : editorPlaceholderHint}
                   onFocus={handleFocus}
                   onBlur={handleBlur}
                   onSubmit={(alternate) =>

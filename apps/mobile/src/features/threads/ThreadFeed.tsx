@@ -67,6 +67,7 @@ import {
   type WorktreeSetupCardProps,
 } from "./worktree-setup-card";
 import * as Haptics from "expo-haptics";
+import { USER_BUBBLE_HORIZONTAL_PADDING, type useSendMotion } from "./useSendMotion";
 import { KeyboardAwareLegendList } from "@legendapp/list/keyboard";
 import { KeyboardController } from "react-native-keyboard-controller";
 import { useViewabilityAmount, type LegendListRef } from "@legendapp/list/react-native";
@@ -484,7 +485,6 @@ function userMessageEntrance(theme: MobileThemeVariables): EntryExitAnimationFun
   };
 }
 
-const USER_BUBBLE_HORIZONTAL_PADDING = 3.5 * 3.5;
 const ASSISTANT_ROW_HORIZONTAL_PADDING = 3.5;
 // Virtualization remounts old rows; only newly created content should replay an entrance.
 const FRESH_ENTRY_WINDOW_MS = 3_000;
@@ -511,6 +511,7 @@ export interface ThreadFeedHistoryControls {
 }
 
 export interface ThreadFeedProps {
+  readonly sendDestination?: ReturnType<typeof useSendMotion>["destination"];
   readonly childThreadInputs?: ThreadFeedDisplay["childThreadInputs"];
   readonly onOpenAgents?: (() => void) | undefined;
   /** The cached messages can be out of date while the thread checks in; they dim until it is current. */
@@ -2310,6 +2311,7 @@ function renderFeedEntry(
   info: { item: GroupedThreadFeedRow; index: number },
   props: Pick<
     ThreadFeedProps,
+    | "sendDestination"
     | "detailRef"
     | "environmentId"
     | "onOpenAgents"
@@ -2771,6 +2773,8 @@ function renderFeedEntry(
       );
     }
     if (isUser) {
+      const destination =
+        props.sendDestination?.messageId === message.id ? props.sendDestination : null;
       const enterAnimated =
         presentation.attribution === null && isFreshTimestamp(message.createdAt);
       const bubbleContentMaxWidth = props.userBubbleMaxWidth - USER_BUBBLE_HORIZONTAL_PADDING * 2;
@@ -2891,22 +2895,27 @@ function renderFeedEntry(
           ) : null}
           {hasBubble ? (
             <Animated.View
-              {...(enterAnimated && !voiceOnly && props.userBubbleEntering
+              ref={destination?.ref}
+              onLayout={destination?.onLayout}
+              {...(!destination && enterAnimated && !voiceOnly && props.userBubbleEntering
                 ? { entering: props.userBubbleEntering }
                 : {})}
               className="min-w-0 rounded-[20px]"
-              style={{
-                backgroundColor: voiceOnly ? undefined : userBubbleColor,
-                ...(voiceOnly ? null : props.userBubbleStyle), // microcode
-                maxWidth: props.duoColumns ? "85%" : props.userBubbleMaxWidth,
-                ...(!bubbleBodyVisible
-                  ? null
-                  : hasReviewCommentContext
-                    ? { width: props.reviewCommentBubbleWidth }
-                    : hasWideBlock || foldExpanded
-                      ? { width: props.duoColumns ? "85%" : props.userBubbleMaxWidth }
-                      : null),
-              }}
+              style={[
+                {
+                  backgroundColor: voiceOnly ? undefined : userBubbleColor,
+                  ...(voiceOnly ? null : props.userBubbleStyle), // microcode
+                  maxWidth: props.duoColumns ? "85%" : props.userBubbleMaxWidth,
+                  ...(!bubbleBodyVisible
+                    ? null
+                    : hasReviewCommentContext
+                      ? { width: props.reviewCommentBubbleWidth }
+                      : hasWideBlock || foldExpanded
+                        ? { width: props.duoColumns ? "85%" : props.userBubbleMaxWidth }
+                        : null),
+                },
+                destination?.style,
+              ]}
             >
               {presentation.attribution === "guest" ? <GuestBubbleTint /> : null}
               {foldRowId !== null ? (
@@ -4467,6 +4476,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     themeAppearance,
     userBubbleColor,
     userBubbleEntering,
+    sendDestination: props.sendDestination,
     userBubbleStyle, // microcode
     turnFoldRule, // microcode
     viewportWidth,
@@ -5386,6 +5396,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             screenColor,
             userBubbleColor,
             userBubbleEntering,
+            sendDestination: props.sendDestination,
             userBubbleStyle, // microcode
             turnFoldRule, // microcode
             markdownStyles,
