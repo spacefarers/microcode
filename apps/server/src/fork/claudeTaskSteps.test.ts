@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { claudeTaskStepInstructions, tasksForTurn } from "./claudeTaskSteps.ts";
+import { tasksForTurn } from "./claudeTaskSteps.ts";
 
 const list = (...tasks: Array<[string, string]>) =>
   new Map(tasks.map(([id, status]) => [id, { status }]));
@@ -38,12 +38,5 @@ describe("tasksForTurn", () => {
         touchedId: "2",
       }).keys(),
     ]).toEqual(["1", "2"]);
-  });
-});
-
-describe("claudeTaskStepInstructions", () => {
-  it("is silent when the instance turns the task tools off", () => {
-    expect(claudeTaskStepInstructions({ CLAUDE_CODE_ENABLE_TODO_TOOLS: "0" })).toBe("");
-    expect(claudeTaskStepInstructions({})).not.toBe("");
   });
 });

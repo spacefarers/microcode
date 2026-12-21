@@ -1,23 +1,6 @@
 /** Claude Code leaves its task tools off on current models; an instance's own value wins. */
 export const CLAUDE_TASK_TOOLS_ENV = { CLAUDE_CODE_ENABLE_TODO_TOOLS: "1" };
 
-const TASK_STEP_INSTRUCTIONS = `
-### Show your steps
-
-The user follows your work as a live checklist, and sees nothing of your progress without it. For every message that asks for two or more parts or steps, follow-ups in the same conversation included, your first action is to load \`TaskCreate\` and \`TaskUpdate\` (ToolSearch \`select:TaskCreate,TaskUpdate\`) and create one task per part, before you read or change anything. This holds for small and quick work too.
-
-- Name each task in 3-6 words, such as "Add type hints to greet.py".
-- Work through them one by one: mark a task \`in_progress\` when you start it and \`completed\` as soon as it is done, before you start the next.
-- Add tasks for work you discover.
-
-Skip the list only when one step or a plain answer does it. Do not mention the list in your replies.
-`;
-
-export function claudeTaskStepInstructions(environment: NodeJS.ProcessEnv | undefined): string {
-  const enabled = environment?.CLAUDE_CODE_ENABLE_TODO_TOOLS?.trim() ?? "1";
-  return enabled === "0" || enabled.toLowerCase() === "false" ? "" : TASK_STEP_INSTRUCTIONS;
-}
-
 interface HiddenTasks {
   readonly turn: object;
   readonly ids: ReadonlySet<string>;
