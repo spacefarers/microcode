@@ -730,7 +730,18 @@ export function parsePairingCredentialOutput(output: string): string {
 export async function issuePairingCredential(baseDir: string): Promise<string> {
   const output = await commandOutput(
     "node",
-    ["apps/server/src/bin.ts", "auth", "pairing", "create", "--base-dir", baseDir, "--json"],
+    // microcode: the default 5 minute code can expire before a cold simulator first runs the JS.
+    [
+      "apps/server/src/bin.ts",
+      "auth",
+      "pairing",
+      "create",
+      "--base-dir",
+      baseDir,
+      "--ttl",
+      "1h",
+      "--json",
+    ],
     { env: { ...NodeProcess.env, NO_COLOR: "1" } },
   );
   return parsePairingCredentialOutput(output);
