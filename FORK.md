@@ -406,4 +406,10 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `packages/contracts/src/environment.ts`                 | M      | `cloudVoiceStreaming` capability                                                               |
 | `packages/contracts/src/speech.ts`                      | M      | Cloud providers that stream, and `cloudProvider` on the voice socket                           |
 
+### Other
+
+| Path        | Change | Reason                             |
+| ----------- | ------ | ---------------------------------- |
+| `AGENTS.md` | M      | Microcode commits directly to main |
+
 <!-- ledger:end -->

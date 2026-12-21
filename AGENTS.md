@@ -88,6 +88,7 @@ See [00_development.md](docs/operations/00_development.md) for setup, ports, see
 
 ## Pull requests
 
+- **Microcode commits directly to `main`.** You may commit and push to `origin/main` without a PR; the PR rules below apply only when the developer asks for one. Fetch and rebase first, run `vp run check:changed`, and never force-push. <!-- microcode -->
 - Never make a PR unless the developer explicitly asks you to do so.
 - `origin` is not always GitHub. Check `git remote get-url origin` before your first forge command and use that forge's CLI and skill. See [Forge mirror](docs/operations/00_development.md#forge-mirror-optional).
 - Conventional commit titles, plain language: `fix(web): new threads no longer spike CPU`.
