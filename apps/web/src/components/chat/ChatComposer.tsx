@@ -2491,23 +2491,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const composerSuggestionsVisible =
     composerMenuOpen && !hiddenThread && !speechInput.freezesEditor;
   const composerSuggestionListVisible = composerSuggestionsVisible && composerMenuItems.length > 0;
-  const dictationShortcutLabel = useDictationShortcut({
-    keybindings,
-    speech: speechInput,
-    menuOpen: composerSuggestionsVisible,
-    disabled: dictationDisabled,
-    terminalOpen,
-    modelPickerOpen: isComposerModelPickerOpen,
-    // microcode: releasing Fn sends the draft once the dictation lands with a word
-    sendAfterDictation: () =>
-      submitAfterDictation(
-        () => submitComposerRef.current(undefined, undefined, { afterDictation: true }),
-        {
-          onlyWithDictatedWord: true,
-        },
-      ),
-    ...(backgroundThread ? { targetRef: composerFormRef } : {}),
-  });
   const dictationLevelFloats =
     speechInput.state.phase === "recording" || speechInput.state.phase === "transcribing";
   // The stack holds this form and the cards a parent renders above it, so the meter clears them all.
@@ -2536,46 +2519,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       />
     </div>
   ) : null;
-  const speechDownload = speechInput.state.phase === "idle" ? (speechInput.download ?? null) : null;
-  const downloadSpeechModel = useStableCallback(() => void speechInput.setup.download());
-  const cancelSpeechModelDownload = useStableCallback(
-    () => void speechInput.setup.cancelDownload(),
-  );
-  const startSetupRecording = useStableCallback(() => void speechInput.setup.startRecording());
-  // Another draft's recording dims this mic in place, so the footer keeps its width.
-  const showMic = speechInput.available || speechDownload || speechInput.busyElsewhere;
-  const speechControls =
-    showMic || speechInput.state.phase === "error" ? (
-      <>
-        <ComposerSpeechNotice
-          state={speechInput.state}
-          download={speechDownload}
-          disabled={
-            dictationDisabled ||
-            (!speechInput.available && speechInput.state.errorAction !== "settings")
-          }
-          onStart={() => void speechInput.start()}
-          onCancel={() => speechInput.cancel()}
-          onCancelDownload={() => void speechInput.setup.cancelDownload()}
-          onSkipPostProcessing={() => speechInput.skipPostProcessing()}
-        />
-        {showMic ? (
-          <ComposerSpeechControls
-            floatingStatus
-            download={speechDownload}
-            state={speechInput.state}
-            shortcutLabel={dictationShortcutLabel}
-            rawAudio={speechInput.rawAudio}
-            disabled={dictationDisabled || speechInput.busyElsewhere}
-            onStart={() => void speechInput.start()}
-            onPrewarm={speechInput.prewarm}
-            onStop={() => void speechInput.stop()}
-            onCancel={() => speechInput.cancel()}
-            onSkipPostProcessing={() => speechInput.skipPostProcessing()}
-          />
-        ) : null}
-      </>
-    ) : null;
 
   const resolveActiveComposerTrigger = (): {
     snapshot: { value: string; cursor: number; expandedCursor: number };
@@ -3086,6 +3029,67 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     submitComposerRef.current = (mode, intent, options) =>
       submitComposerStable(undefined, mode, intent, options);
   }, [submitComposerStable]);
+  // microcode: the Fn release sends through the same afterDictation path as the send button
+  const sendAfterFnDictation = useStableCallback(() =>
+    submitAfterDictation(
+      () =>
+        submitComposerStable(undefined, undefined, undefined, {
+          afterDictation: true,
+        }),
+      { onlyWithDictatedWord: true },
+    ),
+  );
+  const dictationShortcutLabel = useDictationShortcut({
+    keybindings,
+    speech: speechInput,
+    menuOpen: composerSuggestionsVisible,
+    disabled: dictationDisabled,
+    terminalOpen,
+    modelPickerOpen: isComposerModelPickerOpen,
+    // microcode: releasing Fn sends the draft once the dictation lands with a word
+    sendAfterDictation: sendAfterFnDictation,
+    ...(backgroundThread ? { targetRef: composerFormRef } : {}),
+  });
+  const speechDownload = speechInput.state.phase === "idle" ? (speechInput.download ?? null) : null;
+  const downloadSpeechModel = useStableCallback(() => void speechInput.setup.download());
+  const cancelSpeechModelDownload = useStableCallback(
+    () => void speechInput.setup.cancelDownload(),
+  );
+  const startSetupRecording = useStableCallback(() => void speechInput.setup.startRecording());
+  // Another draft's recording dims this mic in place, so the footer keeps its width.
+  const showMic = speechInput.available || speechDownload || speechInput.busyElsewhere;
+  const speechControls =
+    showMic || speechInput.state.phase === "error" ? (
+      <>
+        <ComposerSpeechNotice
+          state={speechInput.state}
+          download={speechDownload}
+          disabled={
+            dictationDisabled ||
+            (!speechInput.available && speechInput.state.errorAction !== "settings")
+          }
+          onStart={() => void speechInput.start()}
+          onCancel={() => speechInput.cancel()}
+          onCancelDownload={() => void speechInput.setup.cancelDownload()}
+          onSkipPostProcessing={() => speechInput.skipPostProcessing()}
+        />
+        {showMic ? (
+          <ComposerSpeechControls
+            floatingStatus
+            download={speechDownload}
+            state={speechInput.state}
+            shortcutLabel={dictationShortcutLabel}
+            rawAudio={speechInput.rawAudio}
+            disabled={dictationDisabled || speechInput.busyElsewhere}
+            onStart={() => void speechInput.start()}
+            onPrewarm={speechInput.prewarm}
+            onStop={() => void speechInput.stop()}
+            onCancel={() => speechInput.cancel()}
+            onSkipPostProcessing={() => speechInput.skipPostProcessing()}
+          />
+        ) : null}
+      </>
+    ) : null;
   useDictationSubmissionShortcut({
     enabled: voiceInputActive && !speechInput.preparing,
     onKeyDown: (event) => {
