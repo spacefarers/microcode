@@ -531,9 +531,8 @@ function ThreadListShelfHeader(
   const copy = SHELF_COPY[props.kind];
   const sidebarPane = props.pane === "sidebar";
   const textToneClassName = sidebarPane ? "text-drawer-foreground-muted" : "text-foreground-muted";
-  // microcode: the Console theme's Archived header is uppercase chrome, as in web's sidebar.
-  const consoleHeaderClassName = useConsoleStyle()?.shelfHeaderClassName;
-  const consoleHeader = props.kind === "settled" ? consoleHeaderClassName : undefined;
+  // microcode: Console shelf headers are uppercase chrome, like web's Archived header; Snoozed matches it.
+  const consoleHeader = useConsoleStyle()?.shelfHeaderClassName;
   return (
     <Pressable
       accessibilityHint={m(props.expanded ? copy.collapse : copy.expand)}

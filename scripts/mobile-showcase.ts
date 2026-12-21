@@ -1224,12 +1224,15 @@ async function captureIos(
           await captureIosShowcaseFailure({
             udid: simulator.udid,
             processName: IOS_PROJECT_NAME,
-            directory: showcaseCaptureDirectory(outputDirectory, capture),
+            directory: showcaseCaptureDirectory(
+              NodePath.join(outputDirectory, "..", "showcase-diagnostics"),
+              capture,
+            ),
             scene,
           });
           throw error;
         },
-      ); // microcode: keep a screenshot and log when a scene never reports ready
+      ); // microcode: keep a screenshot and log, outside the validated store folders, when a scene never reports ready
       return scene === "agent-activity"
         ? allowIosNotificationsUntilReady(simulator.udid, ready)
         : ready;
