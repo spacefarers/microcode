@@ -11,6 +11,10 @@ import { msg } from "gt-i18n";
 
 import { connectionAtomRuntime } from "../../connection/runtime.ts";
 import { m } from "../../i18n/messages.ts";
+import {
+  NEWEST_RELEASE_FEED_URL,
+  releasesFromMirrorFeed,
+} from "@t3tools/shared/fork/releaseMirror"; // microcode
 import { newerRelease, Release, releasesFromFeed } from "./environmentUpdate.logic.ts";
 
 export class ReleaseNotFoundError extends Schema.TaggedError<ReleaseNotFoundError>()(
@@ -36,11 +40,12 @@ const findEnvironmentUpdate = Effect.fn("NitroSettings.findEnvironmentUpdate")(f
 ) {
   const stable = cliReleaseChannelOf(currentVersion) === "stable";
   const first = stable
-    ? [
-        yield* get(`${CLI_RELEASES_PAGE_URL}/latest`, "application/json").pipe(
-          Effect.flatMap(HttpClientResponse.schemaBodyJson(Release)),
+    ? releasesFromMirrorFeed(
+        // microcode: GitHub's release pages need a login
+        yield* get(NEWEST_RELEASE_FEED_URL, "text/yaml").pipe(
+          Effect.flatMap((response) => response.text),
         ),
-      ]
+      )
     : releasesFromFeed(
         yield* get(`${CLI_RELEASES_PAGE_URL}.atom`, "application/atom+xml").pipe(
           Effect.flatMap((response) => response.text),

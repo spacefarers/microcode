@@ -5,3 +5,12 @@ import { RELEASE_DEFAULT_BASE_URL } from "../productIdentity.ts";
 
 /** electron-updater's generic feed: `latest*.yml` and the installers they name, side by side. */
 export const DESKTOP_UPDATE_FEED_URL = `${RELEASE_DEFAULT_BASE_URL}/desktop`;
+
+/** Names the newest release for every platform; GitHub's release pages need a login. */
+export const NEWEST_RELEASE_FEED_URL = `${RELEASE_DEFAULT_BASE_URL}/latest-linux.yml`;
+
+/** The feed's release as a GitHub release entry, or none when the feed is unreadable. */
+export function releasesFromMirrorFeed(feed: string): ReadonlyArray<{ readonly tag_name: string }> {
+  const version = /^version: ['"]?([^'"\s]+)/m.exec(feed)?.[1];
+  return version === undefined ? [] : [{ tag_name: `v${version}` }];
+}

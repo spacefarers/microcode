@@ -50,6 +50,13 @@ describe("versionSkew", () => {
     expect(resolveVersionMismatch("9.9.9")).toBeNull();
   });
 
+  it("warns when a fork release is behind a later one of the same upstream version", () => {
+    branding.APP_VERSION = "0.1.17-microcode.16";
+    expect(resolveVersionMismatch("0.1.17-microcode.9")).not.toBeNull();
+    expect(resolveVersionMismatch("0.1.17-microcode.16")).toBeNull();
+    expect(resolveVersionMismatch("0.1.17-microcode.17")).toBeNull();
+  });
+
   it.each(["0.0.34-nightly.20260823.1124"])(
     "warns when nightly server %s is behind a nightly client on the same release",
     (serverVersion) => {

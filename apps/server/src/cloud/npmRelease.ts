@@ -15,6 +15,7 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import { HttpClient } from "effect/http";
 
+import { resolveNewestVersion } from "../cli/update.ts"; // microcode
 import * as ProcessRunner from "../processRunner.ts";
 
 const Version = Schema.String.check(Schema.isPattern(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/));
@@ -128,9 +129,23 @@ export const make = Effect.fn("NpmRelease.make")(function* () {
   });
 });
 
-// microcode: never ask npm about upstream's `t3` package; Microcode publishes no npm release,
-// so every track reads as unpublished. `make` stays for upstream's tests.
-export const layer = Layer.succeed(
+// microcode: never ask npm about upstream's `t3` package. The fork's newest release comes from its
+// own mirror; other tracks and versions read as unpublished. `make` stays for upstream's tests.
+export const layer = Layer.effect(
   NpmRelease,
-  NpmRelease.of({ get: Effect.fn("NpmRelease.get")(() => Effect.succeed(null)) }),
+  Effect.gen(function* () {
+    const context = yield* Effect.context<HttpClient.HttpClient>();
+    const newest = yield* Effect.cachedWithTTL(
+      resolveNewestVersion("stable").pipe(
+        Effect.provideContext(context),
+        Effect.mapError((error) => new ServerNpmReleaseError({ reason: error.message })),
+      ),
+      Duration.minutes(1),
+    );
+    return NpmRelease.of({
+      get: Effect.fn("NpmRelease.get")(function* ({ spec }) {
+        return spec === "latest" ? { version: yield* newest } : null;
+      }),
+    });
+  }),
 );

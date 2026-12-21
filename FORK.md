@@ -139,7 +139,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/server/src/telemetry/AnalyticsDisabled.ts`                                       | A      | No-op analytics layer                                                                               |
 | `apps/server/src/server.ts`                                                            | M      | Provides AnalyticsDisabled instead of PostHog analytics                                             |
 | `apps/server/src/telemetry/AnalyticsService.ts`                                        | M      | No built-in ingest key or host                                                                      |
-| `apps/server/src/cloud/npmRelease.ts`                                                  | M      | Never asks npm about upstream's `t3` package                                                        |
+| `apps/server/src/cloud/npmRelease.ts`                                                  | M      | Never asks npm about upstream's `t3` package; the newest release comes from the fork's mirror       |
 | `packages/shared/src/relayTracing.ts`                                                  | M      | Relay client traces are never exported                                                              |
 | `packages/shared/src/favicon.ts`                                                       | M      | No Google favicon lookups for linked hosts                                                          |
 | `packages/contracts/src/settings.ts`                                                   | M      | Agent feedback off by default (no destination); default branch prefix `microcode`                   |
@@ -304,7 +304,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/web/src/components/settings/{MultipleAccountsNote.tsx,settingsSearch.ts}`                                                                           | M      | Help links open the fork's docs; command search names the fork's CLI                                           |
 | `apps/web/src/components/workflows/WorkflowInbox.tsx`                                                                                                     | M      | Help link opens the fork's docs                                                                                |
 | `packages/contracts/src/environmentHttp.ts`                                                                                                               | M      | Troubleshooting links open the fork's docs                                                                     |
-| `apps/web/src/versionSkew.ts`                                                                                                                             | M      | Manual update commands use the fork's CLI or installer, never an npm runner                                    |
+| `apps/web/src/versionSkew.ts`                                                                                                                             | M      | Manual update commands use the fork's CLI or installer, never an npm runner; compares fork build numbers       |
 | `packages/client-runtime/src/githubStarPrompt.ts`                                                                                                         | M      | No GitHub star prompt; the fork's repository is private                                                        |
 | `packages/client-runtime/src/threadRowPreviewThreads.ts`                                                                                                  | M      | Settings previews show fork sample names                                                                       |
 | `packages/contracts/src/t3ProjectFile.ts`                                                                                                                 | M      | New t3.json files point `$schema` at the fork's web app; settle script descriptions say archive                |
@@ -395,6 +395,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/mobile/src/fork/botThreads.ts`                                | A      | Keeps bots' threads out of the main list                                    |
 | `apps/mobile/src/state/threads.ts`                                  | M      | Splits bots' threads from the main list                                     |
 | `apps/mobile/src/fork/useThreadWake.ts`                             | A      | The line at the end of a thread that says what its sleeping agent waits for |
+| `apps/mobile/src/features/settings/environment-maintenance.ts`      | M      | Finds the newest release on the fork's mirror; GitHub's pages need a login  |
 
 ### Server
 
@@ -456,6 +457,8 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/web/src/fork/useThreadWake.tsx`                     | A      | The line at the end of a thread that says what its sleeping agent waits for                    |
 | `apps/web/src/fork/warmCapture.ts`                        | A      | Opens the microphone and audio engine on the Fn press, and closes them if it was a shortcut    |
 | `apps/web/src/components/chat/ThreadAutomationsPanel.tsx` | M      | Leaves out wakes, which the end of the thread shows                                            |
+| `apps/web/src/components/sidebar/useUpdateEverything.ts`  | M      | A web page served by an outdated server also looks up the newest release                       |
+| `apps/web/src/fork/middleClickDictation.ts`               | A      | The middle mouse button works like Fn for dictation                                            |
 
 ### Shared packages
 
@@ -522,5 +525,11 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | Path                                    | Change | Reason                                |
 | --------------------------------------- | ------ | ------------------------------------- |
 | `docs/internals/04_environment-auth.md` | M      | Why `wake_me` checks need full access |
+
+### Mobile (Nitro trial)
+
+| Path                                                           | Change | Reason                                                     |
+| -------------------------------------------------------------- | ------ | ---------------------------------------------------------- |
+| `apps/mobile-nitro/src/features/settings/environmentUpdate.ts` | M      | Nitro trial: finds the newest release on the fork's mirror |
 
 <!-- ledger:end -->

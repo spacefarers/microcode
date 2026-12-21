@@ -91,8 +91,8 @@ export function useUpdateEverything(
   // ahead of it. Preview builds have no registry track. A managed fleet can install from an update
   // mirror that trails the registry, so it keeps the version this app found.
   const registry = useAtomValue(
-    lookUpNewest &&
-      localUpdateVersion !== null &&
+    // microcode: a web page served by an outdated server is as old as that server, so it asks too
+    (!isElectron || (lookUpNewest && localUpdateVersion !== null)) &&
       cliReleaseChannelOf(APP_VERSION) !== "preview" &&
       machines.every((machine) => machine.serverConfig?.managedPolicy === undefined)
       ? npmReleaseAtom(desktopUpdateChannelOf(APP_VERSION))
