@@ -16,7 +16,7 @@ export type StartMacFnKeyProcess = (
   onFailure: (error: Error) => void,
 ) => Promise<MacFnKeyProcessHandle>;
 
-export const MAC_FN_BLUR_STOP_DELAY_MS = 3_000;
+const MAC_FN_BLUR_STOP_DELAY_MS = 3_000;
 
 // CoreGraphics registers osascript as a foreground app; go background-only first to avoid a Dock tile.
 // Starts tainted if Fn is already down when attached, and cancels if another key or modifier is
@@ -66,7 +66,7 @@ function run() {
   return "orphaned";
 }`;
 
-export function startMacFnKeyProcess(
+function startMacFnKeyProcess(
   onSignal: (signal: MacFnKeySignal) => void,
   onFailure: (error: Error) => void,
 ): Promise<MacFnKeyProcessHandle> {
