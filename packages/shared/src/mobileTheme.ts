@@ -16,6 +16,14 @@ import {
   STANDARD_THEME_PREVIEW_COLORS,
   type ThemePreviewColors,
 } from "@t3tools/shared/themePreview";
+// microcode: Console surface colors and tokens for the Microcode theme.
+import { MICROCODE_MOBILE_VARIABLES } from "./themes/microcode.ts";
+export {
+  MICROCODE_CONSOLE,
+  MICROCODE_CONSOLE_SHAPE,
+  type MicrocodeConsoleShadows,
+  type MicrocodeConsoleTokens,
+} from "./themes/microcode.ts";
 
 export const PROJECT_ICON_COLORS: Record<ProjectIconColor, string> = {
   gray: "#6b7280",
@@ -536,6 +544,9 @@ export function getMobileThemeVariables(
         : undefined,
   );
 
+  // microcode: the Microcode theme's Console surfaces; a caller's overrides still win.
+  if (themeId === MICROCODE_THEME_ID)
+    overrides = { ...MICROCODE_MOBILE_VARIABLES[appearance], ...overrides };
   return overrides ? ({ ...baseVariables, ...overrides } as MobileThemeVariables) : baseVariables;
 }
 

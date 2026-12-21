@@ -102,6 +102,11 @@ import { cn } from "../../lib/cn";
 import { copyTextWithHaptic } from "../../lib/copyTextWithHaptic";
 import { copyThreadReference } from "../../lib/copyThreadReference";
 import { useUniwindTheme } from "../../lib/useUniwindTheme";
+import {
+  ConsoleSelectedMarker,
+  useConsoleRowAppearance,
+  useConsoleStyle,
+} from "../../fork/consoleStyle"; // microcode
 import { flattenThemeColor, themeColorWithAlpha } from "../../lib/mobileTheme";
 import { useControlTheme } from "../../components/ui/useControlTheme";
 import type { PendingNewTask } from "../../state/use-pending-new-tasks";
@@ -526,6 +531,9 @@ function ThreadListShelfHeader(
   const copy = SHELF_COPY[props.kind];
   const sidebarPane = props.pane === "sidebar";
   const textToneClassName = sidebarPane ? "text-drawer-foreground-muted" : "text-foreground-muted";
+  // microcode: the Console theme's Archived header is uppercase chrome, as in web's sidebar.
+  const consoleHeaderClassName = useConsoleStyle()?.shelfHeaderClassName;
+  const consoleHeader = props.kind === "settled" ? consoleHeaderClassName : undefined;
   return (
     <Pressable
       accessibilityHint={m(props.expanded ? copy.collapse : copy.expand)}
@@ -541,12 +549,15 @@ function ThreadListShelfHeader(
       style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
     >
       <Text
-        className={cn("min-w-0 flex-1 text-xs font-t3-medium", textToneClassName)}
+        className={cn("min-w-0 flex-1 text-xs font-t3-medium", textToneClassName, consoleHeader)} // microcode
         numberOfLines={1}
       >
         {m(copy.label)}
       </Text>
-      <Text className={cn("shrink-0 text-xs tabular-nums", textToneClassName)}>{props.count}</Text>
+      {/* microcode: count in the header's chrome face */}
+      <Text className={cn("shrink-0 text-xs tabular-nums", textToneClassName, consoleHeader)}>
+        {props.count}
+      </Text>
       <SymbolView
         name="chevron.down"
         size={12}
@@ -1439,7 +1450,12 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   const sidebarPane = props.pane === "sidebar";
   const selected = props.selected === true;
   const grouped = props.outline !== undefined;
-  const rowAppearance = getThreadListRowAppearance(theme, sidebarPane, selected);
+  const consoleStyle = useConsoleStyle(); // microcode
+  // microcode: a selected sidebar row is a raised Console slab.
+  const rowAppearance = useConsoleRowAppearance(
+    getThreadListRowAppearance(theme, sidebarPane, selected),
+    sidebarPane && selected,
+  );
 
   const swipeContainerStyle =
     grouped && rowAppearance.swipeContainerStyle
@@ -2205,9 +2221,12 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         ? selectedThreadRowColors.mutedIconTintClassName
         : rowAppearance.tertiaryIconTintClassName,
       mutedIcon: rowAppearance.mutedIconTintClassName,
-      time: selected
-        ? selectedThreadRowColors.foregroundClassName
-        : rowAppearance.tertiaryForegroundClassName,
+      time: cn(
+        selected
+          ? selectedThreadRowColors.foregroundClassName
+          : rowAppearance.tertiaryForegroundClassName,
+        consoleStyle?.chromeClassName, // microcode
+      ),
       providerSurfaceColor: rowAppearance.providerIconSurfaceColor,
     },
   };
@@ -2458,6 +2477,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         {...rowPress(close)}
         style={cardStyle}
       >
+        <ConsoleSelectedMarker visible={sidebarPane && selected} /> {/* microcode */}
         {props.outline?.color ? (
           <ThreadGroupTint color={props.outline.color} end={props.groupEnd === true} />
         ) : null}
@@ -2508,6 +2528,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         {...rowPress(close)}
         style={slimStyle}
       >
+        <ConsoleSelectedMarker visible={sidebarPane && selected} /> {/* microcode */}
         <View
           style={syncDimmed ? SYNC_DIMMED_STYLE : undefined}
           className={cn(
@@ -2634,6 +2655,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
             <Text
               className={cn(
                 inFolder ? "text-xs tabular-nums" : "font-mono text-sm tabular-nums",
+                inFolder && consoleStyle?.chromeClassName, // microcode
                 selected
                   ? selectedThreadRowColors.mutedForegroundClassName
                   : rowAppearance.tertiaryForegroundClassName,

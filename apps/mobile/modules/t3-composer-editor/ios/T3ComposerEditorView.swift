@@ -40,6 +40,7 @@ private struct ComposerControlledDocumentPayload: Decodable {
 private struct ComposerThemePayload: Decodable {
   let text: String
   let placeholder: String
+  var tint: String? = nil // microcode: caret and selection color
 }
 
 private enum ComposerEnterBehavior: String {
@@ -544,7 +545,7 @@ public final class T3ComposerEditorView: ExpoView, UITextViewDelegate, UITextDro
     text: "#262626",
     placeholder: "#8e8e93"
   )
-  private var fontFamily = "DMSans-Regular"
+  private var fontFamily = "System" // microcode: the system font until JS sets the family
   private var fontSize: CGFloat = 14
   private var lineHeight: CGFloat = 20
   private var contentInsetVertical: CGFloat = 0
@@ -1158,7 +1159,7 @@ public final class T3ComposerEditorView: ExpoView, UITextViewDelegate, UITextDro
   private func makeAttachmentString(_ token: ComposerTokenPayload) -> NSAttributedString {
     let color = token.accent.flatMap { UIColor(composerHex: $0) }
       ?? UIColor(composerHex: theme.text) ?? .label
-    let chipFont = (fontFamily.hasPrefix("DMSans") ? UIFont(name: "DMSans-Medium", size: fontSize) : nil)
+    let chipFont = UIFont(name: fontFamily, size: fontSize).map(composerMediumFace) // microcode
       ?? UIFont.systemFont(ofSize: fontSize, weight: .medium)
     let icon = token.iconUri.flatMap(iconImage(for:)).map {
       token.tintsIcon == true ? Self.tinted($0, color: color) : $0
@@ -1316,7 +1317,7 @@ public final class T3ComposerEditorView: ExpoView, UITextViewDelegate, UITextDro
     textView.textColor = UIColor(composerHex: theme.text) ?? .label
     placeholderLabel.textColor = UIColor(composerHex: theme.placeholder) ?? .placeholderText
     applyPlaceholder()
-    tintColor = UIColor.systemBlue
+    tintColor = theme.tint.flatMap { UIColor(composerHex: $0) } ?? UIColor.systemBlue // microcode
   }
 
   private func emitTextChange() {
@@ -1573,4 +1574,13 @@ private func composerHintPill(_ text: String, font: UIFont, color: UIColor) -> N
   let attachment = NSTextAttachment(image: image)
   attachment.bounds = CGRect(x: 0, y: (font.capHeight - size.height) / 2, width: size.width, height: size.height)
   return NSAttributedString(attachment: attachment)
+}
+
+// microcode: chips use the medium face of the text's family, whichever font the user picked.
+private func composerMediumFace(_ base: UIFont) -> UIFont {
+  let descriptor = UIFontDescriptor(fontAttributes: [
+    .family: base.familyName,
+    .traits: [UIFontDescriptor.TraitKey.weight: UIFont.Weight.medium],
+  ])
+  return UIFont(descriptor: descriptor, size: base.pointSize)
 }

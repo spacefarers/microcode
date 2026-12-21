@@ -36,6 +36,7 @@ import { notifyClipboardWriteStart } from "../lib/clipboardWriteObserver";
 import { writeCopiedSelectionComposerContext } from "./selectionCopyComposerContext";
 import { copyTextWithHaptic } from "../lib/copyTextWithHaptic";
 import type { HighlightScheme } from "../lib/highlights";
+import { useConsoleStyle } from "../fork/consoleStyle"; // microcode
 import {
   enrichedTextLinkRegex,
   enrichedModelDetails,
@@ -386,15 +387,24 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
     }
   };
   const { fontScale } = useWindowDimensions();
+  const consoleCodeBlock = useConsoleStyle()?.codeBlock; // microcode
   const baseMarkdownStyle = useMemo(() => {
     const style = enrichedStyle(props.textStyle, themeAppearance === "dark", fontScale);
     return {
       ...style,
+      // microcode: a streaming fence takes the closed block's Console radius and hairline.
+      ...(consoleCodeBlock && {
+        codeBlock: {
+          ...style.codeBlock,
+          borderRadius: consoleCodeBlock.borderRadius,
+          borderColor: consoleCodeBlock.borderColor,
+        },
+      }),
       paragraph: props.textAlign
         ? { ...style.paragraph, textAlign: props.textAlign }
         : style.paragraph,
     };
-  }, [props.textStyle, props.textAlign, themeAppearance, fontScale]);
+  }, [props.textStyle, props.textAlign, themeAppearance, fontScale, consoleCodeBlock]); // microcode
   // Link variants change as a message streams. The code renderer reads only the base style, so
   // it stays the same function and the library keeps its rendered blocks.
   const markdownStyle = useMemo(

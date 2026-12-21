@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { SymbolView, type AppSymbolName } from "../components/ui/AppSymbol";
 import { themeColorWithAlpha } from "../lib/mobileTheme";
+import { useConsoleStyle } from "../fork/consoleStyle"; // microcode
 import type { NativeMarkdownTextStyle } from "./SelectableMarkdownText.types";
 
 /**
@@ -16,6 +17,7 @@ export function CodeBlockFrame(props: {
   readonly children: ReactNode;
 }) {
   const { textStyle } = props;
+  const consoleCodeBlock = useConsoleStyle()?.codeBlock; // microcode
   return (
     <View
       style={[
@@ -24,6 +26,7 @@ export function CodeBlockFrame(props: {
           backgroundColor: textStyle.codeBlockBackgroundColor,
           borderColor: textStyle.dividerColor,
         },
+        consoleCodeBlock, // microcode: radius, hairline and lift
       ]}
     >
       <View

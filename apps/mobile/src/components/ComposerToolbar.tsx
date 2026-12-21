@@ -19,6 +19,7 @@ import { cn } from "../lib/cn";
 import { AppText as Text } from "./ui/AppText";
 import { SymbolView } from "./ui/AppSymbol";
 import { useAndroidControlSizing } from "./ui/useAndroidControlSizing";
+import { useConsoleStyle } from "../fork/consoleStyle"; // microcode
 
 const COMPOSER_TOOLBAR_GAP = 8;
 const COMPOSER_TOOLBAR_FADE_WIDTH = 18;
@@ -46,9 +47,12 @@ export function ComposerInlineControl(props: {
   readonly static?: boolean;
   readonly chevronDirection?: "down" | "right";
   readonly showChevron?: boolean;
+  /** Machine-ish value (the model chip): the Console theme draws it in its chrome face. */
+  readonly mono?: boolean; // microcode
 }) {
   const { scale, smallIconSize } = useAndroidControlSizing();
   const reducedMotion = useReducedMotion();
+  const consoleStyle = useConsoleStyle(); // microcode
   // Keep the picker anchored to its parent while the editor changes height.
   const animatesLabel = props.iconOnly !== undefined;
   const iconSize = props.size === "large" ? 20 : smallIconSize;
@@ -101,6 +105,7 @@ export function ComposerInlineControl(props: {
             <Text
               className={cn(
                 props.size === "large" ? "text-base font-t3-medium" : "text-sm font-t3-medium",
+                props.mono && consoleStyle?.chipClassName[props.size ?? "regular"], // microcode
                 props.tone === "warning"
                   ? "text-warning-foreground"
                   : props.emphasized || props.selected
@@ -298,6 +303,7 @@ export function ComposerActionButton(props: {
   const { scale, smallIconSize } = useAndroidControlSizing();
   const circleSize = Math.round((props.size === "large" ? 44 : 30) * scale);
   const fadeIcon = props.disabled === true && props.variant !== "danger";
+  const consoleStyle = useConsoleStyle(); // microcode
   return (
     <Pressable
       accessibilityLabel={props.accessibilityLabel}
@@ -311,7 +317,11 @@ export function ComposerActionButton(props: {
       onTouchStart={props.onTouchStart}
     >
       <View
-        style={{ width: circleSize, height: circleSize }}
+        style={[
+          { width: circleSize, height: circleSize },
+          // microcode: the Console send slot is a rounded square; an enabled send glows ember.
+          consoleStyle?.sendButton(circleSize, !props.disabled && props.variant !== "danger"),
+        ]}
         className={cn(
           "items-center justify-center rounded-full",
           props.variant === "danger"

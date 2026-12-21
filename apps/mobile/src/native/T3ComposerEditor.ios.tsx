@@ -31,6 +31,7 @@ import { useFormattingLocale } from "../i18n/formattingLocale";
 import { contextChipIconUri, modelChipIcon, modelChipIconUri } from "../lib/contextChipIconSource";
 import { useUniwindTheme } from "../lib/useUniwindTheme";
 import { createNativeComposerTheme } from "../lib/nativeComposerTheme";
+import { useConsoleStyle } from "../fork/consoleStyle"; // microcode
 import { useAppearancePreferences } from "../features/settings/appearance/AppearancePreferencesProvider";
 import { useComposerTextRole } from "../features/settings/appearance/useScaledTextRole";
 import {
@@ -363,7 +364,8 @@ export function ComposerEditor({
       return true;
     },
   }));
-  const themeJson = JSON.stringify(createNativeComposerTheme(theme));
+  const consoleTint = useConsoleStyle()?.ember; // microcode: caret matches web's ember; other themes keep systemBlue
+  const themeJson = JSON.stringify({ ...createNativeComposerTheme(theme), tint: consoleTint }); // microcode
   const resolvedTextStyle = StyleSheet.flatten(textStyle) ?? {};
   return (
     <NativeView

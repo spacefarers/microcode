@@ -43,22 +43,22 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 
 ### Fork tooling and CI
 
-| Path                                    | Change | Reason                                                                                           |
-| --------------------------------------- | ------ | ------------------------------------------------------------------------------------------------ |
-| `FORK.md`                               | A      | Fork rules and this ledger; CLAUDE.md imports it                                                 |
-| `MICROCODE.md`                          | A      | What Microcode changes, how it syncs, releases and installs                                      |
-| `README.md`                             | M      | Describes the fork and links upstream's README                                                   |
-| `CLAUDE.md`                             | M      | Adds `@FORK.md` so agents load the fork rules                                                    |
-| `fork/**`                               | A      | Fork maintenance: sync, checks, ledger, release and deploy helpers                               |
-| `.github/workflows/fork-*.yml`          | A      | Fork CI, monthly upstream sync, release, and iOS builds (AltStore IPA and TestFlight)            |
-| `.github/workflows/*.yml`               | D      | Upstream automation: needs upstream secrets and Blacksmith runners, and its crons would run here |
-| `knip.jsonc`                            | M      | Entry points: fork scripts and the Node relay, and upstream scripts only deleted workflows ran   |
-| `package.json`                          | M      | `fork:*` scripts                                                                                 |
-| `pnpm-lock.yaml`                        | M      | Fork dependencies (JetBrains Mono and Public Sans fonts, relay's undici); regenerated on sync    |
-| `scripts/fork/altstore-source.ts`       | A      | Writes the AltStore / SideStore source JSON for iOS builds                                       |
-| `scripts/fork/check-bundle-requires.ts` | A      | Fails builds whose shipped JS still loads a workspace package at runtime                         |
-| `scripts/fork/app-store-connect.ts`     | A      | Installs the App Store provisioning profiles fork-ios.yml's TestFlight job signs with            |
-| `scripts/fork/ios-manual-signing.rb`    | A      | Gives the generated iPhone app and extension targets manual App Store signing for TestFlight     |
+| Path                                    | Change | Reason                                                                                                |
+| --------------------------------------- | ------ | ----------------------------------------------------------------------------------------------------- |
+| `FORK.md`                               | A      | Fork rules and this ledger; CLAUDE.md imports it                                                      |
+| `MICROCODE.md`                          | A      | What Microcode changes, how it syncs, releases and installs                                           |
+| `README.md`                             | M      | Describes the fork and links upstream's README                                                        |
+| `CLAUDE.md`                             | M      | Adds `@FORK.md` so agents load the fork rules                                                         |
+| `fork/**`                               | A      | Fork maintenance: sync, checks, ledger, release and deploy helpers                                    |
+| `.github/workflows/fork-*.yml`          | A      | Fork CI, monthly upstream sync, release, iOS builds (AltStore IPA and TestFlight) and iOS screenshots |
+| `.github/workflows/*.yml`               | D      | Upstream automation: needs upstream secrets and Blacksmith runners, and its crons would run here      |
+| `knip.jsonc`                            | M      | Entry points: fork scripts and the Node relay, and upstream scripts only deleted workflows ran        |
+| `package.json`                          | M      | `fork:*` scripts                                                                                      |
+| `pnpm-lock.yaml`                        | M      | Fork dependencies (JetBrains Mono and Public Sans fonts, relay's undici); regenerated on sync         |
+| `scripts/fork/altstore-source.ts`       | A      | Writes the AltStore / SideStore source JSON for iOS builds                                            |
+| `scripts/fork/check-bundle-requires.ts` | A      | Fails builds whose shipped JS still loads a workspace package at runtime                              |
+| `scripts/fork/app-store-connect.ts`     | A      | Installs the App Store provisioning profiles fork-ios.yml's TestFlight job signs with                 |
+| `scripts/fork/ios-manual-signing.rb`    | A      | Gives the generated iPhone app and extension targets manual App Store signing for TestFlight          |
 
 ### Identity and coexistence
 
@@ -229,6 +229,23 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/mobile/uniwind-types.d.ts`                                                              | M      | Uniwind's theme types list the Microcode themes (regenerated, fork/generated.txt) |
 | `packages/terminal-ghostty/src/surface.ts`                                                    | M      | Terminal uses JetBrains Mono first                                                |
 | `apps/web/src/components/CommandPaletteThemeItems.tsx`                                        | M      | Command palette lists the Microcode theme first                                   |
+
+### Mobile Console look
+
+| Path                                                                                                                                 | Change | Reason                                                                                         |
+| ------------------------------------------------------------------------------------------------------------------------------------ | ------ | ---------------------------------------------------------------------------------------------- |
+| `apps/mobile/src/fork/{consoleFonts,consoleStyle}.ts`                                                                                | A      | Public Sans and JetBrains Mono as defaults; the Console surfaces for the Microcode theme only  |
+| `apps/mobile/src/fork/console.css`                                                                                                   | A      | The `font-chrome` utility for timestamps, timings and the model chip                           |
+| `apps/mobile/global.css`                                                                                                             | M      | Imports console.css; first-frame fonts are the Microcode defaults                              |
+| `apps/mobile/src/lib/{fontFamilies,mobileThemeRuntime}.ts`                                                                           | M      | Registers the Microcode fonts as defaults; sets `--font-chrome` per theme                      |
+| `apps/mobile/src/persistence/mobile-preferences.ts`                                                                                  | M      | A saved choice of the Microcode fonts survives a reload                                        |
+| `apps/mobile/src/features/settings/appearance/sections/TextAppearanceSection.tsx`                                                    | M      | Font menus list Public Sans and JetBrains Mono                                                 |
+| `apps/mobile/src/components/{ComposerSurface,ComposerToolbar,ComposerModelControl}.tsx`                                              | M      | Console composer slab, focus border, send button glow and mono model chip                      |
+| `apps/mobile/src/features/threads/ComposerCommandPopover.tsx`                                                                        | M      | Raised Console popover                                                                         |
+| `apps/mobile/src/native/{CodeBlockFrame,EnrichedMarkdownText,T3ComposerEditor.ios}.tsx`                                              | M      | Console code blocks; ember caret under the Microcode theme                                     |
+| `apps/mobile/modules/t3-composer-editor/ios/T3ComposerEditorView.swift`                                                              | M      | Optional caret tint; chip medium face follows the active font instead of DM Sans               |
+| `apps/mobile/modules/t3-composer-editor/android/src/main/java/expo/modules/t3composereditor/{T3ComposerEditorView,T3ContextChip}.kt` | M      | Chip medium face follows the active font instead of DM Sans                                    |
+| `scripts/mobile-showcase{,.config,-environment}.ts`                                                                                  | M      | Screenshot harness builds the fork's app id and project, Microcode theme, a code-block fixture |
 
 ### Mobile side chats
 

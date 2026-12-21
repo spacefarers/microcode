@@ -3,6 +3,7 @@
 // on the accent, and icon/status roles clear 3:1. Syntax colors also clear 4.5:1 on tinted diff
 // lines. Hex only, because Electron and React Native read some of these colors as-is.
 import { PRODUCT_NAME } from "../productIdentity.ts";
+import type { MobileThemeVariables } from "../mobileTheme.ts";
 import type { ThemeDefinition, ThemeSyntax } from "../themePalettes.ts";
 
 /** The fork's default theme on web, desktop and both mobile clients. */
@@ -54,6 +55,171 @@ const DARK_SYNTAX: ThemeSyntax = {
   title: { color: "#e0896a", font_weight: 700 },
 };
 
+/** One shadow layer, in the shape React Native's `boxShadow` array takes. */
+export interface MicrocodeConsoleShadow {
+  readonly offsetX: number;
+  readonly offsetY: number;
+  readonly blurRadius: number;
+  readonly spreadDistance: number;
+  readonly color: string;
+  readonly inset?: boolean;
+}
+
+export type MicrocodeConsoleShadows = ReadonlyArray<MicrocodeConsoleShadow>;
+
+/** Console look tokens for one appearance. Web reads them as `--mc-*`, mobile as style objects. */
+export interface MicrocodeConsoleTokens {
+  readonly ember: string;
+  readonly slab: string;
+  readonly hairline: string;
+  readonly hairlineStrong: string;
+  readonly hairlineFocus: string;
+  readonly focusHalo: MicrocodeConsoleShadows;
+  readonly lift1: MicrocodeConsoleShadows;
+  readonly lift2: MicrocodeConsoleShadows;
+  readonly lift3: MicrocodeConsoleShadows;
+  readonly highlight: MicrocodeConsoleShadows;
+  /** The send button's glow and top sheen. */
+  readonly emberLift: MicrocodeConsoleShadows;
+  /** Code blocks: a lighter slab on the canvas. */
+  readonly codeSlab: string;
+}
+
+const rgba = (rgb: string, alpha: number) => `rgba(${rgb}, ${alpha})`;
+const shadow = (
+  offsetY: number,
+  blurRadius: number,
+  spreadDistance: number,
+  color: string,
+  inset?: boolean,
+): MicrocodeConsoleShadow => ({
+  offsetX: 0,
+  offsetY,
+  blurRadius,
+  spreadDistance,
+  color,
+  ...(inset ? { inset } : {}),
+});
+
+const LIGHT_INK = "58, 42, 22";
+const DARK_INK = "0, 0, 0";
+const DARK_HAIRLINE = "255, 248, 235";
+const LIGHT_EMBER = { hex: "#b04f27", rgb: "176, 79, 39" };
+const DARK_EMBER = { hex: "#d9774a", rgb: "217, 119, 74" };
+const emberLift = (ember: string) => [
+  shadow(1, 2, 0, rgba(ember, 0.35)),
+  shadow(4, 10, -4, rgba(ember, 0.45)),
+  shadow(1, 0, 0, rgba("255, 255, 255", 0.16), true),
+];
+
+export const MICROCODE_CONSOLE: Readonly<Record<"light" | "dark", MicrocodeConsoleTokens>> = {
+  light: {
+    ember: LIGHT_EMBER.hex,
+    slab: "#fffdf9",
+    hairline: rgba(LIGHT_INK, 0.11),
+    hairlineStrong: rgba(LIGHT_INK, 0.15),
+    hairlineFocus: rgba(LIGHT_INK, 0.24),
+    focusHalo: [shadow(0, 0, 3, rgba(LIGHT_EMBER.rgb, 0.055))],
+    lift1: [shadow(1, 1, 0, rgba(LIGHT_INK, 0.04)), shadow(1, 3, -1, rgba(LIGHT_INK, 0.06))],
+    lift2: [
+      shadow(1, 1, 0, rgba(LIGHT_INK, 0.04)),
+      shadow(2, 5, -2, rgba(LIGHT_INK, 0.07)),
+      shadow(10, 24, -12, rgba(LIGHT_INK, 0.12)),
+    ],
+    lift3: [
+      shadow(1, 1, 0, rgba(LIGHT_INK, 0.05)),
+      shadow(4, 10, -4, rgba(LIGHT_INK, 0.08)),
+      shadow(18, 36, -16, rgba(LIGHT_INK, 0.15)),
+      shadow(48, 88, -40, rgba(LIGHT_INK, 0.2)),
+    ],
+    highlight: [],
+    emberLift: emberLift(LIGHT_EMBER.rgb),
+    codeSlab: "#fcfaf5",
+  },
+  dark: {
+    ember: DARK_EMBER.hex,
+    slab: "#2a2926",
+    hairline: rgba(DARK_HAIRLINE, 0.075),
+    hairlineStrong: rgba(DARK_HAIRLINE, 0.1),
+    hairlineFocus: rgba(DARK_HAIRLINE, 0.17),
+    focusHalo: [],
+    lift1: [shadow(1, 2, 0, rgba(DARK_INK, 0.35))],
+    lift2: [shadow(1, 2, 0, rgba(DARK_INK, 0.4)), shadow(10, 24, -12, rgba(DARK_INK, 0.55))],
+    lift3: [
+      shadow(1, 2, 0, rgba(DARK_INK, 0.45)),
+      shadow(6, 14, -6, rgba(DARK_INK, 0.45)),
+      shadow(24, 56, -20, rgba(DARK_INK, 0.7)),
+    ],
+    highlight: [shadow(1, 0, 0, rgba(DARK_HAIRLINE, 0.06), true)],
+    emberLift: emberLift(DARK_EMBER.rgb),
+    codeSlab: "#1e1d1a",
+  },
+};
+
+/** Console shapes, shared by both appearances (CSS pixels on web, points on mobile). */
+export const MICROCODE_CONSOLE_SHAPE = {
+  composerRadius: 18,
+  sendButtonRadius: 10,
+  codeBlockRadius: 10,
+  popoverRadius: 12,
+  /** The selected sidebar row's ember marker: inset from the row's top and bottom, and width. */
+  markerInset: 12,
+  markerWidth: 2,
+} as const;
+
+/** Mobile theme variables the Console look replaces (merged in getMobileThemeVariables). */
+export const MICROCODE_MOBILE_VARIABLES: Readonly<
+  Record<"light" | "dark", Partial<MobileThemeVariables>>
+> = {
+  light: mobileVariables(MICROCODE_CONSOLE.light),
+  dark: mobileVariables(MICROCODE_CONSOLE.dark),
+};
+
+function mobileVariables(tokens: MicrocodeConsoleTokens): Partial<MobileThemeVariables> {
+  return {
+    "--color-md-code-bg": tokens.codeSlab,
+    "--color-composer-surface": tokens.slab,
+    "--color-composer-border": tokens.hairlineStrong,
+  };
+}
+
+const cssLength = (value: number) => (value === 0 ? "0" : `${value}px`);
+
+// A shadow variable sits inside comma lists, so an empty one must still be a valid layer.
+function cssShadows(layers: MicrocodeConsoleShadows): string {
+  if (layers.length === 0) return "0 0 0 0 transparent";
+  return layers
+    .map((layer) =>
+      [
+        layer.inset ? "inset" : null,
+        cssLength(layer.offsetX),
+        cssLength(layer.offsetY),
+        cssLength(layer.blurRadius),
+        layer.spreadDistance === 0 ? null : cssLength(layer.spreadDistance),
+        layer.color,
+      ]
+        .filter((part) => part !== null)
+        .join(" "),
+    )
+    .join(", ");
+}
+
+function cssConsoleVariables(tokens: MicrocodeConsoleTokens): string {
+  return [
+    `  --mc-ember: ${tokens.ember};`,
+    `  --mc-slab: ${tokens.slab};`,
+    `  --mc-hairline: ${tokens.hairline};`,
+    `  --mc-hairline-strong: ${tokens.hairlineStrong};`,
+    `  --mc-hairline-focus: ${tokens.hairlineFocus};`,
+    `  --mc-focus-halo: ${cssShadows(tokens.focusHalo)};`,
+    `  --mc-lift-1: ${cssShadows(tokens.lift1)};`,
+    `  --mc-lift-2: ${cssShadows(tokens.lift2)};`,
+    `  --mc-lift-3: ${cssShadows(tokens.lift3)};`,
+    `  --mc-highlight: ${cssShadows(tokens.highlight)};`,
+    `  --mc-ember-lift: ${cssShadows(tokens.emberLift)};`,
+  ].join("\n");
+}
+
 // Fonts ship from apps/web/src/microcodeFonts.ts; user font settings are inline, so they still win.
 // Console look: raised composer slab, one shadow scale (--mc-lift-*), mono for machine-ish chrome.
 // `:root.dark` is needed to beat index.css's dark status colors. Diff colors follow the theme
@@ -63,17 +229,7 @@ const MICROCODE_CSS = `
   --font-sans: "Public Sans Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", "SF Mono", "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
   --radius: 0.375rem;
-  --mc-ink: 58 42 22;
-  --mc-ember: #b04f27;
-  --mc-slab: #fffdf9;
-  --mc-hairline: rgb(var(--mc-ink) / 0.11);
-  --mc-hairline-strong: rgb(var(--mc-ink) / 0.15);
-  --mc-hairline-focus: rgb(var(--mc-ink) / 0.24);
-  --mc-focus-halo: 0 0 0 3px rgb(176 79 39 / 0.055);
-  --mc-lift-1: 0 1px 1px rgb(var(--mc-ink) / 0.04), 0 1px 3px -1px rgb(var(--mc-ink) / 0.06);
-  --mc-lift-2: 0 1px 1px rgb(var(--mc-ink) / 0.04), 0 2px 5px -2px rgb(var(--mc-ink) / 0.07), 0 10px 24px -12px rgb(var(--mc-ink) / 0.12);
-  --mc-lift-3: 0 1px 1px rgb(var(--mc-ink) / 0.05), 0 4px 10px -4px rgb(var(--mc-ink) / 0.08), 0 18px 36px -16px rgb(var(--mc-ink) / 0.15), 0 48px 88px -40px rgb(var(--mc-ink) / 0.2);
-  --mc-highlight: inset 0 0 0 0 transparent;
+${cssConsoleVariables(MICROCODE_CONSOLE.light)}
 }
 :root,
 :root.dark {
@@ -96,17 +252,9 @@ const MICROCODE_CSS = `
 }
 ::selection {
   background-color: color-mix(in srgb, var(--primary) 24%, transparent);
-}:root.dark {
-  --mc-ember: #d9774a;
-  --mc-slab: #2a2926;
-  --mc-hairline: rgb(255 248 235 / 0.075);
-  --mc-hairline-strong: rgb(255 248 235 / 0.1);
-  --mc-hairline-focus: rgb(255 248 235 / 0.17);
-  --mc-focus-halo: 0 0 0 0 transparent;
-  --mc-lift-1: 0 1px 2px rgb(0 0 0 / 0.35);
-  --mc-lift-2: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 24px -12px rgb(0 0 0 / 0.55);
-  --mc-lift-3: 0 1px 2px rgb(0 0 0 / 0.45), 0 6px 14px -6px rgb(0 0 0 / 0.45), 0 24px 56px -20px rgb(0 0 0 / 0.7);
-  --mc-highlight: inset 0 1px 0 0 rgb(255 248 235 / 0.06);
+}
+:root.dark {
+${cssConsoleVariables(MICROCODE_CONSOLE.dark)}
 }
 
 /* Composer: a raised slab with a hairline and a long soft shadow; focus adds a faint ember halo. */
@@ -114,13 +262,13 @@ const MICROCODE_CSS = `
   background-color: var(--mc-slab);
 }
 :root [data-slot="composer-host"] {
-  border-radius: 18px;
+  border-radius: ${MICROCODE_CONSOLE_SHAPE.composerRadius}px;
   transition: box-shadow 160ms ease-out;
 }
 :root [data-slot="composer-shell"]::before,
 :root [data-slot="composer-host"] [data-chat-composer-main-surface],
 :root [data-slot="composer-host"] [data-chat-composer-surface] {
-  border-radius: 18px;
+  border-radius: ${MICROCODE_CONSOLE_SHAPE.composerRadius}px;
 }
 /* Without a banner the host is the slab; with one attached, the main surface is (the banner stays flat). */
 :root [data-slot="composer-shell"]:not(:has([data-composer-banner-surface="attached"])) [data-slot="composer-host"],
@@ -150,10 +298,10 @@ const MICROCODE_CSS = `
   caret-color: var(--mc-ember);
 }
 :root [data-slot="composer-host"] button[type="submit"] {
-  border-radius: 10px;
+  border-radius: ${MICROCODE_CONSOLE_SHAPE.sendButtonRadius}px;
 }
 :root [data-slot="composer-host"] button[type="submit"]:enabled {
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--mc-ember) 35%, transparent), 0 4px 10px -4px color-mix(in srgb, var(--mc-ember) 45%, transparent), inset 0 1px 0 rgb(255 255 255 / 0.16);
+  box-shadow: var(--mc-ember-lift);
 }
 /* The whole model chip (model name and effort) in mono, so it never mixes faces. */
 :root [data-chat-provider-model-picker] {
@@ -170,13 +318,13 @@ const MICROCODE_CSS = `
 
 /* Code blocks: a lighter slab on the canvas. */
 :root[data-theme-id] .chat-markdown .chat-markdown-codeblock {
-  border-radius: 10px;
+  border-radius: ${MICROCODE_CONSOLE_SHAPE.codeBlockRadius}px;
   border-color: var(--mc-hairline);
-  background-color: #fcfaf5;
+  background-color: ${MICROCODE_CONSOLE.light.codeSlab};
   box-shadow: var(--mc-lift-1), var(--mc-highlight);
 }
 :root.dark[data-theme-id] .chat-markdown .chat-markdown-codeblock {
-  background-color: #1e1d1a;
+  background-color: ${MICROCODE_CONSOLE.dark.codeSlab};
 }
 
 /* Right-hand context card and floating menus share the composer's elevation scale. */
@@ -188,11 +336,11 @@ const MICROCODE_CSS = `
 :root [data-slot="menu-popup"],
 :root [data-slot="select-popup"],
 :root [data-slot="combobox-popup"] {
-  border-radius: 12px;
+  border-radius: ${MICROCODE_CONSOLE_SHAPE.popoverRadius}px;
   box-shadow: 0 0 0 1px var(--mc-hairline), var(--mc-lift-3), var(--mc-highlight);
 }
 :root [data-slot="popover-popup"] [data-slot="popover-viewport"] {
-  border-radius: 11px;
+  border-radius: ${MICROCODE_CONSOLE_SHAPE.popoverRadius - 1}px;
 }
 
 /* Sidebar: the selected thread is a small raised card with a short ember marker. */
@@ -204,10 +352,10 @@ const MICROCODE_CSS = `
   content: "";
   position: absolute;
   left: 0;
-  top: 12px;
-  bottom: 12px;
-  width: 2px;
-  border-radius: 0 2px 2px 0;
+  top: ${MICROCODE_CONSOLE_SHAPE.markerInset}px;
+  bottom: ${MICROCODE_CONSOLE_SHAPE.markerInset}px;
+  width: ${MICROCODE_CONSOLE_SHAPE.markerWidth}px;
+  border-radius: 0 ${MICROCODE_CONSOLE_SHAPE.markerWidth}px ${MICROCODE_CONSOLE_SHAPE.markerWidth}px 0;
   background-color: var(--mc-ember);
   pointer-events: none;
 }

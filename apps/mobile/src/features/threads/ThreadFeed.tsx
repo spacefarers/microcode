@@ -214,6 +214,7 @@ import { PresentationSource } from "../../components/ui/NativePresentation";
 import { NativeScrollViewMarker } from "../../native/NativeScrollViewMarker";
 import Animated, { FadeIn, FadeInDown, type SharedValue } from "react-native-reanimated";
 import { useUniwindTheme } from "../../lib/useUniwindTheme";
+import { useConsoleStyle, type ConsoleStyle } from "../../fork/consoleStyle"; // microcode
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import {
   notifyClipboardWriteStart,
@@ -1877,6 +1878,7 @@ function ThreadAutomationMessageRow(props: {
   );
   const taskTitle = tasks.data?.tasks.find((task) => task.id === props.scheduledTaskId)?.title;
   const summary = taskTitle ?? props.text.trim().split(/\r?\n/, 1)[0] ?? "";
+  const consoleBubble = useConsoleStyle()?.userBubble; // microcode
 
   return (
     <View className="mb-2 items-end">
@@ -1884,6 +1886,7 @@ function ThreadAutomationMessageRow(props: {
         className="min-w-0 rounded-[20px]"
         style={{
           backgroundColor: props.bubbleColor,
+          ...consoleBubble, // microcode
           maxWidth: props.bubbleMaxWidth,
           ...(props.expanded ? { width: props.bubbleMaxWidth } : null),
         }}
@@ -1953,7 +1956,8 @@ function ThreadAutomationMessageRow(props: {
               </Text>
             </Pressable>
           ) : null}
-          <Text className="font-t3-medium text-xs tabular-nums text-foreground-secondary">
+          {/* microcode: timestamps in the chrome face */}
+          <Text className="font-chrome text-xs tabular-nums text-foreground-secondary">
             {props.timestampLabel}
           </Text>
           <UserMessageCopyButton
@@ -2006,7 +2010,7 @@ function RunFoldWorking(props: {
     <Text
       key={props.rowSizing.textSizeKey}
       numberOfLines={1}
-      className="shrink font-t3-medium text-sm tabular-nums text-foreground-muted"
+      className="shrink font-chrome text-sm tabular-nums text-foreground-muted" // microcode
     >
       {gt`Working for ${{
         duration: seconds > 0 ? formatDuration(seconds * 1_000, messages) : gt`${{ seconds: 0 }}s`,
@@ -2084,7 +2088,7 @@ function RunFoldButton({
           <Text
             key={rowSizing.textSizeKey}
             numberOfLines={1}
-            className="shrink font-t3-medium text-sm tabular-nums text-foreground-muted"
+            className="shrink font-chrome text-sm tabular-nums text-foreground-muted" // microcode
           >
             {entry.label}
             {error ? ` · ${error}` : ""}
@@ -2231,7 +2235,8 @@ const AssistantMessageRow = memo(function AssistantMessageRow(props: AssistantMe
             buttonSize={props.replyActionSize.button}
             iconSize={props.replyActionSize.icon}
           />
-          <Text className="font-t3-medium text-xs tabular-nums text-foreground-secondary">
+          {/* microcode: timestamps in the chrome face */}
+          <Text className="font-chrome text-xs tabular-nums text-foreground-secondary">
             {props.formatMessageTime(message.updatedAt)}
           </Text>
         </View>
@@ -2300,6 +2305,7 @@ function renderFeedEntry(
     readonly replyActionSize: { readonly button: number; readonly icon: number };
     readonly screenColor: string;
     readonly userBubbleColor: string | import("react-native").ColorValue;
+    readonly userBubbleStyle: ConsoleStyle["userBubble"] | undefined; // microcode
     readonly markdownStyles: MarkdownStyleSets;
     readonly reviewCommentColors: ReviewCommentColors;
     readonly reviewCommentBubbleWidth: number;
@@ -2826,6 +2832,7 @@ function renderFeedEntry(
               className="min-w-0 rounded-[20px]"
               style={{
                 backgroundColor: voiceOnly ? undefined : userBubbleColor,
+                ...(voiceOnly ? null : props.userBubbleStyle), // microcode
                 maxWidth: props.duoColumns ? "85%" : props.userBubbleMaxWidth,
                 ...(!bubbleBodyVisible
                   ? null
@@ -3004,7 +3011,8 @@ function renderFeedEntry(
                   ·
                 </Text>
               ) : null}
-              <Text className="font-t3-medium text-xs tabular-nums text-foreground-secondary">
+              {/* microcode: timestamps in the chrome face */}
+              <Text className="font-chrome text-xs tabular-nums text-foreground-secondary">
                 {entry.pendingMessage &&
                 !entry.acknowledged &&
                 entry.id !== props.pendingFoldMessageId
@@ -3751,6 +3759,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   );
   const screenColor = theme["--color-screen"];
   const userBubbleColor = theme["--color-user-bubble"];
+  const userBubbleStyle = useConsoleStyle()?.userBubble; // microcode
   const openSkillInstructions = (path: string) => {
     void Haptics.selectionAsync();
     navigation.navigate("ThreadFile", {
@@ -4389,6 +4398,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     reviewCommentColors,
     themeAppearance,
     userBubbleColor,
+    userBubbleStyle, // microcode
     viewportWidth,
     contentWidth,
     skills: props.skills,
@@ -5305,6 +5315,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             replyActionSize,
             screenColor,
             userBubbleColor,
+            userBubbleStyle, // microcode
             markdownStyles,
             reviewCommentColors,
             reviewCommentBubbleWidth,

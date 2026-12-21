@@ -1,10 +1,16 @@
 import { resolveTextScaleVariables } from "./appearancePreferences";
 import {
+  MOBILE_FONT_FAMILIES, // microcode
+  MOBILE_MONO_FONT_FAMILIES, // microcode
   resolveFontFamilyVariables,
   type MobileFontId,
   type MobileMonoFontId,
 } from "./fontFamilies";
-import { BUILT_IN_THEME_IDS, type BuiltInThemeId } from "@t3tools/shared/themePalettes";
+import {
+  BUILT_IN_THEME_IDS,
+  MICROCODE_THEME_ID, // microcode
+  type BuiltInThemeId,
+} from "@t3tools/shared/themePalettes";
 import {
   DEFAULT_MOBILE_THEME_ID,
   type MobileThemeAppearance,
@@ -71,7 +77,17 @@ export function createMobileThemeRuntimeOperations(
       ...resolveFontFamilyVariables(next.fontId, next.monoFontId),
     };
     for (const themeName of UNIWIND_THEME_NAMES) {
-      operations.push({ kind: "update-text-variables", themeName, variables });
+      operations.push({
+        kind: "update-text-variables",
+        themeName,
+        // microcode: `font-chrome` labels are mono under the Microcode theme, the medium face elsewhere.
+        variables: {
+          ...variables,
+          "--font-chrome": themeName.startsWith(`${MICROCODE_THEME_ID}-`)
+            ? MOBILE_MONO_FONT_FAMILIES[next.monoFontId]
+            : MOBILE_FONT_FAMILIES[next.fontId].medium,
+        },
+      });
     }
   }
 

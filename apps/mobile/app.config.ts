@@ -11,6 +11,8 @@ import {
   rebrandConfigStrings,
   resolveMobileForkIdentity,
 } from "./fork.identity.ts";
+// microcode: the Microcode default fonts (Public Sans, JetBrains Mono).
+import { CONSOLE_ANDROID_FONT_FAMILIES, CONSOLE_IOS_FONT_FILES } from "./src/fork/consoleFonts.ts";
 
 type AppVariant = "development" | "preview" | "production";
 
@@ -373,6 +375,7 @@ const config: ExpoConfig = {
             dmSansFonts.bold,
             mesloFonts.regular,
             mesloFonts.bold,
+            ...CONSOLE_IOS_FONT_FILES, // microcode
           ],
         },
         android: {
@@ -402,6 +405,7 @@ const config: ExpoConfig = {
                 { path: mesloFonts.bold, weight: 700 },
               ],
             },
+            ...CONSOLE_ANDROID_FONT_FAMILIES, // microcode
           ],
         },
       },

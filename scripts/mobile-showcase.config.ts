@@ -1,5 +1,5 @@
 import {
-  MOBILE_DEFAULT_THEME_ID,
+  MICROCODE_THEME_ID, // microcode
   MOBILE_THEME_IDS,
   type MobileThemeId,
 } from "@t3tools/shared/themePalettes";
@@ -12,7 +12,7 @@ export type { ShowcaseScene };
 export type ShowcaseAppearance = "light" | "dark";
 
 export const SHOWCASE_THEMES = MOBILE_THEME_IDS;
-const DEFAULT_SHOWCASE_THEME = MOBILE_DEFAULT_THEME_ID;
+const DEFAULT_SHOWCASE_THEME = MICROCODE_THEME_ID; // microcode: the app's default theme
 export type ShowcaseTheme = MobileThemeId;
 
 export interface ShowcaseStoreAssetSpec {

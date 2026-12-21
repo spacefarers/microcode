@@ -3,6 +3,13 @@ import { Platform } from "react-native";
 
 import { Menu } from "../../../../components/ui/Menu";
 import type { MobileFontId, MobileMonoFontId } from "../../../../lib/fontFamilies";
+// microcode: the Microcode default fonts.
+import {
+  CONSOLE_FONT_ID,
+  CONSOLE_FONT_LABEL,
+  CONSOLE_MONO_FONT_ID,
+  CONSOLE_MONO_FONT_LABEL,
+} from "../../../../fork/consoleFonts";
 import {
   BASE_FONT_SIZE_STEP,
   MAX_BASE_FONT_SIZE,
@@ -26,6 +33,7 @@ interface FontChoice<Id extends string> {
 }
 
 const FONT_CHOICES: ReadonlyArray<FontChoice<MobileFontId>> = [
+  { id: CONSOLE_FONT_ID, label: CONSOLE_FONT_LABEL }, // microcode
   {
     id: "system",
     label: msg({ context: "font choice: the device's own system font" })`System`,
@@ -36,6 +44,7 @@ const FONT_CHOICES: ReadonlyArray<FontChoice<MobileFontId>> = [
 ];
 
 const MONO_FONT_CHOICES: ReadonlyArray<FontChoice<MobileMonoFontId>> = [
+  { id: CONSOLE_MONO_FONT_ID, label: CONSOLE_MONO_FONT_LABEL }, // microcode
   {
     id: "system",
     label: msg({ context: "font choice: the device's own system font" })`System`,

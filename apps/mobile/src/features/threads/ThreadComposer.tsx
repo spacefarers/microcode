@@ -1044,6 +1044,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
 
         <ComposerSurface
           animateLayout={false}
+          focused={isFocused} // microcode
           style={{
             borderRadius: usesLargeControls ? 31 : 27,
             borderCurve: "circular",

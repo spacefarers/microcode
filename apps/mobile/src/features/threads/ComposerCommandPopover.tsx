@@ -20,6 +20,7 @@ import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../components/EnvironmentMachineSymbol";
 import { GlassSurface } from "../../components/ui/GlassSurface";
+import { useConsoleStyle } from "../../fork/consoleStyle"; // microcode
 import { usePreventHeaderMinimization } from "../../components/ui/useBarInset";
 import { PierreEntryIcon } from "../../components/PierreEntryIcon";
 import { ProviderIcon } from "../../components/ProviderIcon";
@@ -102,6 +103,9 @@ function PopoverSurface(props: { readonly children: React.ReactNode; readonly st
     overflow: "hidden",
     ...props.style,
   };
+  const consolePopover = useConsoleStyle()?.popover; // microcode
+  // microcode: the Console popover is an opaque slab with a hairline ring and the menu lift.
+  if (consolePopover) return <View style={[baseStyle, consolePopover]}>{props.children}</View>;
 
   return (
     <GlassSurface

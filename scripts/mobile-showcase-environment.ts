@@ -72,6 +72,9 @@ export function environmentLabel(connected: number, total: number, frame: number
 `;
 /* oxlint-enable typescript/no-unnecessary-template-expression */
 
+// microcode: the showcased thread also shows a fenced code block, so captures cover code rendering.
+const SHOWCASE_CODE_BLOCK_MESSAGE = `The presence label now pulses while machines connect:\n\n\`\`\`ts\n${UPDATED_ENVIRONMENT_PRESENCE}\`\`\``;
+
 const REMOTE_HANDOFF_CARD = `import { View, Text } from "react-native";
 
 export function RemoteHandoffCard(props: { machine: string; latencyMs: number }) {
@@ -505,6 +508,19 @@ function seedDatabase(
         requestTime,
         requestTime,
       );
+      // microcode: the code block lands between the request and the answer.
+      if (thread.id === SHOWCASE_THREAD_ID) {
+        const codeTime = minutesBefore(now, thread.minutesAgo + 1);
+        insertMessage.run(
+          `${thread.id}-code`,
+          thread.id,
+          turnId,
+          "assistant",
+          SHOWCASE_CODE_BLOCK_MESSAGE,
+          codeTime,
+          codeTime,
+        );
+      }
       if (thread.response !== null) {
         const responseTime = minutesBefore(now, thread.minutesAgo);
         insertMessage.run(

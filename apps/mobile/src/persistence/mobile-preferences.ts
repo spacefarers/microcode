@@ -30,6 +30,7 @@ import {
 import { ToolCallVisibility } from "@t3tools/contracts/settings";
 import type { AndroidNavigationStyle } from "../lib/androidNavigationStyle";
 import type { MobileFontId, MobileMonoFontId } from "../lib/fontFamilies";
+import { CONSOLE_FONT_ID, CONSOLE_MONO_FONT_ID } from "../fork/consoleFonts"; // microcode
 import type { ComposerEnterBehavior } from "../lib/composerEnterBehavior";
 import type { FollowUpBehavior } from "../lib/followUpBehavior";
 import type { ReviewDefaultSection } from "../features/review/reviewModel";
@@ -406,6 +407,8 @@ function sanitizePreferences(parsed: Preferences): Preferences {
   if (parsed.monoFontId === "system" || parsed.monoFontId === "meslo") {
     preferences.monoFontId = parsed.monoFontId;
   }
+  if (parsed.fontId === CONSOLE_FONT_ID) preferences.fontId = parsed.fontId; // microcode
+  if (parsed.monoFontId === CONSOLE_MONO_FONT_ID) preferences.monoFontId = parsed.monoFontId; // microcode
   if (typeof parsed.terminalFontSize === "number" || parsed.terminalFontSize === null) {
     preferences.terminalFontSize = parsed.terminalFontSize;
   }

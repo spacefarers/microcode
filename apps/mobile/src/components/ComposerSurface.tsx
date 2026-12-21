@@ -26,18 +26,21 @@ import type { ScaledTextRole } from "../features/settings/appearance/useScaledTe
 import { MOBILE_TYPOGRAPHY } from "../lib/typography";
 import { useUniwindTheme } from "../lib/useUniwindTheme";
 import { GlassSurface } from "./ui/GlassSurface";
+import { useConsoleStyle, useLowercaseMidlineEm } from "../fork/consoleStyle"; // microcode
 
 const COLLAPSED_EDITOR_DEFAULT_INSET = 6;
 // iOS puts line-height slack above glyphs. DM Sans's lowercase midline is
 // descender (0.31em) + half x-height (0.504em) above the line bottom.
 const LOWERCASE_MIDLINE_EM = 0.562;
 
-function lowercaseMidline(text: ScaledTextRole): number {
-  return text.lineHeight - LOWERCASE_MIDLINE_EM * text.fontSize;
+function lowercaseMidline(text: ScaledTextRole, midlineEm: number): number {
+  return text.lineHeight - midlineEm * text.fontSize; // microcode: per-face midline
 }
 
-function collapsedEditorInset(text: ScaledTextRole): number {
-  const shift = lowercaseMidline(text) - lowercaseMidline(MOBILE_TYPOGRAPHY.body);
+function collapsedEditorInset(text: ScaledTextRole, midlineEm: number): number {
+  // microcode: per-face midline
+  const shift =
+    lowercaseMidline(text, midlineEm) - lowercaseMidline(MOBILE_TYPOGRAPHY.body, midlineEm);
   return Math.max(0, Math.round(COLLAPSED_EDITOR_DEFAULT_INSET - shift));
 }
 
@@ -57,8 +60,11 @@ export function useCompactComposerEditor(
   const rowWidth = useSharedValue(0);
   const editorX = useSharedValue(0);
   const editorWidth = useSharedValue(0);
+  const midlineEm = useLowercaseMidlineEm(LOWERCASE_MIDLINE_EM); // microcode
   const inset =
-    Platform.OS === "android" ? COLLAPSED_EDITOR_DEFAULT_INSET : collapsedEditorInset(text);
+    Platform.OS === "android"
+      ? COLLAPSED_EDITOR_DEFAULT_INSET
+      : collapsedEditorInset(text, midlineEm); // microcode
   const minimum = Math.max(INLINE_EDITOR_HEIGHT, Math.ceil(text.lineHeight) + 2 * inset);
   const height = Math.max(
     minimum,
@@ -194,10 +200,13 @@ export function ComposerSurface(props: {
   readonly style: ViewStyle;
   readonly animateLayout?: boolean;
   readonly tone?: "warning";
+  readonly focused?: boolean; // microcode
 }) {
   const colors = useUniwindTheme();
+  const consoleComposer = useConsoleStyle()?.composer; // microcode
   const targetBorderRadius =
-    typeof props.style.borderRadius === "number" ? props.style.borderRadius : 0;
+    consoleComposer?.borderRadius ?? // microcode
+    (typeof props.style.borderRadius === "number" ? props.style.borderRadius : 0);
   const shouldAnimate = props.animateLayout !== false && Platform.OS !== "android";
   const animatedBorderRadius = useDerivedValue(() =>
     shouldAnimate
@@ -218,7 +227,9 @@ export function ComposerSurface(props: {
   return (
     <Animated.View
       className={
-        Platform.OS === "android" ? undefined : "shadow-[0_6px_28px] shadow-adaptive-black-a15-a35"
+        Platform.OS === "android" || consoleComposer // microcode
+          ? undefined
+          : "shadow-[0_6px_28px] shadow-adaptive-black-a15-a35"
       }
       layout={layoutTransition}
       style={[
@@ -226,13 +237,21 @@ export function ComposerSurface(props: {
         {
           overflow: "hidden",
         },
+        // microcode: the Console slab's lift; the focus halo switches instantly, never animates.
+        consoleComposer && Platform.OS !== "android"
+          ? {
+              boxShadow: props.focused
+                ? consoleComposer.focusedBoxShadow
+                : consoleComposer.boxShadow,
+            }
+          : null,
       ]}
     >
       <AnimatedGlassSurface
         chrome="none"
         fallbackColor={colors["--color-composer-surface"]}
-        fallbackClassName="border border-composer-border"
-        glassEffectStyle="regular"
+        fallbackClassName={consoleComposer ? undefined : "border border-composer-border"} // microcode: the slab draws the only hairline
+        glassEffectStyle={consoleComposer ? "none" : "regular"} // microcode: the slab replaces glass
         pointerEvents="none"
         tintColor="transparent"
         layout={layoutTransition}
@@ -240,6 +259,19 @@ export function ComposerSurface(props: {
       >
         {null}
       </AnimatedGlassSurface>
+      {/* microcode: the Console composer is an opaque slab with a hairline, not glass. */}
+      {consoleComposer ? (
+        <Animated.View
+          pointerEvents="none"
+          layout={layoutTransition}
+          style={[
+            { position: "absolute", inset: 0 },
+            consoleComposer.surface,
+            props.focused ? { borderColor: consoleComposer.focusedBorderColor } : null,
+            animatedShapeStyle,
+          ]}
+        />
+      ) : null}
       <Animated.View
         collapsable={false}
         className={props.tone === "warning" ? "bg-warning" : undefined}

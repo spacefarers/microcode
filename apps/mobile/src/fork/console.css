@@ -1,0 +1,14 @@
+/* microcode: Console chrome. Machine-ish labels (timestamps, turn timings, the model chip) use
+   `font-chrome`. src/lib/mobileThemeRuntime.ts sets --font-chrome per theme at startup: the mono
+   family under the Microcode theme, the medium face elsewhere, so other themes match font-t3-medium. */
+@layer theme {
+  :root {
+    /* First-frame default, before the runtime variables apply; Microcode is the default theme. */
+    --font-chrome: "JetBrainsMono-Regular";
+  }
+}
+
+@utility font-chrome {
+  font-family: var(--font-chrome);
+  font-weight: 500;
+}

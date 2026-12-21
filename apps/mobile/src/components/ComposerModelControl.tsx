@@ -9,6 +9,8 @@ import { resolveProviderOptionDescriptors } from "../lib/providerOptions";
 import { AppText as Text } from "./ui/AppText";
 import { ComposerInlineControl } from "./ComposerToolbar";
 import { ProviderIcon, ProviderInstanceIcon, providerInstanceNameLabel } from "./ProviderIcon";
+import { useConsoleStyle } from "../fork/consoleStyle"; // microcode
+import { cn } from "../lib/cn"; // microcode
 
 export function ComposerModelControl(props: {
   readonly modelOption: ModelOption | null;
@@ -52,6 +54,8 @@ export function ComposerModelControl(props: {
       })
     : null;
   const shortLabel = props.modelOption?.shortName ?? label;
+  // microcode: the Console theme draws the whole chip (model and effort) in one chrome face.
+  const chipClassName = useConsoleStyle()?.chipClassName[props.size ?? "regular"];
   return (
     <ComposerInlineControl
       accessibilityLabel={[
@@ -65,6 +69,7 @@ export function ComposerModelControl(props: {
       size={props.size}
       disabled={props.disabled}
       emphasized
+      mono // microcode
       renderIcon={(size) =>
         badge?.showBadge ? (
           <ProviderInstanceIcon
@@ -92,11 +97,12 @@ export function ComposerModelControl(props: {
       suffix={
         providerNameLabel ? (
           <Text
-            className={
+            className={cn(
               props.size === "large"
                 ? "text-sm text-foreground-muted"
-                : "text-xs text-foreground-muted"
-            }
+                : "text-xs text-foreground-muted",
+              chipClassName, // microcode
+            )}
             numberOfLines={1}
           >
             {shortLabel}
@@ -104,11 +110,12 @@ export function ComposerModelControl(props: {
           </Text>
         ) : summary ? (
           <Text
-            className={
+            className={cn(
               props.size === "large"
                 ? "text-sm text-foreground-muted"
-                : "text-xs text-foreground-muted"
-            }
+                : "text-xs text-foreground-muted",
+              chipClassName, // microcode
+            )}
             numberOfLines={1}
           >
             {summary}

@@ -521,7 +521,7 @@ class T3ComposerEditorView(context: Context, appContext: AppContext) : ExpoView(
       x >= minOf(left, right) && x <= maxOf(left, right)
   }
 
-  private var chipTypeface = T3ContextChip.typefaceFor("DMSans-Regular")
+  private var chipTypeface = T3ContextChip.typefaceFor("") // microcode: platform medium until JS sets the family
 
   private fun applyTokenSpans() {
     val editable = editor.text ?: return
