@@ -3,7 +3,7 @@
 // Other themes get null, so their surfaces stay exactly upstream's.
 import { MICROCODE_THEME_ID } from "@t3tools/shared/themePalettes";
 import { createElement } from "react";
-import { View, type ViewStyle } from "react-native";
+import { StyleSheet, View, type ViewStyle } from "react-native";
 
 import { useAppearancePreferences } from "../features/settings/appearance/AppearancePreferencesProvider";
 import {
@@ -26,7 +26,6 @@ const ring = (color: string): MicrocodeConsoleShadows => [
 
 function createConsoleStyle(tokens: MicrocodeConsoleTokens) {
   const composerLift = tokens.lift3.slice(-COMPOSER_SHADOW_LAYERS);
-  const raisedCard = [...ring(tokens.hairline), ...tokens.lift1, ...tokens.highlight];
   return {
     ember: tokens.ember,
     composer: {
@@ -46,11 +45,17 @@ function createConsoleStyle(tokens: MicrocodeConsoleTokens) {
       ),
       boxShadow: glowing ? tokens.emberLift : undefined,
     }),
-    userBubble: { boxShadow: raisedCard } satisfies ViewStyle,
+    userBubble: {
+      boxShadow: [...ring(tokens.hairline), ...tokens.highlight],
+    } satisfies ViewStyle,
+    groupedCard: {
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: tokens.hairline,
+    } satisfies ViewStyle,
     codeBlock: {
       borderRadius: MICROCODE_CONSOLE_SHAPE.codeBlockRadius,
       borderColor: tokens.hairline,
-      boxShadow: [...tokens.lift1, ...tokens.highlight],
+      boxShadow: tokens.highlight,
     } satisfies ViewStyle,
     popover: {
       borderRadius: MICROCODE_CONSOLE_SHAPE.popoverRadius,

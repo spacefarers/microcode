@@ -386,6 +386,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/mobile/src/features/voice-input/GlobalVoiceInputControl.tsx`  | M      | Mounts the call bar above every screen                                  |
 | `apps/mobile/src/fork/VoiceCall.tsx`                                | A      | Call menu and call bar for iPhone                                       |
 | `apps/mobile/src/fork/voiceCallSession.ts`                          | A      | iPhone calls over react-native-webrtc and the app audio session         |
+| `apps/mobile/src/components/ui/ListSection.tsx`                     | M      | Console section header typography and hairline grouped cards            |
 
 ### Server
 

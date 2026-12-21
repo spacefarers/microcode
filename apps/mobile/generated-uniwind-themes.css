@@ -343,7 +343,7 @@
       --color-row-hover: #ede9df;
       --color-composer-panel: rgba(246, 243, 236, 0.88);
       --color-composer-surface: #fffdf9;
-      --color-composer-border: rgba(58, 42, 22, 0.15);
+      --color-composer-border: rgba(58, 42, 22, 0.125);
       --color-foreground: #1f1e1b;
       --color-foreground-secondary: #6b665d;
       --color-foreground-muted: #6b665d;
@@ -397,7 +397,7 @@
       --color-md-link: #b04f27;
       --color-md-blockquote-border: #e2ddd1;
       --color-md-blockquote-bg: #efebe3;
-      --color-md-code-bg: #fcfaf5;
+      --color-md-code-bg: #faf7f0;
       --color-md-code-text: #1f1e1b;
       --color-md-user-code-bg: rgba(31, 30, 27, 0.18);
       --color-md-user-code-text: #1f1e1b;
@@ -505,8 +505,8 @@
       --color-thread-hover: #201f1c;
       --color-row-hover: #2a2926;
       --color-composer-panel: rgba(24, 23, 21, 0.92);
-      --color-composer-surface: #2a2926;
-      --color-composer-border: rgba(255, 248, 235, 0.1);
+      --color-composer-surface: #262522;
+      --color-composer-border: rgba(255, 248, 235, 0.095);
       --color-foreground: #ece8df;
       --color-foreground-secondary: #a29c90;
       --color-foreground-muted: #a29c90;
@@ -560,7 +560,7 @@
       --color-md-link: #d9774a;
       --color-md-blockquote-border: #34322e;
       --color-md-blockquote-bg: #24231f;
-      --color-md-code-bg: #1e1d1a;
+      --color-md-code-bg: #1c1b18;
       --color-md-code-text: #ece8df;
       --color-md-user-code-bg: rgba(236, 232, 223, 0.18);
       --color-md-user-code-text: #ece8df;

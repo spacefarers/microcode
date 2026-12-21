@@ -107,64 +107,63 @@ const DARK_HAIRLINE = "255, 248, 235";
 const LIGHT_EMBER = { hex: "#b04f27", rgb: "176, 79, 39" };
 const DARK_EMBER = { hex: "#d9774a", rgb: "217, 119, 74" };
 const emberLift = (ember: string) => [
-  shadow(1, 2, 0, rgba(ember, 0.35)),
-  shadow(4, 10, -4, rgba(ember, 0.45)),
-  shadow(1, 0, 0, rgba("255, 255, 255", 0.16), true),
+  shadow(1, 2, 0, rgba(ember, 0.28)),
+  shadow(3, 8, -3, rgba(ember, 0.34)),
+  shadow(1, 0, 0, rgba("255, 255, 255", 0.18), true),
 ];
 
 export const MICROCODE_CONSOLE: Readonly<Record<"light" | "dark", MicrocodeConsoleTokens>> = {
   light: {
     ember: LIGHT_EMBER.hex,
     slab: "#fffdf9",
-    hairline: rgba(LIGHT_INK, 0.11),
-    hairlineStrong: rgba(LIGHT_INK, 0.15),
-    hairlineFocus: rgba(LIGHT_INK, 0.24),
-    focusHalo: [shadow(0, 0, 3, rgba(LIGHT_EMBER.rgb, 0.055))],
-    lift1: [shadow(1, 1, 0, rgba(LIGHT_INK, 0.04)), shadow(1, 3, -1, rgba(LIGHT_INK, 0.06))],
+    hairline: rgba(LIGHT_INK, 0.085),
+    hairlineStrong: rgba(LIGHT_INK, 0.125),
+    hairlineFocus: rgba(LIGHT_INK, 0.22),
+    focusHalo: [shadow(0, 0, 3, rgba(LIGHT_EMBER.rgb, 0.06))],
+    lift1: [shadow(1, 2, 0, rgba(LIGHT_INK, 0.035)), shadow(2, 6, -2, rgba(LIGHT_INK, 0.045))],
     lift2: [
-      shadow(1, 1, 0, rgba(LIGHT_INK, 0.04)),
-      shadow(2, 5, -2, rgba(LIGHT_INK, 0.07)),
-      shadow(10, 24, -12, rgba(LIGHT_INK, 0.12)),
+      shadow(1, 2, 0, rgba(LIGHT_INK, 0.035)),
+      shadow(4, 12, -4, rgba(LIGHT_INK, 0.065)),
+      shadow(12, 24, -12, rgba(LIGHT_INK, 0.07)),
     ],
     lift3: [
-      shadow(1, 1, 0, rgba(LIGHT_INK, 0.05)),
-      shadow(4, 10, -4, rgba(LIGHT_INK, 0.08)),
-      shadow(18, 36, -16, rgba(LIGHT_INK, 0.15)),
-      shadow(48, 88, -40, rgba(LIGHT_INK, 0.2)),
+      shadow(1, 2, 0, rgba(LIGHT_INK, 0.035)),
+      shadow(6, 16, -6, rgba(LIGHT_INK, 0.065)),
+      shadow(18, 36, -16, rgba(LIGHT_INK, 0.095)),
     ],
     highlight: [],
     emberLift: emberLift(LIGHT_EMBER.rgb),
-    codeSlab: "#fcfaf5",
+    codeSlab: "#faf7f0",
   },
   dark: {
     ember: DARK_EMBER.hex,
-    slab: "#2a2926",
-    hairline: rgba(DARK_HAIRLINE, 0.075),
-    hairlineStrong: rgba(DARK_HAIRLINE, 0.1),
-    hairlineFocus: rgba(DARK_HAIRLINE, 0.17),
-    focusHalo: [],
-    lift1: [shadow(1, 2, 0, rgba(DARK_INK, 0.35))],
-    lift2: [shadow(1, 2, 0, rgba(DARK_INK, 0.4)), shadow(10, 24, -12, rgba(DARK_INK, 0.55))],
+    slab: "#262522",
+    hairline: rgba(DARK_HAIRLINE, 0.065),
+    hairlineStrong: rgba(DARK_HAIRLINE, 0.095),
+    hairlineFocus: rgba(DARK_HAIRLINE, 0.18),
+    focusHalo: [shadow(0, 0, 3, rgba(DARK_EMBER.rgb, 0.075))],
+    lift1: [shadow(1, 2, 0, rgba(DARK_INK, 0.28))],
+    lift2: [shadow(1, 2, 0, rgba(DARK_INK, 0.32)), shadow(8, 20, -10, rgba(DARK_INK, 0.42))],
     lift3: [
-      shadow(1, 2, 0, rgba(DARK_INK, 0.45)),
-      shadow(6, 14, -6, rgba(DARK_INK, 0.45)),
-      shadow(24, 56, -20, rgba(DARK_INK, 0.7)),
+      shadow(1, 2, 0, rgba(DARK_INK, 0.34)),
+      shadow(6, 16, -6, rgba(DARK_INK, 0.38)),
+      shadow(18, 38, -16, rgba(DARK_INK, 0.52)),
     ],
-    highlight: [shadow(1, 0, 0, rgba(DARK_HAIRLINE, 0.06), true)],
+    highlight: [shadow(1, 0, 0, rgba(DARK_HAIRLINE, 0.055), true)],
     emberLift: emberLift(DARK_EMBER.rgb),
-    codeSlab: "#1e1d1a",
+    codeSlab: "#1c1b18",
   },
 };
 
 /** Console shapes, shared by both appearances (CSS pixels on web, points on mobile). */
 export const MICROCODE_CONSOLE_SHAPE = {
-  composerRadius: 18,
-  sendButtonRadius: 10,
-  codeBlockRadius: 10,
-  popoverRadius: 12,
+  composerRadius: 20,
+  sendButtonRadius: 12,
+  codeBlockRadius: 12,
+  popoverRadius: 14,
   /** The selected sidebar row's ember marker: inset from the row's top and bottom, and width. */
-  markerInset: 12,
-  markerWidth: 2,
+  markerInset: 10,
+  markerWidth: 2.5,
 } as const;
 
 /** Mobile theme variables the Console look replaces (merged in getMobileThemeVariables). */
@@ -311,26 +310,106 @@ ${cssConsoleVariables(MICROCODE_CONSOLE.dark)}
   letter-spacing: -0.01em;
 }
 
-/* User message: same family of surface as the composer, lifted a touch less. */
+/* User message: whisper-clean hairline without muddy drop shadow. */
 :root [data-user-message-bubble] {
-  box-shadow: 0 0 0 1px var(--mc-hairline), var(--mc-lift-1), var(--mc-highlight);
+  box-shadow: 0 0 0 1px var(--mc-hairline), var(--mc-highlight);
 }
 
-/* Code blocks: a lighter slab on the canvas. */
+/* Header: unify menu and toolbar triggers with the quiet ghost toggle buttons. */
+:root[data-theme-id] [data-chat-header] [data-slot="menu-trigger"],
+:root[data-theme-id] [data-chat-header] [data-toolbar-control] {
+  background-color: transparent;
+  border-color: transparent;
+  border-radius: 7px;
+  box-shadow: none;
+}
+:root[data-theme-id] [data-chat-header] [data-slot="menu-trigger"]:hover,
+:root[data-theme-id] [data-chat-header] [data-slot="menu-trigger"][data-pressed],
+:root[data-theme-id] [data-chat-header] [data-toolbar-control]:hover,
+:root[data-theme-id] [data-chat-header] [data-toolbar-control][data-pressed] {
+  background-color: var(--toolbar-control-hover);
+  border-color: transparent;
+}
+:root [data-chat-header] nav[aria-label="Thread breadcrumb"] h2 {
+  letter-spacing: -0.012em;
+}
+
+/* Conversation prose: refined editorial typography, inline code, tables, and activity rail. */
+:root .chat-markdown h1,
+:root .chat-markdown h2,
+:root .chat-markdown h3 {
+  letter-spacing: -0.02em;
+}
+:root .chat-markdown code[data-inline-code] {
+  border: 1px solid var(--mc-hairline);
+  border-radius: 5px;
+  padding: 0.08em 0.36em;
+  font-size: 0.85em;
+}
+:root .chat-markdown blockquote {
+  border-left: 2px solid color-mix(in srgb, var(--mc-ember) 52%, transparent);
+  color: var(--muted-foreground);
+}
+:root .chat-markdown hr {
+  border-color: var(--mc-hairline);
+}
+:root .chat-markdown table {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+:root .chat-markdown thead th {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+  border-bottom: 1px solid var(--mc-hairline-strong);
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
+}
+:root .chat-markdown tbody td {
+  border-bottom: 1px solid var(--mc-hairline);
+  padding-top: 0.55rem;
+  padding-bottom: 0.55rem;
+}
+:root .chat-markdown tbody tr:last-child td {
+  border-bottom-color: transparent;
+}
+:root .chat-markdown tbody tr:hover td {
+  background-color: color-mix(in srgb, var(--foreground) 2.5%, transparent);
+}
+
+/* Expanded agent work steps: a quiet vertical rail separates tool steps from the final answer. */
+:root [data-timeline-row-kind="work"] section[aria-label="Activity"] {
+  margin-left: 5px;
+  padding-left: 11px;
+  border-left: 1.5px solid var(--mc-hairline);
+}
+
+/* Code blocks: a calm recessed slab with a crisp hairline header divider. */
 :root[data-theme-id] .chat-markdown .chat-markdown-codeblock {
   border-radius: ${MICROCODE_CONSOLE_SHAPE.codeBlockRadius}px;
   border-color: var(--mc-hairline);
   background-color: ${MICROCODE_CONSOLE.light.codeSlab};
-  box-shadow: var(--mc-lift-1), var(--mc-highlight);
+  box-shadow: var(--mc-highlight);
 }
 :root.dark[data-theme-id] .chat-markdown .chat-markdown-codeblock {
   background-color: ${MICROCODE_CONSOLE.dark.codeSlab};
 }
+:root[data-theme-id] .chat-markdown .chat-markdown-codeblock-header {
+  padding-top: 0.375rem;
+  padding-bottom: 0.375rem;
+  border-bottom: 1px solid var(--mc-hairline);
+  background-color: color-mix(in srgb, var(--foreground) 2.2%, transparent);
+}
 
-/* Right-hand context card and floating menus share the composer's elevation scale. */
+/* Right-hand context card: frosted and calm so it never competes with the thread. */
 :root [data-thread-details-card] {
+  background-color: color-mix(in srgb, var(--mc-slab) 84%, transparent);
+  backdrop-filter: blur(16px);
   border-color: var(--mc-hairline);
-  box-shadow: var(--mc-lift-2), var(--mc-highlight);
+  box-shadow: var(--mc-lift-1), var(--mc-highlight);
 }
 :root [data-slot="popover-popup"],
 :root [data-slot="menu-popup"],
@@ -343,7 +422,11 @@ ${cssConsoleVariables(MICROCODE_CONSOLE.dark)}
   border-radius: ${MICROCODE_CONSOLE_SHAPE.popoverRadius - 1}px;
 }
 
-/* Sidebar: the selected thread is a small raised card with a short ember marker. */
+/* Sidebar: calm cards, inset ember pill on the active thread, recessed search, and grounded dock. */
+:root [data-testid="sidebar-row-card"] {
+  border-radius: 10px;
+  transition: background-color 120ms ease-out, box-shadow 120ms ease-out;
+}
 :root [data-testid="sidebar-row-card"][aria-current="page"] {
   background-color: var(--mc-slab);
   box-shadow: 0 0 0 1px var(--mc-hairline), var(--mc-lift-1), var(--mc-highlight);
@@ -355,9 +438,22 @@ ${cssConsoleVariables(MICROCODE_CONSOLE.dark)}
   top: ${MICROCODE_CONSOLE_SHAPE.markerInset}px;
   bottom: ${MICROCODE_CONSOLE_SHAPE.markerInset}px;
   width: ${MICROCODE_CONSOLE_SHAPE.markerWidth}px;
-  border-radius: 0 ${MICROCODE_CONSOLE_SHAPE.markerWidth}px ${MICROCODE_CONSOLE_SHAPE.markerWidth}px 0;
+  border-radius: 0 999px 999px 0;
   background-color: var(--mc-ember);
   pointer-events: none;
+}
+:root [data-slot="sidebar-inner"] div:has(> [data-slot="input-control"] > [role="combobox"][aria-label="Search threads"]) {
+  border-radius: 8px;
+  background-color: color-mix(in srgb, var(--sidebar-foreground) 4.5%, transparent);
+  transition: background-color 140ms ease-out, box-shadow 140ms ease-out;
+}
+:root [data-slot="sidebar-inner"] div:has(> [data-slot="input-control"] > [role="combobox"][aria-label="Search threads"]):focus-within {
+  background-color: var(--mc-slab);
+  box-shadow: 0 0 0 1px var(--mc-hairline-strong);
+}
+:root [data-slot="sidebar-footer"] {
+  border-top: 1px solid var(--mc-hairline);
+  padding-top: 0.5rem;
 }
 
 /* Machine-ish chrome in mono: timestamps, project labels, turn timings. The class selectors
@@ -368,12 +464,14 @@ ${cssConsoleVariables(MICROCODE_CONSOLE.dark)}
   font-family: var(--font-mono);
   font-size: 12px;
   letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
 }
 :root [data-testid="sidebar-settled-header"] button {
   font-family: var(--font-mono);
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
 }
 `;
 

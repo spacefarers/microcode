@@ -447,6 +447,7 @@ function ThreadListSection(props: {
   readonly pane?: "screen" | "sidebar";
 }) {
   const sidebarPane = props.pane === "sidebar";
+  const consoleHeader = useConsoleStyle()?.shelfHeaderClassName; // microcode: match Snoozed and Archived headers
   return (
     <View
       className={cn("mb-1.5 mt-4 flex-row items-center gap-2.5", sidebarPane ? "px-3" : "px-5")}
@@ -455,6 +456,7 @@ function ThreadListSection(props: {
         className={cn(
           "text-xs font-t3-medium",
           sidebarPane ? "text-drawer-foreground-muted" : "text-foreground-tertiary",
+          consoleHeader, // microcode
         )}
       >
         {props.label}

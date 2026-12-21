@@ -1,7 +1,9 @@
 import { MOBILE_SHAPE } from "../../lib/designTokens";
+import { cn } from "../../lib/cn"; // microcode
 import type { ReactNode } from "react";
 import { Platform, View } from "react-native";
 
+import { useConsoleStyle } from "../../fork/consoleStyle"; // microcode
 import { AppText as Text } from "./AppText";
 
 export const LIST_SECTION_RADIUS =
@@ -14,6 +16,7 @@ export function ListSection(props: {
   readonly children: ReactNode;
   readonly footer?: string;
 }) {
+  const consoleStyle = useConsoleStyle(); // microcode: Console section headers and hairline cards
   return (
     <View className="gap-2">
       {props.title ? (
@@ -26,7 +29,13 @@ export function ListSection(props: {
             }
           >
             {props.titleIcon}
-            <Text textRole="footnote" className="shrink font-t3-medium text-foreground-muted">
+            <Text
+              textRole="footnote"
+              className={cn(
+                "shrink font-t3-medium text-foreground-muted",
+                consoleStyle?.shelfHeaderClassName, // microcode
+              )}
+            >
               {props.title}
             </Text>
           </View>
@@ -35,7 +44,7 @@ export function ListSection(props: {
       ) : null}
       <View
         className="overflow-hidden border-continuous bg-grouped-card"
-        style={{ borderRadius: LIST_SECTION_RADIUS }}
+        style={[{ borderRadius: LIST_SECTION_RADIUS }, consoleStyle?.groupedCard]} // microcode
       >
         {props.children}
       </View>
