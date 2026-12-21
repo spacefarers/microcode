@@ -361,6 +361,16 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | ------------------------------- | ------ | ---------------------------------------------------------------------------------------- |
 | `apps/server/src/cli/thread.ts` | M      | `thread send --mode` steers, queues, auto-delivers or restarts, as `t3_thread_send` does |
 
+### Task steps
+
+| Path                                                         | Change | Reason                                                               |
+| ------------------------------------------------------------ | ------ | -------------------------------------------------------------------- |
+| `packages/provider-core/src/server/taskSteps.ts`             | A      | Asks every agent to break work into short steps                      |
+| `apps/server/src/fork/claudeTaskSteps.ts`                    | A      | Turns on Claude's task tools and starts a new list for a new request |
+| `apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts` | M      | Uses claudeTaskSteps.ts for the process environment and task list    |
+| `apps/web/src/fork/LiveTaskSteps.tsx`                        | A      | The agent's steps, checked off live under the working line           |
+| `apps/web/src/components/ChatView.tsx`                       | M      | Shows LiveTaskSteps at the end of the timeline                       |
+
 ### Mobile
 
 | Path                                                                | Change | Reason                                                                  |
