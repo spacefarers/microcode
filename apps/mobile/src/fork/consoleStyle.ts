@@ -45,13 +45,46 @@ function createConsoleStyle(tokens: MicrocodeConsoleTokens) {
       ),
       boxShadow: glowing ? tokens.emberLift : undefined,
     }),
+    disabledSendSurface: {
+      backgroundColor: tokens.disabledSendSurface,
+    } satisfies ViewStyle,
     userBubble: {
-      boxShadow: [...ring(tokens.hairline), ...tokens.highlight],
+      borderRadius: MICROCODE_CONSOLE_SHAPE.promptRadius,
+      borderWidth: 1,
+      borderColor: tokens.promptHairline,
+      boxShadow: tokens.highlight,
     } satisfies ViewStyle,
     groupedCard: {
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: tokens.hairline,
     } satisfies ViewStyle,
+    chip: {
+      borderRadius: MICROCODE_CONSOLE_SHAPE.chipRadius,
+      surface: {
+        borderRadius: MICROCODE_CONSOLE_SHAPE.chipRadius,
+        backgroundColor: tokens.chipSurface,
+        borderWidth: 1,
+        borderColor: tokens.hairlineStrong,
+      } satisfies ViewStyle,
+      selectedSurface: {
+        borderRadius: MICROCODE_CONSOLE_SHAPE.chipRadius,
+        borderWidth: 1,
+        borderColor: tokens.ember,
+      } satisfies ViewStyle,
+      textClassName: "font-chrome text-2xs tracking-[-0.1px]",
+    },
+    rowDivider: {
+      height: StyleSheet.hairlineWidth,
+      backgroundColor: tokens.hairline,
+      marginLeft: 52,
+      marginRight: 20,
+    } satisfies ViewStyle,
+    turnFoldRule: {
+      height: StyleSheet.hairlineWidth,
+      backgroundColor: tokens.hairline,
+      flex: 1,
+    } satisfies ViewStyle,
+    readTitleClassName: "text-foreground/82",
     codeBlock: {
       borderRadius: MICROCODE_CONSOLE_SHAPE.codeBlockRadius,
       borderColor: tokens.hairline,

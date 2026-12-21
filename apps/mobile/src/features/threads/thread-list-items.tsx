@@ -1106,6 +1106,7 @@ export const ThreadListPendingRow = memo(function ThreadListPendingRow(props: {
   const theme = useUniwindTheme();
   const sidebarPane = props.pane === "sidebar";
   const selected = props.selected ?? false;
+  const consoleStyle = useConsoleStyle(); // microcode
   const rowAppearance = getThreadListRowAppearance(theme, sidebarPane, selected);
   const gt = useGT();
   const m = useMessages();
@@ -1294,7 +1295,11 @@ export const ThreadListPendingRow = memo(function ThreadListPendingRow(props: {
                 <View>
                   <View className={THREAD_LIST_ROW_CONTENT_CLASS_NAME}>{rowContent}</View>
                   {THREAD_LIST_ROW_DIVIDERS && props.showTrailingDivider !== false ? (
-                    <View className="ml-5 h-px bg-border-subtle" />
+                    consoleStyle ? ( // microcode: inset hairline past the project icon column
+                      <View style={consoleStyle.rowDivider} />
+                    ) : (
+                      <View className="ml-5 h-px bg-border-subtle" />
+                    )
                   ) : null}
                 </View>
               )}
@@ -2176,7 +2181,9 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   const titleColor = selected
     ? selectedThreadRowColors.foregroundClassName
     : muteTitle
-      ? rowAppearance.mutedForegroundClassName
+      ? !sidebarPane && consoleStyle // microcode: keep read rows legible under Console theme
+        ? consoleStyle.readTitleClassName
+        : rowAppearance.mutedForegroundClassName
       : rowAppearance.foregroundClassName;
   const rowItemContent: ThreadRowItemContent = {
     environmentId: thread.environmentId,
@@ -2497,7 +2504,11 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
             {THREAD_LIST_ROW_DIVIDERS &&
             props.showTrailingDivider !== false &&
             (!grouped || props.groupEnd) ? (
-              <View className="ml-5 h-px bg-border-subtle" />
+              consoleStyle ? ( // microcode: inset hairline past the project icon column
+                <View style={consoleStyle.rowDivider} />
+              ) : (
+                <View className="ml-5 h-px bg-border-subtle" />
+              )
             ) : null}
           </View>
         )}

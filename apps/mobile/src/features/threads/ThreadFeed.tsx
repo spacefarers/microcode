@@ -2026,6 +2026,7 @@ function RunFoldButton({
   onToggle,
   rowSizing,
   iconColor,
+  trailingRule,
 }: {
   entry: Extract<ThreadFeedEntry, { type: "run-fold" }>;
   environmentId: EnvironmentId;
@@ -2033,6 +2034,7 @@ function RunFoldButton({
   onToggle: (runId: RunId) => void;
   rowSizing: ReturnType<typeof deriveThreadWorkLogSizing>;
   iconColor: ColorValue;
+  trailingRule?: ConsoleStyle["turnFoldRule"]; // microcode
 }) {
   const gt = useGT();
   const loadWork = useAtomCommand(threadEnvironment.loadEarlierHistory, { reportFailure: false });
@@ -2100,6 +2102,7 @@ function RunFoldButton({
           size={15}
           tintColor={iconColor}
         />
+        {trailingRule ? <View className="ml-1.5" style={trailingRule} /> : null}
       </Pressable>
       {loading ? (
         <View
@@ -2306,6 +2309,7 @@ function renderFeedEntry(
     readonly screenColor: string;
     readonly userBubbleColor: string | import("react-native").ColorValue;
     readonly userBubbleStyle: ConsoleStyle["userBubble"] | undefined; // microcode
+    readonly turnFoldRule: ConsoleStyle["turnFoldRule"] | undefined; // microcode
     readonly markdownStyles: MarkdownStyleSets;
     readonly reviewCommentColors: ReviewCommentColors;
     readonly reviewCommentBubbleWidth: number;
@@ -2343,9 +2347,14 @@ function renderFeedEntry(
 
   if (entry.type === "pending-fold") {
     return (
-      <View className="mb-1 flex-row items-center border-b border-border-subtle px-2">
+      <View
+        className={cn(
+          "mb-1 flex-row items-center px-2",
+          !props.turnFoldRule && "border-b border-border-subtle", // microcode: inline hairline replaces bottom border
+        )}
+      >
         <View
-          className="min-h-11 min-w-0 flex-1 flex-row items-center"
+          className="min-h-11 min-w-0 flex-1 flex-row items-center gap-3"
           style={{
             minHeight: Math.max(TURN_FOLD_HEIGHT - 3.5, props.workRowSizing.estimatedRowHeight),
           }}
@@ -2353,10 +2362,11 @@ function renderFeedEntry(
           <Text
             key={props.workRowSizing.textSizeKey}
             numberOfLines={1}
-            className="shrink font-t3-medium text-sm text-foreground-muted"
+            className="shrink font-chrome text-sm text-foreground-muted" // microcode
           >
             {m(msg({ context: "message not yet sent" })`Pending`)}
           </Text>
+          {props.turnFoldRule ? <View style={props.turnFoldRule} /> : null}
         </View>
       </View>
     );
@@ -2377,14 +2387,20 @@ function renderFeedEntry(
               msg`${plural({ count }, { one: part`${{ count }} agent`, other: part`${{ count }} agents` })}`,
             );
     return (
-      <View className="mb-1 flex-row items-center border-b border-border-subtle px-2">
+      <View
+        className={cn(
+          "mb-1 flex-row items-center px-2",
+          !props.turnFoldRule && "border-b border-border-subtle", // microcode: inline hairline replaces bottom border
+        )}
+      >
         {entry.agentsOnly ? null : entry.workingSince && !entry.agents ? (
-          <View className="min-h-11 min-w-0 flex-1 flex-row items-center">
+          <View className="min-h-11 min-w-0 flex-1 flex-row items-center gap-3">
             <RunFoldWorking
               environmentId={props.environmentId}
               startedAt={entry.workingSince}
               rowSizing={props.workRowSizing}
             />
+            {props.turnFoldRule ? <View style={props.turnFoldRule} /> : null}
           </View>
         ) : (
           <RunFoldButton
@@ -2395,6 +2411,7 @@ function renderFeedEntry(
             onToggle={props.onToggleTurnFold}
             rowSizing={props.workRowSizing}
             iconColor={iconSubtleColor}
+            trailingRule={props.turnFoldRule} // microcode
           />
         )}
         {agentsLabel ? (
@@ -3759,7 +3776,9 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   );
   const screenColor = theme["--color-screen"];
   const userBubbleColor = theme["--color-user-bubble"];
-  const userBubbleStyle = useConsoleStyle()?.userBubble; // microcode
+  const consoleStyle = useConsoleStyle(); // microcode
+  const userBubbleStyle = consoleStyle?.userBubble; // microcode
+  const turnFoldRule = consoleStyle?.turnFoldRule; // microcode
   const openSkillInstructions = (path: string) => {
     void Haptics.selectionAsync();
     navigation.navigate("ThreadFile", {
@@ -4399,6 +4418,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     themeAppearance,
     userBubbleColor,
     userBubbleStyle, // microcode
+    turnFoldRule, // microcode
     viewportWidth,
     contentWidth,
     skills: props.skills,
@@ -5316,6 +5336,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             screenColor,
             userBubbleColor,
             userBubbleStyle, // microcode
+            turnFoldRule, // microcode
             markdownStyles,
             reviewCommentColors,
             reviewCommentBubbleWidth,

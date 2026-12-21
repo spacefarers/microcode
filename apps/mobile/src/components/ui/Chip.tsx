@@ -3,6 +3,7 @@ import { Pressable, View } from "react-native";
 import { withUniwind } from "uniwind";
 
 import { cn } from "../../lib/cn";
+import { useConsoleStyle } from "../../fork/consoleStyle"; // microcode
 import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../native/native-glass";
 import { AppText } from "./AppText";
 import { SymbolView, type AppSymbolName } from "./AppSymbol";
@@ -25,8 +26,10 @@ export function Chip(props: {
   readonly disabled?: boolean;
 }) {
   const small = props.size === "small";
+  const consoleChip = useConsoleStyle()?.chip; // microcode: hairline architectural chip replaces glass pills
   const layout = cn(
-    "flex-row items-center gap-1.5 rounded-2xl px-3",
+    "flex-row items-center gap-1.5 px-3",
+    consoleChip ? "rounded-[10px]" : "rounded-2xl", // microcode
     small ? "py-1" : "min-h-8 py-1.5",
   );
   const iconColor = props.selected ? "accent-primary-foreground" : "accent-icon-muted";
@@ -42,6 +45,7 @@ export function Chip(props: {
           "shrink",
           !small && "max-w-[180px]",
           !small && "font-t3-medium",
+          consoleChip?.textClassName, // microcode
           props.selected ? "text-primary-foreground" : "text-foreground-muted",
         )}
       >
@@ -52,26 +56,32 @@ export function Chip(props: {
       ) : null}
     </>
   );
-  const body =
-    props.glass && NATIVE_LIQUID_GLASS_SUPPORTED ? (
-      <ChipGlass
-        isInteractive
-        colorScheme={props.colorScheme}
-        tintColorClassName={props.selected ? "accent-primary" : undefined}
-        className={layout}
-      >
-        {content}
-      </ChipGlass>
-    ) : (
-      <View
-        className={cn(
-          layout,
-          props.selected ? "bg-primary" : small ? "bg-grouped-card" : "bg-subtle",
-        )}
-      >
-        {content}
-      </View>
-    );
+  const body = consoleChip ? ( // microcode: Console hairline chip
+    <View
+      className={cn(layout, props.selected && "bg-primary")}
+      style={props.selected ? consoleChip.selectedSurface : consoleChip.surface}
+    >
+      {content}
+    </View>
+  ) : props.glass && NATIVE_LIQUID_GLASS_SUPPORTED ? (
+    <ChipGlass
+      isInteractive
+      colorScheme={props.colorScheme}
+      tintColorClassName={props.selected ? "accent-primary" : undefined}
+      className={layout}
+    >
+      {content}
+    </ChipGlass>
+  ) : (
+    <View
+      className={cn(
+        layout,
+        props.selected ? "bg-primary" : small ? "bg-grouped-card" : "bg-subtle",
+      )}
+    >
+      {content}
+    </View>
+  );
   return props.onPress ? (
     <Pressable
       accessibilityRole="button"

@@ -321,6 +321,7 @@ export function ComposerActionButton(props: {
           { width: circleSize, height: circleSize },
           // microcode: the Console send slot is a rounded square; an enabled send glows ember.
           consoleStyle?.sendButton(circleSize, !props.disabled && props.variant !== "danger"),
+          props.disabled && props.variant !== "danger" ? consoleStyle?.disabledSendSurface : null, // microcode
         ]}
         className={cn(
           "items-center justify-center rounded-full",

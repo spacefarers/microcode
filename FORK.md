@@ -387,6 +387,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/mobile/src/fork/VoiceCall.tsx`                                | A      | Call menu and call bar for iPhone                                       |
 | `apps/mobile/src/fork/voiceCallSession.ts`                          | A      | iPhone calls over react-native-webrtc and the app audio session         |
 | `apps/mobile/src/components/ui/ListSection.tsx`                     | M      | Console section header typography and hairline grouped cards            |
+| `apps/mobile/src/components/ui/Chip.tsx`                            | M      | Hairline architectural filter chips under the Microcode Console theme   |
 
 ### Server
 

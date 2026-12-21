@@ -74,6 +74,9 @@ export interface MicrocodeConsoleTokens {
   readonly hairline: string;
   readonly hairlineStrong: string;
   readonly hairlineFocus: string;
+  readonly promptHairline: string;
+  readonly chipSurface: string;
+  readonly disabledSendSurface: string;
   readonly focusHalo: MicrocodeConsoleShadows;
   readonly lift1: MicrocodeConsoleShadows;
   readonly lift2: MicrocodeConsoleShadows;
@@ -81,7 +84,7 @@ export interface MicrocodeConsoleTokens {
   readonly highlight: MicrocodeConsoleShadows;
   /** The send button's glow and top sheen. */
   readonly emberLift: MicrocodeConsoleShadows;
-  /** Code blocks: a lighter slab on the canvas. */
+  /** Code blocks: a recessed slab on the canvas. */
   readonly codeSlab: string;
 }
 
@@ -101,11 +104,11 @@ const shadow = (
   ...(inset ? { inset } : {}),
 });
 
-const LIGHT_INK = "58, 42, 22";
+const LIGHT_INK = "48, 36, 20";
 const DARK_INK = "0, 0, 0";
 const DARK_HAIRLINE = "255, 248, 235";
-const LIGHT_EMBER = { hex: "#b04f27", rgb: "176, 79, 39" };
-const DARK_EMBER = { hex: "#d9774a", rgb: "217, 119, 74" };
+const LIGHT_EMBER = { hex: "#b54d24", rgb: "181, 77, 36" };
+const DARK_EMBER = { hex: "#e07b4c", rgb: "224, 123, 76" };
 const emberLift = (ember: string) => [
   shadow(1, 2, 0, rgba(ember, 0.28)),
   shadow(3, 8, -3, rgba(ember, 0.34)),
@@ -115,43 +118,49 @@ const emberLift = (ember: string) => [
 export const MICROCODE_CONSOLE: Readonly<Record<"light" | "dark", MicrocodeConsoleTokens>> = {
   light: {
     ember: LIGHT_EMBER.hex,
-    slab: "#fffdf9",
-    hairline: rgba(LIGHT_INK, 0.085),
+    slab: "#fffefa",
+    hairline: rgba(LIGHT_INK, 0.08),
     hairlineStrong: rgba(LIGHT_INK, 0.125),
     hairlineFocus: rgba(LIGHT_INK, 0.22),
+    promptHairline: rgba(LIGHT_EMBER.rgb, 0.19),
+    chipSurface: rgba(LIGHT_INK, 0.032),
+    disabledSendSurface: rgba(LIGHT_INK, 0.065),
     focusHalo: [shadow(0, 0, 3, rgba(LIGHT_EMBER.rgb, 0.06))],
-    lift1: [shadow(1, 2, 0, rgba(LIGHT_INK, 0.035)), shadow(2, 6, -2, rgba(LIGHT_INK, 0.045))],
+    lift1: [shadow(1, 2, 0, rgba(LIGHT_INK, 0.03)), shadow(2, 6, -2, rgba(LIGHT_INK, 0.04))],
     lift2: [
-      shadow(1, 2, 0, rgba(LIGHT_INK, 0.035)),
-      shadow(4, 12, -4, rgba(LIGHT_INK, 0.065)),
-      shadow(12, 24, -12, rgba(LIGHT_INK, 0.07)),
+      shadow(1, 2, 0, rgba(LIGHT_INK, 0.03)),
+      shadow(4, 12, -4, rgba(LIGHT_INK, 0.06)),
+      shadow(12, 24, -12, rgba(LIGHT_INK, 0.065)),
     ],
     lift3: [
-      shadow(1, 2, 0, rgba(LIGHT_INK, 0.035)),
-      shadow(6, 16, -6, rgba(LIGHT_INK, 0.065)),
-      shadow(18, 36, -16, rgba(LIGHT_INK, 0.095)),
+      shadow(1, 2, 0, rgba(LIGHT_INK, 0.03)),
+      shadow(6, 16, -6, rgba(LIGHT_INK, 0.06)),
+      shadow(18, 36, -16, rgba(LIGHT_INK, 0.09)),
     ],
     highlight: [],
     emberLift: emberLift(LIGHT_EMBER.rgb),
-    codeSlab: "#faf7f0",
+    codeSlab: "#f5f2eb",
   },
   dark: {
     ember: DARK_EMBER.hex,
-    slab: "#262522",
-    hairline: rgba(DARK_HAIRLINE, 0.065),
-    hairlineStrong: rgba(DARK_HAIRLINE, 0.095),
-    hairlineFocus: rgba(DARK_HAIRLINE, 0.18),
+    slab: "#22211d",
+    hairline: rgba(DARK_HAIRLINE, 0.07),
+    hairlineStrong: rgba(DARK_HAIRLINE, 0.105),
+    hairlineFocus: rgba(DARK_HAIRLINE, 0.19),
+    promptHairline: rgba(DARK_EMBER.rgb, 0.22),
+    chipSurface: rgba(DARK_HAIRLINE, 0.04),
+    disabledSendSurface: rgba(DARK_HAIRLINE, 0.075),
     focusHalo: [shadow(0, 0, 3, rgba(DARK_EMBER.rgb, 0.075))],
-    lift1: [shadow(1, 2, 0, rgba(DARK_INK, 0.28))],
-    lift2: [shadow(1, 2, 0, rgba(DARK_INK, 0.32)), shadow(8, 20, -10, rgba(DARK_INK, 0.42))],
+    lift1: [shadow(1, 2, 0, rgba(DARK_INK, 0.34))],
+    lift2: [shadow(1, 2, 0, rgba(DARK_INK, 0.38)), shadow(8, 20, -10, rgba(DARK_INK, 0.48))],
     lift3: [
-      shadow(1, 2, 0, rgba(DARK_INK, 0.34)),
-      shadow(6, 16, -6, rgba(DARK_INK, 0.38)),
-      shadow(18, 38, -16, rgba(DARK_INK, 0.52)),
+      shadow(1, 2, 0, rgba(DARK_INK, 0.4)),
+      shadow(6, 16, -6, rgba(DARK_INK, 0.44)),
+      shadow(18, 38, -16, rgba(DARK_INK, 0.58)),
     ],
-    highlight: [shadow(1, 0, 0, rgba(DARK_HAIRLINE, 0.055), true)],
+    highlight: [shadow(1, 0, 0, rgba(DARK_HAIRLINE, 0.065), true)],
     emberLift: emberLift(DARK_EMBER.rgb),
-    codeSlab: "#1c1b18",
+    codeSlab: "#191815",
   },
 };
 
@@ -159,6 +168,8 @@ export const MICROCODE_CONSOLE: Readonly<Record<"light" | "dark", MicrocodeConso
 export const MICROCODE_CONSOLE_SHAPE = {
   composerRadius: 20,
   sendButtonRadius: 12,
+  promptRadius: 15,
+  chipRadius: 10,
   codeBlockRadius: 12,
   popoverRadius: 14,
   /** The selected sidebar row's ember marker: inset from the row's top and bottom, and width. */
@@ -210,6 +221,7 @@ function cssConsoleVariables(tokens: MicrocodeConsoleTokens): string {
     `  --mc-hairline: ${tokens.hairline};`,
     `  --mc-hairline-strong: ${tokens.hairlineStrong};`,
     `  --mc-hairline-focus: ${tokens.hairlineFocus};`,
+    `  --mc-prompt-hairline: ${tokens.promptHairline};`,
     `  --mc-focus-halo: ${cssShadows(tokens.focusHalo)};`,
     `  --mc-lift-1: ${cssShadows(tokens.lift1)};`,
     `  --mc-lift-2: ${cssShadows(tokens.lift2)};`,
@@ -310,9 +322,10 @@ ${cssConsoleVariables(MICROCODE_CONSOLE.dark)}
   letter-spacing: -0.01em;
 }
 
-/* User message: whisper-clean hairline without muddy drop shadow. */
+/* User message: architectural ember-whisper prompt card without muddy drop shadow. */
 :root [data-user-message-bubble] {
-  box-shadow: 0 0 0 1px var(--mc-hairline), var(--mc-highlight);
+  border-radius: ${MICROCODE_CONSOLE_SHAPE.promptRadius}px;
+  box-shadow: 0 0 0 1px var(--mc-prompt-hairline), var(--mc-highlight);
 }
 
 /* Header: unify menu and toolbar triggers with the quiet ghost toggle buttons. */
@@ -380,7 +393,19 @@ ${cssConsoleVariables(MICROCODE_CONSOLE.dark)}
   background-color: color-mix(in srgb, var(--foreground) 2.5%, transparent);
 }
 
-/* Expanded agent work steps: a quiet vertical rail separates tool steps from the final answer. */
+/* Expanded agent work steps: inline turn-fold hairline and vertical rail for intermediate steps. */
+:root [data-timeline-row-kind="turn-fold"] > div {
+  border-bottom-color: transparent;
+  padding-bottom: 0.25rem;
+}
+:root [data-timeline-row-kind="turn-fold"] > div > div::after {
+  content: "";
+  flex: 1 1 auto;
+  height: 1px;
+  margin-left: 0.5rem;
+  background: linear-gradient(to right, var(--mc-hairline), transparent);
+  pointer-events: none;
+}
 :root [data-timeline-row-kind="work"] section[aria-label="Activity"] {
   margin-left: 5px;
   padding-left: 11px;
@@ -402,6 +427,16 @@ ${cssConsoleVariables(MICROCODE_CONSOLE.dark)}
   padding-bottom: 0.375rem;
   border-bottom: 1px solid var(--mc-hairline);
   background-color: color-mix(in srgb, var(--foreground) 2.2%, transparent);
+}
+
+/* Live agent task checklist above the composer: quiet card, subordinate to the composer slab. */
+:root [data-slot="live-task-steps"] {
+  border-color: var(--mc-hairline);
+  background-color: ${MICROCODE_CONSOLE.light.codeSlab};
+  box-shadow: var(--mc-highlight);
+}
+:root.dark [data-slot="live-task-steps"] {
+  background-color: ${MICROCODE_CONSOLE.dark.codeSlab};
 }
 
 /* Right-hand context card: frosted and calm so it never competes with the thread. */
@@ -480,130 +515,130 @@ export const MICROCODE_THEME: ThemeDefinition = {
   label: PRODUCT_NAME,
   appearance: "light",
   colors: {
-    canvas: "#f6f3ec",
-    chrome: "#f6f3ec",
-    toolbar: "#f6f3ec",
-    toolbarForeground: "#1f1e1b",
-    toolbarBorder: "#e4dfd4",
-    toolbarControl: "#fffdf8",
-    toolbarControlForeground: "#1f1e1b",
-    toolbarControlHover: "#ede9df",
-    surface: "#fffdf8",
-    surfaceRaised: "#f0ece3",
-    surfaceOverlay: "#fffdf8",
-    text: "#1f1e1b",
-    textMuted: "#6b665d",
-    border: "#e2ddd1",
-    input: "#d6d0c3",
-    focus: "#b04f27",
-    accent: "#b04f27",
-    accentForeground: "#fffdf8",
-    secondary: "#ede9df",
-    secondaryForeground: "#1f1e1b",
-    muted: "#efebe3",
-    mutedForeground: "#6b665d",
-    placeholder: "#857f73",
-    secondaryLabel: "#6b665d",
-    iconMuted: "#7a746a",
+    canvas: "#f8f6f1",
+    chrome: "#f8f6f1",
+    toolbar: "#f8f6f1",
+    toolbarForeground: "#191815",
+    toolbarBorder: "#e5e0d6",
+    toolbarControl: "#fffefa",
+    toolbarControlForeground: "#191815",
+    toolbarControlHover: "#eeeae0",
+    surface: "#fffefa",
+    surfaceRaised: "#f0ede6",
+    surfaceOverlay: "#fffefa",
+    text: "#191815",
+    textMuted: "#666158",
+    border: "#e3ded3",
+    input: "#d6d0c4",
+    focus: "#b54d24",
+    accent: "#b54d24",
+    accentForeground: "#fffefa",
+    secondary: "#eeeae0",
+    secondaryForeground: "#191815",
+    muted: "#f1eee7",
+    mutedForeground: "#666158",
+    placeholder: "#807a6f",
+    secondaryLabel: "#666158",
+    iconMuted: "#767066",
     error: "#c42f45",
     errorForeground: "#a3283a",
     errorSurface: "#f8e4e4",
     warning: "#b97a13",
     warningForeground: "#8a5a0b",
     warningSurface: "#f7edd6",
-    update: "#b04f27",
-    updateForeground: "#8f3f1d",
-    updateSurface: "#f3e3d8",
-    accentSurface: "#eee5da",
-    accentSurfaceForeground: "#1f1e1b",
-    messageSurface: "#ede8de",
-    messageForeground: "#1f1e1b",
-    messageAction: "#b04f27",
-    messageActionForeground: "#fffdf8",
-    messageActionHover: "#9a4421",
-    codeBackground: "#efebe3",
-    codeForeground: "#1f1e1b",
+    update: "#b54d24",
+    updateForeground: "#8f3b1b",
+    updateSurface: "#f4e3d7",
+    accentSurface: "#efe6db",
+    accentSurfaceForeground: "#191815",
+    messageSurface: "#f2ece3",
+    messageForeground: "#191815",
+    messageAction: "#b54d24",
+    messageActionForeground: "#fffefa",
+    messageActionHover: "#9e411d",
+    codeBackground: "#f1eee7",
+    codeForeground: "#191815",
     searchMatchBackground: "#f5dc8a",
-    searchMatchForeground: "#1f1e1b",
+    searchMatchForeground: "#191815",
     searchMatchActiveBackground: "#e3a33a",
-    searchMatchActiveForeground: "#1f1e1b",
-    sidebar: "#efebe3",
-    sidebarForeground: "#1f1e1b",
-    sidebarMutedForeground: "#625d54",
-    sidebarControlSurface: "#e5e0d5",
-    sidebarRowHover: "#e8e3d9",
-    sidebarRowActive: "#e5dfd4",
-    sidebarRowSelected: "#e2dcd0",
-    sidebarBorder: "#e0dace",
-    terminalBackground: "#faf8f2",
-    terminalForeground: "#1f1e1b",
-    terminalCursor: "#b04f27",
-    terminalSelection: "#e8dccf",
+    searchMatchActiveForeground: "#191815",
+    sidebar: "#f1eee7",
+    sidebarForeground: "#191815",
+    sidebarMutedForeground: "#605b52",
+    sidebarControlSurface: "#e7e2d7",
+    sidebarRowHover: "#e9e5dc",
+    sidebarRowActive: "#e5e0d6",
+    sidebarRowSelected: "#e1dbd0",
+    sidebarBorder: "#e3ded3",
+    terminalBackground: "#fbf9f4",
+    terminalForeground: "#191815",
+    terminalCursor: "#b54d24",
+    terminalSelection: "#e9ddd0",
     terminalScrollbar: "#cfc9bd",
     terminalScrollbarHover: "#b5aea1",
   },
   variants: {
     dark: {
-      canvas: "#181715",
-      chrome: "#181715",
-      toolbar: "#181715",
-      toolbarForeground: "#ece8df",
-      toolbarBorder: "#2f2d29",
-      toolbarControl: "#22211e",
-      toolbarControlForeground: "#ece8df",
-      toolbarControlHover: "#2a2926",
-      surface: "#22211e",
-      surfaceRaised: "#2a2926",
-      surfaceOverlay: "#2a2926",
-      text: "#ece8df",
-      textMuted: "#a29c90",
-      border: "#34322e",
-      input: "#403d38",
-      focus: "#d9774a",
-      accent: "#d9774a",
-      accentForeground: "#181715",
-      secondary: "#2a2926",
-      secondaryForeground: "#ece8df",
+      canvas: "#131210",
+      chrome: "#131210",
+      toolbar: "#131210",
+      toolbarForeground: "#f0ece3",
+      toolbarBorder: "#292723",
+      toolbarControl: "#1d1c19",
+      toolbarControlForeground: "#f0ece3",
+      toolbarControlHover: "#262521",
+      surface: "#1d1c19",
+      surfaceRaised: "#252420",
+      surfaceOverlay: "#252420",
+      text: "#f0ece3",
+      textMuted: "#a39d91",
+      border: "#2f2d28",
+      input: "#3c3933",
+      focus: "#e07b4c",
+      accent: "#e07b4c",
+      accentForeground: "#131210",
+      secondary: "#252420",
+      secondaryForeground: "#f0ece3",
       muted: "#24231f",
-      mutedForeground: "#a29c90",
-      placeholder: "#847e73",
-      secondaryLabel: "#a29c90",
-      iconMuted: "#8f897e",
+      mutedForeground: "#a39d91",
+      placeholder: "#948e82",
+      secondaryLabel: "#a39d91",
+      iconMuted: "#918b80",
       error: "#e8505f",
       errorForeground: "#f48a92",
       errorSurface: "#3a1e22",
       warning: "#e3a33a",
       warningForeground: "#f0c06a",
       warningSurface: "#352a17",
-      update: "#d9774a",
-      updateForeground: "#efa27e",
-      updateSurface: "#3a271d",
-      accentSurface: "#332a24",
-      accentSurfaceForeground: "#ece8df",
-      messageSurface: "#2c2a26",
-      messageForeground: "#ece8df",
-      messageAction: "#d9774a",
-      messageActionForeground: "#181715",
-      messageActionHover: "#e38a60",
-      codeBackground: "#1f1e1b",
-      codeForeground: "#ece8df",
+      update: "#e07b4c",
+      updateForeground: "#f1a683",
+      updateSurface: "#3a251b",
+      accentSurface: "#322821",
+      accentSurfaceForeground: "#f0ece3",
+      messageSurface: "#26231f",
+      messageForeground: "#f0ece3",
+      messageAction: "#e07b4c",
+      messageActionForeground: "#131210",
+      messageActionHover: "#e98f64",
+      codeBackground: "#1b1a17",
+      codeForeground: "#f0ece3",
       searchMatchBackground: "#6b5420",
-      searchMatchForeground: "#f6f3ec",
+      searchMatchForeground: "#f8f6f1",
       searchMatchActiveBackground: "#e3a33a",
-      searchMatchActiveForeground: "#181715",
-      sidebar: "#141311",
-      sidebarForeground: "#ece8df",
-      sidebarMutedForeground: "#9c968a",
-      sidebarControlSurface: "#22211e",
-      sidebarRowHover: "#201f1c",
-      sidebarRowActive: "#282723",
-      sidebarRowSelected: "#2e2c28",
-      sidebarBorder: "#2a2825",
-      terminalBackground: "#161513",
-      terminalForeground: "#ece8df",
-      terminalCursor: "#d9774a",
-      terminalSelection: "#3d332c",
-      terminalScrollbar: "#4a4741",
+      searchMatchActiveForeground: "#131210",
+      sidebar: "#0f0e0c",
+      sidebarForeground: "#f0ece3",
+      sidebarMutedForeground: "#9e988c",
+      sidebarControlSurface: "#1d1c19",
+      sidebarRowHover: "#1c1b18",
+      sidebarRowActive: "#272521",
+      sidebarRowSelected: "#2e2c27",
+      sidebarBorder: "#262420",
+      terminalBackground: "#11100e",
+      terminalForeground: "#f0ece3",
+      terminalCursor: "#e07b4c",
+      terminalSelection: "#3d3129",
+      terminalScrollbar: "#48453f",
       terminalScrollbarHover: "#5e5a53",
     },
   },
