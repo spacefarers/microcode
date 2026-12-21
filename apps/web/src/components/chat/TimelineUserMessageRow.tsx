@@ -27,7 +27,8 @@ import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
 import { composerFileLinksToPlainText } from "@t3tools/shared/composerInlineTokens";
-import { memo, use, useState, type ReactNode } from "react";
+import { memo, use, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { playSendFlight, takeSendFlight } from "./sendFlight";
 import {
   createMessageAttachmentPreviewProjector,
   selectMessageImageResources,
@@ -653,6 +654,15 @@ function UserTimelineRow({
   const gt = useGT();
   const m = useMessages();
   const { onImageExpand, onFileOpen } = ctx;
+  const bubbleRef = useRef<HTMLDivElement>(null);
+  const messageId = row.message.id;
+  // The bubble is hidden from its first frame while the flight lands on it, so this runs before paint.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- animates a DOM node the send flight landed on; no state is set
+  useLayoutEffect(() => {
+    const bubble = bubbleRef.current;
+    const flight = takeSendFlight(messageId);
+    if (bubble && flight) playSendFlight(flight, bubble);
+  }, [messageId]);
   const coarsePointer = useMediaQuery({ pointer: "coarse" });
   // A linked environment's agent sent it from a thread there.
   const senderRef =
@@ -1199,6 +1209,7 @@ function UserTimelineRow({
           folded && expanded && "w-full",
         )}
         data-user-message-bubble=""
+        ref={bubbleRef}
       >
         {/* Outside the fold so a collapsed message still has a heading to navigate to. */}
         {mediaAboveText || filesAboveText ? null : (
