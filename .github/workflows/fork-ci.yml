@@ -45,6 +45,17 @@ jobs:
         run: bash fork/check-fork.sh --base "$FORK_BASE"
 
       # Runs in the background while dependencies install; the tests wait for it.
+      # The workspace type check peaks near 12 GB, above the private-repo runner's RAM, and the
+      # runner kills it. Swap lets it finish.
+      - name: Add swap
+        run: |
+          sudo swapoff -a
+          sudo fallocate -l 16G /mnt/ci-swapfile
+          sudo chmod 600 /mnt/ci-swapfile
+          sudo mkswap /mnt/ci-swapfile >/dev/null
+          sudo swapon /mnt/ci-swapfile
+          free -h
+
       - name: Start installing build libraries
         run: |
           (
