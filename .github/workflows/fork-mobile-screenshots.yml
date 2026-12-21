@@ -7,9 +7,11 @@ on:
   workflow_dispatch:
     inputs:
       devices:
-        description: "Device ids, space separated. Empty captures every iOS device."
+        # agent-device cannot fold the Xcode 27 iPhone Duo simulator yet ("no panel table"), so the
+        # Duo poses fail; pass them explicitly to retry.
+        description: "Device ids, space separated (iphone-duo-closed and iphone-duo-open need a foldable simulator)"
         required: false
-        default: iphone-6.9 iphone-duo-closed iphone-duo-open
+        default: iphone-6.9
         type: string
       appearance:
         description: System appearances to capture

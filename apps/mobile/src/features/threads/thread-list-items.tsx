@@ -2476,7 +2476,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         {...rowPress(close)}
         style={cardStyle}
       >
-        <ConsoleSelectedMarker visible={sidebarPane && selected} /> {/* microcode */}
+        <ConsoleSelectedMarker visible={sidebarPane && selected} /* microcode */ />
         {props.outline?.color ? (
           <ThreadGroupTint color={props.outline.color} end={props.groupEnd === true} />
         ) : null}
@@ -2527,7 +2527,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         {...rowPress(close)}
         style={slimStyle}
       >
-        <ConsoleSelectedMarker visible={sidebarPane && selected} /> {/* microcode */}
+        <ConsoleSelectedMarker visible={sidebarPane && selected} /* microcode */ />
         <View
           style={syncDimmed ? SYNC_DIMMED_STYLE : undefined}
           className={cn(
