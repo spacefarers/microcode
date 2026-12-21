@@ -3,6 +3,7 @@ import { useSharedThreadPullRequestBadge } from "~/state/pullRequests";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { asLaunchingThread } from "@t3tools/client-runtime/state/thread-inbox";
 import { ThreadHoverCard, ThreadHoverCardTrigger } from "../ThreadHoverCard";
+import { ThreadActivityRing } from "../../fork/ThreadActivityRing"; // microcode
 import { ThreadTerminalStatusButton } from "../ThreadStatusIndicators";
 import { discardComposerDraft } from "../../lib/discardComposerDraft";
 import { formatWorktreePathForDisplay } from "../../worktreeCleanup";
@@ -50,8 +51,6 @@ import {
   CheckIcon,
   CircleAlertIcon,
   CircleCheckIcon,
-  CircleDashedIcon,
-  CircleDotDashedIcon,
   ClockIcon,
   FolderGit2Icon,
   GitBranchIcon,
@@ -711,8 +710,6 @@ const dropVerbBadge: Record<SidebarDropVerb, ReactNode> = {
 
 const TOP_STATUS_ICONS = {
   connection: UnplugIcon,
-  working: CircleDashedIcon,
-  waiting: CircleDotDashedIcon,
   input: CircleHelpFilledIcon,
   action: UserAlertFilledIcon,
   request: UserFilledIcon,
@@ -723,9 +720,18 @@ const TOP_STATUS_ICONS = {
 } as const;
 
 export function TopStatusIcon(props: {
-  icon: keyof typeof TOP_STATUS_ICONS;
+  icon: keyof typeof TOP_STATUS_ICONS | "working" | "waiting"; // microcode
   className?: string | undefined;
 }) {
+  // microcode: busy threads move, everything else holds still
+  if (props.icon === "working" || props.icon === "waiting") {
+    return (
+      <ThreadActivityRing
+        state={props.icon}
+        className={cn("-translate-y-[0.5px]", props.className)}
+      />
+    );
+  }
   const Icon = TOP_STATUS_ICONS[props.icon];
   // Icons center on the line box; Inter's caps sit half a pixel above its middle.
   return (
@@ -759,7 +765,7 @@ export function resolveThreadStatusPresentation(
       ? {
           label: gt({ context: "thread status" })`Waiting`,
           icon: "waiting" as const,
-          className: "text-muted-foreground",
+          className: "text-sidebar-foreground/85", // microcode: a parked thread is not a disabled one
         }
       : input.status === "approval"
         ? {
@@ -1320,9 +1326,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           : shouldRecede
             ? "text-sidebar-muted-foreground/75 hover:bg-sidebar-row-hover hover:text-sidebar-foreground"
             : "bg-transparent text-sidebar-foreground hover:bg-sidebar-row-hover",
-    shouldRecede &&
-      (status === "preparing" || status === "working") &&
-      "opacity-70 transition-opacity hover:opacity-100 focus-within:opacity-100 motion-reduce:transition-none",
     isFileDragOver && "ring-1 ring-inset ring-primary/70",
     isFileDragOver && !props.isActive && !isSelected && "bg-sidebar-row-hover",
     props.sortable?.isDragging &&
@@ -1409,7 +1412,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             ? cn(
                 titleWraps ? "line-clamp-2 break-words whitespace-normal" : "truncate",
                 shouldRecede
-                  ? "text-sidebar-foreground/75 group-hover/sidebar-row:text-sidebar-foreground group-focus-visible/sidebar-row:text-sidebar-foreground"
+                  ? "text-sidebar-foreground/90 group-hover/sidebar-row:text-sidebar-foreground group-focus-visible/sidebar-row:text-sidebar-foreground"
                   : status === "failed" && !isUnread && !isWoke
                     ? "text-sidebar-foreground/95"
                     : "text-sidebar-foreground",

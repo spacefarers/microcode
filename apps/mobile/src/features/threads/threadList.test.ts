@@ -1320,7 +1320,7 @@ describe("Working section beta", () => {
       "finished-early",
     ]);
     expect(layout.workingCount).toBe(1);
-    expect(layout.workingShelfHeaderIndex).toBe(4);
+    expect(layout.workingShelfHeaderIndex).toBe(0);
 
     const off = build({ workingShelfEnabled: false });
     expect(ids(off)).toContain("working");

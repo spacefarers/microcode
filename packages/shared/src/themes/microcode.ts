@@ -496,6 +496,8 @@ ${cssConsoleVariables(MICROCODE_CONSOLE.dark)}
   font-variant-numeric: tabular-nums;
 }
 :root [data-testid="sidebar-bots"] > button,
+:root [data-testid="sidebar-working-header"] button,
+:root [data-testid="sidebar-snoozed-header"] button,
 :root [data-testid="sidebar-settled-header"] button {
   font-family: var(--font-mono);
   font-size: 11px;

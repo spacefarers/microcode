@@ -461,14 +461,14 @@ describe("unseen completion with background work", () => {
       roster: "dev server",
       task: { kind: "command" },
       status: "ready",
-      receded: false,
+      working: false,
       pill: "Completed",
     },
     {
       roster: "awaited command",
       task: { kind: "command", awaited: true },
       status: "waiting",
-      receded: true,
+      working: true,
       pill: "Waiting",
     },
   ] as const)("presents a completed thread with a $roster roster", (expected) => {
@@ -493,8 +493,8 @@ describe("unseen completion with background work", () => {
         isActive: false,
         isSelected: false,
       }),
-    ).toBe(expected.receded);
-    expect(isSidebarThreadWorking(thread)).toBe(expected.receded);
+    ).toBe(false);
+    expect(isSidebarThreadWorking(thread)).toBe(expected.working);
     expect(resolveThreadStatusPill({ thread })).toMatchObject({ label: expected.pill });
   });
 });
@@ -581,19 +581,27 @@ describe("Working shelf (beta)", () => {
       section,
     });
     const items: readonly SidebarListItem[] = [
+      marker("working-header"),
+      row("w1", "working"),
       marker("pinned-header"),
       row("p1", "pinned"),
       marker("pinned-divider"),
       row("a1", "active"),
       row("a2", "active"),
-      marker("working-header"),
-      row("w1", "working"),
       marker("settled-header"),
       row("s1", "settled"),
     ];
 
     it("never drops into the Working shelf, and keeps it out of the inbox order", () => {
       expect(resolveSidebarDropTarget(items, "a1", "w1")).toBeNull();
+      // The Pinned label sits right below Working, and a drop on it still pins.
+      expect(resolveSidebarDropTarget(items, "a1", sidebarMarkerId("pinned-header"))).toMatchObject(
+        {
+          section: "pinned",
+          pinnedOrder: ["a1", "p1"],
+          activeOrder: ["a2"],
+        },
+      );
       expect(resolveSidebarDropTarget(items, "p1", "a2")).toMatchObject({
         section: "active",
         pinnedOrder: [],

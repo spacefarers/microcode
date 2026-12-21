@@ -350,7 +350,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   threadRowLayout: {},
   threadRowLayoutSetAt: "",
   connectionTracesEnabled: true,
-  threadListWorkingShelfExpanded: false,
+  threadListWorkingShelfExpanded: true, // microcode: Working starts open
   threadListCollapsedProjectFolders: [],
   threadListToggledGroups: [],
   threadListSnoozedShelfExpanded: false,

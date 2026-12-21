@@ -80,15 +80,34 @@ export function SidebarDragBoundary(props: {
   label: string;
   visible: boolean;
   isDropTarget: boolean;
+  /** microcode: Ends the Working section above. Always drawn, so a drag adds only the label. */
+  rule?: boolean;
 }) {
   return (
     <SortableSidebarMarker
       marker={props.marker}
       data-testid={`sidebar-${props.marker}`}
-      className={cn("pointer-events-none relative mx-0.5 -mb-px", props.visible ? "h-6" : "h-0")}
+      className={cn(
+        "pointer-events-none relative mx-0.5 -mb-px",
+        props.rule // microcode
+          ? props.visible
+            ? "h-10"
+            : "h-4"
+          : props.visible
+            ? "h-6"
+            : "h-0",
+      )}
     >
+      {props.rule ? ( // microcode
+        <span aria-hidden className="absolute inset-x-2 top-2 h-px bg-sidebar-border" />
+      ) : null}
       {props.visible ? (
-        <div className="sidebar-drag-boundary-label absolute inset-x-2 top-1 flex h-4 items-center gap-2">
+        <div
+          className={cn(
+            "sidebar-drag-boundary-label absolute inset-x-2 flex h-4 items-center gap-2",
+            props.rule ? "top-5" : "top-1", // microcode
+          )}
+        >
           <span
             className={cn(
               "shrink-0 text-xs font-medium",

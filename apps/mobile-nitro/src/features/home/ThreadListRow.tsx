@@ -609,8 +609,7 @@ function threadCardStatus(
       !multiSelected &&
       !syncing &&
       thread.titleRegeneration == null,
-    // The card dims while its thread is busy.
-    fade: busy && !selected,
+    fade: false, // microcode: busy rows keep full strength
     // Busy rows already fade, and rows that ask for something stay clear.
     syncDimmed: syncing && status === "ready",
   };

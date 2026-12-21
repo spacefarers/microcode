@@ -16,8 +16,9 @@ export function useThreadListShelfPreferences() {
   const settledShelfExpanded =
     loaded && preferencesResult.value.threadListSettledShelfExpanded === true;
   const workingShelfEnabled = loaded && preferencesResult.value.workingShelfEnabled !== false;
+  // microcode: Working starts open
   const workingShelfExpanded =
-    loaded && preferencesResult.value.threadListWorkingShelfExpanded === true;
+    loaded && preferencesResult.value.threadListWorkingShelfExpanded !== false;
   const boringSidebarEnabled = loaded && preferencesResult.value.boringSidebarEnabled === true;
   const collapsedFolders = loaded
     ? preferencesResult.value.threadListCollapsedProjectFolders
@@ -50,7 +51,7 @@ export function useThreadListShelfPreferences() {
     if (!loaded) return;
     void savePreferences({
       transform: (current) => ({
-        threadListWorkingShelfExpanded: current.threadListWorkingShelfExpanded !== true,
+        threadListWorkingShelfExpanded: current.threadListWorkingShelfExpanded === false,
       }),
     });
   };

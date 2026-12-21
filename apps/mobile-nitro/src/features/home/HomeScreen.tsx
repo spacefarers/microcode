@@ -994,6 +994,7 @@ function ChatsContent() {
         workingCount: layout.workingCount,
         workingShelfExpanded,
         workingShelfHeaderIndex: layout.workingShelfHeaderIndex,
+        workingShelfEndIndex: layout.workingShelfEndIndex, // microcode
         snoozedCount: layout.snoozedCount,
         snoozedShelfExpanded,
         snoozedShelfHeaderIndex: layout.snoozedShelfHeaderIndex,
@@ -1525,7 +1526,9 @@ function ChatsContent() {
     }
     const next: ListItem<Rows>[] = [...chips, ...listRows];
     if (gap > 0) {
-      const firstShelf = next.findIndex((row) => row.type === "shelf");
+      const firstShelf = next.findIndex(
+        (row) => row.type === "shelf" && row.key !== "list-working-shelf", // microcode: Working lists first
+      );
       if (firstShelf >= 0) {
         next.splice(firstShelf, 0, { type: "shelfGap", key: "shelf-gap", height: gap, data: null });
       }

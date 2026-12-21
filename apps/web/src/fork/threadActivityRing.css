@@ -1,0 +1,28 @@
+/* Steps cap the repaint rate; visibleAnimation.ts pauses the ring off screen and for reduced motion. */
+@keyframes thread-ring-orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes thread-ring-breathe {
+  0%,
+  100% {
+    transform: scale(1.15);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(0.6);
+    opacity: 0.35;
+  }
+}
+[data-thread-ring="orbit"] {
+  animation: thread-ring-orbit 1.4s steps(28) infinite;
+  animation-play-state: var(--visible-animation-state, paused);
+  will-change: var(--visible-animation-will-change, auto);
+}
+[data-thread-ring="breathe"] {
+  animation: thread-ring-breathe 3.2s infinite;
+  animation-timing-function: steps(12);
+  animation-play-state: var(--visible-animation-state, paused);
+  will-change: var(--visible-animation-will-change, auto);
+}

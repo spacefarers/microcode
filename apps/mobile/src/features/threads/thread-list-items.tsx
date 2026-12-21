@@ -158,6 +158,7 @@ import {
   type ThreadListStatus,
 } from "./threadList";
 import { QueuedMessageIcon } from "./queued-message-icon";
+import { ThreadActivityRing, type ThreadActivity } from "../../fork/ThreadActivityRing"; // microcode
 import { shouldFadeThreadRow } from "./thread-row-emphasis";
 import { ThreadSearchMatchExcerpt } from "./thread-search-match";
 import {
@@ -180,6 +181,8 @@ interface StatusLabel {
   readonly icon: AppSymbolName;
   readonly className: string;
   readonly iconTintClassName: string;
+  /** microcode: Draws the moving ring in place of the icon. */
+  readonly activity?: ThreadActivity;
 }
 const STATUS_LABEL_BY_STATUS: Partial<Record<ThreadListStatus, StatusLabel>> = {
   connecting: {
@@ -228,20 +231,23 @@ const STATUS_LABEL_BY_STATUS: Partial<Record<ThreadListStatus, StatusLabel>> = {
   },
   preparing: {
     label: msg({ context: "thread status, its workspace is being set up" })`Setting up`,
+    activity: "working", // microcode
     icon: "circle.dashed",
     className: "text-adaptive-sky-600-400",
     iconTintClassName: "accent-adaptive-sky-600-400",
   },
   working: {
     label: msg({ context: "thread status" })`Working`,
+    activity: "working", // microcode
     icon: "circle.dashed",
     className: "text-adaptive-sky-600-400",
     iconTintClassName: "accent-adaptive-sky-600-400",
   },
   waiting: {
     label: msg({ context: "thread status" })`Waiting`,
+    activity: "waiting", // microcode
     icon: "circle.dashed.inset.filled",
-    className: "text-foreground-muted",
+    className: "text-foreground-secondary", // microcode: a parked thread is not a disabled one
     iconTintClassName: "accent-foreground-muted",
   },
   failed: {
@@ -363,15 +369,22 @@ export function ThreadRowStatus(props: {
   const { label } = value;
   return (
     <View className="flex-row items-center gap-1">
-      <SymbolView
-        name={label.icon}
-        size={STATUS_ICON_SIZE}
-        tintColorClassName={
-          selected ? selectedThreadRowColors.iconTintClassName : label.iconTintClassName
-        }
-        type="monochrome"
-        weight="semibold"
-      />
+      {label.activity ? ( // microcode
+        <ThreadActivityRing
+          state={label.activity}
+          colorClassName={selected ? selectedThreadRowColors.foregroundClassName : label.className}
+        />
+      ) : (
+        <SymbolView
+          name={label.icon}
+          size={STATUS_ICON_SIZE}
+          tintColorClassName={
+            selected ? selectedThreadRowColors.iconTintClassName : label.iconTintClassName
+          }
+          type="monochrome"
+          weight="semibold"
+        />
+      )}
       <Text
         className={cn(
           "text-xs font-t3-bold",

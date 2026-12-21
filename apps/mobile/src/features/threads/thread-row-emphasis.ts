@@ -1,12 +1,9 @@
 import type { ThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
 
-/** The card dims while its thread is busy; the title's weight follows the shared recede rule. */
-export function shouldFadeThreadRow(input: {
+/** microcode: No card dims. A busy thread's ring sets it apart; see ThreadActivityRing. */
+export function shouldFadeThreadRow(_input: {
   readonly status: ThreadListStatus;
   readonly selected: boolean;
 }): boolean {
-  return (
-    !input.selected &&
-    (input.status === "preparing" || input.status === "working" || input.status === "waiting")
-  );
+  return false;
 }

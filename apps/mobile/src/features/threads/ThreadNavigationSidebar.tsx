@@ -1,4 +1,5 @@
 // microcode: the app name in the header label.
+import { WorkingSectionEnd } from "../../fork/ThreadActivityRing"; // microcode
 import { PRODUCT_NAME } from "@t3tools/shared/productIdentity";
 import { createListedThreadGroupsCache } from "@t3tools/client-runtime/state/thread-groups";
 import { useGT, useMessages } from "gt-react-native";
@@ -725,6 +726,8 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             pane="sidebar"
           />
         );
+      case "list-working-end": // microcode
+        return <WorkingSectionEnd pane="sidebar" />;
       case "list-snoozed-shelf":
         return (
           <ThreadListSnoozedShelfHeader

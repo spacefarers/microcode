@@ -1,4 +1,5 @@
 import { HomeBots } from "../../fork/HomeBots"; // microcode
+import { WorkingSectionEnd } from "../../fork/ThreadActivityRing"; // microcode
 import { createListedThreadGroupsCache } from "@t3tools/client-runtime/state/thread-groups";
 import { useGT, useMessages } from "gt-react-native";
 
@@ -748,6 +749,10 @@ export function HomeScreen(props: HomeScreenProps) {
           pane={sidebarSurface ? "sidebar" : "screen"}
         />
       );
+    }
+    // microcode
+    if (item.type === "list-working-end") {
+      return <WorkingSectionEnd pane={sidebarSurface ? "sidebar" : "screen"} />;
     }
     if (item.type === "list-snoozed-shelf") {
       return (
