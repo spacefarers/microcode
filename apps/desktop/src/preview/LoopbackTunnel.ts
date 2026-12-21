@@ -29,6 +29,8 @@ import * as Semaphore from "effect/Semaphore";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import * as Socket from "effect/socket/Socket";
 
+import { LOCAL_AUTHENTICATOR_PROXY_BYPASS_RULES } from "../fork/chromeParitySession.ts"; // microcode
+
 import * as ElectronWindow from "../electron/ElectronWindow.ts";
 import { PREVIEW_TUNNEL_ACCESS_REQUEST_CHANNEL } from "../ipc/channels.ts";
 
@@ -671,7 +673,7 @@ const make = Effect.gen(function* () {
                 // here: `*` sends everything direct, and the later `<-loopback>` takes loopback
                 // back out of that bypass, along with link-local, which the CIDRs return. The
                 // last matching rule wins. A fixed proxy has no direct retry.
-                proxyBypassRules: "*,<-loopback>,169.254.0.0/16,fe80::/10",
+                proxyBypassRules: `*,<-loopback>,169.254.0.0/16,fe80::/10,${LOCAL_AUTHENTICATOR_PROXY_BYPASS_RULES}`, // microcode: keep local Okta Verify/FastPass loopback ports direct
               },
         );
         // The bypass rules don't cover the unspecified address, so it would reach this machine.

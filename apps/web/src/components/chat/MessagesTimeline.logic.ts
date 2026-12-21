@@ -2191,6 +2191,14 @@ export function deriveMessagesTimelineRows(
     let tailAttemptId: string | null | undefined;
     for (let index = timelineEntries.length - 1; index >= activeTurnHeaderIndex; index -= 1) {
       const entry = timelineEntries[index]!;
+      // microcode: LiveTaskSteps renders the active run's tasks, so todo updates stay out of the live tool group without splitting it.
+      if (
+        entry.kind === "work" &&
+        entry.entry.itemType === "todo_list" &&
+        runIdIsActiveResponse(entry.entry.runId)
+      ) {
+        continue;
+      }
       if (
         entry.kind !== "work" ||
         isHiddenDeferredTurnAnchor(entry.entry) ||
@@ -2531,6 +2539,14 @@ export function deriveMessagesTimelineRows(
     }
 
     if (timelineEntry.kind === "work") {
+      // microcode: LiveTaskSteps renders the active run's tasks; keep historical todo rows once settled.
+      if (
+        timelineEntry.entry.itemType === "todo_list" &&
+        input.isWorking &&
+        runIdIsActiveResponse(timelineEntry.entry.runId)
+      ) {
+        continue;
+      }
       if (
         isPendingApproval(timelineEntry.entry) ||
         (timelineEntry.entry.itemType === "error" &&

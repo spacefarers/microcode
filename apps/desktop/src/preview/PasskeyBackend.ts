@@ -3,6 +3,8 @@ import type { PasskeyCeremonyResult } from "./PasskeyBridge.ts";
 export interface PasskeyCeremonyContext {
   /** The committed origin of the frame that asked; never the page's own claim. */
   readonly origin: string;
+  /** microcode: committed origin of the top-level frame (supports WebAuthn inside SSO iframes). */
+  readonly topFrameOrigin: string;
   readonly nativeWindowHandle: Buffer;
 }
 

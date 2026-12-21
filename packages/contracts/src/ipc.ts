@@ -669,6 +669,55 @@ export interface DesktopPreviewFindResultEvent {
   matches: number;
 }
 
+// microcode: Chrome parity contracts (downloads & per-origin site permissions)
+export const DesktopPreviewDownloadStateSchema = Schema.Literals([
+  "progressing",
+  "completed",
+  "cancelled",
+  "interrupted",
+]);
+export type DesktopPreviewDownloadState = typeof DesktopPreviewDownloadStateSchema.Type;
+
+export const DesktopPreviewDownloadItemSchema = Schema.Struct({
+  id: Schema.String,
+  fileName: Schema.String,
+  url: Schema.String,
+  savePath: Schema.String,
+  mimeType: Schema.String,
+  receivedBytes: Schema.Number,
+  totalBytes: Schema.Number,
+  state: DesktopPreviewDownloadStateSchema,
+  startedAt: Schema.String,
+});
+export type DesktopPreviewDownloadItem = typeof DesktopPreviewDownloadItemSchema.Type;
+
+export const DesktopPreviewSitePermissionDecisionSchema = Schema.Literals(["allow", "block"]);
+export type DesktopPreviewSitePermissionDecision =
+  typeof DesktopPreviewSitePermissionDecisionSchema.Type;
+
+export const DesktopPreviewSitePermissionsSchema = Schema.Struct({
+  origin: Schema.String,
+  permissions: Schema.Record(Schema.String, DesktopPreviewSitePermissionDecisionSchema),
+  externalProtocols: Schema.Array(Schema.String),
+  clientCertificateFingerprint: Schema.NullOr(Schema.String),
+});
+export type DesktopPreviewSitePermissions = typeof DesktopPreviewSitePermissionsSchema.Type;
+
+export const DesktopPreviewSetSitePermissionInputSchema = Schema.Struct({
+  tabId: DesktopPreviewTabIdSchema,
+  permission: Schema.String,
+  decision: Schema.NullOr(DesktopPreviewSitePermissionDecisionSchema),
+});
+
+export const DesktopPreviewRevokeExternalProtocolInputSchema = Schema.Struct({
+  tabId: DesktopPreviewTabIdSchema,
+  protocol: Schema.String,
+});
+
+export const DesktopPreviewDownloadActionInputSchema = Schema.Struct({
+  id: Schema.String,
+});
+
 export const DesktopPreviewRecordingInputSchema = Schema.Union([
   Schema.Struct({
     type: Schema.Literal("pointer"),
@@ -1476,6 +1525,29 @@ export interface DesktopPreviewBridge {
   onPointerEvent: (listener: (event: DesktopPreviewPointerEvent) => void) => () => void;
   onOpenLink: (listener: (event: DesktopPreviewOpenLinkEvent) => void) => () => void;
   onFindResult: (listener: (event: DesktopPreviewFindResultEvent) => void) => () => void;
+  // microcode: Chrome parity actions (print, save page, view source, site permissions, downloads)
+  print?: (tabId: string) => Promise<void>;
+  savePage?: (tabId: string) => Promise<boolean>;
+  viewSource?: (tabId: string) => Promise<void>;
+  getSitePermissions?: (tabId: string) => Promise<DesktopPreviewSitePermissions>;
+  setSitePermission?: (
+    tabId: string,
+    permission: string,
+    decision: DesktopPreviewSitePermissionDecision | null,
+  ) => Promise<DesktopPreviewSitePermissions>;
+  revokeExternalProtocol?: (
+    tabId: string,
+    protocol: string,
+  ) => Promise<DesktopPreviewSitePermissions>;
+  clearOriginData?: (tabId: string) => Promise<void>;
+  downloads?: {
+    list: () => Promise<ReadonlyArray<DesktopPreviewDownloadItem>>;
+    cancel: (id: string) => Promise<void>;
+    open: (id: string) => Promise<void>;
+    showInFolder: (id: string) => Promise<void>;
+    clear: () => Promise<void>;
+    onChange: (listener: (items: ReadonlyArray<DesktopPreviewDownloadItem>) => void) => () => void;
+  };
 }
 
 export type ConfirmDialogVariant = "default" | "destructive";

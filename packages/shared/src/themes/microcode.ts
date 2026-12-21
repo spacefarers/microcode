@@ -393,23 +393,24 @@ ${cssConsoleVariables(MICROCODE_CONSOLE.dark)}
   background-color: color-mix(in srgb, var(--foreground) 2.5%, transparent);
 }
 
-/* Expanded agent work steps: inline turn-fold hairline and vertical rail for intermediate steps. */
-:root [data-timeline-row-kind="turn-fold"] > div {
+/* Turn headers (live & settled): quiet inline hairline instead of a heavy bottom divider. */
+:root [data-timeline-row-kind="turn-fold"] > div,
+:root [data-timeline-row-kind="working"] > div {
   border-bottom-color: transparent;
   padding-bottom: 0.25rem;
 }
-:root [data-timeline-row-kind="turn-fold"] > div > div::after {
+:root [data-timeline-row-kind="working"] > div > div {
+  align-items: center;
+}
+:root [data-timeline-row-kind="turn-fold"] > div > div::after,
+:root [data-timeline-row-kind="working"] > div > div:not(:has(.ml-auto))::after {
   content: "";
   flex: 1 1 auto;
   height: 1px;
+  align-self: center;
   margin-left: 0.5rem;
   background: linear-gradient(to right, var(--mc-hairline), transparent);
   pointer-events: none;
-}
-:root [data-timeline-row-kind="work"] section[aria-label="Activity"] {
-  margin-left: 5px;
-  padding-left: 11px;
-  border-left: 1.5px solid var(--mc-hairline);
 }
 
 /* Code blocks: a calm recessed slab with a crisp hairline header divider. */
@@ -427,16 +428,6 @@ ${cssConsoleVariables(MICROCODE_CONSOLE.dark)}
   padding-bottom: 0.375rem;
   border-bottom: 1px solid var(--mc-hairline);
   background-color: color-mix(in srgb, var(--foreground) 2.2%, transparent);
-}
-
-/* Live agent task checklist above the composer: quiet card, subordinate to the composer slab. */
-:root [data-slot="live-task-steps"] {
-  border-color: var(--mc-hairline);
-  background-color: ${MICROCODE_CONSOLE.light.codeSlab};
-  box-shadow: var(--mc-highlight);
-}
-:root.dark [data-slot="live-task-steps"] {
-  background-color: ${MICROCODE_CONSOLE.dark.codeSlab};
 }
 
 /* Right-hand context card: frosted and calm so it never competes with the thread. */
@@ -495,7 +486,9 @@ ${cssConsoleVariables(MICROCODE_CONSOLE.dark)}
    follow upstream markup; if it changes they fall back to the sans face, nothing breaks. */
 :root [data-testid="sidebar-row-card"] [class*="sidebar-status-slot"],
 :root [data-testid="sidebar-row-card"] .text-secondary-label.text-xs:not(:has(*)),
-:root [data-timeline-row-kind="turn-fold"] button {
+:root [data-timeline-row-kind="turn-fold"] button,
+:root [data-timeline-row-kind="working"] > div > div > span,
+:root [data-timeline-row-kind="working"] > div > div > button {
   font-family: var(--font-mono);
   font-size: 12px;
   letter-spacing: -0.01em;

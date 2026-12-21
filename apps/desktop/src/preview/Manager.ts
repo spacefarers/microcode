@@ -12,10 +12,13 @@ import type {
   DesktopPreviewAnnotationVoiceConfig,
   DesktopPreviewAnnotationVoiceState,
   DesktopPreviewColorScheme,
+  DesktopPreviewDownloadItem, // microcode
   DesktopPreviewFavicon,
   DesktopPreviewFindResultEvent,
   DesktopPreviewOpenLinkEvent,
   DesktopPreviewPointerEvent,
+  DesktopPreviewSitePermissionDecision, // microcode
+  DesktopPreviewSitePermissions, // microcode
   PreviewAnnotationPayload,
   PreviewAnnotationRect,
   PreviewAnnotationSubmissionResult,
@@ -87,6 +90,7 @@ import {
   ELEMENT_PICKED_CHANNEL,
   HUMAN_INPUT_CHANNEL,
   PAGE_UNHANDLED_SHORTCUT_CHANNEL,
+  PASSKEY_BRIDGE_ARGUMENT, // microcode
   RECORDING_CURSOR_CHANNEL,
   RECORDING_INPUT_CHANNEL,
   RECORDING_CONTROLLER_CHANNEL,
@@ -94,6 +98,17 @@ import {
   START_PICK_CHANNEL,
   THUMB_PRESS_CHANNEL,
 } from "./GuestProtocol.ts";
+import { previewDownloadTracker } from "../fork/chromeParityDownloads.ts"; // microcode
+import {
+  attachWindowPromptHandler,
+  configurePopupWindow,
+  openViewSourceWindow,
+  saveWebContentsPage,
+} from "../fork/chromeParityPopups.ts"; // microcode
+import {
+  chromeUserAgentOverrideParams,
+  sitePermissionsStore,
+} from "../fork/chromeParitySession.ts"; // microcode
 import { isPreviewAnnotationPayload } from "./PickedElementPayload.ts";
 import { captureFavicon, safeHttpOrigin, selectFaviconCandidates } from "./FaviconCapture.ts";
 import { DEFAULT_RECORDING_INPUT_OPTIONS, type RecordingInputOptions } from "./RecordingInput.ts";
@@ -517,8 +532,14 @@ export const previewWindowOpenAction = (details: {
   readonly disposition: Electron.HandlerDetails["disposition"];
   readonly postBody?: Electron.PostBody;
 }): "popup" | "new-tab" | "navigate" | "deny" => {
+  // microcode: allow async OAuth/Okta popups that start on about:blank / "" and then set popup.location.
+  if (
+    details.disposition === "new-window" &&
+    (details.url === "" || details.url === "about:blank")
+  ) {
+    return "popup";
+  }
   const protocol = URL.parse(details.url)?.protocol;
-  // MSAL redirects on a denied blank popup; navigating the tab would destroy that fallback.
   if (protocol === undefined || IN_PLACE_DENIED_PROTOCOLS.has(protocol)) return "deny";
   if (!POPUP_PROTOCOLS.has(protocol)) return "navigate";
   if (details.disposition === "new-window") return "popup";
@@ -587,10 +608,12 @@ const isPreviewInputSignal = (value: unknown): value is PreviewInputSignal => {
 const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function* (
   artifactDirectory: string,
   pictureInPicturePreloadPath: string,
+  previewPickPreloadPath: string, // microcode
 ) {
   const fileSystem = yield* FileSystem.FileSystem;
   const rendererHistory = yield* DesktopRendererHistory.DesktopRendererHistory;
   const hostPlatform = yield* HostProcess.Platform;
+  const hostArch = yield* HostProcess.Architecture; // microcode
   const path = yield* Path.Path;
   const random = yield* SecureRandom.SecureRandom;
   const parentScope = yield* Scope.Scope;
@@ -1212,6 +1235,20 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
                   color: { r: 255, g: 255, b: 255, a: 1 },
                 }),
             );
+            // microcode: align navigator.userAgentData and high-entropy Client Hints with Google Chrome.
+            yield* attemptPromise(
+              { operation: "initializeDebugger.chromeUserAgentMetadata", webContentsId: wc.id },
+              () =>
+                wcDebugger.sendCommand(
+                  "Emulation.setUserAgentOverride",
+                  chromeUserAgentOverrideParams(
+                    wc.getUserAgent(),
+                    process.versions.chrome ?? "152",
+                    hostPlatform,
+                    hostArch,
+                  ),
+                ),
+            ).pipe(Effect.ignore);
             return [
               control,
               replaceMap(sessions, (copy) => {
@@ -1275,6 +1312,7 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
     const scope = yield* Scope.fork(parentScope, "sequential");
     const attachmentId = Symbol();
     let detachPasskeys = () => {};
+    let detachPrompt = () => {}; // microcode
     let documentId = 0;
     let nextRequestId = 0;
     let activeCapture: {
@@ -1662,12 +1700,24 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
         !isPreviewEditingShortcut(input, hostPlatform) || !holdsKeyboardFocus(contents),
       );
     };
-    // Popups inherit Electron's unrestricted window handler; block nested popups to bound the chain.
+    // microcode: OAuth/SSO popups keep origin/TLS title, passkey bridge, window.prompt, shortcuts, and bounded nested popups.
+    const popupWindowOptions: Electron.BrowserWindowConstructorOptions = {
+      ...POPUP_WINDOW_OPTIONS,
+      webPreferences: {
+        ...POPUP_WINDOW_OPTIONS.webPreferences,
+        preload: previewPickPreloadPath,
+        ...(passkeys.bridgeEnabled ? { additionalArguments: [PASSKEY_BRIDGE_ARGUMENT] } : {}),
+      },
+    };
     const windowCreated = (window: Electron.BrowserWindow): void => {
-      window.webContents.setIgnoreMenuShortcuts(true);
-      window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-      window.webContents.on("before-input-event", (_event, input) => {
-        syncMenuShortcuts(window.webContents, input);
+      configurePopupWindow(window, {
+        hostPlatform,
+        depth: 1,
+        popupWindowOptions,
+        resolveWindowOpenAction: previewWindowOpenAction,
+        syncMenuShortcuts,
+        attachPasskeys: passkeys.attachGuest,
+        onOpenLink: (url, background) => runFork(emitOpenLink({ tabId, url, background })),
       });
     };
     const matchForwardedShortcut = (
@@ -1743,6 +1793,56 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
         );
         return;
       }
+      // microcode: standard Chrome shortcuts inside focused browser tabs (hard reload, back/forward, print, DevTools).
+      if (input.type === "keyDown" && !input.isComposing && holdsKeyboardFocus(wc)) {
+        const isMac = hostPlatform === "darwin";
+        const mod = isMac ? input.meta && !input.control : input.control && !input.meta;
+        const lowerKey = input.key.toLowerCase();
+        if (mod && input.shift && !input.alt && lowerKey === "r") {
+          event.preventDefault();
+          runFork(hardReload(tabId).pipe(Effect.ignore));
+          return;
+        }
+        if (
+          (isMac &&
+            input.meta &&
+            !input.control &&
+            !input.alt &&
+            !input.shift &&
+            lowerKey === "[") ||
+          (!isMac && input.alt && !input.control && !input.meta && lowerKey === "arrowleft")
+        ) {
+          event.preventDefault();
+          runFork(goBack(tabId).pipe(Effect.ignore));
+          return;
+        }
+        if (
+          (isMac &&
+            input.meta &&
+            !input.control &&
+            !input.alt &&
+            !input.shift &&
+            lowerKey === "]") ||
+          (!isMac && input.alt && !input.control && !input.meta && lowerKey === "arrowright")
+        ) {
+          event.preventDefault();
+          runFork(goForward(tabId).pipe(Effect.ignore));
+          return;
+        }
+        if (mod && !input.alt && !input.shift && lowerKey === "p" && input.code === "KeyP") {
+          event.preventDefault();
+          runFork(printPage(tabId).pipe(Effect.ignore));
+          return;
+        }
+        if (
+          (isMac && input.meta && input.alt && !input.control && lowerKey === "i") ||
+          (!isMac && input.control && input.shift && !input.alt && lowerKey === "i")
+        ) {
+          event.preventDefault();
+          runFork(openDevTools(tabId).pipe(Effect.ignore));
+          return;
+        }
+      }
     };
     const pageUnhandledShortcut = (_event: unknown, rawKeys?: unknown): void => {
       const host = wc.hostWebContents;
@@ -1777,6 +1877,7 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
         wc.ipc.off(RECORDING_INPUT_CHANNEL, recordingInput);
         wc.ipc.off(PAGE_UNHANDLED_SHORTCUT_CHANNEL, pageUnhandledShortcut);
         detachPasskeys();
+        detachPrompt(); // microcode
       }).pipe(Effect.ignore),
     );
     const install = Effect.fn("PreviewManager.installWebContentsListeners")(function* () {
@@ -1798,10 +1899,11 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
         wc.ipc.on(RECORDING_INPUT_CHANNEL, recordingInput);
         wc.ipc.on(PAGE_UNHANDLED_SHORTCUT_CHANNEL, pageUnhandledShortcut);
         detachPasskeys = passkeys.attachGuest(wc);
+        detachPrompt = attachWindowPromptHandler(wc, hostPlatform); // microcode
         wc.setWindowOpenHandler((details) => {
           const action = previewWindowOpenAction(details);
           if (action === "popup") {
-            return { action: "allow", overrideBrowserWindowOptions: POPUP_WINDOW_OPTIONS };
+            return { action: "allow", overrideBrowserWindowOptions: popupWindowOptions }; // microcode
           }
           if (action === "deny") return { action: "deny" };
           if (action === "new-tab") {
@@ -2413,6 +2515,111 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
       });
       wc.openDevTools({ mode: "detach" });
     });
+  });
+
+  // microcode: Chrome parity actions (print, save page, view source, inspect element, site permissions, context-menu open link)
+  const printPage = (tabId: string) =>
+    withWebContents("printPage", tabId, (wc) => {
+      wc.print();
+    });
+
+  const savePage = Effect.fn("PreviewManager.savePage")(function* (tabId: string) {
+    const wc = yield* requireWebContents(tabId);
+    return yield* attemptPromise({ operation: "savePage", tabId, webContentsId: wc.id }, () =>
+      saveWebContentsPage(wc, hostPlatform, currentMainWindow),
+    );
+  });
+
+  const viewSource = Effect.fn("PreviewManager.viewSource")(function* (tabId: string) {
+    const wc = yield* requireWebContents(tabId);
+    yield* attempt({ operation: "viewSource", tabId, webContentsId: wc.id }, () => {
+      openViewSourceWindow(wc);
+    });
+  });
+
+  const inspectElementAt = Effect.fn("PreviewManager.inspectElementAt")(function* (
+    webContentsId: number,
+    x: number,
+    y: number,
+  ) {
+    const wc = webContents.fromId(webContentsId);
+    if (!wc || wc.isDestroyed()) return;
+    const tabId = yield* tabIdForWebContents(webContentsId);
+    if (!wc.isDevToolsOpened()) {
+      yield* detachControlSession(wc.id);
+      if (tabId) {
+        wc.once("devtools-closed", () => {
+          if (!wc.isDestroyed()) runFork(restoreControlSession(tabId, wc));
+        });
+      }
+    }
+    yield* attempt({ operation: "inspectElement", webContentsId: wc.id }, () => {
+      wc.inspectElement(x, y);
+    });
+  });
+
+  const openLinkFromWebContents = Effect.fn("PreviewManager.openLinkFromWebContents")(function* (
+    webContentsId: number,
+    url: string,
+    background: boolean,
+  ) {
+    const tabId = yield* tabIdForWebContents(webContentsId);
+    if (tabId) {
+      yield* emitOpenLink({ tabId, url, background });
+    }
+  });
+
+  const getSitePermissions = Effect.fn("PreviewManager.getSitePermissions")(function* (
+    tabId: string,
+  ): Effect.fn.Return<DesktopPreviewSitePermissions, PreviewManagerError> {
+    const wc = yield* requireWebContents(tabId);
+    return yield* attempt({ operation: "getSitePermissions", tabId, webContentsId: wc.id }, () =>
+      sitePermissionsStore.getOriginSummary(wc.session, wc.getURL()),
+    );
+  });
+
+  const setSitePermission = Effect.fn("PreviewManager.setSitePermission")(function* (
+    tabId: string,
+    permission: string,
+    decision: DesktopPreviewSitePermissionDecision | null,
+  ): Effect.fn.Return<DesktopPreviewSitePermissions, PreviewManagerError> {
+    const wc = yield* requireWebContents(tabId);
+    return yield* attempt({ operation: "setSitePermission", tabId, webContentsId: wc.id }, () => {
+      const summary = sitePermissionsStore.getOriginSummary(wc.session, wc.getURL());
+      sitePermissionsStore.setPermission(wc.session, summary.origin, permission, decision);
+      return sitePermissionsStore.getOriginSummary(wc.session, wc.getURL());
+    });
+  });
+
+  const revokeExternalProtocol = Effect.fn("PreviewManager.revokeExternalProtocol")(function* (
+    tabId: string,
+    protocol: string,
+  ): Effect.fn.Return<DesktopPreviewSitePermissions, PreviewManagerError> {
+    const wc = yield* requireWebContents(tabId);
+    return yield* attempt(
+      { operation: "revokeExternalProtocol", tabId, webContentsId: wc.id },
+      () => {
+        const summary = sitePermissionsStore.getOriginSummary(wc.session, wc.getURL());
+        sitePermissionsStore.revokeExternalProtocol(wc.session, summary.origin, protocol);
+        return sitePermissionsStore.getOriginSummary(wc.session, wc.getURL());
+      },
+    );
+  });
+
+  const clearOriginData = Effect.fn("PreviewManager.clearOriginData")(function* (tabId: string) {
+    const wc = yield* requireWebContents(tabId);
+    const url = wc.getURL();
+    const parsed = URL.parse(url);
+    const origin = parsed && parsed.origin !== "null" ? parsed.origin : null;
+    if (origin !== null) {
+      yield* attemptPromise({ operation: "clearOriginData", tabId, webContentsId: wc.id }, () =>
+        wc.session.clearStorageData({
+          origin,
+          storages: ["cookies", "localstorage", "indexdb", "serviceworkers", "cachestorage"],
+        }),
+      );
+      sitePermissionsStore.clearOrigin(wc.session, url);
+    }
   });
 
   const setAnnotationTheme = Effect.fn("PreviewManager.setAnnotationTheme")(function* (
@@ -3951,6 +4158,15 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
     navigate,
     openPictureInPicture,
     openDevTools,
+    printPage, // microcode
+    savePage, // microcode
+    viewSource, // microcode
+    inspectElementAt, // microcode
+    openLinkFromWebContents, // microcode
+    getSitePermissions, // microcode
+    setSitePermission, // microcode
+    revokeExternalProtocol, // microcode
+    clearOriginData, // microcode
     pickElement,
     readArtifact,
     updateAnnotationVoice,
@@ -4207,6 +4423,41 @@ export class PreviewManager extends Context.Service<
     readonly setShown: (tabId: string, shown: boolean) => Effect.Effect<void>;
     readonly setCaptureDrawn: (tabId: string, drawn: boolean) => Effect.Effect<void>;
     readonly openDevTools: (tabId: string) => Effect.Effect<void, PreviewManagerError>;
+    // microcode: Chrome parity service methods
+    readonly printPage: (tabId: string) => Effect.Effect<void, PreviewManagerError>;
+    readonly savePage: (tabId: string) => Effect.Effect<boolean, PreviewManagerError>;
+    readonly viewSource: (tabId: string) => Effect.Effect<void, PreviewManagerError>;
+    readonly inspectElementAt: (
+      webContentsId: number,
+      x: number,
+      y: number,
+    ) => Effect.Effect<void, PreviewManagerError>;
+    readonly openLinkFromWebContents: (
+      webContentsId: number,
+      url: string,
+      background: boolean,
+    ) => Effect.Effect<void>;
+    readonly getSitePermissions: (
+      tabId: string,
+    ) => Effect.Effect<DesktopPreviewSitePermissions, PreviewManagerError>;
+    readonly setSitePermission: (
+      tabId: string,
+      permission: string,
+      decision: DesktopPreviewSitePermissionDecision | null,
+    ) => Effect.Effect<DesktopPreviewSitePermissions, PreviewManagerError>;
+    readonly revokeExternalProtocol: (
+      tabId: string,
+      protocol: string,
+    ) => Effect.Effect<DesktopPreviewSitePermissions, PreviewManagerError>;
+    readonly clearOriginData: (tabId: string) => Effect.Effect<void, PreviewManagerError>;
+    readonly listDownloads: () => Effect.Effect<ReadonlyArray<DesktopPreviewDownloadItem>>;
+    readonly cancelDownload: (id: string) => Effect.Effect<void>;
+    readonly openDownload: (id: string) => Effect.Effect<void>;
+    readonly showDownloadInFolder: (id: string) => Effect.Effect<void>;
+    readonly clearDownloads: () => Effect.Effect<void>;
+    readonly subscribeDownloads: (
+      listener: (items: ReadonlyArray<DesktopPreviewDownloadItem>) => Effect.Effect<void>,
+    ) => Effect.Effect<void, never, Scope.Scope>;
     readonly clearCookies: (
       partitions?: ReadonlyArray<string>,
     ) => Effect.Effect<void, PreviewManagerError>;
@@ -4305,19 +4556,27 @@ export const make = Effect.gen(function* PreviewManagerMake() {
       );
       if (!copied) continue;
       shell.showItemInFolder(target);
-      return;
+      return target; // microcode: return copied target path so download tracker opens ~/Downloads copy
     }
+    return undefined;
   });
   const placeServerDownloads = (session: Electron.Session) => {
     if (downloadSessions.has(session)) return;
     downloadSessions.add(session);
     session.on("will-download", (_event, item, source) => {
+      const downloadId = previewDownloadTracker.track(item); // microcode
       browserHost.placeDownload(
         source,
         item,
         browserHost.humanStartedDownload(source)
           ? (savePath, fileName) =>
               copyToDownloads(savePath, fileName).pipe(
+                Effect.tap((target) =>
+                  target
+                    ? Effect.sync(() => previewDownloadTracker.updateSavePath(downloadId, target))
+                    : Effect.void,
+                ),
+                Effect.asVoid,
                 Effect.catch((error) =>
                   Effect.logWarning("preview download copy failed", { cause: error }),
                 ),
@@ -4330,7 +4589,9 @@ export const make = Effect.gen(function* PreviewManagerMake() {
   const operations = yield* makeNativeOperations(
     environment.browserArtifactsDir,
     environment.path.join(environment.dirname, "preview-pip-preload.cjs"),
+    environment.previewPickPreloadPath, // microcode
   );
+  const downloadRunFork = Effect.runForkWith(yield* Effect.context<never>()); // microcode
 
   return PreviewManager.of({
     setMainWindow: operations.setMainWindow,
@@ -4372,6 +4633,41 @@ export const make = Effect.gen(function* PreviewManagerMake() {
     setShown: operations.setShown,
     setCaptureDrawn: operations.setCaptureDrawn,
     openDevTools: operations.openDevTools,
+    // microcode: Chrome parity methods
+    printPage: operations.printPage,
+    savePage: operations.savePage,
+    viewSource: operations.viewSource,
+    inspectElementAt: operations.inspectElementAt,
+    openLinkFromWebContents: operations.openLinkFromWebContents,
+    getSitePermissions: operations.getSitePermissions,
+    setSitePermission: operations.setSitePermission,
+    revokeExternalProtocol: operations.revokeExternalProtocol,
+    clearOriginData: operations.clearOriginData,
+    listDownloads: Effect.fn("PreviewManager.listDownloads")(function* () {
+      return yield* Effect.sync(() => previewDownloadTracker.list());
+    }),
+    cancelDownload: Effect.fn("PreviewManager.cancelDownload")(function* (id: string) {
+      yield* Effect.sync(() => previewDownloadTracker.cancel(id));
+    }),
+    openDownload: Effect.fn("PreviewManager.openDownload")(function* (id: string) {
+      yield* Effect.sync(() => previewDownloadTracker.open(id));
+    }),
+    showDownloadInFolder: Effect.fn("PreviewManager.showDownloadInFolder")(function* (id: string) {
+      yield* Effect.sync(() => previewDownloadTracker.showInFolder(id));
+    }),
+    clearDownloads: Effect.fn("PreviewManager.clearDownloads")(function* () {
+      yield* Effect.sync(() => previewDownloadTracker.clear());
+    }),
+    subscribeDownloads: Effect.fn("PreviewManager.subscribeDownloads")(function* (listener) {
+      yield* Effect.acquireRelease(
+        Effect.sync(() =>
+          previewDownloadTracker.subscribe((items) => {
+            downloadRunFork(listener(items));
+          }),
+        ),
+        (unsubscribe) => Effect.sync(unsubscribe),
+      );
+    }),
     clearCookies: Effect.fn("PreviewManager.clearCookies")(function* (partitions) {
       yield* browserSession
         .clearCookies(partitions)

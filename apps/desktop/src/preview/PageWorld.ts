@@ -5,6 +5,8 @@ import { installPasskeyBridge } from "./PasskeyBridge.ts";
 export interface PageWorldHost {
   /** Absent when this guest has no passkey bridge. */
   readonly invokePasskey?: Parameters<typeof installPasskeyBridge>[0];
+  /** microcode: synchronous modal window.prompt() bridge (Electron omits window.prompt natively). */
+  readonly prompt?: (message: string, defaultValue: string) => string | null;
 }
 
 /**
@@ -15,6 +17,18 @@ export interface PageWorldHost {
  */
 export function installPageWorld(host: PageWorldHost) {
   if (host.invokePasskey) installPasskeyBridge(host.invokePasskey);
+  if (host.prompt && typeof window !== "undefined") {
+    const promptFn = host.prompt;
+    Object.defineProperty(window, "prompt", {
+      value: (message?: string, defaultValue?: string) =>
+        promptFn(
+          message === undefined ? "" : String(message),
+          defaultValue === undefined ? "" : String(defaultValue),
+        ),
+      configurable: true,
+      writable: true,
+    });
+  }
   return {
     elementContext: async (element: Element) => {
       const context = await getElementContext(element);

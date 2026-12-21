@@ -625,5 +625,40 @@ contextBridge.exposeInMainWorld("desktopBridge", {
       return () =>
         ipcRenderer.removeListener(IpcChannels.PREVIEW_FIND_RESULT_CHANNEL, wrappedListener);
     },
+    // microcode: Chrome parity bridge methods
+    print: (tabId) => ipcRenderer.invoke(IpcChannels.PREVIEW_PRINT_CHANNEL, { tabId }),
+    savePage: (tabId) => ipcRenderer.invoke(IpcChannels.PREVIEW_SAVE_PAGE_CHANNEL, { tabId }),
+    viewSource: (tabId) => ipcRenderer.invoke(IpcChannels.PREVIEW_VIEW_SOURCE_CHANNEL, { tabId }),
+    getSitePermissions: (tabId) =>
+      ipcRenderer.invoke(IpcChannels.PREVIEW_GET_SITE_PERMISSIONS_CHANNEL, { tabId }),
+    setSitePermission: (tabId, permission, decision) =>
+      ipcRenderer.invoke(IpcChannels.PREVIEW_SET_SITE_PERMISSION_CHANNEL, {
+        tabId,
+        permission,
+        decision,
+      }),
+    revokeExternalProtocol: (tabId, protocol) =>
+      ipcRenderer.invoke(IpcChannels.PREVIEW_REVOKE_EXTERNAL_PROTOCOL_CHANNEL, {
+        tabId,
+        protocol,
+      }),
+    clearOriginData: (tabId) =>
+      ipcRenderer.invoke(IpcChannels.PREVIEW_CLEAR_ORIGIN_DATA_CHANNEL, { tabId }),
+    downloads: {
+      list: () => ipcRenderer.invoke(IpcChannels.PREVIEW_DOWNLOADS_LIST_CHANNEL),
+      cancel: (id) => ipcRenderer.invoke(IpcChannels.PREVIEW_DOWNLOADS_CANCEL_CHANNEL, { id }),
+      open: (id) => ipcRenderer.invoke(IpcChannels.PREVIEW_DOWNLOADS_OPEN_CHANNEL, { id }),
+      showInFolder: (id) => ipcRenderer.invoke(IpcChannels.PREVIEW_DOWNLOADS_SHOW_CHANNEL, { id }),
+      clear: () => ipcRenderer.invoke(IpcChannels.PREVIEW_DOWNLOADS_CLEAR_CHANNEL),
+      onChange: (listener) => {
+        const wrappedListener = (_event: Electron.IpcRendererEvent, items: unknown) => {
+          if (!Array.isArray(items)) return;
+          listener(items);
+        };
+        ipcRenderer.on(IpcChannels.PREVIEW_DOWNLOADS_CHANGE_CHANNEL, wrappedListener);
+        return () =>
+          ipcRenderer.removeListener(IpcChannels.PREVIEW_DOWNLOADS_CHANGE_CHANNEL, wrappedListener);
+      },
+    },
   },
 } satisfies DesktopBridge);

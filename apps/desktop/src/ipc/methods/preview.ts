@@ -22,6 +22,11 @@ import {
   DesktopPreviewClearDataInputSchema,
   DesktopPreviewImportCookiesInputSchema,
   DesktopPreviewCreateTabInputSchema,
+  DesktopPreviewDownloadActionInputSchema, // microcode
+  DesktopPreviewDownloadItemSchema, // microcode
+  DesktopPreviewRevokeExternalProtocolInputSchema, // microcode
+  DesktopPreviewSetSitePermissionInputSchema, // microcode
+  DesktopPreviewSitePermissionsSchema, // microcode
   DesktopPreviewTabInputSchema,
   DesktopPreviewTunnelAccessResolutionInputSchema,
   DesktopPortForwardInputSchema,
@@ -70,6 +75,10 @@ export const installPreviewEventForwarding = Effect.fn(
   );
   yield* manager.subscribeFindResults((event) =>
     electronWindow.sendAll(IpcChannels.PREVIEW_FIND_RESULT_CHANNEL, event),
+  );
+  // microcode: push live download updates to the renderer
+  yield* manager.subscribeDownloads((items) =>
+    electronWindow.sendAll(IpcChannels.PREVIEW_DOWNLOADS_CHANGE_CHANNEL, items),
   );
   const tunnel = yield* LoopbackTunnel.LoopbackTunnel;
   yield* tunnel.subscribeForwards((forwards) =>
@@ -556,6 +565,119 @@ const saveRecording = DesktopIpc.makeIpcMethod({
   }),
 });
 
+// microcode: Chrome parity IPC methods (print, save page, view source, site permissions, downloads)
+const printPage = tabMethod(
+  IpcChannels.PREVIEW_PRINT_CHANNEL,
+  "desktop.ipc.preview.print",
+  (manager, tabId) => manager.printPage(tabId),
+);
+
+const savePage = DesktopIpc.makeIpcMethod({
+  channel: IpcChannels.PREVIEW_SAVE_PAGE_CHANNEL,
+  payload: DesktopPreviewTabInputSchema,
+  result: Schema.Boolean,
+  handler: Effect.fn("desktop.ipc.preview.savePage")(function* ({ tabId }) {
+    const manager = yield* PreviewManager.PreviewManager;
+    return yield* manager.savePage(tabId);
+  }),
+});
+
+const viewSource = tabMethod(
+  IpcChannels.PREVIEW_VIEW_SOURCE_CHANNEL,
+  "desktop.ipc.preview.viewSource",
+  (manager, tabId) => manager.viewSource(tabId),
+);
+
+const getSitePermissions = DesktopIpc.makeIpcMethod({
+  channel: IpcChannels.PREVIEW_GET_SITE_PERMISSIONS_CHANNEL,
+  payload: DesktopPreviewTabInputSchema,
+  result: DesktopPreviewSitePermissionsSchema,
+  handler: Effect.fn("desktop.ipc.preview.getSitePermissions")(function* ({ tabId }) {
+    const manager = yield* PreviewManager.PreviewManager;
+    return yield* manager.getSitePermissions(tabId);
+  }),
+});
+
+const setSitePermission = DesktopIpc.makeIpcMethod({
+  channel: IpcChannels.PREVIEW_SET_SITE_PERMISSION_CHANNEL,
+  payload: DesktopPreviewSetSitePermissionInputSchema,
+  result: DesktopPreviewSitePermissionsSchema,
+  handler: Effect.fn("desktop.ipc.preview.setSitePermission")(function* ({
+    tabId,
+    permission,
+    decision,
+  }) {
+    const manager = yield* PreviewManager.PreviewManager;
+    return yield* manager.setSitePermission(tabId, permission, decision);
+  }),
+});
+
+const revokeExternalProtocol = DesktopIpc.makeIpcMethod({
+  channel: IpcChannels.PREVIEW_REVOKE_EXTERNAL_PROTOCOL_CHANNEL,
+  payload: DesktopPreviewRevokeExternalProtocolInputSchema,
+  result: DesktopPreviewSitePermissionsSchema,
+  handler: Effect.fn("desktop.ipc.preview.revokeExternalProtocol")(function* ({ tabId, protocol }) {
+    const manager = yield* PreviewManager.PreviewManager;
+    return yield* manager.revokeExternalProtocol(tabId, protocol);
+  }),
+});
+
+const clearOriginData = tabMethod(
+  IpcChannels.PREVIEW_CLEAR_ORIGIN_DATA_CHANNEL,
+  "desktop.ipc.preview.clearOriginData",
+  (manager, tabId) => manager.clearOriginData(tabId),
+);
+
+const listDownloads = DesktopIpc.makeIpcMethod({
+  channel: IpcChannels.PREVIEW_DOWNLOADS_LIST_CHANNEL,
+  payload: Schema.Undefined,
+  result: Schema.Array(DesktopPreviewDownloadItemSchema),
+  handler: Effect.fn("desktop.ipc.preview.listDownloads")(function* () {
+    const manager = yield* PreviewManager.PreviewManager;
+    return yield* manager.listDownloads();
+  }),
+});
+
+const cancelDownload = DesktopIpc.makeIpcMethod({
+  channel: IpcChannels.PREVIEW_DOWNLOADS_CANCEL_CHANNEL,
+  payload: DesktopPreviewDownloadActionInputSchema,
+  result: Schema.Void,
+  handler: Effect.fn("desktop.ipc.preview.cancelDownload")(function* ({ id }) {
+    const manager = yield* PreviewManager.PreviewManager;
+    yield* manager.cancelDownload(id);
+  }),
+});
+
+const openDownload = DesktopIpc.makeIpcMethod({
+  channel: IpcChannels.PREVIEW_DOWNLOADS_OPEN_CHANNEL,
+  payload: DesktopPreviewDownloadActionInputSchema,
+  result: Schema.Void,
+  handler: Effect.fn("desktop.ipc.preview.openDownload")(function* ({ id }) {
+    const manager = yield* PreviewManager.PreviewManager;
+    yield* manager.openDownload(id);
+  }),
+});
+
+const showDownloadInFolder = DesktopIpc.makeIpcMethod({
+  channel: IpcChannels.PREVIEW_DOWNLOADS_SHOW_CHANNEL,
+  payload: DesktopPreviewDownloadActionInputSchema,
+  result: Schema.Void,
+  handler: Effect.fn("desktop.ipc.preview.showDownloadInFolder")(function* ({ id }) {
+    const manager = yield* PreviewManager.PreviewManager;
+    yield* manager.showDownloadInFolder(id);
+  }),
+});
+
+const clearDownloads = DesktopIpc.makeIpcMethod({
+  channel: IpcChannels.PREVIEW_DOWNLOADS_CLEAR_CHANNEL,
+  payload: Schema.Undefined,
+  result: Schema.Void,
+  handler: Effect.fn("desktop.ipc.preview.clearDownloads")(function* () {
+    const manager = yield* PreviewManager.PreviewManager;
+    yield* manager.clearDownloads();
+  }),
+});
+
 export const methods = [
   setForwardedShortcuts,
   updateAnnotationVoice,
@@ -600,4 +722,17 @@ export const methods = [
   startRecording,
   stopRecording,
   saveRecording,
+  // microcode: Chrome parity methods
+  printPage,
+  savePage,
+  viewSource,
+  getSitePermissions,
+  setSitePermission,
+  revokeExternalProtocol,
+  clearOriginData,
+  listDownloads,
+  cancelDownload,
+  openDownload,
+  showDownloadInFolder,
+  clearDownloads,
 ] as const;

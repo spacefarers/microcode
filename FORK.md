@@ -370,6 +370,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts` | M      | Uses claudeTaskSteps.ts for the process environment and task list    |
 | `apps/web/src/fork/LiveTaskSteps.tsx`                        | A      | The agent's steps, checked off live under the working line           |
 | `apps/web/src/components/ChatView.tsx`                       | M      | Shows LiveTaskSteps at the end of the timeline                       |
+| `apps/web/src/components/chat/MessagesTimeline.logic.ts`     | M      | Hides duplicate active-run todo rows while LiveTaskSteps is shown    |
 
 ### Mobile
 
@@ -423,6 +424,13 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/web/src/routes/_chat.tsx`                           | M      | Mounts the call bar above every view                                                           |
 | `apps/web/src/fork/fnDictation.ts`                        | A      | macOS focused Fn (Globe) dictation shortcut handler and chord guard                            |
 | `apps/web/src/speech/useDictationShortcut.ts`             | M      | Connects macOS focused Fn dictation events and shortcut label                                  |
+| `apps/web/src/components/preview/PreviewChromeRow.tsx`    | M      | Omnibox autocomplete dropdown and leading/trailing address bar slots                           |
+| `apps/web/src/components/preview/PreviewMoreMenu.tsx`     | M      | Adds Print, Save page, View source, and Bookmarks & History menu items                         |
+| `apps/web/src/components/preview/PreviewView.tsx`         | M      | Wires Site Info, Bookmarks, Downloads, global history, and Chrome parity menu actions          |
+| `apps/web/src/fork/BrowserDownloadsPopover.tsx`           | A      | Live browser downloads progress, cancel, open, and reveal-in-folder popover                    |
+| `apps/web/src/fork/BrowserLibraryPopover.tsx`             | A      | Address bar bookmark star and searchable Bookmarks & Global History popover                    |
+| `apps/web/src/fork/BrowserSiteInfoPopover.tsx`            | A      | Address bar TLS/security indicator and per-origin site permissions / external-app manager      |
+| `apps/web/src/fork/browserBookmarksStore.ts`              | A      | Persistent bookmarks, 2,000-entry global history, and Omnibox suggestion ranker                |
 
 ### Shared packages
 
@@ -439,7 +447,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `packages/client-runtime/src/voice-call/controller.ts`   | A      | Shared call controller                                                                         |
 | `packages/client-runtime/src/voice-call/index.ts`        | A      | Shared call controller                                                                         |
 | `packages/client-runtime/src/voice-input/environment.ts` | M      | Request that answers a call offer                                                              |
-| `packages/contracts/src/ipc.ts`                          | M      | macOS focused Fn dictation key IPC event and bridge callback                                   |
+| `packages/contracts/src/ipc.ts`                          | M      | macOS Fn dictation IPC event and Chrome parity browser IPC contracts                           |
 
 ### Other
 
@@ -449,11 +457,28 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 
 ### Desktop
 
-| Path                                             | Change | Reason                                                            |
-| ------------------------------------------------ | ------ | ----------------------------------------------------------------- |
-| `apps/desktop/src/fork/MacFnKeyWatcher.ts`       | A      | macOS CoreGraphics Fn (Globe) key watcher gated on window focus   |
-| `apps/desktop/src/ipc/channels.ts`               | M      | IPC channel for macOS focused Fn dictation key events             |
-| `apps/desktop/src/ipc/methods/clientSettings.ts` | M      | Propagates `voiceFnShortcutEnabled` changes to the Fn key watcher |
-| `apps/desktop/src/preload.ts`                    | M      | Exposes `onFnDictationKey` on macOS desktop builds                |
+| Path                                             | Change | Reason                                                                                      |
+| ------------------------------------------------ | ------ | ------------------------------------------------------------------------------------------- |
+| `apps/desktop/src/fork/MacFnKeyWatcher.ts`       | A      | macOS CoreGraphics Fn (Globe) key watcher gated on window focus                             |
+| `apps/desktop/src/ipc/channels.ts`               | M      | IPC channels for macOS Fn dictation and Chrome parity browser actions                       |
+| `apps/desktop/src/ipc/methods/clientSettings.ts` | M      | Propagates `voiceFnShortcutEnabled` changes to the Fn key watcher                           |
+| `apps/desktop/src/preload.ts`                    | M      | Exposes `onFnDictationKey` and Chrome parity preview bridge methods                         |
+| `apps/desktop/src/app/DesktopClerk.ts`           | M      | Routes http(s) launch args on Linux/Windows second-instance invocations                     |
+| `apps/desktop/src/electron/ElectronShell.ts`     | M      | Escapes macOS default-browser self-loop when opening http(s) links externally               |
+| `apps/desktop/src/fork/chromeParityDownloads.ts` | A      | Live desktop preview download tracker with cancel, open, and reveal-in-folder actions       |
+| `apps/desktop/src/fork/chromeParityPopups.ts`    | A      | Hardened OAuth popups (origin title, nested popups, shortcuts), window.prompt, save, source |
+| `apps/desktop/src/fork/chromeParitySession.ts`   | A      | Desktop HTTP Basic/Proxy auth, mTLS client-cert picker, display-capture picker, modal UI    |
+| `apps/desktop/src/fork/chromeParityStore.ts`     | A      | Chrome Client Hints, CDP UA metadata, Okta loopback bypass list, persisted site permissions |
+| `apps/desktop/src/fork/externalBrowser.ts`       | A      | Launches an installed real external browser when Microcode is the OS default browser        |
+| `apps/desktop/src/ipc/methods/preview.ts`        | M      | Exposes Print, Save Page, View Source, Site Permissions, and Downloads over desktop IPC     |
+| `apps/desktop/src/preview/BrowserSession.ts`     | M      | Chrome brand hints, persistent permissions, external-protocol allowlist, HTTP auth & mTLS   |
+| `apps/desktop/src/preview/GuestProtocol.ts`      | M      | Adds synchronous `window.prompt()` guest IPC channel                                        |
+| `apps/desktop/src/preview/LoopbackTunnel.ts`     | M      | Keeps local Okta Verify / FastPass loopback authenticator ports direct across remote tabs   |
+| `apps/desktop/src/preview/Manager.ts`            | M      | About:blank OAuth popups, CDP Chrome UA metadata, prompt(), shortcuts, print/save/downloads |
+| `apps/desktop/src/preview/PageWorld.ts`          | M      | Installs page-world `window.prompt()` shim in preview tabs and popups                       |
+| `apps/desktop/src/preview/PageWorldBridge.ts`    | M      | Bridges `window.prompt()` over synchronous preload IPC                                      |
+| `apps/desktop/src/preview/PasskeyBackend.ts`     | M      | Carries `topFrameOrigin` on passkey ceremony context for SSO iframe WebAuthn                |
+| `apps/desktop/src/preview/PasskeyBackendMac.ts`  | M      | Passes distinct `topFrameOrigin` to native macOS passkey ceremonies                         |
+| `apps/desktop/src/preview/Passkeys.ts`           | M      | Enables macOS passkey bridge in SSO subframes and OAuth popup windows                       |
 
 <!-- ledger:end -->

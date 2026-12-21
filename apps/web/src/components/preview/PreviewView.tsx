@@ -118,6 +118,10 @@ import { fileAttachmentTooLargeMessage } from "@t3tools/client-runtime/state/att
 import { observeResize } from "~/lib/observeResize";
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
+import { BrowserDownloadsPopover } from "~/fork/BrowserDownloadsPopover"; // microcode
+import { BrowserBookmarkButton, BrowserLibraryPopover } from "~/fork/BrowserLibraryPopover"; // microcode
+import { BrowserSiteInfoPopover } from "~/fork/BrowserSiteInfoPopover"; // microcode
+import { useBrowserLibraryStore } from "~/fork/browserBookmarksStore"; // microcode
 
 type SavedCaptureArtifact = Pick<
   DesktopPreviewScreenshotArtifact | SavedBrowserRecording,
@@ -201,6 +205,7 @@ export function PreviewView({
   const messages = useMessages();
   const urlInputRef = useRef<HTMLInputElement | null>(null);
   const [find, setFind] = useState<{ tabId: string; requestId: number } | null>(null);
+  const [libraryOpen, setLibraryOpen] = useState(false); // microcode
   const [pickActive, setPickActive] = useState(false);
   const canSendAnnotation =
     useEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope) &&
@@ -271,6 +276,7 @@ export function PreviewView({
   const layoutZoomFactor = useBrowserLayoutZoomFactor(desktopOverlay?.zoomFactor ?? 1);
   const navStatus = previewNavStatus(snapshot, desktopOverlay);
   const url = navStatus._tag === "Idle" ? "" : navStatus.url;
+  const pageTitle = navStatus._tag === "Idle" ? "" : navStatus.title; // microcode
   const loading = desktopOverlay?.loading ?? navStatus._tag === "Loading";
   const canGoBack = desktopOverlay?.canGoBack ?? snapshot?.canGoBack ?? false;
   const canGoForward = desktopOverlay?.canGoForward ?? snapshot?.canGoForward ?? false;
@@ -329,11 +335,21 @@ export function PreviewView({
   const isHistoryProfile = (profileId: string | null) =>
     profileId !== null && profileId !== INCOGNITO_BROWSER_PROFILE_ID;
 
+  // microcode: persist non-incognito page visits (including link clicks) into global browser history
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- persists completed browser navigations to localStorage global history
+  useEffect(() => {
+    if (navStatus._tag !== "Success" || !url || activeProfileId === INCOGNITO_BROWSER_PROFILE_ID) {
+      return;
+    }
+    useBrowserLibraryStore.getState().recordGlobalVisit(url, pageTitle);
+  }, [activeProfileId, navStatus._tag, pageTitle, url]);
+
   const handleSubmitUrl = async (next: string) => {
     try {
       const resolved = resolveAddressBarInput(next, resolveSearchUrlTemplate(getClientSettings()));
       if (isHistoryProfile(await navigateToResolvedUrl(resolved))) {
         recordVisitForThread(threadRef, resolved);
+        useBrowserLibraryStore.getState().recordGlobalVisit(resolved); // microcode
       }
     } catch (error) {
       toastManager.add({
@@ -533,7 +549,7 @@ export function PreviewView({
     useRightPanelStore.getState().close(threadRef);
   };
 
-  const desktopCall = (op: ((tabId: string) => Promise<void>) | undefined) => () => {
+  const desktopCall = (op: ((tabId: string) => Promise<unknown>) | undefined) => () => {
     if (op && runtimeTabId) void op(runtimeTabId).catch(() => undefined);
   };
   const moreMenuActions: PreviewMoreMenuActions | null = serverOwnsRendering
@@ -549,10 +565,16 @@ export function PreviewView({
         resetZoom: handleResetZoom,
         clearCookies: () => void adjustServerTab({ clear: "cookies" }),
         clearCache: () => void adjustServerTab({ clear: "cache" }),
+        openLibrary: () => setLibraryOpen(true), // microcode
         ...(nativeServerTab && previewBridge
           ? {
               openDevTools: desktopCall(previewBridge.openDevTools),
               toggleNativePictureInPicture: () => handleNativePictureInPicture(),
+              ...(previewBridge.print ? { print: desktopCall(previewBridge.print) } : {}),
+              ...(previewBridge.savePage ? { savePage: desktopCall(previewBridge.savePage) } : {}),
+              ...(previewBridge.viewSource
+                ? { viewSource: desktopCall(previewBridge.viewSource) }
+                : {}),
               ...(canFindInPage ? { find: handleFind } : {}),
             }
           : {}),
@@ -577,6 +599,12 @@ export function PreviewView({
               .catch(() => undefined),
           openDevTools: desktopCall(previewBridge.openDevTools),
           toggleNativePictureInPicture: () => handleNativePictureInPicture(),
+          openLibrary: () => setLibraryOpen(true), // microcode
+          ...(previewBridge.print ? { print: desktopCall(previewBridge.print) } : {}),
+          ...(previewBridge.savePage ? { savePage: desktopCall(previewBridge.savePage) } : {}),
+          ...(previewBridge.viewSource
+            ? { viewSource: desktopCall(previewBridge.viewSource) }
+            : {}),
           ...(canFindInPage ? { find: handleFind } : {}),
         }
       : null;
@@ -1036,6 +1064,20 @@ export function PreviewView({
             ? gt`Page didn't load. Pick is unavailable until the page renders`
             : undefined
         }
+        leadingAddressAddon={
+          // microcode: TLS lock & per-origin site permissions popover
+          !showEmptyState ? (
+            <BrowserSiteInfoPopover
+              url={url}
+              runtimeTabId={!isServerTab ? runtimeTabId : null}
+              disabled={serverInputDisabled}
+            />
+          ) : null
+        }
+        trailingAddressAddon={
+          // microcode: Bookmark star inside address bar
+          !showEmptyState ? <BrowserBookmarkButton url={url} title={pageTitle} /> : null
+        }
         leadingActions={
           activeProfileId !== browserDefaults.profileId ? (
             <SharedTooltipTrigger
@@ -1049,33 +1091,42 @@ export function PreviewView({
           ) : null
         }
         trailingActions={
-          moreMenuActions ? (
-            <PreviewMoreMenu
-              enabled={
-                runtimeTabId !== null &&
-                (serverOwnsRendering || (desktopOverlay?.hasWebContents ?? false))
-              }
-              actions={moreMenuActions}
-              {...(moveTarget
-                ? { move: { label: moveLabel, onMove: () => void handleMoveTab() } }
-                : {})}
-              profileName={activeProfileName}
-              findShortcutLabel={shortcutLabelForCommand(keybindings, "preview.find", {
-                context: { previewFocus: true },
-              })}
-              zoomFactor={
-                serverOwnsRendering ? serverZoomFactor : (desktopOverlay?.zoomFactor ?? 1)
-              }
-              colorScheme={
-                serverOwnsRendering
-                  ? (snapshot?.colorScheme ?? "system")
-                  : (desktopOverlay?.colorScheme ?? "system")
-              }
-              deviceToolbarVisible={viewport._tag !== "fill"}
-              onToggleDeviceToolbar={handleToggleDeviceToolbar}
-              nativePictureInPicture={desktopOverlay?.pictureInPicture ?? false}
+          <div className="flex items-center gap-0.5">
+            {/* microcode: Downloads progress & Bookmarks/History popovers */}
+            <BrowserDownloadsPopover />
+            <BrowserLibraryPopover
+              open={libraryOpen}
+              onOpenChange={setLibraryOpen}
+              onNavigate={(targetUrl) => void handleSubmitUrl(targetUrl)}
             />
-          ) : null
+            {moreMenuActions ? (
+              <PreviewMoreMenu
+                enabled={
+                  runtimeTabId !== null &&
+                  (serverOwnsRendering || (desktopOverlay?.hasWebContents ?? false))
+                }
+                actions={moreMenuActions}
+                {...(moveTarget
+                  ? { move: { label: moveLabel, onMove: () => void handleMoveTab() } }
+                  : {})}
+                profileName={activeProfileName}
+                findShortcutLabel={shortcutLabelForCommand(keybindings, "preview.find", {
+                  context: { previewFocus: true },
+                })}
+                zoomFactor={
+                  serverOwnsRendering ? serverZoomFactor : (desktopOverlay?.zoomFactor ?? 1)
+                }
+                colorScheme={
+                  serverOwnsRendering
+                    ? (snapshot?.colorScheme ?? "system")
+                    : (desktopOverlay?.colorScheme ?? "system")
+                }
+                deviceToolbarVisible={viewport._tag !== "fill"}
+                onToggleDeviceToolbar={handleToggleDeviceToolbar}
+                nativePictureInPicture={desktopOverlay?.pictureInPicture ?? false}
+              />
+            ) : null}
+          </div>
         }
       />
 

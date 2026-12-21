@@ -60,6 +60,8 @@ import { installMainWindowRemoteRequestHeaderPolicy } from "./RemoteRequestHeade
 import { resolveSpellCheckerLanguages } from "./SpellCheckerLanguages.ts";
 import { holdBackgroundThrottlingOff } from "./backgroundThrottling.ts";
 import { createMacFnDictationController } from "../fork/MacFnKeyWatcher.ts"; // microcode
+import { openViewSourceWindow, saveWebContentsPage } from "../fork/chromeParityPopups.ts"; // microcode
+import { openInExternalBrowser } from "../fork/externalBrowser.ts"; // microcode
 
 const WINDOWS_TITLEBAR_HEIGHT = 40;
 
@@ -747,7 +749,26 @@ export const make = Effect.gen(function* () {
         const menuTemplate: Electron.MenuItemConstructorOptions[] = [];
 
         if (isBrowserContents) {
+          // microcode: full Chrome-style navigation context menu items
           menuTemplate.push(
+            {
+              label: m(msg({ context: "browser navigation" })`Back`),
+              enabled: contents.navigationHistory?.canGoBack?.() === true,
+              click: () => {
+                if (!contents.isDestroyed() && contents.navigationHistory.canGoBack()) {
+                  contents.navigationHistory.goBack();
+                }
+              },
+            },
+            {
+              label: m(msg({ context: "browser navigation" })`Forward`),
+              enabled: contents.navigationHistory?.canGoForward?.() === true,
+              click: () => {
+                if (!contents.isDestroyed() && contents.navigationHistory.canGoForward()) {
+                  contents.navigationHistory.goForward();
+                }
+              },
+            },
             {
               label: m(msg("Reload")),
               click: () => {
@@ -774,6 +795,31 @@ export const make = Effect.gen(function* () {
         }
 
         if (Option.isSome(ElectronShell.parseSafeExternalUrl(params.linkURL))) {
+          // microcode: Open Link in New Tab & Open in External Browser for browser pages
+          if (
+            isBrowserContents &&
+            Option.isSome(ElectronShell.parseWebExternalUrl(params.linkURL))
+          ) {
+            const linkUrl = params.linkURL;
+            menuTemplate.push(
+              {
+                label: m(msg("Open Link in New Tab")),
+                click: () => {
+                  if (!contents.isDestroyed()) {
+                    void runPromise(
+                      previewManager.openLinkFromWebContents(contents.id, linkUrl, false),
+                    );
+                  }
+                },
+              },
+              {
+                label: m(msg("Open Link in External Browser")),
+                click: () => {
+                  void openInExternalBrowser(linkUrl, environment.platform);
+                },
+              },
+            );
+          }
           menuTemplate.push(
             {
               label: m(msg("Copy Link")),
@@ -799,6 +845,28 @@ export const make = Effect.gen(function* () {
         }
 
         if (params.mediaType === "image") {
+          // microcode: Chrome image actions (open in new tab, save image, copy image address)
+          if (isBrowserContents && params.srcURL) {
+            const imageUrl = params.srcURL;
+            if (Option.isSome(ElectronShell.parseWebExternalUrl(imageUrl))) {
+              menuTemplate.push({
+                label: m(msg("Open Image in New Tab")),
+                click: () => {
+                  if (!contents.isDestroyed()) {
+                    void runPromise(
+                      previewManager.openLinkFromWebContents(contents.id, imageUrl, false),
+                    );
+                  }
+                },
+              });
+            }
+            menuTemplate.push({
+              label: m(msg("Save Image As…")),
+              click: () => {
+                if (!contents.isDestroyed()) contents.downloadURL(imageUrl);
+              },
+            });
+          }
           menuTemplate.push({
             label: m(msg("Copy Image")),
             click: () => {
@@ -810,6 +878,15 @@ export const make = Effect.gen(function* () {
               );
             },
           });
+          if (isBrowserContents && params.srcURL) {
+            const imageUrl = params.srcURL;
+            menuTemplate.push({
+              label: m(msg("Copy Image Address")),
+              click: () => {
+                void runPromise(electronShell.copyText(imageUrl));
+              },
+            });
+          }
           menuTemplate.push({ type: "separator" });
         }
 
@@ -835,6 +912,45 @@ export const make = Effect.gen(function* () {
             enabled: params.editFlags.canSelectAll,
           },
         );
+
+        if (isBrowserContents) {
+          // microcode: Save Page, Print, View Page Source, and Inspect Element
+          menuTemplate.push(
+            { type: "separator" },
+            {
+              label: m(msg("Save Page As…")),
+              click: () => {
+                void saveWebContentsPage(contents, environment.platform, ownerWindow).catch(
+                  () => undefined,
+                );
+              },
+            },
+            {
+              label: m(msg("Print…")),
+              click: () => {
+                if (!contents.isDestroyed()) contents.print();
+              },
+            },
+            {
+              label: m(msg("View Page Source")),
+              click: () => {
+                openViewSourceWindow(contents);
+              },
+            },
+            {
+              label: m(msg("Inspect Element")),
+              click: () => {
+                if (!contents.isDestroyed()) {
+                  void runPromise(
+                    previewManager
+                      .inspectElementAt(contents.id, params.x, params.y)
+                      .pipe(Effect.ignore),
+                  );
+                }
+              },
+            },
+          );
+        }
 
         void runPromise(
           electronMenu.popupTemplate({
@@ -1080,9 +1196,18 @@ export const make = Effect.gen(function* () {
     });
 
     if (environment.platform === "darwin") {
-      // Mouse drivers can deliver Back/Forward as macOS swipe gestures instead of buttons.
+      // Mouse drivers and trackpads deliver Back/Forward as macOS swipe gestures.
+      // microcode: route swipes to the focused browser webview tab when one holds focus.
       window.on("swipe", (_event, direction) => {
-        const history = window.webContents.navigationHistory;
+        const focused = Electron.webContents.getFocusedWebContents?.();
+        const target =
+          focused &&
+          !focused.isDestroyed() &&
+          focused.getType() === "webview" &&
+          focused.hostWebContents === window.webContents
+            ? focused
+            : window.webContents;
+        const history = target.navigationHistory;
         if (direction === "left" && history.canGoBack()) history.goBack();
         else if (direction === "right" && history.canGoForward()) history.goForward();
       });

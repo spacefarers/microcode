@@ -40,6 +40,11 @@ export interface PreviewMoreMenuActions {
   readonly openDevTools?: () => void;
   readonly toggleNativePictureInPicture?: () => void;
   readonly find?: () => void;
+  // microcode: Chrome parity actions
+  readonly print?: () => void;
+  readonly savePage?: () => void;
+  readonly viewSource?: () => void;
+  readonly openLibrary?: () => void;
 }
 
 interface Props {
@@ -109,6 +114,27 @@ export function PreviewMoreMenu({
         {actions.openDevTools ? (
           <MenuItem onClick={actions.openDevTools} disabled={disabled}>
             <T>Open DevTools</T>
+          </MenuItem>
+        ) : null}
+        {/* microcode: Chrome parity menu actions */}
+        {actions.print ? (
+          <MenuItem onClick={actions.print} disabled={disabled}>
+            <T>Print…</T>
+          </MenuItem>
+        ) : null}
+        {actions.savePage ? (
+          <MenuItem onClick={actions.savePage} disabled={disabled}>
+            <T>Save page as…</T>
+          </MenuItem>
+        ) : null}
+        {actions.viewSource ? (
+          <MenuItem onClick={actions.viewSource} disabled={disabled}>
+            <T>View page source</T>
+          </MenuItem>
+        ) : null}
+        {actions.openLibrary ? (
+          <MenuItem onClick={actions.openLibrary}>
+            <T>Bookmarks & History</T>
           </MenuItem>
         ) : null}
         {actions.toggleNativePictureInPicture ? (
