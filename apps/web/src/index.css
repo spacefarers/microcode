@@ -1258,6 +1258,12 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --toolbar-control-foreground: var(--foreground);
   --toolbar-control-hover: var(--accent);
   --surface-raised: color-mix(in srgb, var(--card) 20%, transparent);
+  --chat-composer-glass-surface: var(--card);
+  --chat-composer-surface: color-mix(
+    in srgb,
+    var(--chat-composer-glass-surface) var(--glass-opacity),
+    var(--background)
+  );
   --foreground: var(--color-zinc-900);
   --card: var(--color-white);
   --card-foreground: var(--color-zinc-900);
@@ -1330,6 +1336,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
        states provide separation without milky gray fills. */
     --background: #000;
     --surface-raised: color-mix(in srgb, var(--color-neutral-950) 97%, var(--color-white));
+    --chat-composer-glass-surface: var(--surface-raised);
     --foreground: var(--color-neutral-100);
     --card: color-mix(in srgb, var(--color-neutral-950) 97%, var(--color-white));
     --card-foreground: var(--color-neutral-100);
@@ -1473,6 +1480,7 @@ html[data-theme-id]:not([data-theme-id=""]) {
   --toolbar-control-foreground: var(--app-theme-toolbar-control-foreground);
   --toolbar-control-hover: var(--app-theme-toolbar-control-hover);
   --surface-raised: var(--app-theme-surface-raised);
+  --chat-composer-glass-surface: var(--surface-raised);
   --foreground: var(--app-theme-text);
   --card: var(--app-theme-surface);
   --card-foreground: var(--app-theme-text);

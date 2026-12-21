@@ -489,7 +489,7 @@ const CONTEXT_CHIP_CONTRAST = 5;
 const CONTEXT_CHIP_MESSAGE_VARIABLE = "--context-chip-message";
 const CONTEXT_CHIP_INVALID_VARIABLE = "--context-chip-invalid";
 
-function contextChipVariables(colors: ThemeColors): Readonly<Record<string, string>> {
+function applyMessageColors(root: HTMLElement, colors: ThemeColors): void {
   // CSS paints surfaces from their unrounded OKLCH, so measure them unrounded.
   const parsedCanvas = parseThemeColor(colors.canvas);
   const canvas = parsedCanvas ? themeOklchToRgb(parsedCanvas.color, false) : THEME_WHITE_FOREGROUND;
@@ -524,11 +524,8 @@ function contextChipVariables(colors: ThemeColors): Readonly<Record<string, stri
     }),
   );
   if (!messageMatchesCanvas) variables[CONTEXT_CHIP_MESSAGE_VARIABLE] = colors.messageForeground;
-  return variables;
-}
-
-function applyContextChipVariables(root: HTMLElement, colors: ThemeColors): void {
-  const variables = contextChipVariables(colors);
+  if (messageMatchesCanvas) delete root.dataset.invertedMessage;
+  else root.dataset.invertedMessage = "";
   root.style.removeProperty(CONTEXT_CHIP_MESSAGE_VARIABLE);
   root.style.removeProperty(CONTEXT_CHIP_INVALID_VARIABLE);
   for (const [variable, value] of Object.entries(variables)) {
@@ -829,7 +826,7 @@ export function applyThemeColorPreview(
   for (const [role, value] of Object.entries(colors) as Array<[ThemeColorRole, string]>) {
     if (isThemeColor(value)) root.style.setProperty(APP_THEME_VARIABLES[role], value);
   }
-  applyContextChipVariables(root, colors);
+  applyMessageColors(root, colors);
   applyThemeCss(css);
   // A draft has no published wallpaper, so the stored theme's must not show under it.
   applyThemeBackground(undefined);
@@ -856,7 +853,7 @@ export function applyThemePalette(theme: ThemePreference, appearance?: ThemeAppe
     for (const [role, value] of Object.entries(colors) as Array<[ThemeColorRole, string]>) {
       root.style.setProperty(APP_THEME_VARIABLES[role], value);
     }
-    applyContextChipVariables(root, colors);
+    applyMessageColors(root, colors);
     return;
   }
 
@@ -864,7 +861,7 @@ export function applyThemePalette(theme: ThemePreference, appearance?: ThemeAppe
   for (const variable of Object.values(APP_THEME_VARIABLES)) {
     root.style.removeProperty(variable);
   }
-  applyContextChipVariables(root, getStandardPaintedThemeColors(appearance ?? "light"));
+  applyMessageColors(root, getStandardPaintedThemeColors(appearance ?? "light"));
 }
 
 export function resolveThemeAppearance(

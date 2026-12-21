@@ -240,6 +240,7 @@ const MICROCODE_CSS = `
   --font-sans: "Public Sans Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", "SF Mono", "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
   --radius: 0.375rem;
+  --chat-composer-surface: var(--mc-slab);
 ${cssConsoleVariables(MICROCODE_CONSOLE.light)}
 }
 :root,
@@ -270,7 +271,7 @@ ${cssConsoleVariables(MICROCODE_CONSOLE.dark)}
 
 /* Composer: a raised slab with a hairline and a long soft shadow; focus adds a faint ember halo. */
 :root [data-slot="composer-shell"]::before {
-  background-color: var(--mc-slab);
+  background-color: var(--chat-composer-surface);
 }
 :root [data-slot="composer-host"] {
   border-radius: ${MICROCODE_CONSOLE_SHAPE.composerRadius}px;
@@ -289,7 +290,7 @@ ${cssConsoleVariables(MICROCODE_CONSOLE.dark)}
   transition: box-shadow 160ms ease-out;
 }
 :root [data-slot="composer-shell"]:has([data-composer-banner-surface="attached"]) [data-chat-composer-main-surface] {
-  background-color: var(--mc-slab);
+  background-color: var(--chat-composer-surface);
 }
 :root [data-slot="composer-shell"]:not(:has([data-composer-banner-surface="attached"])) [data-slot="composer-host"]:focus-within,
 :root [data-slot="composer-shell"]:has([data-composer-banner-surface="attached"]) [data-chat-composer-main-surface]:focus-within {
