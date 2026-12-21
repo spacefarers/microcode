@@ -6,6 +6,7 @@ import { isCommandPaletteOpen } from "../commandPaletteBus";
 import { useClientSettings } from "../hooks/useSettings";
 import { formatShortcutKeyLabel } from "../keybindings";
 import { isElementOfAnyWindow } from "../lib/ownerWindow";
+import { listenForMiddleClick } from "./middleClickDictation";
 
 export const FN_CHORD_GUARD_MS = 100;
 export const FN_HOLD_THRESHOLD_MS = 300;
@@ -268,7 +269,12 @@ export function useFnDictationTarget(
     const id = idRef.current;
     targets.set(id, () => latestRead.current());
     ensureSubscribed();
+    const stopMiddleClick = listenForMiddleClick(
+      latestRead.current().view,
+      handleFnDictationKeyEvent,
+    );
     return () => {
+      stopMiddleClick();
       targets.delete(id);
       detachIfIdle();
     };

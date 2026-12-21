@@ -158,3 +158,35 @@ it("routes pop-out Fn events only to the matching pop-out window", async () => {
   expect(mainSpeech.start).not.toHaveBeenCalled();
   expect(popoutSpeech.start).toHaveBeenCalledOnce();
 });
+
+it("holds the middle mouse button to record like Fn, and leaves links their middle click", async () => {
+  using _timers = fakeTimers();
+  using _bridge = installFnBridge();
+  const speech = actions();
+  await using screen = await render(
+    <>
+      <Probe speech={speech} />
+      <p>Message</p>
+      <a href="#link">Link</a>
+    </>,
+  );
+  const mouse = (type: "mousedown" | "mouseup", name: string) => {
+    const event = new MouseEvent(type, { button: 1, bubbles: true, cancelable: true });
+    screen.getByText(name).element().dispatchEvent(event);
+    return event;
+  };
+
+  expect(mouse("mousedown", "Link").defaultPrevented).toBe(false);
+  mouse("mouseup", "Link");
+  vi.advanceTimersByTime(FN_CHORD_GUARD_MS);
+  expect(speech.start).not.toHaveBeenCalled();
+
+  using clock = vi.spyOn(performance, "now").mockReturnValue(0);
+  expect(mouse("mousedown", "Message").defaultPrevented).toBe(true);
+  vi.advanceTimersByTime(FN_CHORD_GUARD_MS);
+  expect(speech.start).toHaveBeenCalledOnce();
+  clock.mockReturnValue(FN_HOLD_THRESHOLD_MS + 50);
+  mouse("mouseup", "Message");
+  await speech.start.mock.results[0]?.value;
+  expect(speech.stop).toHaveBeenCalledOnce();
+});

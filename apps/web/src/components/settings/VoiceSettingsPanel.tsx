@@ -1969,7 +1969,7 @@ export function VoiceSettingsPanel() {
                 {...setting("dictation-fn-shortcut")}
                 title={gt`Fn key shortcut`}
                 devicePreference
-                description={gt`Press or hold the Fn (Globe) key to dictate while the app is focused. Set macOS Keyboard → Press 🌐 key to “Do Nothing” to avoid opening the emoji picker.`}
+                description={gt`Press or hold the Fn (Globe) key or the middle mouse button to dictate while the app is focused. Set macOS Keyboard → Press 🌐 key to “Do Nothing” to avoid opening the emoji picker.`}
                 control={
                   <Switch
                     aria-label={gt`Fn key shortcut`}

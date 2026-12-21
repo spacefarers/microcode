@@ -21160,7 +21160,7 @@
   "6b881c141776e1a9": "Atajo de dictado",
   "e8cf331376ab432d": "Modo del atajo de dictado",
   "26fec1e58d92f496": "Fn key shortcut",
-  "e683c2d9c857ecd5": "Press or hold the Fn (Globe) key to dictate while the app is focused. Set macOS Keyboard → Press 🌐 key to “Do Nothing” to avoid opening the emoji picker.",
+  "c82420c8f444207d": "Press or hold the Fn (Globe) key or the middle mouse button to dictate while the app is focused. Set macOS Keyboard → Press 🌐 key to “Do Nothing” to avoid opening the emoji picker.",
   "f48607f0cd00eb41": "Transcripción",
   "4bd49aa9ad3673e4": "Transcribir con",
   "d8f0cf01b570f653": [["label"], " no puede transcribir audio localmente. Elige otro destino."],
