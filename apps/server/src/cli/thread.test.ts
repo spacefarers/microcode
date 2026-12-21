@@ -4,7 +4,7 @@ import * as NodeFSP from "node:fs/promises";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import { ProjectId, RunId, ThreadId } from "@t3tools/contracts";
+import { MessageId, ProjectId, RunId, ThreadId } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NetService from "@t3tools/shared/Net";
 import * as ConfigProvider from "effect/ConfigProvider";
@@ -26,6 +26,7 @@ import {
   persistServerRuntimeState,
 } from "../serverRuntimeState.ts";
 import {
+  finishRun,
   launchModelSelection,
   readLatestMessages,
   resolveProject,
@@ -820,6 +821,134 @@ it.effect(
         status: "completed",
       });
     }),
+);
+
+it.effect("send --mode passes the delivery mode through and reports how it was delivered", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-thread-send-mode-" });
+    yield* persistServerRuntimeState({
+      path: path.join(baseDir, "userdata", "server-runtime.json"),
+      state: yield* makePersistedServerRuntimeState({
+        config: { host: "127.0.0.1", devUrl: undefined },
+        port: 3_773,
+      }),
+    });
+    const modes: Array<unknown> = [];
+    const withSession = provideToolSession((tool, args) => {
+      if (tool === "t3_pending_request") {
+        return Effect.succeed({ structuredContent: { requestIds: [] } });
+      }
+      if (tool !== "t3_thread_send") return Effect.die(`unexpected ${tool} call`);
+      modes.push(args.mode);
+      return Effect.succeed({
+        structuredContent: {
+          threadId,
+          messageId: "message-1",
+          runId,
+          status: "running",
+          delivery: args.mode === "steer" ? "steered" : "queued",
+        },
+      });
+    });
+    const send = (...flags: Array<string>) =>
+      Command.runWith(threadCommand, { version: "0.0.0" })([
+        "send",
+        threadId,
+        "Also check the tests",
+        ...flags,
+        "--base-dir",
+        baseDir,
+      ]).pipe(withSession);
+
+    yield* send();
+    assert.strictEqual((yield* TestConsole.logLines).at(-1), "Queued.");
+    yield* send("--mode", "steer");
+    assert.strictEqual((yield* TestConsole.logLines).at(-1), "Steered.");
+    yield* send("--mode", "steer", "--json");
+    const printed = JSON.parse(String((yield* TestConsole.logLines).at(-1))) as {
+      delivery: string;
+      runId: string;
+    };
+    assert.deepStrictEqual(modes, ["queue", "steer", "steer"]);
+    assert.deepStrictEqual(
+      { delivery: printed.delivery, runId: printed.runId },
+      {
+        delivery: "steered",
+        runId,
+      },
+    );
+  }).pipe(
+    Effect.scoped,
+    Effect.provide(
+      Layer.mergeAll(
+        NodeServices.layer,
+        NodeCrypto.layer,
+        NetService.layer,
+        ConfigProvider.layer(ConfigProvider.fromEnv({ env: { T3CODE_PORT: "3773" } })),
+      ),
+    ),
+  ),
+);
+
+it.effect("--wait on a steer the turn ended without reading waits for the turn it moved to", () =>
+  Effect.gen(function* () {
+    const requeued = RunId.make("run-2");
+    const messageId = MessageId.make("message-1");
+    const steerItem = (itemRunId: RunId, status: string) => ({
+      thread: {},
+      items: [{ type: "user_message", messageId, runId: itemRunId, status }],
+      nextPosition: null,
+      hasMore: false,
+    });
+    const { tools } = scriptedTools({
+      t3_thread_wait: [
+        { threadId, runId, status: "completed", timedOut: false },
+        { threadId, runId: requeued, status: "completed", timedOut: false },
+      ],
+      t3_thread_read: [
+        steerItem(runId, "pending"),
+        steerItem(requeued, "completed"),
+        {
+          thread: {},
+          items: [
+            { type: "assistant_message", runId, status: "completed", text: "Earlier work done." },
+            {
+              type: "assistant_message",
+              runId: requeued,
+              status: "completed",
+              text: "Tests pass.",
+            },
+          ],
+          nextPosition: null,
+          hasMore: false,
+        },
+      ],
+    });
+
+    const fiber = yield* Effect.forkChild(
+      finishRun(tools, {
+        threadId,
+        runId,
+        json: true,
+        followWakes: false,
+        delivery: "steered",
+        steeredMessageId: messageId,
+      }),
+    );
+    yield* TestClock.adjust("500 millis");
+    yield* Fiber.join(fiber);
+
+    assert.deepStrictEqual(JSON.parse(String((yield* TestConsole.logLines).at(-1))), {
+      threadId,
+      runId: requeued,
+      delivery: "steered",
+      status: "completed",
+      reply: "Tests pass.",
+      error: null,
+    });
+  }),
 );
 
 it.effect("--wait stops when the thread waits for an answer instead of polling forever", () =>

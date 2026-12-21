@@ -354,3 +354,9 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/mobile-nitro/src/features/home/{ThreadArrangementSheet.tsx,ThreadListParts.tsx,ThreadListRow.tsx,ThreadListSelectionBar.tsx,threadListActions.ts,threadUndoNotice.ts}` | M      | Nitro trial: Settle reads as Archive; the old thread Archive leaves rows, swipes and bulk actions        |
 | `apps/mobile-nitro/src/features/{issues/IssueScreen.tsx,keyboard/CommandPalette.tsx,settings/ThreadRowsScreen.tsx,thread/useThreadTitleMenu.ts}`                             | M      | Nitro trial: Settle reads as Archive; the old Archive leaves the palette                                 |
 | `apps/mobile-nitro/src/features/pull-requests/{PullRequestAgentCard.tsx,pullRequestAgent.ts}`                                                                                | M      | Nitro trial: linked threads read Archived when settled                                                   |
+
+### Host CLI
+
+| Path                            | Change | Reason                                                                                   |
+| ------------------------------- | ------ | ---------------------------------------------------------------------------------------- |
+| `apps/server/src/cli/thread.ts` | M      | `thread send --mode` steers, queues, auto-delivers or restarts, as `t3_thread_send` does |
