@@ -728,6 +728,15 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/voice",
     searchTerms: [msg("speech voice keyboard hotkey hold toggle auto")],
   },
+  // microcode: macOS desktop Fn (Globe) dictation shortcut
+  {
+    id: "dictation-fn-shortcut",
+    title: msg("Fn key shortcut"),
+    to: "/settings/voice",
+    desktopOnly: true,
+    macOnly: true,
+    searchTerms: [msg("speech voice fn globe key mac shortcut push to talk hold")],
+  },
   {
     id: "speech-language",
     title: msg("Transcription language"),
