@@ -224,6 +224,11 @@ import {
 } from "../../claudeModelOptions.ts";
 import * as ServerConfig from "../../config.ts";
 import { NativeTelemetryClient } from "../../resourceTelemetry/NativeTelemetryClient.ts";
+import {
+  CLAUDE_TASK_TOOLS_ENV,
+  claudeTaskStepInstructions,
+  tasksForTurn,
+} from "../../fork/claudeTaskSteps.ts"; // microcode
 import * as PortScanner from "../../preview/PortScanner.ts";
 import * as ProcessRunner from "../../processRunner.ts";
 import * as ServerSettings from "../../serverSettings.ts";
@@ -1807,6 +1812,7 @@ export const makeClaudeQueryRunner = (
         ...sdkOptions,
         ...(resumeSessionAt === undefined ? {} : { resumeSessionAt }),
         env: {
+          ...CLAUDE_TASK_TOOLS_ENV, // microcode
           ...(sdkOptions.env ?? hostEnvironment),
           // The CLI would re-run a failed request by itself, then run the resume prompt as a second turn.
           ...(input.resume && !endsOnFailedRequest
@@ -2883,6 +2889,7 @@ export function makeClaudeQueryOptions(input: {
               }) +
               CLAUDE_BACKGROUND_WAIT_INSTRUCTIONS +
               CLAUDE_SEND_TO_USER_INSTRUCTIONS +
+              claudeTaskStepInstructions(environment) + // microcode
               (browserInstructions ? `\n${CLAUDE_BROWSER_INSTRUCTIONS}\n` : "") +
               (deviceInstructions
                 ? `\n${T3_CODE_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH}\n`
@@ -14016,7 +14023,19 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                   context,
                   nativeItemId: `claude-tasks:${context.providerTurnId}`,
                   kind: "todo_list",
-                  steps: claudeTaskSteps(taskList),
+                  // microcode: a new request starts a new list once the last one is done
+                  steps: claudeTaskSteps(
+                    tasksForTurn({
+                      session: taskListsByNativeThread,
+                      turn: context,
+                      before: knownTaskList ?? storedTaskList,
+                      tasks: taskList,
+                      created: toolCall.toolName === "TaskCreate",
+                      touchedId:
+                        claudeTaskField(claudeTaskField(outputValue, "task"), "id") ??
+                        claudeTaskField(claudeNativeToolInputValue(toolCall.input), "taskId"),
+                    }),
+                  ),
                 }).pipe(Effect.orDie);
               }
             }

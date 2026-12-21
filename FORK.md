@@ -184,7 +184,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/mobile/src/components/brandAssets.ts`                                                                                                                               | M      | Microcode icons                                                                                       |
 | `apps/desktop/src/app/DesktopAssets.ts`                                                                                                                                   | M      | Microcode icons in the source tree                                                                    |
 | `apps/web/public/{*.png,*.ico,manifest.webmanifest}`                                                                                                                      | M      | Generated Microcode web icons and manifest                                                            |
-| `apps/mobile/assets/**`                                                                                                                                                   | M      | Generated Microcode launcher, splash, widget and welcome artwork                                      |
+| `apps/mobile/assets/**`                                                                                                                                                   | A/M    | Generated Microcode launcher, splash, widget and welcome artwork                                      |
 | `apps/mobile/src/features/threads/{LinkRequestCard,McpAppWebView}.tsx`                                                                                                    | M      | Product and relay names from productIdentity                                                          |
 | `apps/mobile/src/features/threads/{ThreadComposer,ThreadNavigationSidebar,ThreadQueueControl}.tsx`                                                                        | M      | Product name from productIdentity                                                                     |
 | `apps/mobile/src/state/use-thread-composer-state.ts`                                                                                                                      | M      | Product name in side chat copy                                                                        |
@@ -360,3 +360,14 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | Path                            | Change | Reason                                                                                   |
 | ------------------------------- | ------ | ---------------------------------------------------------------------------------------- |
 | `apps/server/src/cli/thread.ts` | M      | `thread send --mode` steers, queues, auto-delivers or restarts, as `t3_thread_send` does |
+
+### Task steps
+
+| Path                                                         | Change | Reason                                                                  |
+| ------------------------------------------------------------ | ------ | ----------------------------------------------------------------------- |
+| `apps/server/src/fork/claudeTaskSteps.ts`                    | A      | Turns on Claude's task tools and asks it to break work into short steps |
+| `apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts` | M      | Uses claudeTaskSteps.ts for the process environment and system prompt   |
+| `apps/web/src/fork/LiveTaskSteps.tsx`                        | A      | The agent's steps, checked off live under the working line              |
+| `apps/web/src/components/ChatView.tsx`                       | M      | Shows LiveTaskSteps at the end of the timeline                          |
+
+<!-- ledger:end -->
