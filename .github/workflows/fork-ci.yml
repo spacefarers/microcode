@@ -46,11 +46,21 @@ jobs:
 
       # Runs in the background while dependencies install; the tests wait for it.
       # The workspace type check peaks near 12 GB, above the private-repo runner's RAM, and the
-      # runner kills it. Swap lets it finish.
+      # runner kills it. Swap lets it finish. Size it to the disk: dependencies and builds still
+      # need about 20 GB, and /mnt is not always a separate disk.
       - name: Add swap
         run: |
+          df -h / /mnt
+          avail_gb="$(df --output=avail -BG /mnt | tail -n 1 | tr -dc 0-9)"
+          swap_gb=$((avail_gb - 20))
+          ((swap_gb > 12)) && swap_gb=12
+          if ((swap_gb < 4)); then
+            echo "::warning::Only ${avail_gb} GB free; no extra swap."
+            exit 0
+          fi
           sudo swapoff -a
-          sudo fallocate -l 16G /mnt/ci-swapfile
+          sudo rm -f /mnt/swapfile
+          sudo fallocate -l "${swap_gb}G" /mnt/ci-swapfile
           sudo chmod 600 /mnt/ci-swapfile
           sudo mkswap /mnt/ci-swapfile >/dev/null
           sudo swapon /mnt/ci-swapfile
