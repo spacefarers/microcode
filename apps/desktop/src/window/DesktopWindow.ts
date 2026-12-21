@@ -32,6 +32,7 @@ import * as ElectronShell from "../electron/ElectronShell.ts";
 import * as ElectronTheme from "../electron/ElectronTheme.ts";
 import * as ElectronWindow from "../electron/ElectronWindow.ts";
 import {
+  FN_DICTATION_KEY_CHANNEL, // microcode
   MENU_ACTION_CHANNEL,
   QUIT_SHORTCUT_CHANNEL,
   SNAP_SHOT_EVENT_CHANNEL,
@@ -58,6 +59,7 @@ import { copyContextMenuImage } from "./ContextMenuImage.ts";
 import { installMainWindowRemoteRequestHeaderPolicy } from "./RemoteRequestHeaders.ts";
 import { resolveSpellCheckerLanguages } from "./SpellCheckerLanguages.ts";
 import { holdBackgroundThrottlingOff } from "./backgroundThrottling.ts";
+import { createMacFnDictationController } from "../fork/MacFnKeyWatcher.ts"; // microcode
 
 const WINDOWS_TITLEBAR_HEIGHT = 40;
 
@@ -166,6 +168,7 @@ export class DesktopWindow extends Context.Service<
     readonly threadPopout: (name: string) => Effect.Effect<Option.Option<Electron.BrowserWindow>>;
     readonly runMainContentsCommand: (command: MainWindowContentsCommand) => Effect.Effect<void>;
     readonly syncAppearance: Effect.Effect<void>;
+    readonly setFnDictationEnabled: (enabled: boolean) => Effect.Effect<void>; // microcode
   }
 >()("@t3tools/desktop/window/DesktopWindow") {}
 
@@ -445,6 +448,37 @@ export const make = Effect.gen(function* () {
   const threadPopouts = new Map<string, Electron.BrowserWindow>();
   // The theme as of the last sync, for the title bar of a pop-out opened after it.
   let shouldUseDarkColors = false;
+  // microcode: macOS focused Fn (Globe) dictation shortcut watcher
+  const initialFnDictationEnabled =
+    environment.platform === "darwin"
+      ? yield* clientSettings.get.pipe(
+          Effect.map(
+            Option.match({
+              onNone: () => DEFAULT_CLIENT_SETTINGS.voiceFnShortcutEnabled,
+              onSome: (settings) => settings.voiceFnShortcutEnabled,
+            }),
+          ),
+          Effect.orElseSucceed(() => DEFAULT_CLIENT_SETTINGS.voiceFnShortcutEnabled),
+        )
+      : false;
+  let fnDictationTarget: Electron.BrowserWindow | null = null;
+  const fnDictation =
+    environment.platform === "darwin"
+      ? createMacFnDictationController({
+          enabled: initialFnDictationEnabled,
+          onEvent: (event) => {
+            if (fnDictationTarget && !fnDictationTarget.isDestroyed()) {
+              fnDictationTarget.webContents.send(FN_DICTATION_KEY_CHANNEL, event);
+            }
+          },
+          onWarning: (message, error) => {
+            runFork(logWindowWarning(message, { error }));
+          },
+        })
+      : undefined;
+  if (fnDictation) {
+    yield* Effect.addFinalizer(() => Effect.sync(() => fnDictation.dispose()));
+  }
 
   const dismissConnectingSplash = Effect.gen(function* () {
     const splash = yield* Ref.getAndSet(splashWindowRef, Option.none());
@@ -933,6 +967,11 @@ export const make = Effect.gen(function* () {
             window.webContents.send(WINDOW_FULLSCREEN_STATE_CHANNEL, false, frameName);
           }
         });
+        // microcode: track pop-out focus for macOS Fn dictation shortcut
+        const popoutFnWindowId = `popout:${frameName}`;
+        popout.on("focus", () => fnDictation?.setFocusedWindow(popoutFnWindowId, frameName));
+        popout.on("blur", () => fnDictation?.clearFocusedWindow(popoutFnWindowId));
+        if (popout.isFocused?.()) fnDictation?.setFocusedWindow(popoutFnWindowId, frameName);
       }
       popout.webContents.setWindowOpenHandler(openWebLink);
       // A focused pop-out must not let the quit shortcut skip its confirmation.
@@ -945,6 +984,7 @@ export const make = Effect.gen(function* () {
         }
       });
       popout.once("closed", () => {
+        fnDictation?.clearFocusedWindow(`popout:${frameName}`); // microcode
         threadPopouts.delete(frameName);
         if (threadPopouts.size === 0 && !window.isDestroyed()) {
           holdBackgroundThrottlingOff(window.webContents, "thread-popouts", false);
@@ -1053,6 +1093,11 @@ export const make = Effect.gen(function* () {
         syncMacosWindowButtons(window);
         window.webContents.send(WINDOW_FULLSCREEN_STATE_CHANNEL, false);
       });
+      // microcode: track main window focus for macOS Fn dictation shortcut
+      fnDictationTarget = window;
+      window.on("focus", () => fnDictation?.setFocusedWindow("__main__"));
+      window.on("blur", () => fnDictation?.clearFocusedWindow("__main__"));
+      if (window.isFocused?.()) fnDictation?.setFocusedWindow("__main__");
     }
 
     let developmentLoadRetryIndex = 0;
@@ -1234,6 +1279,9 @@ export const make = Effect.gen(function* () {
     }
 
     window.on("closed", () => {
+      // microcode
+      fnDictation?.clearFocusedWindow("__main__");
+      if (fnDictationTarget === window) fnDictationTarget = null;
       closeThreadPopouts();
       if (!backendHasStarted) mainClosedDuringStartup = true;
       clearDevelopmentLoadRetry();
@@ -1489,6 +1537,12 @@ export const make = Effect.gen(function* () {
         yield* syncWindowAppearance(popout, true, shouldUseDarkColors, environment.platform);
       }
     }).pipe(Effect.withSpan("desktop.window.syncAppearance")),
+    // microcode
+    setFnDictationEnabled: Effect.fn("desktop.window.setFnDictationEnabled")(function* (enabled) {
+      yield* Effect.sync(() => {
+        fnDictation?.setEnabled(enabled);
+      });
+    }),
   });
 });
 

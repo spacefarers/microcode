@@ -421,6 +421,8 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/web/src/components/chat/ChatHeader.tsx`             | M      | Starts a voice call from the header of a thread or draft                                       |
 | `apps/web/src/components/AppRouteModal.tsx`               | M      | Keeps voice controls usable inside Settings and Usage                                          |
 | `apps/web/src/routes/_chat.tsx`                           | M      | Mounts the call bar above every view                                                           |
+| `apps/web/src/fork/fnDictation.ts`                        | A      | macOS focused Fn (Globe) dictation shortcut handler and chord guard                            |
+| `apps/web/src/speech/useDictationShortcut.ts`             | M      | Connects macOS focused Fn dictation events and shortcut label                                  |
 
 ### Shared packages
 
@@ -437,11 +439,21 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `packages/client-runtime/src/voice-call/controller.ts`   | A      | Shared call controller                                                                         |
 | `packages/client-runtime/src/voice-call/index.ts`        | A      | Shared call controller                                                                         |
 | `packages/client-runtime/src/voice-input/environment.ts` | M      | Request that answers a call offer                                                              |
+| `packages/contracts/src/ipc.ts`                          | M      | macOS focused Fn dictation key IPC event and bridge callback                                   |
 
 ### Other
 
 | Path        | Change | Reason                             |
 | ----------- | ------ | ---------------------------------- |
 | `AGENTS.md` | M      | Microcode commits directly to main |
+
+### Desktop
+
+| Path                                             | Change | Reason                                                            |
+| ------------------------------------------------ | ------ | ----------------------------------------------------------------- |
+| `apps/desktop/src/fork/MacFnKeyWatcher.ts`       | A      | macOS CoreGraphics Fn (Globe) key watcher gated on window focus   |
+| `apps/desktop/src/ipc/channels.ts`               | M      | IPC channel for macOS focused Fn dictation key events             |
+| `apps/desktop/src/ipc/methods/clientSettings.ts` | M      | Propagates `voiceFnShortcutEnabled` changes to the Fn key watcher |
+| `apps/desktop/src/preload.ts`                    | M      | Exposes `onFnDictationKey` on macOS desktop builds                |
 
 <!-- ledger:end -->

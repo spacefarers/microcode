@@ -1,5 +1,6 @@
 import type {
   DesktopBridge,
+  DesktopFnDictationKeyEvent, // microcode
   DesktopPreviewAnnotationVoiceEvent,
   DesktopPreviewFindResultEvent,
   DesktopPreviewOpenLinkEvent,
@@ -300,6 +301,24 @@ contextBridge.exposeInMainWorld("desktopBridge", {
     transcribe: (input: { locale: string; pcm: Uint8Array }) =>
       ipcRenderer.invoke(IpcChannels.APPLE_SPEECH_TRANSCRIBE_CHANNEL, input),
   },
+  // microcode: macOS focused Fn (Globe) dictation shortcut
+  ...(clientPlatform === "darwin"
+    ? {
+        onFnDictationKey: (listener: (event: DesktopFnDictationKeyEvent) => void) => {
+          const wrappedListener = (_event: Electron.IpcRendererEvent, payload: unknown) => {
+            if (typeof payload !== "object" || payload === null || !("state" in payload)) return;
+            const { state, windowName } = payload as { state?: unknown; windowName?: unknown };
+            if (state !== "down" && state !== "up" && state !== "cancel") return;
+            if (windowName !== undefined && typeof windowName !== "string") return;
+            listener(windowName === undefined ? { state } : { state, windowName });
+          };
+          ipcRenderer.on(IpcChannels.FN_DICTATION_KEY_CHANNEL, wrappedListener);
+          return () => {
+            ipcRenderer.removeListener(IpcChannels.FN_DICTATION_KEY_CHANNEL, wrappedListener);
+          };
+        },
+      }
+    : {}),
   openSystemSettings: (pane: string) =>
     ipcRenderer.invoke(IpcChannels.OPEN_SYSTEM_SETTINGS_CHANNEL, pane),
   probeRemoteEditors: () => ipcRenderer.invoke(IpcChannels.PROBE_REMOTE_EDITORS_CHANNEL, undefined),

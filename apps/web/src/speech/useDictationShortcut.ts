@@ -14,6 +14,15 @@ import { isElementOfAnyWindow, useOwnerWindow } from "../lib/ownerWindow";
 import { isPreviewFocused } from "../lib/previewFocus";
 import { getTerminalFocusOwner } from "../lib/terminalFocus";
 import { backgroundVoiceInput } from "./voiceInputSession";
+// microcode: macOS focused Fn (Globe) dictation shortcut
+import {
+  cancelFnDictationHold,
+  clearFnDictationHold,
+  formatDictationShortcutLabel,
+  hasStartedFnDictationHold,
+  useFnDictationEnabled,
+  useFnDictationTarget,
+} from "../fork/fnDictation";
 
 const HOLD_THRESHOLD_MS = 300;
 
@@ -25,6 +34,7 @@ type SpeechActions = {
   available: boolean;
   state: VoiceInputState;
   start(): Promise<void>;
+  prewarm?(): void; // microcode
   stop(): Promise<void>;
   bindRecording(): { stop(): Promise<void>; cancel(): void };
   cancel(): void;
@@ -185,6 +195,7 @@ export function useDictationShortcut(input: ShortcutInput) {
   const id = useRef(Symbol("dictation-target"));
   const subscribeKeys = input.subscribeKeys;
   const mode = useClientSettings((settings) => settings.voiceShortcutMode);
+  const fnShortcutEnabled = useFnDictationEnabled(); // microcode
   const current = useRef(input);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes committed actions to the window keyboard listener and shortcut registry
   useEffect(() => {
@@ -214,7 +225,9 @@ export function useDictationShortcut(input: ShortcutInput) {
       ) {
         // Switching routes can unmount the composer while its recording stays in the global pill.
         const recording =
-          held !== null || (speech.state.phase !== "idle" && speech.state.phase !== "error")
+          held !== null ||
+          hasStartedFnDictationHold() || // microcode
+          (speech.state.phase !== "idle" && speech.state.phase !== "error")
             ? speech
             : backgroundVoiceInput();
         if (!recording) return;
@@ -222,6 +235,7 @@ export function useDictationShortcut(input: ShortcutInput) {
         event.stopImmediatePropagation();
         recording.cancel();
         cancelHold();
+        cancelFnDictationHold(); // microcode
         return;
       }
       const { keybindings, terminalOpen, modelPickerOpen, disabled } = current.current;
@@ -245,6 +259,7 @@ export function useDictationShortcut(input: ShortcutInput) {
       if (event.repeat || (!canStart && speech.state.phase !== "recording")) return;
       // macOS may omit the previous non-modifier keyup while Command is held.
       endHold();
+      clearFnDictationHold(); // microcode
       holdGeneration += 1;
       if (speech.state.phase === "recording") {
         void speech.stop();
@@ -278,7 +293,27 @@ export function useDictationShortcut(input: ShortcutInput) {
     };
   }, [mode, subscribeKeys, view]);
 
-  return shortcutLabelForCommand(input.keybindings, "composer.dictation", {
-    context: { terminalFocus: false, terminalOpen: input.terminalOpen },
-  });
+  // microcode: macOS focused Fn (Globe) dictation shortcut
+  useFnDictationTarget(
+    id,
+    () => {
+      const targets = targetsByWindow.get(view);
+      return {
+        view,
+        speech: current.current.speech,
+        disabled: current.current.disabled,
+        mode,
+        enabled: fnShortcutEnabled,
+        ownsShortcut: () => (targets ? ownsShortcut(targets, id.current, view) : false),
+      };
+    },
+    fnShortcutEnabled,
+  );
+
+  return formatDictationShortcutLabel(
+    shortcutLabelForCommand(input.keybindings, "composer.dictation", {
+      context: { terminalFocus: false, terminalOpen: input.terminalOpen },
+    }),
+    fnShortcutEnabled,
+  );
 }
