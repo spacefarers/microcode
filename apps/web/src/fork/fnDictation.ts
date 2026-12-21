@@ -15,6 +15,7 @@ export type FnDictationSpeechActions = {
   state: VoiceInputState;
   start(): Promise<void>;
   prewarm?(): void;
+  warmCapture?(): void;
   stop(): Promise<void>;
   bindRecording(): { stop(): Promise<void>; cancel(): void };
   cancel(): void;
@@ -204,6 +205,7 @@ function handleFnDictationKeyEvent(event: DesktopFnDictationKeyEvent): void {
   if (!canStart || !speech.available || disabled) return;
 
   speech.prewarm?.();
+  speech.warmCapture?.();
   fnGeneration += 1;
   const generation = fnGeneration;
   const begin = (): FnStartedRecording => {

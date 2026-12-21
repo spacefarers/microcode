@@ -82,6 +82,7 @@ const withOpenAi = Effect.fn("test.withOpenAi")(function* (
   return {
     stream: {
       feed: stream.feed,
+      nextUpdate: stream.nextUpdate,
       finish: stream.finish.pipe(Effect.provideService(FetchHttpClient.Fetch, upload)),
     },
     received,
@@ -97,8 +98,10 @@ it.live("shows words before the recording ends and finishes with OpenAI's transc
     const { stream, received, uploads } = yield* withOpenAi((event, send) => {
       if (event.type === "input_audio_buffer.append")
         send({ type: `${TRANSCRIPTION}.delta`, delta: "open micro code" });
-      if (event.type === "input_audio_buffer.commit")
+      if (event.type === "input_audio_buffer.commit") {
+        send({ type: `${TRANSCRIPTION}.delta`, delta: " now" });
         send({ type: `${TRANSCRIPTION}.completed`, transcript: "Open micro code now." });
+      }
     });
     yield* stream.feed(second);
     // The words arrive on the live socket, so a later frame's answer carries them.
@@ -107,6 +110,10 @@ it.live("shows words before the recording ends and finishes with OpenAI's transc
       .pipe(Effect.repeat({ until: (update) => Boolean(update.text?.committed) }));
     expect(text?.committed).toContain("open Microcode");
     expect(yield* stream.finish).toBe("Open Microcode now.");
+    const tail = yield* stream.nextUpdate.pipe(
+      Effect.repeat({ until: (update) => Boolean(update.text?.committed.endsWith("now")) }),
+    );
+    expect(tail.revision).toBeGreaterThan(1);
     expect(uploads).toEqual([]);
     expect(received[0]?.session).toMatchObject({
       audio: { input: { transcription: { keywords: ["Microcode"] } } },

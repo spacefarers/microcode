@@ -8,7 +8,7 @@ import {
 } from "@t3tools/client-runtime/voice-input";
 import * as Schema from "effect/Schema";
 import { requestMicrophone } from "./requestMicrophone";
-import workletUrl from "./pcmWorklet.ts?worker&url";
+import { createWarmAudioContext } from "../fork/warmAudioContext"; // microcode
 import { msg } from "gt-react";
 import {
   messageFromError,
@@ -39,6 +39,7 @@ export function createBrowserPcmCapture(
   ) => Promise<PreparedBrowserTranscription>,
 ) {
   let stream: MediaStream | undefined;
+  const engines = createWarmAudioContext(); // microcode
   let recordingUri: string | null = null;
   let chunks: Float32Array<ArrayBuffer>[] = [];
   let audioContext: AudioContext | undefined;
@@ -86,6 +87,9 @@ export function createBrowserPcmCapture(
       chunks = [];
       const microphoneId = await input.getMicrophoneId();
       captureSignal.throwIfAborted();
+      // microcode: the audio engine loads while the microphone opens
+      const engine = engines.take();
+      audioContext = engine.context;
       const captured = await new Promise<MediaStream>((resolve, reject) => {
         const onAbort = () => reject(captureSignal.reason);
         const permission = requestMicrophone(microphoneId, captureSignal);
@@ -101,6 +105,9 @@ export function createBrowserPcmCapture(
             reject(error);
           },
         );
+      }).catch((error: unknown) => {
+        cleanupCapture(); // microcode
+        throw error;
       });
       if (captureSignal.aborted) {
         captured.getTracks().forEach((track) => track.stop());
@@ -108,9 +115,8 @@ export function createBrowserPcmCapture(
       }
       stream = captured;
       try {
-        const context = new AudioContext();
-        audioContext = context;
-        await context.audioWorklet.addModule(workletUrl);
+        const { context } = engine; // microcode
+        await engine.ready; // microcode
         captureSignal.throwIfAborted();
         const node = new AudioWorkletNode(context, "t3-pcm-capture", { channelCount: 1 });
         worklet = node;
@@ -207,6 +213,7 @@ export function createBrowserPcmCapture(
 
   return {
     recorder,
+    warmCapture: engines.warm, // microcode
     cancelRecording: cleanupCapture,
     deleteRecording: (uri: string) => {
       URL.revokeObjectURL(uri);

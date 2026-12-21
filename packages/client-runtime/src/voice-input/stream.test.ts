@@ -21,7 +21,11 @@ class TestSocket extends EventTarget {
 function connect(
   bufferedAudio?: Float32Array,
   canSend = () => true,
-  wire: { readonly audioEncoding?: "pcm16"; readonly partialText?: boolean } = {},
+  wire: {
+    readonly audioEncoding?: "pcm16";
+    readonly partialText?: boolean;
+    readonly cloudProvider?: "openai";
+  } = {},
 ) {
   const socket = new TestSocket();
   const abort = new AbortController();
@@ -42,6 +46,7 @@ function connect(
     type: "start",
     options: DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
     ...wire,
+    ...(wire.cloudProvider ? { tailUpdates: true } : {}),
   });
   if (bufferedAudio) {
     stream.feed(bufferedAudio);
@@ -76,6 +81,20 @@ it("drains ordered PCM before finishing and replaces tentative hypotheses", asyn
   socket.receive({ type: "finished", text: "hello world" });
   await expect(final).resolves.toBe("hello world");
   expect(socket.closed).toBe(true);
+});
+
+it("shows a cloud stream's last words after finish, and only then without audio", async () => {
+  const { socket, stream, onText } = connect(undefined, undefined, { cloudProvider: "openai" });
+  const final = stream.finish();
+  const text = { committed: "last words", tentative: "" };
+  socket.receive({ type: "update", revision: 1, text });
+  expect(onText).toHaveBeenCalledExactlyOnceWith(text);
+  socket.receive({ type: "finished", text: "Last words." });
+  await expect(final).resolves.toBe("Last words.");
+
+  const early = connect(undefined, undefined, { cloudProvider: "openai" });
+  early.socket.receive({ type: "update", revision: 1, text });
+  expect(early.onError).toHaveBeenCalledOnce();
 });
 
 it.each(["cancel", "revoke"])("does not send queued frames after %s", async (action) => {

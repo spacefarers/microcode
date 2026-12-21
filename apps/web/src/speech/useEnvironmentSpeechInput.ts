@@ -794,6 +794,10 @@ export function useEnvironmentSpeechInput(input: HookInput) {
       voiceInputBlocksSubmission(state) && (!input.allowDraftEdits || snapshot.sendPending),
     start,
     rawAudio,
+    /** microcode: the local half of starting, safe before the press is known to be dictation. */
+    warmCapture: useStableCallback(() => {
+      if (state.phase === "idle" || state.phase === "error") session?.warmCapture();
+    }),
     prewarm: useStableCallback(() => {
       if (rawAudio || !grantId || !prepared || cloudProvider || onDevice || state.phase !== "idle")
         return;

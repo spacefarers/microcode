@@ -473,6 +473,8 @@ export const SpeechStreamCommand = Schema.Union([
     partialText: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
     /** microcode: streams to this provider; only when the environment has `cloudVoiceStreaming`. */
     cloudProvider: Schema.optionalKey(CloudSpeechStreamProvider),
+    /** microcode: accepts further `update`s between `finish` and `finished`; older clients do not. */
+    tailUpdates: Schema.optionalKey(Schema.Boolean),
   }),
   Schema.Struct({ type: Schema.Literal("finish") }),
 ]);

@@ -124,7 +124,10 @@ export function openSpeechStream(input: {
           options: input.options,
           ...(input.audioEncoding === "pcm16" ? { audioEncoding: "pcm16" } : {}),
           ...(input.partialText === false ? { partialText: false } : {}),
-          ...(input.cloudProvider ? { cloudProvider: input.cloudProvider } : {}),
+          // microcode: the last words show as they are heard, not once the transcript is final
+          ...(input.cloudProvider
+            ? { cloudProvider: input.cloudProvider, tailUpdates: input.partialText !== false }
+            : {}),
         }),
       );
   });
@@ -141,7 +144,11 @@ export function openSpeechStream(input: {
           pump();
           break;
         case "update":
-          if (!inFlight.length || message.revision < revision)
+          // microcode: after finish, a cloud stream sends updates that answer no audio
+          if (
+            (!inFlight.length && !(input.cloudProvider && finishSent)) ||
+            message.revision < revision
+          )
             throw translatableError(msg("Unexpected speech stream response."));
           revision = message.revision;
           inFlight.shift();

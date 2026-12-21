@@ -39,6 +39,7 @@ export const runSpeechSocket = Effect.fn("speech.runSocket")(function* (
   const writer = yield* socket.writer;
   const send = (event: SpeechStreamEvent) => writer.write(JSON.stringify(event));
   let stream: SpeechService.SpeechStream | LiveCloudSpeech.LiveSpeechStream | undefined;
+  let tailUpdates = false; // microcode
   let ended = false;
   const fail = Effect.fn("speech.failSocket")(function* (message: string) {
     if (ended) return;
@@ -57,6 +58,7 @@ export const runSpeechSocket = Effect.fn("speech.runSocket")(function* (
           if (stream) return yield* fail("Speech stream already started.");
           const { audioEncoding, partialText, cloudProvider } = command;
           const wire = { audioEncoding, partialText };
+          tailUpdates = command.tailUpdates ?? false; // microcode
           // microcode: a cloud destination never touches the local model
           stream = cloudProvider
             ? yield* cloud
@@ -67,7 +69,17 @@ export const runSpeechSocket = Effect.fn("speech.runSocket")(function* (
           return;
         }
         if (!stream) return yield* fail("Start speech transcription before finishing.");
-        const text = yield* stream.finish;
+        // microcode: the last words go out while the provider confirms the transcript
+        const text = yield* tailUpdates && "nextUpdate" in stream
+          ? Effect.raceFirst(
+              stream.finish,
+              stream.nextUpdate.pipe(
+                Effect.flatMap((update) => send({ type: "update", ...update })),
+                Effect.forever,
+                Effect.catch(() => Effect.never),
+              ),
+            )
+          : stream.finish;
         ended = true;
         yield* send({ type: "finished", text });
         yield* writer.write(new Socket.CloseEvent(1000));

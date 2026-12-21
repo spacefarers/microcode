@@ -17,6 +17,7 @@ import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import * as Socket from "effect/socket/Socket";
@@ -46,14 +47,15 @@ const decodeEvent = Schema.decodeUnknownEffect(TranscriptionEvent);
 
 type LiveSpeechError = CloudSpeechError | SpeechInvalidAudioError | ServerSettingsError;
 
+interface LiveSpeechUpdate {
+  readonly revision: number;
+  readonly text: { readonly committed: string; readonly tentative: string } | null;
+}
+
 export interface LiveSpeechStream {
-  readonly feed: (pcm: Uint8Array) => Effect.Effect<
-    {
-      readonly revision: number;
-      readonly text: { readonly committed: string; readonly tentative: string } | null;
-    },
-    LiveSpeechError
-  >;
+  readonly feed: (pcm: Uint8Array) => Effect.Effect<LiveSpeechUpdate, LiveSpeechError>;
+  /** Waits for words not yet returned here, for a recording that has no more audio to answer. */
+  readonly nextUpdate: Effect.Effect<LiveSpeechUpdate>;
   readonly finish: Effect.Effect<string, LiveSpeechError>;
 }
 
@@ -147,9 +149,17 @@ export const layer = Layer.effect(
       const key = yield* cloud.apiKey(provider);
       let heard = "";
       let revision = 0;
+      const words = yield* Queue.sliding<void>(1);
+      const update = () => ({
+        revision,
+        text: wire.partialText
+          ? { committed: applySpeechAliases(heard, options.speechCustomWords), tentative: "" }
+          : null,
+      });
       const live = yield* connect(key, options, (delta) => {
         heard += delta;
         revision += 1;
+        Queue.offerUnsafe(words, undefined);
       }).pipe(
         Effect.tapError((cause) =>
           Effect.logWarning("live cloud transcription is unavailable", { cause }),
@@ -175,12 +185,7 @@ export const layer = Layer.effect(
               audio: Buffer.from(encodeSpeechPcm16(upsample(pcm))).toString("base64"),
             })
             .pipe(Effect.timeout("2 seconds"), Effect.ignore);
-        return {
-          revision,
-          text: wire.partialText
-            ? { committed: applySpeechAliases(heard, options.speechCustomWords), tentative: "" }
-            : null,
-        };
+        return update();
       });
       const finish = Effect.gen(function* () {
         if (recording.length === 0) return "";
@@ -202,7 +207,7 @@ export const layer = Layer.effect(
           ? CloudSpeech.finishTranscript(transcript.value, options)
           : yield* upload;
       }).pipe(Effect.withSpan("LiveCloudSpeech.finish"));
-      return { feed, finish };
+      return { feed, finish, nextUpdate: Queue.take(words).pipe(Effect.map(update)) };
     });
 
     return LiveCloudSpeech.of({ startStream });

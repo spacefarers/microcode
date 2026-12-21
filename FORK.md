@@ -389,6 +389,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/mobile/src/fork/voiceCallSession.ts`                          | A      | iPhone calls over react-native-webrtc and the app audio session         |
 | `apps/mobile/src/components/ui/ListSection.tsx`                     | M      | Console section header typography and hairline grouped cards            |
 | `apps/mobile/src/components/ui/Chip.tsx`                            | M      | Hairline architectural filter chips under the Microcode Console theme   |
+| `apps/mobile/src/features/threads/useSendMotion.tsx`                | A      | Floats a sent message from the composer into the thread                 |
 
 ### Server
 
@@ -431,6 +432,13 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/web/src/fork/BrowserLibraryPopover.tsx`             | A      | Address bar bookmark star and searchable Bookmarks & Global History popover                    |
 | `apps/web/src/fork/BrowserSiteInfoPopover.tsx`            | A      | Address bar TLS/security indicator and per-origin site permissions / external-app manager      |
 | `apps/web/src/fork/browserBookmarksStore.ts`              | A      | Persistent bookmarks, 2,000-entry global history, and Omnibox suggestion ranker                |
+| `apps/web/src/components/chat/ComposerSurface.tsx`        | M      | Start point of the sent-message motion                                                         |
+| `apps/web/src/components/chat/TimelineUserMessageRow.tsx` | M      | End point of the sent-message motion                                                           |
+| `apps/web/src/components/chat/sendFlight.ts`              | A      | Moves sent text from the composer into its bubble                                              |
+| `apps/web/src/components/chat/useComposerSend.ts`         | M      | Starts the sent-message motion                                                                 |
+| `apps/web/src/fork/warmAudioContext.ts`                   | A      | Loads the recording audio engine while the Fn press is confirmed and the microphone opens      |
+| `apps/web/src/speech/browserPcmCapture.ts`                | M      | Uses warmAudioContext.ts, so the engine and the microphone open together                       |
+| `apps/web/src/themePalette.ts`                            | M      | Colors for the sent-message motion                                                             |
 
 ### Shared packages
 
@@ -448,6 +456,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `packages/client-runtime/src/voice-call/index.ts`        | A      | Shared call controller                                                                         |
 | `packages/client-runtime/src/voice-input/environment.ts` | M      | Request that answers a call offer                                                              |
 | `packages/contracts/src/ipc.ts`                          | M      | macOS Fn dictation IPC event and Chrome parity browser IPC contracts                           |
+| `packages/client-runtime/src/sendMotion.ts`              | A      | Shared timing of the sent-message motion                                                       |
 
 ### Other
 
