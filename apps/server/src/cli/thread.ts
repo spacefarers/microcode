@@ -1,6 +1,7 @@
 import { graphemeSegmenter } from "../utils/graphemePrefix.ts";
 
 import {
+  MessageId,
   ModelSelection,
   NonNegativeInt,
   OrchestratorMcpFailure,
@@ -881,20 +882,54 @@ export const waitForRun = Effect.fn("cli.thread.waitForRun")(function* (
   }
 });
 
+// microcode: a steer its turn ended without reading is requeued as a turn of its own, which answers it.
+const steerAnsweringRun = Effect.fn("cli.thread.steerAnsweringRun")(function* (
+  tools: ThreadTools,
+  threadId: ThreadId,
+  messageId: MessageId,
+  runId: RunId,
+) {
+  // The run-end reaction requeues the steer just after the run ends.
+  for (let waited = 0; ; waited += WAKE_POLL_MS) {
+    const { items } = yield* readTimeline(tools, threadId, "messages");
+    const steer = items.find(
+      (item) => item.type === "user_message" && item.messageId === messageId,
+    );
+    if (steer?.runId == null) return runId;
+    if (steer.runId !== runId || steer.status !== "pending" || waited >= WAKE_GRACE_MS) {
+      return steer.runId;
+    }
+    yield* Effect.sleep(WAKE_POLL_MS);
+  }
+});
+
 /**
  * With --json the result always reaches stdout, so a script keeps the thread
  * id even when the run fails.
  */
-const finishRun = Effect.fn("cli.thread.finishRun")(function* (
+export const finishRun = Effect.fn("cli.thread.finishRun")(function* (
   tools: ThreadTools,
   input: {
     readonly threadId: ThreadId;
     readonly runId: RunId;
     readonly json: boolean;
     readonly followWakes: boolean;
+    readonly delivery?: OrchestratorMcpThreadSendResult["delivery"] | "answered"; // microcode
+    readonly steeredMessageId?: MessageId; // microcode
   },
 ) {
-  const outcome = yield* waitForRun(tools, input.threadId, input.runId, input.followWakes);
+  let outcome = yield* waitForRun(tools, input.threadId, input.runId, input.followWakes);
+  if (input.steeredMessageId !== undefined && outcome.type === "ended") {
+    // microcode: wait for the turn that read the steer, not only the one it was sent into.
+    const endedRunId = outcome.runId ?? input.runId;
+    const answering = yield* steerAnsweringRun(
+      tools,
+      input.threadId,
+      input.steeredMessageId,
+      endedRunId,
+    );
+    if (answering !== endedRunId) outcome = yield* waitForRun(tools, input.threadId, answering);
+  }
   const runId = outcome.type === "ended" ? (outcome.runId ?? input.runId) : input.runId;
   const status = outcome.type === "ended" ? outcome.status : "waiting";
   const reply =
@@ -910,6 +945,7 @@ const finishRun = Effect.fn("cli.thread.finishRun")(function* (
     yield* printJson({
       threadId: input.threadId,
       runId,
+      ...(input.delivery === undefined ? {} : { delivery: input.delivery }), // microcode
       status,
       reply,
       error,
@@ -1287,16 +1323,38 @@ const answerPendingQuestion = Effect.fn("cli.thread.answerPendingQuestion")(func
   return requestId;
 });
 
+// microcode
+const SEND_DELIVERY_TEXT = {
+  started: "Sent.",
+  queued: "Queued.",
+  steered: "Steered.",
+  restarted: "Restarted.",
+} satisfies Record<OrchestratorMcpThreadSendResult["delivery"], string>;
+
 const threadSendCommand = Command.make("send", {
   ...projectLocationFlags,
   thread: threadArgument,
   message: messageArgument,
   outputSchema: outputSchemaFlag,
+  // microcode: the same delivery modes as t3_thread_send.
+  mode: Flag.Literals("mode", ["queue", "steer", "auto", "restart"]).pipe(
+    Flag.withDescription(
+      [
+        "How the thread gets the message.",
+        "queue (default): its next turn; nothing is interrupted.",
+        "steer: into the running turn, read between tool calls; fails if no turn is running.",
+        "auto: steers a running turn, or else starts or queues a turn.",
+        "restart: interrupts the running turn and restarts it with the message; fails if none is running.",
+        "--wait waits for the turn that reads the message. --output-schema always starts a new turn.",
+      ].join(" "),
+    ),
+    Flag.withDefault("queue"),
+  ),
   wait: waitFlag,
   json: jsonFlag,
 }).pipe(
   Command.withDescription(
-    "Send a message to a thread. A busy thread gets it as its next turn; nothing is interrupted. A thread waiting on a question gets it as the answer.",
+    "Send a message to a thread. By default a busy thread gets it as its next turn (see --mode). A thread waiting on a question gets it as the answer.", // microcode
   ),
   Command.withHandler((flags) =>
     Effect.gen(function* () {
@@ -1318,7 +1376,13 @@ const threadSendCommand = Command.make("send", {
               );
               const runId = thread.activeRunId ?? thread.latestRunId;
               if (runId !== null) {
-                return yield* finishRun(tools, { threadId, runId, json: flags.json, followWakes });
+                return yield* finishRun(tools, {
+                  threadId,
+                  runId,
+                  json: flags.json,
+                  followWakes,
+                  delivery: "answered", // microcode
+                });
               }
             }
             return yield* flags.json
@@ -1327,7 +1391,7 @@ const threadSendCommand = Command.make("send", {
           }
           const sent = yield* tools.call(
             "t3_thread_send",
-            { threadId, message, mode: "queue", ...output },
+            { threadId, message, mode: flags.mode, ...output }, // microcode
             OrchestratorMcpThreadSendResult,
           );
           if (flags.wait) {
@@ -1336,11 +1400,12 @@ const threadSendCommand = Command.make("send", {
               runId: sent.runId,
               json: flags.json,
               followWakes,
+              // microcode
+              delivery: sent.delivery,
+              ...(sent.delivery === "steered" ? { steeredMessageId: sent.messageId } : {}),
             });
           }
-          yield* flags.json
-            ? printJson(sent)
-            : Console.log(sent.delivery === "queued" ? "Queued." : "Sent.");
+          yield* flags.json ? printJson(sent) : Console.log(SEND_DELIVERY_TEXT[sent.delivery]); // microcode
         }),
       );
     }).pipe(reportThreadErrors),
