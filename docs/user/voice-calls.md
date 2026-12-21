@@ -4,13 +4,17 @@ Talk to Microcode about your threads instead of typing. The voice assistant talk
 
 ## Start a call
 
-1. Add an OpenAI API key in **Settings → Voice** on the environment that runs your agents.
-2. Open a thread and press the phone button in the composer. On iPhone, tap the composer first.
+1. Make sure the environment that runs your agents has an OpenAI key in **Settings → Voice**. On iPhone, choose the environment under **Transcribe on**, then open **Advanced → Cloud provider → OpenAI** if the provider list doesn’t open automatically. If the key is already saved, you can keep your usual dictation settings.
+2. Open a thread or a new draft. In the header, choose **… → Start a voice call**. No message is needed. The microphone in the composer is for dictation.
 3. Allow the microphone and start talking.
 
-The call knows the thread you started it from. Ask what the agent is doing, tell it what to do next, stop it, ask about another thread by name, or start a new one with the same project and model. Threads keep running after you hang up.
+A call covers the projects on the environment where you started it. Name a thread or project, or say “the thread on my screen” to use the one you’re viewing. Starting a call doesn’t share that thread’s messages or subscribe you to its updates.
 
-When an agent in the call finishes or needs you, the voice says so. Answer approvals and an agent's questions in the app.
+Try “What’s happening in Router retries?”, “Show me that thread”, or “Switch to pull requests”. You can also open Issues, Usage, Settings, Voice settings, and Scheduled tasks. Switching views only changes the device on the call.
+
+Ask an agent to do work, stop it, or start a new thread using another thread’s project and model. Threads keep running after you hang up.
+
+When an agent you started or messaged on the call finishes or needs you, the voice says so. Answer approvals and an agent's questions in the app.
 
 The bar at the top shows what was said, with mute and end buttons. The call stays open as you move between threads.
 

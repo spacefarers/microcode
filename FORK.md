@@ -384,7 +384,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/mobile/package.json`                                          | M      | react-native-webrtc for calls                                           |
 | `apps/mobile/src/components/ui/AppSymbol.android.tsx`               | M      | Phone and muted microphone symbols for calls                            |
 | `apps/mobile/src/features/voice-input/GlobalVoiceInputControl.tsx`  | M      | Mounts the call bar above every screen                                  |
-| `apps/mobile/src/fork/VoiceCall.tsx`                                | A      | Call button and call bar for iPhone                                     |
+| `apps/mobile/src/fork/VoiceCall.tsx`                                | A      | Call menu and call bar for iPhone                                       |
 | `apps/mobile/src/fork/voiceCallSession.ts`                          | A      | iPhone calls over react-native-webrtc and the app audio session         |
 
 ### Server
@@ -414,8 +414,10 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/web/src/speech/useEnvironmentSpeechInput.ts`        | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands |
 | `apps/web/src/speech/voiceInputSession.ts`                | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands |
 | `apps/web/src/speech/voiceLivePreview.ts`                 | A      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands |
-| `apps/web/src/fork/VoiceCall.tsx`                         | A      | Call button and call bar for web and desktop                                                   |
+| `apps/web/src/fork/VoiceCall.tsx`                         | A      | Call menu and call bar for web and desktop                                                     |
 | `apps/web/src/fork/voiceCallSession.ts`                   | A      | Web and desktop calls over browser WebRTC                                                      |
+| `apps/web/src/components/chat/ChatHeader.tsx`             | M      | Starts a voice call from the header of a thread or draft                                       |
+| `apps/web/src/components/AppRouteModal.tsx`               | M      | Keeps voice controls usable inside Settings and Usage                                          |
 | `apps/web/src/routes/_chat.tsx`                           | M      | Mounts the call bar above every view                                                           |
 
 ### Shared packages

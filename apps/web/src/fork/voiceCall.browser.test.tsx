@@ -4,8 +4,9 @@ import { expect, it, vi } from "vite-plus/test";
 
 const target = {
   environmentId: EnvironmentId.make("environment"),
-  threadId: ThreadId.make("thread"),
-  label: "Router retries",
+  currentThread: () => null,
+  openThread: vi.fn(),
+  switchView: vi.fn(),
 };
 
 /** The far end is a second real peer in this page, answering as OpenAI would. */
@@ -74,6 +75,61 @@ it("connects, shows both sides' words, mutes, and hangs up only once OpenAI conf
   expect(releaseAudio).toHaveBeenCalledOnce();
 });
 
+it("handles navigation once on the calling device and leaves agent work to the server", async () => {
+  const { call, channel } = setup();
+  let visible: ThreadId | null = null;
+  const openThread = vi.fn((id: ThreadId) => {
+    visible = id;
+  });
+  const switchView = vi.fn();
+  await call.start({ ...target, currentThread: () => visible, openThread, switchView });
+  const peer = await channel;
+  const commands: Array<{ type: string; item?: { output: string } }> = [];
+  peer.addEventListener("message", ({ data }) => commands.push(JSON.parse(data)));
+  const tool = (call_id: string, name: string, args: unknown) =>
+    peer.send(
+      JSON.stringify({
+        type: "response.event",
+        event: {
+          type: "response.output_item.done",
+          item: {
+            type: "function_call",
+            call_id,
+            name,
+            arguments: JSON.stringify(args),
+          },
+        },
+      }),
+    );
+  peer.send(JSON.stringify({ type: "session.started" }));
+  tool("agent", "send_to_thread", { thread_id: "other", message: "Hi" });
+  tool("open", "open_thread", { thread_id: "other" });
+  tool("open", "open_thread", { thread_id: "other" });
+  await vi.waitFor(() => expect(commands).toHaveLength(2));
+  expect(openThread).toHaveBeenCalledExactlyOnceWith("other");
+  expect(commands[1]?.type).toBe("response.create");
+  visible = ThreadId.make("manually-selected");
+  tool("current", "current_thread", {});
+  tool("view", "switch_view", { view: "usage" });
+  tool("invalid", "switch_view", { view: "https://example.com" });
+  await vi.waitFor(() => expect(commands).toHaveLength(8));
+  expect(commands[2]?.item?.output).toContain("manually-selected");
+  expect(switchView).toHaveBeenCalledExactlyOnceWith("usage");
+  expect(commands).toContainEqual(
+    expect.objectContaining({
+      item: expect.objectContaining({
+        call_id: "invalid",
+        output: expect.stringContaining("failed"),
+      }),
+    }),
+  );
+  call.hangUp();
+  tool("late", "switch_view", { view: "issues" });
+  peer.send(JSON.stringify({ type: "session.closed" }));
+  await vi.waitFor(() => expect(call.getSnapshot().phase).toBe("idle"));
+  expect(switchView).toHaveBeenCalledOnce();
+});
+
 it("releases the microphone and says why when the environment refuses the call", async () => {
   const { call, microphone, releaseAudio } = setup(async () => {
     throw new Error("Add your OpenAI API key in Settings → Voice.");
@@ -81,7 +137,6 @@ it("releases the microphone and says why when the environment refuses the call",
   await call.start(target);
   expect(call.getSnapshot()).toMatchObject({
     phase: "idle",
-    target,
     failure: { message: "Add your OpenAI API key in Settings → Voice." },
   });
   expect(microphone.getAudioTracks()[0]!.readyState).toBe("ended");

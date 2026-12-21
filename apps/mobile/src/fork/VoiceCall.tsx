@@ -1,10 +1,9 @@
-// microcode: the composer's call button, and the bar that stays up while a call runs.
-import { useAtomValue } from "@effect/atom-react";
+// microcode: the header's call action, and the bar that stays up while a call runs.
 import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   type EnvironmentId,
-  type ThreadId,
+  ThreadId,
 } from "@t3tools/contracts";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import * as Option from "effect/Option";
@@ -14,43 +13,56 @@ import { Platform, Pressable, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FullWindowOverlay } from "react-native-screens";
 
+import type { AppBarMenuItem } from "../components/ui/AppBar.types";
 import { AppActivityIndicator } from "../components/ui/AppActivityIndicator";
 import { AppText as Text } from "../components/ui/AppText";
 import { SymbolView, type AppSymbolName } from "../components/ui/AppSymbol";
+import { useSelectWorkspaceDetail } from "../features/layout/workspace/useSelectWorkspaceDetail";
+import { useSelectWorkspaceTab } from "../features/layout/workspace/useSelectWorkspaceTab";
+import { openSettings } from "../features/settings/settings-navigation";
+import { rootNavigationRef } from "../lib/rootNavigation";
 import { cn } from "../lib/cn";
-import { environmentSession, useEnvironmentScope } from "../state/session";
-import { useVoiceCall, voiceCall } from "./voiceCallSession";
+import { usePreparedConnection, useEnvironmentScope } from "../state/session";
+import { useVoiceCall, useVoiceCallBusy, voiceCall } from "./voiceCallSession";
 
-export function VoiceCallButton(props: {
-  readonly environmentId: EnvironmentId;
-  readonly threadId: ThreadId;
-  readonly label: string;
-}) {
+export function useVoiceCallMenuItem(environmentId: EnvironmentId): AppBarMenuItem | null {
   const gt = useGT();
-  const { phase } = useVoiceCall();
-  const prepared = Option.getOrNull(
-    useAtomValue(environmentSession.preparedConnectionValueAtom(props.environmentId)),
-  );
-  const canRead = useEnvironmentScope(props.environmentId, AuthOrchestrationReadScope);
-  const canOperate = useEnvironmentScope(props.environmentId, AuthOrchestrationOperateScope);
+  const busy = useVoiceCallBusy();
+  const selectDetail = useSelectWorkspaceDetail();
+  const selectTab = useSelectWorkspaceTab();
+  const prepared = Option.getOrNull(usePreparedConnection(environmentId));
+  const canRead = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
+  const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   if (!canRead || !canOperate || !prepared?.descriptor?.capabilities.voiceCalls) return null;
-  const busy = phase !== "idle";
-  return (
-    <Pressable
-      accessibilityLabel={busy ? gt`A call is in progress` : gt`Start a voice call`}
-      accessibilityRole="button"
-      accessibilityState={{ disabled: busy }}
-      disabled={busy}
-      className={cn(
-        "size-[44px] shrink-0 items-center justify-center",
-        !busy && "active:opacity-70",
-      )}
-      style={{ opacity: busy ? 0.4 : 1 }}
-      onPress={() => void voiceCall.start(props)}
-    >
-      <SymbolView name="phone" size={20} tintColorClassName="accent-icon" type="monochrome" />
-    </Pressable>
-  );
+  const start = () =>
+    void voiceCall.start({
+      environmentId,
+      currentThread: () => {
+        const route = rootNavigationRef.getCurrentRoute();
+        const params = route?.name === "Thread" ? route.params : undefined;
+        return params?.environmentId === environmentId && typeof params.threadId === "string"
+          ? ThreadId.make(params.threadId)
+          : null;
+      },
+      openThread: (threadId) =>
+        selectDetail({
+          name: "Thread",
+          params: { environmentId, threadId },
+        }),
+      switchView: (view) => {
+        if (view === "voiceSettings") return openSettings(rootNavigationRef, "SettingsVoice");
+        if (view === "scheduledTasks")
+          return openSettings(rootNavigationRef, "SettingsScheduledTasks");
+        selectTab(view);
+      },
+    });
+  return {
+    id: "voice-call",
+    title: busy ? gt`A call is in progress` : gt`Start a voice call`,
+    icon: "phone",
+    disabled: busy,
+    onPress: start,
+  };
 }
 
 export function VoiceCallBar() {
@@ -93,7 +105,7 @@ function ActiveVoiceCallBar() {
   const m = useMessages();
   const insets = useSafeAreaInsets();
   const headerHeight = getDefaultHeaderHeight(useWindowDimensions(), false, insets.top);
-  const { phase, target, muted, caption, failure } = useVoiceCall();
+  const { phase, muted, caption, failure } = useVoiceCall();
   const problem = failure ? errorDisplayMessage(failure, m) : null;
   const status =
     problem ??
@@ -112,11 +124,6 @@ function ActiveVoiceCallBar() {
           <AppActivityIndicator size="small" colorClassName="accent-icon-muted" />
         ) : null}
         <View className="min-w-0 flex-1">
-          {target?.label ? (
-            <Text className="text-xs text-foreground-muted" numberOfLines={1}>
-              {target.label}
-            </Text>
-          ) : null}
           {/* The newest words matter most, so a long caption is cut at its start. */}
           <View className="max-h-10 justify-end overflow-hidden">
             <Text

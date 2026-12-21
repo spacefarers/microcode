@@ -2,7 +2,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as SchemaTransformation from "effect/SchemaTransformation";
-import { NonBlankString, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { NonBlankString, TrimmedNonEmptyString } from "./baseSchemas.ts";
 
 export const CloudSpeechApiKey = TrimmedNonEmptyString.check(
   Schema.isMaxLength(4096),
@@ -16,10 +16,47 @@ export const CloudSpeechStreamProvider = Schema.Literals(["openai"]);
 export type CloudSpeechStreamProvider = typeof CloudSpeechStreamProvider.Type;
 export const isCloudSpeechStreamProvider = Schema.is(CloudSpeechStreamProvider);
 
-/** microcode: a client's WebRTC offer for a voice call, and the thread the call is about. */
+/** microcode: only the calling device can act on these tools. */
+export const VoiceCallClientTool = Schema.Literals([
+  "current_thread",
+  "open_thread",
+  "switch_view",
+]);
+export const isVoiceCallClientTool = Schema.is(VoiceCallClientTool);
+export const VoiceCallView = Schema.Literals([
+  "threads",
+  "pullRequests",
+  "issues",
+  "usage",
+  "settings",
+  "voiceSettings",
+  "scheduledTasks",
+]);
+export type VoiceCallView = typeof VoiceCallView.Type;
+
+export const VoiceCallEvent = Schema.fromJsonString(
+  Schema.Struct({
+    type: Schema.String,
+    error: Schema.optionalKey(Schema.Struct({ message: Schema.optionalKey(Schema.String) })),
+    delta: Schema.optionalKey(Schema.String),
+    event: Schema.optionalKey(
+      Schema.Struct({
+        type: Schema.String,
+        item: Schema.optionalKey(
+          Schema.Struct({
+            type: Schema.String,
+            call_id: Schema.optionalKey(Schema.String),
+            name: Schema.optionalKey(Schema.String),
+            arguments: Schema.optionalKey(Schema.String),
+          }),
+        ),
+      }),
+    ),
+  }),
+);
 export const VoiceCallRequest = Schema.Struct({
   sdp: Schema.NonEmptyString.check(Schema.isMaxLength(100_000)),
-  threadId: Schema.optionalKey(ThreadId),
+  navigation: Schema.optionalKey(Schema.Boolean),
 });
 export const VoiceCallAnswer = Schema.Struct({ sdp: Schema.String });
 export const CLOUD_SPEECH_LABELS = {

@@ -87,11 +87,23 @@ const withCall = Effect.fn("test.withCall")(function* (status = 201) {
       Layer.mergeAll(NodeServices.layer, FetchHttpClient.layer, NodeCrypto.layerSecureRandom),
     ),
   );
+  const listed = [
+    ...Array.from({ length: 25 }, (_, i) => liveThreadShell(ThreadId.make(`newer-${i}`))),
+    thread,
+  ];
   const layerThreads = Layer.effect(
     ThreadManagementService.ThreadManagementService,
     Effect.map(ThreadManagementService.ThreadManagementService, (real) =>
       ThreadManagementService.ThreadManagementService.of({
         ...real,
+        listProjectThreads: () => Effect.succeed(listed),
+        getShellSnapshot: (options) =>
+          Effect.succeed({
+            schemaVersion: 1,
+            snapshotSequence: 0,
+            archivedThreads: [],
+            threads: listed.filter(({ id }) => options?.threadIds?.includes(id)),
+          }),
         getThreadShell: (id) => Effect.succeed(id === threadId ? thread : null),
         getThreadRecords: (() =>
           Effect.succeed({
@@ -121,9 +133,11 @@ const withCall = Effect.fn("test.withCall")(function* (status = 201) {
     ),
   );
   const calls = Context.get(services, LiveCalls.LiveCalls);
-  const start = calls
-    .start({ sdp: "offer", threadId })
-    .pipe(Effect.provideService(FetchHttpClient.Fetch, openAi));
+  const legacyOffer = { sdp: "offer", threadId };
+  const start = (navigation = false) =>
+    calls
+      .start(navigation ? { sdp: "offer", navigation } : legacyOffer)
+      .pipe(Effect.provideService(FetchHttpClient.Fetch, openAi));
   return { start, created, sent, commands, events, attached };
 });
 
@@ -139,10 +153,15 @@ it.layer(layerBase, { excludeTestServices: true })("LiveCalls", (it) => {
   it.effect("sends a spoken request to the thread once and speaks the agent's reply", () =>
     Effect.gen(function* () {
       const call = yield* withCall();
-      expect(yield* call.start).toEqual({ sdp: "answer" });
+      expect(yield* call.start()).toEqual({ sdp: "answer" });
       const { session } = call.created[0]!.body;
+      expect(session.delegation.responses.tools).not.toContainEqual(
+        expect.objectContaining({ name: "open_thread" }),
+      );
       expect(session.model).toBe("gpt-live-1.2");
-      expect(session.input[0].content[0].text).toContain("Router retries");
+      expect(JSON.stringify(session)).not.toContain("Router retries");
+      expect(JSON.stringify(session)).not.toContain("Moved the timeout into the router.");
+      expect(JSON.stringify(session)).not.toContain(threadId);
 
       const emit = yield* Queue.take(call.attached);
       const request = toolCall("send_to_thread", { thread_id: threadId, message: "Add a test." });
@@ -173,10 +192,32 @@ it.layer(layerBase, { excludeTestServices: true })("LiveCalls", (it) => {
     }).pipe(Effect.scoped),
   );
 
+  it.effect("finds older threads and leaves navigation replies to the calling device", () =>
+    Effect.gen(function* () {
+      const call = yield* withCall();
+      yield* call.start(true);
+      expect(call.created[0]!.body.session.delegation.responses.tools).toContainEqual(
+        expect.objectContaining({ name: "open_thread" }),
+      );
+      const emit = yield* Queue.take(call.attached);
+      emit(toolCall("open_thread", { thread_id: threadId }, "client"));
+      emit(toolCall("list_threads", { query: "ROUTER", offset: 0 }));
+      expect(yield* Queue.take(call.commands)).toMatchObject({
+        item: { call_id: "call_1", output: expect.stringContaining("Router retries") },
+      });
+      expect((yield* Queue.take(call.commands)).type).toBe("response.create");
+      emit(toolCall("list_threads", { query: "", offset: 25 }, "page"));
+      expect(yield* Queue.take(call.commands)).toMatchObject({
+        item: { call_id: "page", output: expect.stringContaining("Router retries") },
+      });
+      expect(call.sent).toEqual([]);
+    }).pipe(Effect.scoped),
+  );
+
   it.effect("tells the voice when a tool cannot do what was asked", () =>
     Effect.gen(function* () {
       const call = yield* withCall();
-      yield* call.start;
+      yield* call.start();
       const emit = yield* Queue.take(call.attached);
       emit(toolCall("send_to_thread", { thread_id: "thread-gone", message: "Hi." }));
       expect(yield* Queue.take(call.commands)).toMatchObject({
@@ -189,7 +230,7 @@ it.layer(layerBase, { excludeTestServices: true })("LiveCalls", (it) => {
   it.effect("reports a refused key without opening a call", () =>
     Effect.gen(function* () {
       const call = yield* withCall(401);
-      expect(yield* Effect.flip(call.start)).toMatchObject({
+      expect(yield* Effect.flip(call.start())).toMatchObject({
         _tag: "CloudSpeechError",
         reason: "rejected-key",
       });

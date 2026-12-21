@@ -40,7 +40,7 @@ export const voiceCall = new VoiceCallController({
       await runEnvironmentSpeech(
         startEnvironmentVoiceCall(connectionOf(target), {
           sdp,
-          ...(target.threadId === undefined ? {} : { threadId: target.threadId }),
+          navigation: true,
         }),
         { signal },
       )
@@ -49,3 +49,6 @@ export const voiceCall = new VoiceCallController({
 
 export const useVoiceCall = () =>
   useSyncExternalStore(voiceCall.subscribe, voiceCall.getSnapshot, voiceCall.getSnapshot);
+
+export const useVoiceCallBusy = () =>
+  useSyncExternalStore(voiceCall.subscribe, voiceCall.isBusy, voiceCall.isBusy);

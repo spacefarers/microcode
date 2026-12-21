@@ -1,7 +1,14 @@
 // microcode: one voice call at a time, on any client whose platform supplies WebRTC. Audio runs
 // between the client and OpenAI; the environment only answers the offer and runs the call's tools.
 // oxlint-disable effecttsgo/global-timers -- a call is driven by WebRTC callbacks, which own and clear these deadlines.
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import {
+  type EnvironmentId,
+  ThreadId,
+  isVoiceCallClientTool,
+  type VoiceCallClientTool,
+  VoiceCallEvent,
+  VoiceCallView,
+} from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { msg } from "gt-i18n";
@@ -18,20 +25,19 @@ const START_LIMIT_MS = 20_000;
 const CLOSE_LIMIT_MS = 3_000;
 const CAPTION_CHARS = 240;
 
-const decodeEvent = Schema.decodeUnknownOption(
-  Schema.fromJsonString(
-    Schema.Struct({
-      type: Schema.String,
-      delta: Schema.optionalKey(Schema.String),
-      error: Schema.optionalKey(Schema.Struct({ message: Schema.optionalKey(Schema.String) })),
-    }),
-  ),
+const decodeEvent = Schema.decodeUnknownOption(VoiceCallEvent);
+const decodeThread = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Struct({ thread_id: ThreadId })),
+);
+const decodeView = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Struct({ view: VoiceCallView })),
 );
 
 export interface VoiceCallTarget {
   readonly environmentId: EnvironmentId;
-  readonly threadId: ThreadId | undefined;
-  readonly label: string;
+  readonly currentThread: () => ThreadId | null;
+  readonly openThread: (id: ThreadId) => void | Promise<void>;
+  readonly switchView: (view: VoiceCallView) => void | Promise<void>;
 }
 
 export interface VoiceCallPlatform {
@@ -48,13 +54,14 @@ export interface VoiceCallPlatform {
 
 export type VoiceCallState = {
   readonly phase: "idle" | "connecting" | "live" | "ending";
-  readonly target: VoiceCallTarget | null;
   readonly muted: boolean;
   readonly caption: { readonly speaker: "user" | "voice"; readonly text: string } | null;
   readonly failure: ReturnType<typeof messageFromError> | null;
 };
 
 interface Call {
+  readonly target: VoiceCallTarget;
+  readonly handled: Set<string>;
   readonly abort: AbortController;
   readonly cleanup: Array<() => void>;
   microphone?: Awaited<ReturnType<VoiceCallPlatform["openMicrophone"]>>;
@@ -64,7 +71,6 @@ interface Call {
 
 const IDLE: VoiceCallState = {
   phase: "idle",
-  target: null,
   muted: false,
   caption: null,
   failure: null,
@@ -104,15 +110,16 @@ export class VoiceCallController {
     return () => void this.listeners.delete(listener);
   };
   readonly getSnapshot = (): VoiceCallState => this.state;
+  readonly isBusy = () => this.state.phase !== "idle";
 
   /** Must run inside a tap or click: browsers allow sound and the microphone prompt only then. */
   async start(target: VoiceCallTarget): Promise<void> {
     if (this.call) return;
     const abort = new AbortController();
     const { signal } = abort;
-    const call: Call = { abort, cleanup: [] };
+    const call: Call = { target, handled: new Set(), abort, cleanup: [] };
     this.call = call;
-    this.publish({ ...IDLE, phase: "connecting", target });
+    this.publish({ ...IDLE, phase: "connecting" });
     call.deadline = setTimeout(
       () => this.end(translatableError(msg("The call did not connect. Try again."))),
       START_LIMIT_MS,
@@ -198,6 +205,21 @@ export class VoiceCallController {
     const event = Option.getOrUndefined(decodeEvent(data));
     if (!event || !this.call) return;
     switch (event.type) {
+      case "response.event": {
+        const item =
+          event.event?.type === "response.output_item.done" ? event.event.item : undefined;
+        if (
+          this.state.phase !== "live" ||
+          item?.type !== "function_call" ||
+          !item.call_id ||
+          !isVoiceCallClientTool(item.name) ||
+          this.call.handled.has(item.call_id)
+        )
+          return;
+        this.call.handled.add(item.call_id);
+        void this.answerNavigation(this.call, item.call_id, item.name, item.arguments);
+        return;
+      }
       case "session.started":
         clearTimeout(this.call.deadline);
         this.call.microphone?.connected?.();
@@ -223,6 +245,43 @@ export class VoiceCallController {
     }
   }
 
+  private async answerNavigation(
+    call: Call,
+    id: string,
+    name: typeof VoiceCallClientTool.Type,
+    args?: string,
+  ) {
+    const { target, events } = call;
+    let output;
+    try {
+      if (name === "current_thread") {
+        output = { thread_id: target.currentThread() };
+      } else if (name === "open_thread") {
+        const { thread_id } = Option.getOrThrow(decodeThread(args));
+        await target.openThread(thread_id);
+        output = { opened: true, thread_id };
+      } else {
+        const { view } = Option.getOrThrow(decodeView(args));
+        await target.switchView(view);
+        output = { opened: true, view };
+      }
+    } catch {
+      output = { failed: true, problem: "The device could not handle that navigation request." };
+    }
+    if (this.call !== call || this.state.phase !== "live" || events?.readyState !== "open") return;
+    try {
+      events.send(
+        JSON.stringify({
+          type: "response.item.create",
+          item: { type: "function_call_output", call_id: id, output: JSON.stringify(output) },
+        }),
+      );
+      events.send(JSON.stringify({ type: "response.create" }));
+    } catch {
+      this.end(translatableError(msg("The call lost its connection.")));
+    }
+  }
+
   private appendCaption(speaker: "user" | "voice", delta: string): void {
     const { caption } = this.state;
     const text = (caption?.speaker === speaker ? caption.text : "") + delta;
@@ -236,11 +295,7 @@ export class VoiceCallController {
     clearTimeout(call.deadline);
     call.abort.abort();
     for (const release of [...call.cleanup].reverse()) release();
-    this.publish(
-      error === undefined
-        ? IDLE
-        : { ...IDLE, target: this.state.target, failure: callFailure(error) },
-    );
+    this.publish(error === undefined ? IDLE : { ...IDLE, failure: callFailure(error) });
   }
 
   private publish(state: VoiceCallState): void {

@@ -11,6 +11,7 @@ import {
   type RefObject,
 } from "react";
 
+import { VoiceCallBar } from "../fork/VoiceCall"; // microcode
 import { getCommandPaletteOpener } from "../commandPaletteStore";
 import { useNativeTitlebarHeight } from "../lib/windowControlsOverlay";
 import { requestWorkspaceContentFocus, requestWorkspaceFocus } from "../lib/workspaceFocus";
@@ -169,6 +170,7 @@ export function AppRouteModal({
             />
             {children}
             <GlobalVoiceInputIndicator />
+            <VoiceCallBar /> {/* microcode: keep the call controls inside the focus trap */}
           </DialogPrimitive.Popup>
         </DialogPrimitive.Viewport>
       </DialogPrimitive.Portal>

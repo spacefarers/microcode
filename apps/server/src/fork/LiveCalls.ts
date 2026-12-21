@@ -10,10 +10,12 @@ import {
   type RunId,
   type ServerSettingsError,
   ThreadId,
+  isVoiceCallClientTool,
+  VoiceCallEvent,
+  type VoiceCallRequest,
 } from "@t3tools/contracts";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
-import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
@@ -28,7 +30,13 @@ import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as CloudSpeech from "../speech/CloudSpeech.ts";
-import { BACKEND_INSTRUCTIONS, CALL_TOOLS, VOICE_INSTRUCTIONS } from "./liveCallPrompt.ts";
+import {
+  BACKEND_INSTRUCTIONS,
+  CALL_TOOLS,
+  CLIENT_TOOLS,
+  VOICE_INSTRUCTIONS,
+  NAVIGATION_INSTRUCTIONS,
+} from "./liveCallPrompt.ts";
 
 const LIVE_SESSIONS_PATH = "api.openai.com/v1/live/sessions";
 const VOICE_MODEL = "gpt-live-1.2";
@@ -42,32 +50,17 @@ const READ_MESSAGES = 6;
 /** A forgotten call is billed by the minute, so one with nobody talking and nothing running ends. */
 const IDLE_LIMIT_MS = 5 * 60_000;
 
-const LiveEvent = Schema.fromJsonString(
-  Schema.Struct({
-    type: Schema.String,
-    delta: Schema.optionalKey(Schema.String),
-    event: Schema.optionalKey(
-      Schema.Struct({
-        type: Schema.String,
-        item: Schema.optionalKey(
-          Schema.Struct({
-            type: Schema.String,
-            call_id: Schema.optionalKey(Schema.String),
-            name: Schema.optionalKey(Schema.String),
-            arguments: Schema.optionalKey(Schema.String),
-          }),
-        ),
-      }),
-    ),
-  }),
-);
-const decodeEvent = Schema.decodeUnknownEffect(LiveEvent);
+const decodeEvent = Schema.decodeUnknownEffect(VoiceCallEvent);
 const CreatedSession = Schema.Struct({
   session: Schema.Struct({ id: Schema.String }),
   transport: Schema.Struct({ sdp: Schema.String }),
 });
 const ToolCall = Schema.Union([
-  Schema.Struct({ name: Schema.Literal("list_threads") }),
+  Schema.Struct({
+    name: Schema.Literal("list_threads"),
+    query: Schema.String,
+    offset: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+  }),
   Schema.Struct({ name: Schema.Literals(["read_thread", "stop_thread"]), thread_id: ThreadId }),
   Schema.Struct({
     name: Schema.Literal("send_to_thread"),
@@ -99,10 +92,9 @@ export class LiveCalls extends Context.Service<
   LiveCalls,
   {
     /** Answers a client's WebRTC offer and follows the call until it ends. */
-    readonly start: (input: {
-      readonly sdp: string;
-      readonly threadId?: ThreadId | undefined;
-    }) => Effect.Effect<{ readonly sdp: string }, CloudSpeechError | ServerSettingsError>;
+    readonly start: (
+      input: typeof VoiceCallRequest.Type,
+    ) => Effect.Effect<{ readonly sdp: string }, CloudSpeechError | ServerSettingsError>;
   }
 >()("t3/fork/LiveCalls") {}
 
@@ -151,28 +143,38 @@ export const layer = Layer.effect(
         .map(({ role, text }) => ({ role, text: clip(text, MAX_MESSAGE_CHARS) }));
     });
 
-    const listThreads = Effect.fn("LiveCalls.listThreads")(function* () {
+    const listThreads = Effect.fn("LiveCalls.listThreads")(function* (
+      query: string,
+      offset: number,
+    ) {
       const listed = yield* threads.listProjectThreads({ includeSubagents: false });
-      const recent = listed
-        .toSorted(
-          (left, right) =>
-            DateTime.toEpochMillis(right.updatedAt) - DateTime.toEpochMillis(left.updatedAt),
-        )
-        .slice(0, LISTED_THREADS);
-      const shells = yield* threads.getShellSnapshot({
-        location: "active",
-        threadIds: recent.map(({ id }) => id),
-      });
       const projects = new Map(
         (yield* projectService.listShells()).map(({ id, title }) => [id, title]),
       );
-      return shells.threads.map((thread) => ({
-        thread_id: thread.id,
-        title: thread.title,
-        project: projects.get(thread.projectId),
-        status: describeStatus(thread),
-        last_message: thread.latestVisibleMessage?.text.slice(0, 200),
-      }));
+      const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+      const matches =
+        words.length === 0
+          ? listed
+          : listed.filter(({ projectId, title }) => {
+              const text = `${projects.get(projectId) ?? ""} ${title}`.toLowerCase();
+              return words.every((word) => text.includes(word));
+            });
+      const page = matches.slice(offset, offset + LISTED_THREADS);
+      if (!page.length) return { threads: [], next_offset: null };
+      const shells = yield* threads.getShellSnapshot({
+        location: "active",
+        threadIds: page.map(({ id }) => id),
+      });
+      return {
+        threads: shells.threads.map((thread) => ({
+          thread_id: thread.id,
+          title: thread.title,
+          project: projects.get(thread.projectId),
+          status: describeStatus(thread),
+          last_message: thread.latestVisibleMessage?.text.slice(0, 200),
+        })),
+        next_offset: offset + page.length < matches.length ? offset + page.length : null,
+      };
     });
 
     const runTool = Effect.fn("LiveCalls.runTool")(function* (
@@ -181,7 +183,7 @@ export const layer = Layer.effect(
     ) {
       switch (call.name) {
         case "list_threads":
-          return yield* listThreads();
+          return yield* listThreads(call.query, call.offset);
         case "read_thread": {
           const thread = yield* requireThread(call.thread_id);
           return {
@@ -237,22 +239,10 @@ export const layer = Layer.effect(
       }
     });
 
-    const callContext = Effect.fn("LiveCalls.callContext")(function* (threadId?: ThreadId) {
-      if (threadId === undefined)
-        return "The user started this call without opening a thread. Greet them in a few words and ask what they need, then listen.";
-      const thread = yield* requireThread(threadId);
-      const messages = yield* recentMessages(threadId, 2);
-      return [
-        `The call is about the thread "${thread.title}" (thread_id ${threadId}), now ${describeStatus(thread)}.`,
-        ...messages.map(({ role, text }) => `Latest ${role} message:\n${text}`),
-        "Greet the user in a few words that show you know the thread, then listen.",
-      ].join("\n\n");
-    });
-
     const follow = Effect.fn("LiveCalls.follow")(function* (
       sessionId: string,
       key: string,
-      threadId: ThreadId | undefined,
+      navigation: boolean,
     ) {
       const socket = yield* Socket.makeWebSocket(
         `wss://${LIVE_SESSIONS_PATH}/${encodeURIComponent(sessionId)}/attach`,
@@ -265,7 +255,7 @@ export const layer = Layer.effect(
       yield* Effect.addFinalizer(() =>
         send({ type: "session.close" }).pipe(Effect.timeout("1 second"), Effect.ignore),
       );
-      const followed = new Set<ThreadId>(threadId === undefined ? [] : [threadId]);
+      const followed = new Set<ThreadId>();
       const announced = new Set<string>();
       const handledCalls = new Set<string>();
       let lastHeard = yield* Clock.currentTimeMillis;
@@ -352,6 +342,8 @@ export const layer = Layer.effect(
             // Attaching replays the last few seconds, so a call can arrive twice.
             if (item?.type !== "function_call" || !item.call_id || handledCalls.has(item.call_id))
               continue;
+            // The client answers navigation on its own data channel. Only one side may reply.
+            if (navigation && isVoiceCallClientTool(item.name)) continue;
             handledCalls.add(item.call_id);
             yield* answerTool(item.call_id, item.name ?? "", item.arguments ?? "{}").pipe(
               Effect.forkScoped,
@@ -377,12 +369,11 @@ export const layer = Layer.effect(
 
     const start: LiveCalls["Service"]["start"] = Effect.fn("LiveCalls.start")(function* ({
       sdp,
-      threadId,
+      navigation = false,
     }) {
       const unavailable = (cause: unknown) =>
         new CloudSpeechError({ provider: "openai", reason: "unavailable", cause });
       const key = yield* cloud.apiKey("openai");
-      const context = yield* callContext(threadId).pipe(Effect.mapError(unavailable));
       const response = yield* http
         .execute(
           HttpClientRequest.post(`https://${LIVE_SESSIONS_PATH}`).pipe(
@@ -391,21 +382,27 @@ export const layer = Layer.effect(
               transport: { type: "webrtc", sdp },
               session: {
                 model: VOICE_MODEL,
-                instructions: VOICE_INSTRUCTIONS,
+                instructions: VOICE_INSTRUCTIONS + (navigation ? NAVIGATION_INSTRUCTIONS : ""),
                 audio: { output: { voice: VOICE } },
                 input: [
                   {
                     type: "message",
                     role: "developer",
-                    content: [{ type: "input_text", text: context }],
+                    content: [
+                      {
+                        type: "input_text",
+                        text: "Greet the user briefly and ask what they need, then listen.",
+                      },
+                    ],
                   },
                 ],
                 delegation: {
                   type: "responses",
                   responses: {
                     model: BACKEND_MODEL,
-                    instructions: BACKEND_INSTRUCTIONS,
-                    tools: CALL_TOOLS,
+                    instructions:
+                      BACKEND_INSTRUCTIONS + (navigation ? NAVIGATION_INSTRUCTIONS : ""),
+                    tools: navigation ? [...CALL_TOOLS, ...CLIENT_TOOLS] : CALL_TOOLS,
                     tool_choice: "auto",
                     parallel_tool_calls: false,
                   },
@@ -431,7 +428,7 @@ export const layer = Layer.effect(
         Effect.mapError(unavailable),
       );
       // The call belongs to the server, not to the request that opened it.
-      yield* follow(created.session.id, key, threadId).pipe(
+      yield* follow(created.session.id, key, navigation).pipe(
         Effect.scoped,
         Effect.catch((cause) =>
           Effect.logWarning("voice call lost its tools", { reason: cause._tag }),

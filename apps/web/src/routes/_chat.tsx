@@ -27,7 +27,7 @@ function ChatRouteLayout() {
       )}
       {modalOpen ? <Outlet /> : null}
       <GlobalVoiceInputIndicator hidden={modalOpen} />
-      <VoiceCallBar /> {/* microcode */}
+      {modalOpen ? null : <VoiceCallBar />} {/* microcode */}
     </>
   );
 }

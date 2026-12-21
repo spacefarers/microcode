@@ -1,62 +1,100 @@
-// microcode: the composer's call button, and the bar that stays up while a call runs.
+// microcode: the header's call action, and the bar that stays up while a call runs.
 import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   type EnvironmentId,
-  type ThreadId,
 } from "@t3tools/contracts";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import { Link } from "@tanstack/react-router";
+import { useRouter } from "@tanstack/react-router";
 import * as Option from "effect/Option";
 import { useGT, useMessages } from "gt-react";
-import { MicIcon, MicOffIcon, PhoneIcon, PhoneOffIcon, XIcon } from "lucide-react";
+import { EllipsisIcon, MicIcon, MicOffIcon, PhoneIcon, PhoneOffIcon, XIcon } from "lucide-react";
 
+import { readIssueListPreferences } from "../components/issue/issueListPreferences";
+import { readPullRequestListPreferences } from "../components/pullRequest/pullRequestListPreferences";
+import { useNavigateToMainApp } from "../components/sidebar/mainAppLocation";
 import { VOICE_LEVEL_PILL_SURFACE } from "../components/chat/VoiceInputPill";
 import { Button } from "../components/ui/button";
-import { SharedTooltipTrigger } from "../components/ui/shared-tooltip";
+import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../components/ui/menu";
 import { Spinner } from "../components/ui/spinner";
 import { cn } from "../lib/utils";
 import { usePreparedConnection, useEnvironmentScope } from "../state/session";
 import { textDirection } from "../textDirection";
-import { useVoiceCall, voiceCall } from "./voiceCallSession";
+import { resolveThreadRouteRef } from "../threadRoutes";
+import { useVoiceCall, useVoiceCallBusy, voiceCall } from "./voiceCallSession";
 
-export function VoiceCallButton(props: {
-  readonly environmentId: EnvironmentId;
-  /** Unset for a draft: the call then starts without a thread. */
-  readonly threadId: ThreadId | undefined;
-  readonly label: string;
-}) {
+export function VoiceCallMenu(props: { readonly environmentId: EnvironmentId }) {
   const gt = useGT();
-  const { phase } = useVoiceCall();
+  const busy = useVoiceCallBusy();
+  const router = useRouter();
+  const showThreads = useNavigateToMainApp();
   const prepared = Option.getOrNull(usePreparedConnection(props.environmentId));
   const canRead = useEnvironmentScope(props.environmentId, AuthOrchestrationReadScope);
   const canOperate = useEnvironmentScope(props.environmentId, AuthOrchestrationOperateScope);
   if (!canRead || !canOperate || !prepared?.descriptor?.capabilities.voiceCalls) return null;
-  const label = phase === "idle" ? gt`Start a voice call` : gt`A call is in progress`;
+  const start = () =>
+    void voiceCall.start({
+      environmentId: props.environmentId,
+      currentThread: () => {
+        const ref = resolveThreadRouteRef(router.state.matches.at(-1)?.params ?? {});
+        return ref?.environmentId === props.environmentId ? ref.threadId : null;
+      },
+      openThread: (threadId) =>
+        router.navigate({
+          to: "/$environmentId/$threadId",
+          params: { environmentId: props.environmentId, threadId },
+        }),
+      switchView: (view) => {
+        switch (view) {
+          case "threads":
+            return showThreads();
+          case "pullRequests":
+            return router.navigate({
+              to: "/pull-requests",
+              search: readPullRequestListPreferences(),
+            });
+          case "issues":
+            return router.navigate({ to: "/issues", search: readIssueListPreferences() });
+          case "usage":
+            return router.navigate({ to: "/usage" });
+          case "settings":
+            return router.navigate({ to: "/settings" });
+          case "voiceSettings":
+            return router.navigate({ to: "/settings/voice" });
+          case "scheduledTasks":
+            return router.navigate({ to: "/settings/scheduled-tasks" });
+        }
+      },
+    });
   return (
-    <SharedTooltipTrigger
-      render={
-        <Button
-          type="button"
-          size="icon-sm"
-          variant="ghost"
-          aria-label={label}
-          disabled={phase !== "idle"}
-          onClick={() => void voiceCall.start(props)}
-          className="shrink-0"
-        />
-      }
-      label={label}
-    >
-      <PhoneIcon />
-    </SharedTooltipTrigger>
+    <Menu>
+      <MenuTrigger
+        render={
+          <Button
+            type="button"
+            size="icon-sm"
+            variant="ghost"
+            className="shrink-0"
+            aria-label={gt`More thread actions`}
+          />
+        }
+      >
+        <EllipsisIcon />
+      </MenuTrigger>
+      <MenuPopup align="end">
+        <MenuItem onClick={start} disabled={busy}>
+          <PhoneIcon />
+          {busy ? gt`A call is in progress` : gt`Start a voice call`}
+        </MenuItem>
+      </MenuPopup>
+    </Menu>
   );
 }
 
 export function VoiceCallBar() {
   const gt = useGT();
   const m = useMessages();
-  const { phase, target, muted, caption, failure } = useVoiceCall();
+  const { phase, muted, caption, failure } = useVoiceCall();
   if (phase === "idle" && !failure) return null;
   const problem = failure ? errorDisplayMessage(failure, m) : null;
   const status =
@@ -79,20 +117,6 @@ export function VoiceCallBar() {
           <Spinner aria-hidden size="sm" tone="muted" />
         ) : null}
         <div className="min-w-0 flex-1">
-          {target ? (
-            target.threadId === undefined ? (
-              <div className="truncate text-xs text-muted-foreground">{target.label}</div>
-            ) : (
-              <Link
-                to="/$environmentId/$threadId"
-                params={{ environmentId: target.environmentId, threadId: target.threadId }}
-                className="block truncate text-xs text-muted-foreground hover:text-foreground"
-                dir={textDirection(target.label)}
-              >
-                {target.label}
-              </Link>
-            )
-          ) : null}
           {/* The newest words matter most, so a long caption is cut at its start. */}
           <div
             role={problem ? "alert" : undefined}
