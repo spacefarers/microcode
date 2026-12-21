@@ -795,9 +795,9 @@ export function useEnvironmentSpeechInput(input: HookInput) {
     start,
     rawAudio,
     /** microcode: the local half of starting, safe before the press is known to be dictation. */
-    warmCapture: useStableCallback(() => {
-      if (state.phase === "idle" || state.phase === "error") session?.warmCapture();
-    }),
+    warmCapture: useStableCallback(() =>
+      state.phase === "idle" || state.phase === "error" ? session?.warmCapture() : undefined,
+    ),
     prewarm: useStableCallback(() => {
       if (rawAudio || !grantId || !prepared || cloudProvider || onDevice || state.phase !== "idle")
         return;

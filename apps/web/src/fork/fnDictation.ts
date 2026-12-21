@@ -15,7 +15,8 @@ export type FnDictationSpeechActions = {
   state: VoiceInputState;
   start(): Promise<void>;
   prewarm?(): void;
-  warmCapture?(): void;
+  /** Opens the microphone ahead; the result closes it if the press is not dictation. */
+  warmCapture?(): (() => void) | undefined;
   stop(): Promise<void>;
   bindRecording(): { stop(): Promise<void>; cancel(): void };
   cancel(): void;
@@ -47,6 +48,7 @@ type FnActivePress =
       readonly sendAfterDictation: (() => boolean) | undefined;
       timer: ReturnType<typeof setTimeout> | null;
       started: FnStartedRecording | null;
+      readonly releaseCapture: (() => void) | undefined;
       readonly begin: () => FnStartedRecording;
     }
   | {
@@ -95,6 +97,11 @@ function clearPendingTimer(press: FnActivePress | null) {
   }
 }
 
+function abandonPress(press: FnActivePress | null) {
+  clearPendingTimer(press);
+  if (press?.kind === "starting" && !press.started) press.releaseCapture?.();
+}
+
 function detachIfIdle() {
   if (targets.size === 0 && fnPress === null && unsubscribeBridge) {
     const release = unsubscribeBridge;
@@ -104,7 +111,7 @@ function detachIfIdle() {
 }
 
 export function clearFnDictationHold(): void {
-  clearPendingTimer(fnPress);
+  abandonPress(fnPress);
   fnPress = null;
   fnGeneration += 1;
   detachIfIdle();
@@ -112,7 +119,7 @@ export function clearFnDictationHold(): void {
 
 export function cancelFnDictationHold(): void {
   const press = fnPress;
-  clearPendingTimer(press);
+  abandonPress(press);
   fnPress = null;
   fnGeneration += 1;
   if (press?.kind === "starting" && press.started) {
@@ -136,7 +143,7 @@ function handleFnDictationKeyEvent(event: DesktopFnDictationKeyEvent): void {
   if (event.state === "cancel") {
     if (!fnPress || fnPress.windowName !== eventWindowName) return;
     const press = fnPress;
-    clearPendingTimer(press);
+    abandonPress(press);
     fnPress = null;
     if (press.kind === "starting" && press.started) {
       fnGeneration += 1;
@@ -169,13 +176,15 @@ function handleFnDictationKeyEvent(event: DesktopFnDictationKeyEvent): void {
       }
     } else if (press.mode === "auto" || press.mode === "toggle") {
       void press.begin().starting;
+    } else {
+      press.releaseCapture?.();
     }
     detachIfIdle();
     return;
   }
 
   // state === "down"
-  clearPendingTimer(fnPress);
+  abandonPress(fnPress);
   fnPress = null;
 
   const owner = findOwnerForWindow(eventWindowName);
@@ -205,7 +214,7 @@ function handleFnDictationKeyEvent(event: DesktopFnDictationKeyEvent): void {
   if (!canStart || !speech.available || disabled) return;
 
   speech.prewarm?.();
-  speech.warmCapture?.();
+  const releaseCapture = speech.warmCapture?.();
   fnGeneration += 1;
   const generation = fnGeneration;
   const begin = (): FnStartedRecording => {
@@ -222,6 +231,7 @@ function handleFnDictationKeyEvent(event: DesktopFnDictationKeyEvent): void {
     sendAfterDictation: owner.sendAfterDictation,
     timer: null,
     started: null,
+    releaseCapture,
     begin,
   };
   press.timer = setTimeout(() => {

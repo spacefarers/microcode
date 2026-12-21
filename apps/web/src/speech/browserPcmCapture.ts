@@ -8,7 +8,7 @@ import {
 } from "@t3tools/client-runtime/voice-input";
 import * as Schema from "effect/Schema";
 import { requestMicrophone } from "./requestMicrophone";
-import { createWarmAudioContext } from "../fork/warmAudioContext"; // microcode
+import { createWarmCapture } from "../fork/warmCapture"; // microcode
 import { msg } from "gt-react";
 import {
   messageFromError,
@@ -39,7 +39,7 @@ export function createBrowserPcmCapture(
   ) => Promise<PreparedBrowserTranscription>,
 ) {
   let stream: MediaStream | undefined;
-  const engines = createWarmAudioContext(); // microcode
+  const engines = createWarmCapture(input.getMicrophoneId); // microcode
   let recordingUri: string | null = null;
   let chunks: Float32Array<ArrayBuffer>[] = [];
   let audioContext: AudioContext | undefined;
@@ -85,14 +85,18 @@ export function createBrowserPcmCapture(
       if (recordingUri) URL.revokeObjectURL(recordingUri);
       recordingUri = null;
       chunks = [];
-      const microphoneId = await input.getMicrophoneId();
-      captureSignal.throwIfAborted();
-      // microcode: the audio engine loads while the microphone opens
+      // microcode: the audio engine loads while the microphone opens, both possibly since the press
       const engine = engines.take();
       audioContext = engine.context;
       const captured = await new Promise<MediaStream>((resolve, reject) => {
         const onAbort = () => reject(captureSignal.reason);
-        const permission = requestMicrophone(microphoneId, captureSignal);
+        // microcode: only a press that could not open the microphone asks for it here
+        const permission = engine.microphone.then(async (opened) => {
+          if (opened?.getAudioTracks().some((track) => track.readyState === "live")) return opened;
+          const microphoneId = await input.getMicrophoneId();
+          captureSignal.throwIfAborted();
+          return requestMicrophone(microphoneId, captureSignal);
+        });
         captureSignal.addEventListener("abort", onAbort, { once: true });
         void permission.then(
           (media) => {

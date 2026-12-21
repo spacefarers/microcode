@@ -169,8 +169,8 @@ export class VoiceInputSession {
   private readonly activityListeners = new Set<() => void>();
   private readonly levelListeners = new Set<() => void>();
   private disposed = false;
-  /** microcode: loads the audio engine for a press that may start recording. */
-  readonly warmCapture: () => void;
+  /** microcode: opens the microphone for a press that may start recording; returns its release. */
+  readonly warmCapture: () => () => void;
   private onSpeechStatus: ((status: EnvironmentSpeechStatus) => void) | undefined;
 
   constructor(key: SessionKey) {
