@@ -50,6 +50,8 @@ jobs:
       # need about 20 GB, and /mnt is not always a separate disk.
       - name: Add swap
         run: |
+          # Preinstalled SDKs this job never uses; removing them frees about 20 GB for swap.
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
           df -h / /mnt
           avail_gb="$(df --output=avail -BG /mnt | tail -n 1 | tr -dc 0-9)"
           swap_gb=$((avail_gb - 20))
