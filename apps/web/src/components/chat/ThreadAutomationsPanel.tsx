@@ -100,7 +100,8 @@ export function ThreadAutomationsPanel(props: {
   const [busyTaskId, setBusyTaskId] = useState<string | null>(null);
 
   const boundTasks = (tasksQuery.data?.tasks ?? []).filter(
-    (task) => task.threadId === props.threadId,
+    (task) =>
+      task.threadId === props.threadId && !(task.schedule.type === "once" && task.schedule.wake), // microcode: the thread shows it
   );
 
   if (tasksQuery.error === null && boundTasks.length === 0) return null;

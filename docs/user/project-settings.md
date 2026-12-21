@@ -60,6 +60,12 @@ Create and manage scheduled tasks in **Settings → Scheduled tasks** (web, desk
 - **Quiet runs**: A successful run with no reply (for example, a check that found nothing) moves its thread to Archived without a completion alert, even if the thread was active. The thread stays if, for example, it is pinned, snoozed, has auto-archive turned off for that thread, watches a pull request, or waits on you or on work. If that changes later, the earlier check does not archive it. A reply, a failure, or a question works as usual.
 - **Controls**: Edit, pause, resume, run now (except webhook tasks), or delete from the list.
 
+### Agents that wake themselves
+
+Ask an agent to watch or follow up on something and it decides when to look again, so nothing repeats on a fixed timer. It sleeps until a time it picks, or until the output of a command it chose changes. The server runs that command without using a model, and slows down while nothing changes. A thread waits for one thing at a time.
+
+The end of the thread shows what the agent waits for, with **Wake now** and **Stop**. If the agent finishes without choosing its next wake, the line says it is no longer watching. Commands need a thread with full access; other threads can still wake at a time.
+
 ### Webhook automations
 
 Choose **On webhook** as a task's schedule to trigger runs from external services (e.g., GitHub PR or CI events). A public URL requires a [Microcode Connect](./remote-access.md) tunnel; click **Rotate** to invalidate and replace the URL.

@@ -1,0 +1,79 @@
+import * as Schema from "effect/Schema";
+
+import { IsoDateTime, TrimmedNonEmptyString } from "./baseSchemas.ts";
+
+const Count = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
+
+/** A command the server runs without a model. The agent wakes when what it prints changes. */
+export const ThreadWakeCheck = Schema.Struct({
+  command: TrimmedNonEmptyString,
+  everyMinutes: Schema.Int.check(Schema.isGreaterThan(0)),
+  /** What it printed when the agent went to sleep. */
+  baseline: Schema.String,
+  /** Runs in a row that printed the same. */
+  quiet: Count,
+  /** Runs in a row that failed. */
+  failures: Count,
+  nextAt: IsoDateTime,
+});
+export type ThreadWakeCheck = typeof ThreadWakeCheck.Type;
+
+/** Why a one-time task exists: an agent chose when it runs next. */
+export const ThreadWake = Schema.Struct({
+  note: TrimmedNonEmptyString,
+  /** Wakes in a row the agent said found nothing new. */
+  quiet: Count,
+  check: Schema.optional(ThreadWakeCheck),
+});
+export type ThreadWake = typeof ThreadWake.Type;
+
+export const MAX_WAKE_DAYS = 30;
+export const DEFAULT_WAKE_CHECK_MINUTES = 5;
+
+export const WakeMeInput = Schema.Struct({
+  note: Schema.optional(
+    TrimmedNonEmptyString.check(Schema.isMaxLength(4_000)).annotate({
+      description:
+        "First line: what you wait for, in a few words; the user sees it. Then what to do on waking and what you know so far. Handed back to you.",
+    }),
+  ),
+  inMinutes: Schema.optional(
+    Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: MAX_WAKE_DAYS * 24 * 60 })).annotate({
+      description: "Wake after this long. With `check`: wake by then even if nothing changed.",
+    }),
+  ),
+  at: Schema.optional(
+    TrimmedNonEmptyString.annotate({
+      description: "Instead of `inMinutes`: ISO time with offset.",
+    }),
+  ),
+  check: Schema.optional(
+    TrimmedNonEmptyString.check(Schema.isMaxLength(4_000)).annotate({
+      description:
+        "Shell command the server runs without a model; you wake when its output changes. Print only what matters, no timestamps, and exit 0. Runs once now. Needs full access.",
+    }),
+  ),
+  checkEveryMinutes: Schema.optional(
+    Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 24 * 60 })).annotate({
+      description: `Default ${DEFAULT_WAKE_CHECK_MINUTES}. Slows down while nothing changes.`,
+    }),
+  ),
+  nothingNew: Schema.optional(
+    Schema.Boolean.annotate({ description: "True if this wake found nothing new." }),
+  ),
+  stop: Schema.optional(
+    Schema.Boolean.annotate({
+      description: "End the watch: done, no longer matters, or the user must act first.",
+    }),
+  ),
+});
+export type WakeMeInput = typeof WakeMeInput.Type;
+
+export const WakeMeResult = Schema.Struct({
+  status: Schema.Literals(["waiting", "stopped"]),
+  /** With a check, the latest time it wakes. */
+  wakeAt: Schema.optional(IsoDateTime),
+  checkOutput: Schema.optional(Schema.String),
+  message: Schema.optional(Schema.String),
+});
+export type WakeMeResult = typeof WakeMeResult.Type;

@@ -11231,6 +11231,7 @@
   "35caf7a3c7b51ac3": "Retomar agora",
   "a6fa2e924e9b2ab2": "Retomar na renovação",
   "f10b3c4292c41962": "Despertar agora",
+  "2ac326714c36ea39": "Parar",
   "f57123e2731cfb3e": ["Arquivada ", ["time"]],
   "3178ab91d0f2bfc0": "Arquivada",
   "9045df74197b20c5": "Desarquivando...",
@@ -18979,6 +18980,20 @@
   "077f9ec884e17e9e": "Ativar microfone",
   "7777229329a92acb": "Silenciar microfone",
   "cc542f625db37f50": "Encerrar chamada",
+  "c5da1f708037dc57": "Não foi possível alterar o despertar",
+  "58e13ddce38fce98": [
+    [
+      "count",
+      "plural",
+      {
+        "=0": "Observando, nenhuma mudança ainda",
+        "one": "Observando, verificado uma vez, sem mudança",
+        "other": ["Observando, verificado ", ["count"], " vezes, sem mudança"]
+      }
+    ]
+  ],
+  "73faa8f7bfcc6af0": ["Desperta em ", ["time"]],
+  "1778cf8dc1c984ec": "O agente terminou sem um próximo despertar",
   "38526f785f2637d9": "Reconecte-se a este ambiente para iniciar uma chamada.",
   "9eef6c4b1c023fee": ["Ativar ", ["title"]],
   "8e922e5211799412": ["Ações de ", ["title"]],

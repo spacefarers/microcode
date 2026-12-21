@@ -28,7 +28,7 @@ import { serverEnvironment } from "../../state/server";
 import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
 import { composerFileLinksToPlainText } from "@t3tools/shared/composerInlineTokens";
 import { memo, use, useState, type ReactNode } from "react";
-import { animateSentMessage } from "./sendFlight";
+import { animateSentMessage } from "./sendFlight"; // microcode
 import {
   createMessageAttachmentPreviewProjector,
   selectMessageImageResources,

@@ -11268,6 +11268,7 @@
   "35caf7a3c7b51ac3": "Reprendre maintenant",
   "a6fa2e924e9b2ab2": "Reprendre à la réinitialisation",
   "f10b3c4292c41962": "Réveiller maintenant",
+  "2ac326714c36ea39": "Arrêter",
   "f57123e2731cfb3e": ["Archivé ", ["time"]],
   "3178ab91d0f2bfc0": "Archivé",
   "9045df74197b20c5": "Désarchivage...",
@@ -19057,6 +19058,20 @@
   "077f9ec884e17e9e": "Réactiver le micro",
   "7777229329a92acb": "Couper le micro",
   "cc542f625db37f50": "Raccrocher",
+  "c5da1f708037dc57": "Impossible de modifier le réveil",
+  "58e13ddce38fce98": [
+    [
+      "count",
+      "plural",
+      {
+        "=0": "Surveille, aucun changement pour l’instant",
+        "one": "Surveille, vérifié une fois, aucun changement",
+        "other": ["Surveille, vérifié ", ["count"], " fois, aucun changement"]
+      }
+    ]
+  ],
+  "73faa8f7bfcc6af0": ["Se réveille dans ", ["time"]],
+  "1778cf8dc1c984ec": "L’agent s’est arrêté sans prochain réveil",
   "38526f785f2637d9": "Reconnectez-vous à cet environnement pour appeler.",
   "9eef6c4b1c023fee": ["Activer ", ["title"]],
   "8e922e5211799412": ["Actions pour ", ["title"]],

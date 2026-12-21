@@ -11475,6 +11475,29 @@
   "077f9ec884e17e9e": "Włącz mikrofon",
   "7777229329a92acb": "Wycisz mikrofon",
   "cc542f625db37f50": "Zakończ rozmowę",
+  "c5da1f708037dc57": "Nie udało się zmienić wybudzenia",
+  "6f86690345b0dd7f": ["Wybudzi się za ", ["time"], ": ", ["title"]],
+  "a60718d62a16a793": ["Już nie obserwuje: ", ["title"]],
+  "5aacc33f2dd29775": [
+    [
+      "count",
+      "plural",
+      {
+        "=0": ["Na razie bez zmian. Wybudzi się najpóźniej za ", ["time"], "."],
+        "one": ["Sprawdzono raz, bez zmian. Wybudzi się najpóźniej za ", ["time"], "."],
+        "other": [
+          "Liczba sprawdzeń: ",
+          ["count"],
+          ", bez zmian. Wybudzi się najpóźniej za ",
+          ["time"],
+          "."
+        ]
+      }
+    ]
+  ],
+  "029867ef280d6525": ["Wybudzi się za ", ["time"], "."],
+  "1833d18384e2293a": "Agent zakończył bez kolejnego wybudzenia.",
+  "bc135855c1b081f2": "Przestań czekać",
   "38526f785f2637d9": "Połącz się ponownie z tym środowiskiem, aby rozpocząć rozmowę.",
   "8d312dd412580772": "Połącz się ponownie z tym środowiskiem i spróbuj ponownie.",
   "5cc512fd5cc02f57": "Lokalny plik jest niedostępny.",

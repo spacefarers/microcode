@@ -11156,6 +11156,7 @@
   "35caf7a3c7b51ac3": "Återuppta nu",
   "a6fa2e924e9b2ab2": "Återuppta vid återställning",
   "f10b3c4292c41962": "Väck nu",
+  "2ac326714c36ea39": "Stoppa",
   "f57123e2731cfb3e": ["Arkiverad ", ["time"]],
   "3178ab91d0f2bfc0": "Arkiverad",
   "9045df74197b20c5": "Avarkiverar...",
@@ -18839,6 +18840,20 @@
   "077f9ec884e17e9e": "Slå på mikrofonen",
   "7777229329a92acb": "Stäng av mikrofonen",
   "cc542f625db37f50": "Avsluta samtal",
+  "c5da1f708037dc57": "Det gick inte att ändra väckningen",
+  "58e13ddce38fce98": [
+    [
+      "count",
+      "plural",
+      {
+        "=0": "Bevakar, ingen ändring än",
+        "one": "Bevakar, kontrollerat en gång, ingen ändring",
+        "other": ["Bevakar, kontrollerat ", ["count"], " gånger, ingen ändring"]
+      }
+    ]
+  ],
+  "73faa8f7bfcc6af0": ["Vaknar om ", ["time"]],
+  "1778cf8dc1c984ec": "Agenten avslutade utan nästa väckning",
   "38526f785f2637d9": "Anslut till miljön igen för att ringa.",
   "9eef6c4b1c023fee": ["Aktivera ", ["title"]],
   "8e922e5211799412": ["Åtgärder för ", ["title"]],

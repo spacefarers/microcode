@@ -13,6 +13,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import { AsyncResult, Atom } from "effect/reactivity";
 import * as Dialog from "../../components/ui/Dialog";
+import { useThreadWake } from "../../fork/useThreadWake"; // microcode
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { mobilePreferencesAtom } from "../../state/preferences";
 import { parseThreadKey, threadKey } from "@t3tools/client-runtime/state/entities";
@@ -961,7 +962,8 @@ function ThreadDetailBody(
       },
     };
   })();
-  const statusLines = [userActionLine, lifecycleLine].filter((line) => line !== null);
+  const wakeLine = useThreadWake(props.environmentId, props.selectedThread.id, lifecycleNow); // microcode
+  const statusLines = [userActionLine, wakeLine, lifecycleLine].filter((line) => line !== null); // microcode: wakeLine
   const goalPresentation =
     props.selectedThread.goal !== null && contentPresentationKind === "ready"
       ? presentProviderGoal(props.selectedThread.goal, props.activeThreadBusy, messages)

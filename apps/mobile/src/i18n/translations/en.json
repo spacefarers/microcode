@@ -10495,6 +10495,23 @@
   "077f9ec884e17e9e": "Unmute microphone",
   "7777229329a92acb": "Mute microphone",
   "cc542f625db37f50": "End call",
+  "c5da1f708037dc57": "Could not update the wake",
+  "6f86690345b0dd7f": ["Wakes in ", ["time"], ": ", ["title"]],
+  "a60718d62a16a793": ["No longer watching: ", ["title"]],
+  "5aacc33f2dd29775": [
+    [
+      "count",
+      "plural",
+      {
+        "=0": ["No change yet. Wakes within ", ["time"], "."],
+        "one": ["Checked once, no change. Wakes within ", ["time"], "."],
+        "other": ["Checked ", ["count"], " times, no change. Wakes within ", ["time"], "."]
+      }
+    ]
+  ],
+  "029867ef280d6525": ["Wakes in ", ["time"], "."],
+  "1833d18384e2293a": "The agent ended without a next wake.",
+  "bc135855c1b081f2": "Stop waiting",
   "38526f785f2637d9": "Reconnect to this environment to start a call.",
   "8d312dd412580772": "Reconnect to this environment and try again.",
   "5cc512fd5cc02f57": "The local file is unavailable.",

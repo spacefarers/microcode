@@ -11322,6 +11322,7 @@
   "35caf7a3c7b51ac3": "Jetzt fortsetzen",
   "a6fa2e924e9b2ab2": "Bei Zurücksetzung fortsetzen",
   "f10b3c4292c41962": "Jetzt wecken",
+  "2ac326714c36ea39": "Stoppen",
   "f57123e2731cfb3e": ["Archiviert ", ["time"]],
   "3178ab91d0f2bfc0": "Archiviert",
   "9045df74197b20c5": "Wird aus dem Archiv geholt...",
@@ -19010,6 +19011,20 @@
   "077f9ec884e17e9e": "Mikrofon einschalten",
   "7777229329a92acb": "Mikrofon stummschalten",
   "cc542f625db37f50": "Auflegen",
+  "c5da1f708037dc57": "Der Wecktermin konnte nicht geändert werden",
+  "58e13ddce38fce98": [
+    [
+      "count",
+      "plural",
+      {
+        "=0": "Beobachtet, noch keine Änderung",
+        "one": "Beobachtet, einmal geprüft, keine Änderung",
+        "other": ["Beobachtet, ", ["count"], " Mal geprüft, keine Änderung"]
+      }
+    ]
+  ],
+  "73faa8f7bfcc6af0": ["Wacht in ", ["time"], " auf"],
+  "1778cf8dc1c984ec": "Der Agent endete ohne nächsten Wecktermin",
   "38526f785f2637d9": "Verbinde dich erneut mit dieser Umgebung, um anzurufen.",
   "9eef6c4b1c023fee": [["title"], " aktivieren"],
   "8e922e5211799412": ["Aktionen für ", ["title"]],

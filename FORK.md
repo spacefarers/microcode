@@ -374,42 +374,46 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 
 ### Mobile
 
-| Path                                                                | Change | Reason                                                                  |
-| ------------------------------------------------------------------- | ------ | ----------------------------------------------------------------------- |
-| `apps/mobile/src/features/voice-input/ComposerDictationControl.tsx` | M      | Shows live dictation words above the composer                           |
-| `apps/mobile/src/features/voice-input/VoiceInputProvider.tsx`       | M      | Records through the PCM stream when the cloud provider transcribes live |
-| `apps/mobile/src/features/voice-input/environmentTranscriber.ts`    | M      | Optional live transcript before the upload                              |
-| `apps/mobile/src/features/voice-input/lazyVoiceRecorder.ts`         | M      | Adds the `live` recorder kind                                           |
-| `apps/mobile/src/features/voice-input/voiceDestination.ts`          | M      | Opens the live cloud stream for OpenAI dictation on iPhone              |
-| `apps/mobile/src/fork/liveDictation.ts`                             | A      | iPhone microphone stream for live cloud dictation, with a WAV fallback  |
-| `apps/mobile/package.json`                                          | M      | react-native-webrtc for calls                                           |
-| `apps/mobile/src/components/ui/AppSymbol.android.tsx`               | M      | Phone and muted microphone symbols for calls                            |
-| `apps/mobile/src/features/voice-input/GlobalVoiceInputControl.tsx`  | M      | Mounts the call bar above every screen                                  |
-| `apps/mobile/src/fork/VoiceCall.tsx`                                | A      | Call menu and call bar for iPhone                                       |
-| `apps/mobile/src/fork/voiceCallSession.ts`                          | A      | iPhone calls over react-native-webrtc and the app audio session         |
-| `apps/mobile/src/components/ui/ListSection.tsx`                     | M      | Console section header typography and hairline grouped cards            |
-| `apps/mobile/src/components/ui/Chip.tsx`                            | M      | Hairline architectural filter chips under the Microcode Console theme   |
-| `apps/mobile/src/features/threads/useSendMotion.tsx`                | A      | Floats a sent message from the composer into the thread                 |
-| `apps/mobile/src/features/home/HomeScreen.tsx`                      | M      | Shows HomeBots above the thread list                                    |
-| `apps/mobile/src/fork/HomeBots.tsx`                                 | A      | Lists bots and the threads they started, apart from the person's own    |
-| `apps/mobile/src/fork/botThreads.ts`                                | A      | Keeps bots' threads out of the main list                                |
-| `apps/mobile/src/state/threads.ts`                                  | M      | Splits bots' threads from the main list                                 |
+| Path                                                                | Change | Reason                                                                      |
+| ------------------------------------------------------------------- | ------ | --------------------------------------------------------------------------- |
+| `apps/mobile/src/features/voice-input/ComposerDictationControl.tsx` | M      | Shows live dictation words above the composer                               |
+| `apps/mobile/src/features/voice-input/VoiceInputProvider.tsx`       | M      | Records through the PCM stream when the cloud provider transcribes live     |
+| `apps/mobile/src/features/voice-input/environmentTranscriber.ts`    | M      | Optional live transcript before the upload                                  |
+| `apps/mobile/src/features/voice-input/lazyVoiceRecorder.ts`         | M      | Adds the `live` recorder kind                                               |
+| `apps/mobile/src/features/voice-input/voiceDestination.ts`          | M      | Opens the live cloud stream for OpenAI dictation on iPhone                  |
+| `apps/mobile/src/fork/liveDictation.ts`                             | A      | iPhone microphone stream for live cloud dictation, with a WAV fallback      |
+| `apps/mobile/package.json`                                          | M      | react-native-webrtc for calls                                               |
+| `apps/mobile/src/components/ui/AppSymbol.android.tsx`               | M      | Phone and muted microphone symbols for calls                                |
+| `apps/mobile/src/features/voice-input/GlobalVoiceInputControl.tsx`  | M      | Mounts the call bar above every screen                                      |
+| `apps/mobile/src/fork/VoiceCall.tsx`                                | A      | Call menu and call bar for iPhone                                           |
+| `apps/mobile/src/fork/voiceCallSession.ts`                          | A      | iPhone calls over react-native-webrtc and the app audio session             |
+| `apps/mobile/src/components/ui/ListSection.tsx`                     | M      | Console section header typography and hairline grouped cards                |
+| `apps/mobile/src/components/ui/Chip.tsx`                            | M      | Hairline architectural filter chips under the Microcode Console theme       |
+| `apps/mobile/src/features/threads/useSendMotion.tsx`                | A      | Floats a sent message from the composer into the thread                     |
+| `apps/mobile/src/features/home/HomeScreen.tsx`                      | M      | Shows HomeBots above the thread list                                        |
+| `apps/mobile/src/fork/HomeBots.tsx`                                 | A      | Lists bots and the threads they started, apart from the person's own        |
+| `apps/mobile/src/fork/botThreads.ts`                                | A      | Keeps bots' threads out of the main list                                    |
+| `apps/mobile/src/state/threads.ts`                                  | M      | Splits bots' threads from the main list                                     |
+| `apps/mobile/src/fork/useThreadWake.ts`                             | A      | The line at the end of a thread that says what its sleeping agent waits for |
 
 ### Server
 
-| Path                                               | Change | Reason                                                                                   |
-| -------------------------------------------------- | ------ | ---------------------------------------------------------------------------------------- |
-| `apps/server/src/environment/ServerEnvironment.ts` | M      | Advertises `cloudVoiceStreaming`                                                         |
-| `apps/server/src/fork/LiveCloudSpeech.ts`          | A      | Streams dictation to OpenAI while the person speaks; uploads the recording if that fails |
-| `apps/server/src/fork/upsampleSpeech.ts`           | A      | 16 kHz dictation audio to the 24 kHz OpenAI's live models read                           |
-| `apps/server/src/speech/CloudSpeech.ts`            | M      | Exposes the saved key and transcript finishing to the fork’s live services               |
-| `apps/server/src/speech/stream.ts`                 | M      | The voice socket can stream to a cloud provider                                          |
-| `apps/server/src/fork/LiveCalls.ts`                | A      | Voice calls: GPT-Live sessions, the tools they use on threads, and spoken agent replies  |
-| `apps/server/src/fork/liveCallPrompt.ts`           | A      | Voice and backend instructions and tool definitions for calls                            |
-| `apps/server/src/speech/http.ts`                   | M      | `POST /api/voice/calls`                                                                  |
-| `apps/server/src/fork/botCommand.ts`               | A      | `microcode bot add` and `remove`, for bridges and scripts                                |
-| `apps/server/src/mcp/McpInvocationContext.ts`      | M      | Offers the thread group tool to the owner's CLI, which assigns bots with it              |
-| `apps/server/src/mcp/spawnGroup.ts`                | M      | What a bot launches joins the bot                                                        |
+| Path                                                    | Change | Reason                                                                                   |
+| ------------------------------------------------------- | ------ | ---------------------------------------------------------------------------------------- |
+| `apps/server/src/environment/ServerEnvironment.ts`      | M      | Advertises `cloudVoiceStreaming`                                                         |
+| `apps/server/src/fork/LiveCloudSpeech.ts`               | A      | Streams dictation to OpenAI while the person speaks; uploads the recording if that fails |
+| `apps/server/src/fork/upsampleSpeech.ts`                | A      | 16 kHz dictation audio to the 24 kHz OpenAI's live models read                           |
+| `apps/server/src/speech/CloudSpeech.ts`                 | M      | Exposes the saved key and transcript finishing to the fork’s live services               |
+| `apps/server/src/speech/stream.ts`                      | M      | The voice socket can stream to a cloud provider                                          |
+| `apps/server/src/fork/LiveCalls.ts`                     | A      | Voice calls: GPT-Live sessions, the tools they use on threads, and spoken agent replies  |
+| `apps/server/src/fork/liveCallPrompt.ts`                | A      | Voice and backend instructions and tool definitions for calls                            |
+| `apps/server/src/speech/http.ts`                        | M      | `POST /api/voice/calls`                                                                  |
+| `apps/server/src/fork/botCommand.ts`                    | A      | `microcode bot add` and `remove`, for bridges and scripts                                |
+| `apps/server/src/mcp/McpInvocationContext.ts`           | M      | Offers the thread group tool to the owner's CLI, which assigns bots with it              |
+| `apps/server/src/mcp/spawnGroup.ts`                     | M      | What a bot launches joins the bot                                                        |
+| `apps/server/src/fork/threadWakes.ts`                   | A      | `wake_me`: agents choose their next wake; the server runs their checks without a model   |
+| `apps/server/src/mcp/toolkits/orchestrator/handlers.ts` | M      | Handles `wake_me`                                                                        |
+| `apps/server/src/mcp/toolkits/orchestrator/tools.ts`    | M      | Declares `wake_me`; `schedule_task` is for set times                                     |
 
 ### Web
 
@@ -443,12 +447,15 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/web/src/components/chat/TimelineUserMessageRow.tsx` | M      | End point of the sent-message motion                                                           |
 | `apps/web/src/components/chat/sendFlight.ts`              | A      | Moves sent text from the composer into its bubble                                              |
 | `apps/web/src/components/chat/useComposerSend.ts`         | M      | Starts the sent-message motion                                                                 |
-| `apps/web/src/fork/warmAudioContext.ts`                   | A      | Loads the recording audio engine while the Fn press is confirmed and the microphone opens      |
-| `apps/web/src/speech/browserPcmCapture.ts`                | M      | Uses warmAudioContext.ts, so the engine and the microphone open together                       |
+| `apps/web/src/speech/browserPcmCapture.ts`                | M      | Records from the microphone warmCapture.ts opened                                              |
 | `apps/web/src/themePalette.ts`                            | M      | Colors for the sent-message motion                                                             |
 | `apps/web/src/components/CommandPaletteThreadActions.tsx` | M      | Icon for the bot action                                                                        |
 | `apps/web/src/contextMenuFallback.ts`                     | M      | Icon for the bot action                                                                        |
 | `apps/web/src/fork/SidebarBots.tsx`                       | A      | Lists bots and the threads they started below the user's own threads                           |
+| `apps/web/src/components/chat/ThreadNow.tsx`              | M      | Exports its line for the wake line                                                             |
+| `apps/web/src/fork/useThreadWake.tsx`                     | A      | The line at the end of a thread that says what its sleeping agent waits for                    |
+| `apps/web/src/fork/warmCapture.ts`                        | A      | Opens the microphone and audio engine on the Fn press, and closes them if it was a shortcut    |
+| `apps/web/src/components/chat/ThreadAutomationsPanel.tsx` | M      | Leaves out wakes, which the end of the thread shows                                            |
 
 ### Shared packages
 
@@ -471,6 +478,12 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `packages/client-runtime/src/state/threadShell.ts`       | M      | Bots stay grouped while Thread groups is off                                                   |
 | `packages/contracts/src/orchestrationV2.ts`              | M      | `bot` flag on a thread group                                                                   |
 | `packages/shared/src/fork/threadBots.ts`                 | A      | What a bot is, and how lists arrange bots                                                      |
+| `packages/contracts/src/index.ts`                        | M      | Exports threadWake.ts                                                                          |
+| `packages/contracts/src/scheduledTask.ts`                | M      | A stored one-time task can carry an agent's wake                                               |
+| `packages/contracts/src/threadWake.ts`                   | A      | What an agent's wake holds, and the `wake_me` input and result                                 |
+| `packages/shared/src/fork/threadWake.ts`                 | A      | Which wake a thread shows, for web and mobile                                                  |
+| `packages/shared/src/t3McpToolPresentation.ts`           | M      | Names `wake_me` in the work log                                                                |
+| `packages/provider-core/src/server/wakeInstructions.ts`  | A      | Tells every agent to wait and watch with `wake_me`                                             |
 
 ### Other
 
@@ -503,5 +516,11 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/desktop/src/preview/PasskeyBackend.ts`     | M      | Carries `topFrameOrigin` on passkey ceremony context for SSO iframe WebAuthn                |
 | `apps/desktop/src/preview/PasskeyBackendMac.ts`  | M      | Passes distinct `topFrameOrigin` to native macOS passkey ceremonies                         |
 | `apps/desktop/src/preview/Passkeys.ts`           | M      | Enables macOS passkey bridge in SSO subframes and OAuth popup windows                       |
+
+### Docs
+
+| Path                                    | Change | Reason                                |
+| --------------------------------------- | ------ | ------------------------------------- |
+| `docs/internals/04_environment-auth.md` | M      | Why `wake_me` checks need full access |
 
 <!-- ledger:end -->

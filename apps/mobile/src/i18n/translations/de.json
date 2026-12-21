@@ -10719,6 +10719,28 @@
   "077f9ec884e17e9e": "Mikrofon einschalten",
   "7777229329a92acb": "Mikrofon stummschalten",
   "cc542f625db37f50": "Auflegen",
+  "c5da1f708037dc57": "Der Wecktermin konnte nicht geändert werden",
+  "6f86690345b0dd7f": ["Wacht in ", ["time"], " auf: ", ["title"]],
+  "a60718d62a16a793": ["Wird nicht mehr beobachtet: ", ["title"]],
+  "5aacc33f2dd29775": [
+    [
+      "count",
+      "plural",
+      {
+        "=0": ["Noch keine Änderung. Wacht spätestens in ", ["time"], " auf."],
+        "one": ["Einmal geprüft, keine Änderung. Wacht spätestens in ", ["time"], " auf."],
+        "other": [
+          ["count"],
+          " Mal geprüft, keine Änderung. Wacht spätestens in ",
+          ["time"],
+          " auf."
+        ]
+      }
+    ]
+  ],
+  "029867ef280d6525": ["Wacht in ", ["time"], " auf."],
+  "1833d18384e2293a": "Der Agent endete ohne nächsten Wecktermin.",
+  "bc135855c1b081f2": "Nicht mehr warten",
   "38526f785f2637d9": "Verbinde dich erneut mit dieser Umgebung, um anzurufen.",
   "8d312dd412580772": "Verbinde dich erneut mit dieser Umgebung und versuche es noch einmal.",
   "5cc512fd5cc02f57": "Die lokale Datei ist nicht verfügbar.",

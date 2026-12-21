@@ -10675,6 +10675,23 @@
   "077f9ec884e17e9e": "Ativar microfone",
   "7777229329a92acb": "Silenciar microfone",
   "cc542f625db37f50": "Encerrar chamada",
+  "c5da1f708037dc57": "Não foi possível alterar o despertar",
+  "6f86690345b0dd7f": ["Desperta em ", ["time"], ": ", ["title"]],
+  "a60718d62a16a793": ["Não está mais observando: ", ["title"]],
+  "5aacc33f2dd29775": [
+    [
+      "count",
+      "plural",
+      {
+        "=0": ["Nenhuma mudança ainda. Desperta em até ", ["time"], "."],
+        "one": ["Verificado uma vez, sem mudança. Desperta em até ", ["time"], "."],
+        "other": ["Verificado ", ["count"], " vezes, sem mudança. Desperta em até ", ["time"], "."]
+      }
+    ]
+  ],
+  "029867ef280d6525": ["Desperta em ", ["time"], "."],
+  "1833d18384e2293a": "O agente terminou sem um próximo despertar.",
+  "bc135855c1b081f2": "Parar de esperar",
   "38526f785f2637d9": "Reconecte-se a este ambiente para iniciar uma chamada.",
   "8d312dd412580772": "Reconecte-se a este ambiente e tente novamente.",
   "5cc512fd5cc02f57": "O arquivo local não está disponível.",

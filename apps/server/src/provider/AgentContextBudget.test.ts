@@ -348,6 +348,7 @@ it.layer(layerAdvertisedTools)("AgentContextBudget", (it) => {
           .map(({ tool }) => [tool.name, tool._meta]);
         expect(alwaysLoad).toEqual([
           ["t3_background_wait", { "anthropic/alwaysLoad": true }],
+          ["wake_me", { "anthropic/alwaysLoad": true }], // microcode
           ["request_secret", { "anthropic/alwaysLoad": true }],
           ["send_to_user", { "anthropic/alwaysLoad": true }],
         ]);

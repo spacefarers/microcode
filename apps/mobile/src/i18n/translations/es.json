@@ -10691,6 +10691,29 @@
   "077f9ec884e17e9e": "Activar micrófono",
   "7777229329a92acb": "Silenciar micrófono",
   "cc542f625db37f50": "Colgar",
+  "c5da1f708037dc57": "No se pudo cambiar la activación",
+  "6f86690345b0dd7f": ["Se activa en ", ["time"], ": ", ["title"]],
+  "a60718d62a16a793": ["Ya no se vigila: ", ["title"]],
+  "5aacc33f2dd29775": [
+    [
+      "count",
+      "plural",
+      {
+        "=0": ["Sin cambios por ahora. Se activa en ", ["time"], " como máximo."],
+        "one": ["Comprobado una vez, sin cambios. Se activa en ", ["time"], " como máximo."],
+        "other": [
+          "Comprobado ",
+          ["count"],
+          " veces, sin cambios. Se activa en ",
+          ["time"],
+          " como máximo."
+        ]
+      }
+    ]
+  ],
+  "029867ef280d6525": ["Se activa en ", ["time"], "."],
+  "1833d18384e2293a": "El agente terminó sin una próxima activación.",
+  "bc135855c1b081f2": "Dejar de esperar",
   "38526f785f2637d9": "Vuelve a conectarte a este entorno para llamar.",
   "8d312dd412580772": "Vuelve a conectarte a este entorno e inténtalo de nuevo.",
   "5cc512fd5cc02f57": "El archivo local no está disponible.",

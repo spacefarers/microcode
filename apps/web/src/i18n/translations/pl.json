@@ -12225,6 +12225,7 @@
   "35caf7a3c7b51ac3": "Wznów teraz",
   "a6fa2e924e9b2ab2": "Wznów przy resecie",
   "f10b3c4292c41962": "Obudź teraz",
+  "2ac326714c36ea39": "Zatrzymaj",
   "f57123e2731cfb3e": ["Zarchiwizowano ", ["time"]],
   "3178ab91d0f2bfc0": "Zarchiwizowane",
   "9045df74197b20c5": "Przywracanie z archiwum...",
@@ -20422,6 +20423,20 @@
   "077f9ec884e17e9e": "Włącz mikrofon",
   "7777229329a92acb": "Wycisz mikrofon",
   "cc542f625db37f50": "Zakończ rozmowę",
+  "c5da1f708037dc57": "Nie udało się zmienić wybudzenia",
+  "58e13ddce38fce98": [
+    [
+      "count",
+      "plural",
+      {
+        "=0": "Obserwuje, na razie bez zmian",
+        "one": "Obserwuje, sprawdzono raz, bez zmian",
+        "other": ["Obserwuje, liczba sprawdzeń: ", ["count"], ", bez zmian"]
+      }
+    ]
+  ],
+  "73faa8f7bfcc6af0": ["Wybudzi się za ", ["time"]],
+  "1778cf8dc1c984ec": "Agent zakończył bez kolejnego wybudzenia",
   "38526f785f2637d9": "Połącz się ponownie z tym środowiskiem, aby rozpocząć rozmowę.",
   "9eef6c4b1c023fee": ["Włącz ", ["title"]],
   "8e922e5211799412": ["Akcje dla ", ["title"]],

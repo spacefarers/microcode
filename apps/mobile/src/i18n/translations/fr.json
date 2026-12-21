@@ -10736,6 +10736,33 @@
   "077f9ec884e17e9e": "Réactiver le micro",
   "7777229329a92acb": "Couper le micro",
   "cc542f625db37f50": "Raccrocher",
+  "c5da1f708037dc57": "Impossible de modifier le réveil",
+  "6f86690345b0dd7f": ["Se réveille dans ", ["time"], " : ", ["title"]],
+  "a60718d62a16a793": ["N’est plus surveillé : ", ["title"]],
+  "5aacc33f2dd29775": [
+    [
+      "count",
+      "plural",
+      {
+        "=0": ["Aucun changement pour l’instant. Se réveille dans ", ["time"], " au plus tard."],
+        "one": [
+          "Vérifié une fois, aucun changement. Se réveille dans ",
+          ["time"],
+          " au plus tard."
+        ],
+        "other": [
+          "Vérifié ",
+          ["count"],
+          " fois, aucun changement. Se réveille dans ",
+          ["time"],
+          " au plus tard."
+        ]
+      }
+    ]
+  ],
+  "029867ef280d6525": ["Se réveille dans ", ["time"], "."],
+  "1833d18384e2293a": "L’agent s’est arrêté sans prochain réveil.",
+  "bc135855c1b081f2": "Ne plus attendre",
   "38526f785f2637d9": "Reconnectez-vous à cet environnement pour appeler.",
   "8d312dd412580772": "Reconnectez-vous à cet environnement et réessayez.",
   "5cc512fd5cc02f57": "Le fichier local n’est pas disponible.",

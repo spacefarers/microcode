@@ -11191,6 +11191,7 @@
   "35caf7a3c7b51ac3": "Reanudar ahora",
   "a6fa2e924e9b2ab2": "Reanudar al restablecerse",
   "f10b3c4292c41962": "Reactivar ahora",
+  "2ac326714c36ea39": "Detener",
   "f57123e2731cfb3e": ["Archivado ", ["time"]],
   "3178ab91d0f2bfc0": "Archivado",
   "9045df74197b20c5": "Desarchivando...",
@@ -18948,6 +18949,20 @@
   "077f9ec884e17e9e": "Activar micrófono",
   "7777229329a92acb": "Silenciar micrófono",
   "cc542f625db37f50": "Colgar",
+  "c5da1f708037dc57": "No se pudo cambiar la activación",
+  "58e13ddce38fce98": [
+    [
+      "count",
+      "plural",
+      {
+        "=0": "Vigilando, sin cambios por ahora",
+        "one": "Vigilando, comprobado una vez, sin cambios",
+        "other": ["Vigilando, comprobado ", ["count"], " veces, sin cambios"]
+      }
+    ]
+  ],
+  "73faa8f7bfcc6af0": ["Se activa en ", ["time"]],
+  "1778cf8dc1c984ec": "El agente terminó sin una próxima activación",
   "38526f785f2637d9": "Vuelve a conectarte a este entorno para llamar.",
   "9eef6c4b1c023fee": ["Activar ", ["title"]],
   "8e922e5211799412": ["Acciones de ", ["title"]],

@@ -237,6 +237,7 @@ const T3_MCP_TOOL_DEFINITIONS = {
     "task-cancel",
   ),
   schedule_task: tool(["Schedule", "Scheduling", "Scheduled", "a task"], "schedule-create"),
+  wake_me: tool(["Set", "Setting", "Set", "the next wake"], "schedule-create"), // microcode
   list_scheduled_tasks: tool(["List", "Listing", "Listed", "scheduled tasks"], "schedule-list"),
   update_scheduled_task: tool(
     ["Update", "Updating", "Updated", "a scheduled task"],

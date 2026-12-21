@@ -10602,6 +10602,29 @@
   "077f9ec884e17e9e": "Slå på mikrofonen",
   "7777229329a92acb": "Stäng av mikrofonen",
   "cc542f625db37f50": "Avsluta samtal",
+  "c5da1f708037dc57": "Det gick inte att ändra väckningen",
+  "6f86690345b0dd7f": ["Vaknar om ", ["time"], ": ", ["title"]],
+  "a60718d62a16a793": ["Bevakar inte längre: ", ["title"]],
+  "5aacc33f2dd29775": [
+    [
+      "count",
+      "plural",
+      {
+        "=0": ["Ingen ändring än. Vaknar senast om ", ["time"], "."],
+        "one": ["Kontrollerat en gång, ingen ändring. Vaknar senast om ", ["time"], "."],
+        "other": [
+          "Kontrollerat ",
+          ["count"],
+          " gånger, ingen ändring. Vaknar senast om ",
+          ["time"],
+          "."
+        ]
+      }
+    ]
+  ],
+  "029867ef280d6525": ["Vaknar om ", ["time"], "."],
+  "1833d18384e2293a": "Agenten avslutade utan nästa väckning.",
+  "bc135855c1b081f2": "Sluta vänta",
   "38526f785f2637d9": "Anslut till miljön igen för att ringa.",
   "8d312dd412580772": "Återanslut till den här miljön och försök igen.",
   "5cc512fd5cc02f57": "Den lokala filen är inte tillgänglig.",

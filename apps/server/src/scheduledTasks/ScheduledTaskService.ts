@@ -24,6 +24,7 @@ import {
   type ScheduledTaskSetEnabledInput,
   type ScheduledTaskThreadMode,
   type ScheduledTaskUpsertInput,
+  type WakeMeResult, // microcode
   managedPolicyDeniedMessage,
   scheduledTaskEffectiveSendMode,
   scheduledTaskThreadMode,
@@ -68,6 +69,13 @@ import { userFacingDispatchErrorMessage } from "../orchestration-v2/UserFacingEr
 import * as SecretRequests from "../secrets/SecretRequests.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as DueHint from "../scheduling/DueHint.ts";
+import {
+  type ArmWakeInput,
+  makeThreadWakes,
+  threadWakeId,
+  threadWakeOf,
+  WAKE_DROPPED_ERROR,
+} from "../fork/threadWakes.ts"; // microcode
 import * as Scheduler from "../scheduling/Scheduler.ts";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import { latestRootProviderFailure } from "@t3tools/shared/orchestrationV2ThreadError";
@@ -311,6 +319,11 @@ export class ScheduledTaskService extends Context.Service<
     readonly setEnabled: (
       input: ScheduledTaskSetEnabledInput,
     ) => Effect.Effect<ScheduledTaskMutationResult, ScheduledTaskError>;
+    /**
+     * microcode: sets when this thread's agent wakes next, replacing its last wake. Optional so
+     * upstream's test doubles, which lack it, still fit.
+     */
+    readonly armWake?: (input: ArmWakeInput) => Effect.Effect<WakeMeResult, ScheduledTaskError>;
     readonly delete: (
       input: ScheduledTaskDeleteInput,
     ) => Effect.Effect<ScheduledTaskDeleteResult, ScheduledTaskError>;
@@ -612,10 +625,21 @@ export const layer = Layer.effect(
     const dueTasks = DueHint.make();
     const pendingWebhooks = DueHint.make();
     // Every scheduled_tasks write that can change next_run_at, enabled or run state notifies.
-    const notifyChanged = dueTasks.invalidate.pipe(
+    const notifyChanged: Effect.Effect<void> = dueTasks.invalidate.pipe(
+      Effect.andThen(Effect.suspend(() => threadWakes.invalidate)), // microcode
       Effect.andThen(PubSub.publish(changesPubSub, undefined)),
       Effect.asVoid,
     );
+    // microcode
+    const threadWakes = makeThreadWakes<ScheduledTaskError>({
+      sql,
+      scope: serviceScope,
+      processRunner,
+      getThread: (threadId) =>
+        threadManagement.getThreadShell(threadId).pipe(Effect.orElseSucceed(() => null)),
+      notifyChanged,
+      fail: (message, cause) => taskError(message, { cause }),
+    });
 
     const selectAllRows = () =>
       sql<ScheduledTaskRow>`
@@ -1256,10 +1280,20 @@ export const layer = Layer.effect(
               AND pending_outcome_message_id = ${messageId}
               AND last_run_status = 'succeeded' AND next_run_at IS NULL
               AND json_extract(schedule_json, '$.type') = 'once'
+              AND json_extract(schedule_json, '$.wake') IS NULL -- microcode
               AND julianday(last_run_at) >= julianday(json_extract(schedule_json, '$.runAt'))
             RETURNING task_id
           `;
-          if (cleared || unqueued || removed.length > 0) yield* notifyChanged;
+          // microcode: a woken agent sets its next wake or stops; doing neither is shown, not lost
+          const dropped = yield* sql`
+            UPDATE scheduled_tasks
+            SET enabled = 0, last_run_status = 'failed', last_run_error = ${WAKE_DROPPED_ERROR}
+            WHERE task_id = ${taskId} AND last_run_at = ${startedAtIso}
+              AND pending_outcome_message_id = ${messageId} AND next_run_at IS NULL
+              AND json_extract(schedule_json, '$.wake') IS NOT NULL
+            RETURNING task_id
+          `;
+          if (cleared || unqueued || removed.length > 0 || dropped.length > 0) yield* notifyChanged;
           return yield* finished;
         }
         // A cancelled queued run never delivered its message, so it fails like any other end.
@@ -2046,6 +2080,7 @@ export const layer = Layer.effect(
     );
 
     yield* scheduler.register("scheduled-tasks", runDueTasks());
+    yield* scheduler.register("thread-wakes", threadWakes.runDueChecks); // microcode
 
     const list: ScheduledTaskService["Service"]["list"] = () =>
       listRows().pipe(
@@ -2216,7 +2251,14 @@ export const layer = Layer.effect(
               ),
             }
           : input.schedule.type === "once"
-            ? { type: "once", runAt: iso(DateTime.makeUnsafe(input.schedule.runAt)) }
+            ? {
+                type: "once",
+                runAt: iso(DateTime.makeUnsafe(input.schedule.runAt)),
+                // microcode: an edit keeps what the agent waits for
+                ...(existingTask && threadWakeOf(existingTask.schedule)
+                  ? { wake: threadWakeOf(existingTask.schedule) }
+                  : {}),
+              }
             : input.schedule;
       const scheduleUnchanged =
         existingTask !== null &&
@@ -2297,6 +2339,14 @@ export const layer = Layer.effect(
         webhook,
       );
       return (yield* findTask(id, origin)) ?? task;
+    });
+
+    // microcode
+    const armWake: NonNullable<ScheduledTaskService["Service"]["armWake"]> = Effect.fn(
+      "ScheduledTaskService.armWake",
+    )(function* (input) {
+      const existing = yield* findTask(threadWakeId(input.thread.id));
+      return yield* threadWakes.arm(input, { existing, upsert });
     });
 
     const setEnabledInTx = Effect.fnUntraced(function* (
@@ -3434,6 +3484,7 @@ export const layer = Layer.effect(
       findSettled,
       subscribeList,
       upsert,
+      armWake, // microcode
       setEnabled,
       delete: deleteTask,
       deleteForThread,

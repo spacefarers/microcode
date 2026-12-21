@@ -50,7 +50,8 @@ const lineClassName = cn(
 );
 
 /** One line of thread state at the end of the timeline: icon, title, detail, then actions. */
-function ThreadNowLine({
+// microcode: exported for the wake line
+export function ThreadNowLine({
   item,
   announce = false,
 }: {
