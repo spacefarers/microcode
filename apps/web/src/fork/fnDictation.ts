@@ -27,6 +27,8 @@ type FnTargetReader = () => {
   readonly mode: VoiceShortcutMode;
   readonly enabled: boolean;
   readonly ownsShortcut: () => boolean;
+  /** Sends the draft once this dictation's words land; false when nothing was queued. */
+  readonly sendAfterDictation?: (() => boolean) | undefined;
 };
 
 type FnStartedRecording = {
@@ -41,6 +43,7 @@ type FnActivePress =
       readonly generation: number;
       readonly startedAt: number;
       readonly mode: VoiceShortcutMode;
+      readonly sendAfterDictation: (() => boolean) | undefined;
       timer: ReturnType<typeof setTimeout> | null;
       started: FnStartedRecording | null;
       readonly begin: () => FnStartedRecording;
@@ -157,7 +160,10 @@ function handleFnDictationKeyEvent(event: DesktopFnDictationKeyEvent): void {
       const started = press.started;
       if (shouldFinishOnRelease(press.mode, elapsedMs)) {
         void started.starting.then(() => {
-          if (fnGeneration === press.generation) return started.recording.stop();
+          if (fnGeneration !== press.generation) return;
+          // A release that stops the dictation sends it too, when the target can send.
+          if (press.sendAfterDictation?.()) return;
+          return started.recording.stop();
         });
       }
     } else if (press.mode === "auto" || press.mode === "toggle") {
@@ -211,6 +217,7 @@ function handleFnDictationKeyEvent(event: DesktopFnDictationKeyEvent): void {
     generation,
     startedAt: performance.now(),
     mode,
+    sendAfterDictation: owner.sendAfterDictation,
     timer: null,
     started: null,
     begin,

@@ -61,6 +61,8 @@ type ShortcutInput = {
   ownsFocus?: () => boolean;
   /** Receives handlers that replay keys an outside editor relayed, as if typed here. */
   subscribeKeys?: (handlers: DictationKeyHandlers) => () => void;
+  // microcode: releasing the Fn key sends the draft after a dictation that produced words
+  sendAfterDictation?: () => boolean;
 };
 
 // Several editors can bind the chord; the busy one, then the focused one, then the untargeted one wins.
@@ -305,6 +307,7 @@ export function useDictationShortcut(input: ShortcutInput) {
         mode,
         enabled: fnShortcutEnabled,
         ownsShortcut: () => (targets ? ownsShortcut(targets, id.current, view) : false),
+        sendAfterDictation: current.current.sendAfterDictation,
       };
     },
     fnShortcutEnabled,

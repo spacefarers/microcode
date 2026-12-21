@@ -148,8 +148,11 @@ export class VoiceInputSession {
   private pendingSubmission: {
     readonly ownerKey: string;
     readonly submit: (text: string) => void;
+    readonly onlyWithDictatedWord: boolean;
     text?: string;
   } | null = null;
+  // microcode: whether the current recording put a word into the draft; a Fn release sends only then.
+  private dictatedWord = false;
   private snapshot: VoiceInputSessionSnapshot = {
     state: IDLE_VOICE_STATE,
     target: null,
@@ -326,6 +329,11 @@ export class VoiceInputSession {
           this.pendingSubmission.text = text;
         }
       },
+      onDraftCommitted: (transcript) => {
+        if (!this.disposed && transcript !== undefined && /[\p{L}\p{N}]/u.test(transcript)) {
+          this.dictatedWord = true;
+        }
+      },
       onStateChange: (state) => {
         if (this.disposed) return;
         const recordingStartedAt =
@@ -353,6 +361,7 @@ export class VoiceInputSession {
         if (state.phase === "idle" && this.pendingSubmission !== null) {
           const pending = this.pendingSubmission;
           this.pendingSubmission = null;
+          if (pending.onlyWithDictatedWord && !this.dictatedWord) return;
           if (pending.text !== undefined) pending.submit(pending.text);
         }
       },
@@ -418,6 +427,7 @@ export class VoiceInputSession {
     if (busyElsewhere) return Promise.resolve();
     const previousOwnerKey = this.target?.ownerKey ?? null;
     this.pendingSubmission = null;
+    this.dictatedWord = false;
     this.target = target;
     this.onSpeechStatus = onSpeechStatus;
     this.levelHistory.fill(0);
@@ -442,7 +452,11 @@ export class VoiceInputSession {
   }
 
   /** Only a successful transcript or recording attachment releases the queued send. */
-  queueSubmission(ownerKey: string, submit: (text: string) => void): boolean {
+  queueSubmission(
+    ownerKey: string,
+    submit: (text: string) => void,
+    options?: { readonly onlyWithDictatedWord?: boolean },
+  ): boolean {
     if (
       this.disposed ||
       this.target?.ownerKey !== ownerKey ||
@@ -450,7 +464,11 @@ export class VoiceInputSession {
     ) {
       return false;
     }
-    this.pendingSubmission = { ownerKey, submit };
+    this.pendingSubmission = {
+      ownerKey,
+      submit,
+      onlyWithDictatedWord: options?.onlyWithDictatedWord ?? false,
+    };
     this.publish({ ...this.snapshot, sendPending: true });
     if (this.controller.currentState.phase === "recording") {
       void this.controller.stop();

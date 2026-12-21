@@ -396,14 +396,18 @@ export function useEnvironmentSpeechInput(input: HookInput) {
     else if (session?.ownerKey === input.ownerKey) session.cancel();
   }, [input.ownerKey, input.disabled, session]);
 
-  const submitAfterDictation = useStableCallback((submit: (text: string) => void) => {
-    if (latestRef.current.input.disabled || state.phase === "preparing") return;
-    if (!session || !voiceInputBlocksSubmission(state)) {
-      submit(latestRef.current.input.readDraft().text);
-      return;
-    }
-    session.queueSubmission(latestRef.current.input.ownerKey, submit);
-  });
+  // microcode: returns false when nothing was queued, so a caller can fall back to stopping.
+  const submitAfterDictation = useStableCallback(
+    (submit: (text: string) => void, options?: { readonly onlyWithDictatedWord?: boolean }) => {
+      if (latestRef.current.input.disabled || state.phase === "preparing") return false;
+      if (!session || !voiceInputBlocksSubmission(state)) {
+        if (options?.onlyWithDictatedWord) return false;
+        submit(latestRef.current.input.readDraft().text);
+        return true;
+      }
+      return session.queueSubmission(latestRef.current.input.ownerKey, submit, options);
+    },
+  );
 
   const createTarget = useStableCallback((): VoiceInputTarget => {
     const owner = latestRef.current.input.ownerKey;

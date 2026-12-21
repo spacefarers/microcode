@@ -2498,6 +2498,14 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     disabled: dictationDisabled,
     terminalOpen,
     modelPickerOpen: isComposerModelPickerOpen,
+    // microcode: releasing Fn sends the draft once the dictation lands with a word
+    sendAfterDictation: () =>
+      submitAfterDictation(
+        () => submitComposerRef.current(undefined, undefined, { afterDictation: true }),
+        {
+          onlyWithDictatedWord: true,
+        },
+      ),
     ...(backgroundThread ? { targetRef: composerFormRef } : {}),
   });
   const dictationLevelFloats =
