@@ -125,10 +125,10 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): () 
     event.stopPropagation();
   };
 
-  const startNewLocal: CommandHandler = (event) => {
+  const startNewLocal = (event: KeyboardEvent, context = readThreadContext()) => {
     claim(event);
     // With no current or open project, such as when every project is archived, pick one.
-    void startNewThreadFromContext(readThreadContext()).then((started) => {
+    void startNewThreadFromContext(context).then((started) => {
       if (!started) openCommandPalette({ open: "new-thread-in" });
     });
   };
@@ -165,7 +165,8 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): () 
           keys: sidebarProjectScopeKeys,
           settings: selectProjectGroupingSettings(settings),
         });
-        const { activeThread, activeDraftThread } = readThreadContext();
+        const threadContext = readThreadContext();
+        const viewed = threadContext.activeThread ?? threadContext.activeDraftThread;
         const visibleGroups = pickableProjectGroups(groups);
         const hasEnvironmentFilter = excludedEnvironmentIds.size > 0;
         const scopedProjectRef = resolveScopedNewThreadProjectRef({
@@ -176,7 +177,7 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): () 
               : settings.boringSidebarEnabled
                 ? []
                 : visibleGroups.filter((group) => scopeKeys.includes(group.projectKey)),
-          viewed: activeThread ?? activeDraftThread,
+          viewed,
         });
         if (scopedProjectRef) {
           claim(event);
@@ -185,16 +186,15 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): () 
         }
         if (
           !shouldCreateNewThreadInCurrentProject(
-            hasEnvironmentFilter,
-            visibleGroups.length,
-            groups.length,
+            viewed ?? threadContext.defaultProjectRef, // microcode
+            excludedEnvironmentIds,
           )
         ) {
           claim(event);
           openCommandPalette({ open: "new-thread-in" });
           return;
         }
-        startNewLocal(event);
+        startNewLocal(event, threadContext);
       },
       "preview.toggle": (event) => {
         claim(event);

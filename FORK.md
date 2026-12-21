@@ -394,6 +394,8 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 
 | Path                                                      | Change | Reason                                                                                         |
 | --------------------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------- |
+| `apps/web/src/components/Sidebar.logic.ts`                | M      | New thread reuses the current or last-used project instead of opening the picker               |
+| `apps/web/src/shortcuts/chatRouteCommands.ts`             | M      | New thread reuses the current or last-used project instead of opening the picker               |
 | `apps/web/src/components/ComposerPromptEditorTiptap.tsx`  | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands |
 | `apps/web/src/components/chat/ChatComposer.tsx`           | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands |
 | `apps/web/src/components/settings/VoiceSettingsPanel.tsx` | M      | Streaming switch for OpenAI, and the live words switch (upstream branch)                       |

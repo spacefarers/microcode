@@ -1072,12 +1072,12 @@ describe("groupSidebarThreadsByProject", () => {
 });
 
 describe("shouldCreateNewThreadInCurrentProject", () => {
-  it("opens the picker when several projects are open, or only archived ones exist", () => {
-    expect(shouldCreateNewThreadInCurrentProject(false, 2, 3)).toBe(false);
-    expect(shouldCreateNewThreadInCurrentProject(false, 0, 2)).toBe(false);
-    expect(shouldCreateNewThreadInCurrentProject(false, 1, 3)).toBe(true);
-    expect(shouldCreateNewThreadInCurrentProject(false, 0, 0)).toBe(true);
-    expect(shouldCreateNewThreadInCurrentProject(true, 0, 0)).toBe(false);
+  it("opens the picker only without a project or when the environment filter hides it", () => {
+    const projectRef = { environmentId: "local" };
+    expect(shouldCreateNewThreadInCurrentProject(projectRef, new Set())).toBe(true);
+    expect(shouldCreateNewThreadInCurrentProject(projectRef, new Set(["studio"]))).toBe(true);
+    expect(shouldCreateNewThreadInCurrentProject(projectRef, new Set(["local"]))).toBe(false);
+    expect(shouldCreateNewThreadInCurrentProject(null, new Set())).toBe(false);
   });
 });
 

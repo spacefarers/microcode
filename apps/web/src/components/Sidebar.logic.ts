@@ -1041,13 +1041,12 @@ export function isSidebarNestedLinkClick(target: EventTarget | null): boolean {
   return nodeClosest(parent, "a[href]") !== null;
 }
 
-/** An environment filter restricts automatic targets to the visible groups. */
+// microcode: Multiple open projects do not require a picker if the last project is visible.
 export function shouldCreateNewThreadInCurrentProject(
-  hasEnvironmentFilter: boolean,
-  openProjectGroupCount: number,
-  projectGroupCount: number,
+  projectRef: { readonly environmentId: string } | null,
+  excludedEnvironmentIds: ReadonlySet<string>,
 ): boolean {
-  return !hasEnvironmentFilter && (openProjectGroupCount === 1 || projectGroupCount === 0);
+  return projectRef !== null && !excludedEnvironmentIds.has(projectRef.environmentId);
 }
 
 /**
