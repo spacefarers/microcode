@@ -184,7 +184,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/mobile/src/components/brandAssets.ts`                                                                                                                               | M      | Microcode icons                                                                                       |
 | `apps/desktop/src/app/DesktopAssets.ts`                                                                                                                                   | M      | Microcode icons in the source tree                                                                    |
 | `apps/web/public/{*.png,*.ico,manifest.webmanifest}`                                                                                                                      | M      | Generated Microcode web icons and manifest                                                            |
-| `apps/mobile/assets/**`                                                                                                                                                   | M      | Generated Microcode launcher, splash, widget and welcome artwork                                      |
+| `apps/mobile/assets/**`                                                                                                                                                   | A/M    | Generated Microcode launcher, splash, widget and welcome artwork                                      |
 | `apps/mobile/src/features/threads/{LinkRequestCard,McpAppWebView}.tsx`                                                                                                    | M      | Product and relay names from productIdentity                                                          |
 | `apps/mobile/src/features/threads/{ThreadComposer,ThreadNavigationSidebar,ThreadQueueControl}.tsx`                                                                        | M      | Product name from productIdentity                                                                     |
 | `apps/mobile/src/state/use-thread-composer-state.ts`                                                                                                                      | M      | Product name in side chat copy                                                                        |
@@ -360,3 +360,50 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | Path                            | Change | Reason                                                                                   |
 | ------------------------------- | ------ | ---------------------------------------------------------------------------------------- |
 | `apps/server/src/cli/thread.ts` | M      | `thread send --mode` steers, queues, auto-delivers or restarts, as `t3_thread_send` does |
+
+### Mobile
+
+| Path                                                                | Change | Reason                                                                  |
+| ------------------------------------------------------------------- | ------ | ----------------------------------------------------------------------- |
+| `apps/mobile/src/features/voice-input/ComposerDictationControl.tsx` | M      | Shows live dictation words above the composer                           |
+| `apps/mobile/src/features/voice-input/VoiceInputProvider.tsx`       | M      | Records through the PCM stream when the cloud provider transcribes live |
+| `apps/mobile/src/features/voice-input/environmentTranscriber.ts`    | M      | Optional live transcript before the upload                              |
+| `apps/mobile/src/features/voice-input/lazyVoiceRecorder.ts`         | M      | Adds the `live` recorder kind                                           |
+| `apps/mobile/src/features/voice-input/voiceDestination.ts`          | M      | Opens the live cloud stream for OpenAI dictation on iPhone              |
+| `apps/mobile/src/fork/liveDictation.ts`                             | A      | iPhone microphone stream for live cloud dictation, with a WAV fallback  |
+
+### Server
+
+| Path                                               | Change | Reason                                                                                   |
+| -------------------------------------------------- | ------ | ---------------------------------------------------------------------------------------- |
+| `apps/server/src/environment/ServerEnvironment.ts` | M      | Advertises `cloudVoiceStreaming`                                                         |
+| `apps/server/src/fork/LiveCloudSpeech.ts`          | A      | Streams dictation to OpenAI while the person speaks; uploads the recording if that fails |
+| `apps/server/src/fork/upsampleSpeech.ts`           | A      | 16 kHz dictation audio to the 24 kHz OpenAI's live models read                           |
+| `apps/server/src/speech/CloudSpeech.ts`            | M      | Exposes the saved key and transcript finishing to the fork’s live services               |
+| `apps/server/src/speech/stream.ts`                 | M      | The voice socket can stream to a cloud provider                                          |
+
+### Web
+
+| Path                                                      | Change | Reason                                                                                         |
+| --------------------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------- |
+| `apps/web/src/components/ComposerPromptEditorTiptap.tsx`  | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands |
+| `apps/web/src/components/chat/ChatComposer.tsx`           | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands |
+| `apps/web/src/components/settings/VoiceSettingsPanel.tsx` | M      | Streaming switch for OpenAI, and the live words switch (upstream branch)                       |
+| `apps/web/src/index.css`                                  | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands |
+| `apps/web/src/speech/browserVoiceInput.ts`                | M      | Streams OpenAI dictation; reports the locale for live words (upstream branch)                  |
+| `apps/web/src/speech/useEnvironmentSpeechInput.ts`        | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands |
+| `apps/web/src/speech/voiceInputSession.ts`                | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands |
+| `apps/web/src/speech/voiceLivePreview.ts`                 | A      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands |
+
+### Shared packages
+
+| Path                                                    | Change | Reason                                                                                         |
+| ------------------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------- |
+| `packages/client-runtime/src/voice-input/controller.ts` | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands |
+| `packages/client-runtime/src/voice-input/index.ts`      | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands |
+| `packages/client-runtime/src/voice-input/preview.ts`    | A      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands |
+| `packages/client-runtime/src/voice-input/stream.ts`     | M      | Names the cloud provider when opening the voice socket                                         |
+| `packages/contracts/src/environment.ts`                 | M      | `cloudVoiceStreaming` capability                                                               |
+| `packages/contracts/src/speech.ts`                      | M      | Cloud providers that stream, and `cloudProvider` on the voice socket                           |
+
+<!-- ledger:end -->

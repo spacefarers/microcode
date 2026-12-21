@@ -31,6 +31,7 @@ import { VoiceInputSession } from "./voiceInputSession";
 import { createVoiceRecordingPermission } from "./voiceRecordingPermission";
 import {
   cloudVoiceKeysAtom,
+  liveDictation,
   voiceGrantAtom,
   voiceRouteAtom,
   voiceSpeechStatusAtom,
@@ -136,14 +137,18 @@ export const voiceInputAtom = Atom.make((get) => {
     void session.controller.appMovedToBackground();
   });
   const recorder = createLazyVoiceRecorder({
-    getDestination: () =>
-      session.getSnapshot().rawAudio || registry.get(voiceRouteAtom) !== null
-        ? "environment"
-        : "local",
+    getDestination: () => {
+      // microcode: a cloud provider that transcribes live needs the PCM stream
+      const route = registry.get(voiceRouteAtom);
+      if (session.getSnapshot().rawAudio) return "environment";
+      return route === null ? "local" : route.live ? "live" : "environment";
+    },
     create: (destination) =>
       destination === "local"
         ? createVoiceRecorder(VOICE_RECORDING_OPTIONS)
-        : new AudioModule.AudioRecorder(VOICE_RECORDING_OPTIONS),
+        : destination === "live"
+          ? liveDictation.createRecorder()
+          : new AudioModule.AudioRecorder(VOICE_RECORDING_OPTIONS),
     onStatus: (status: RecordingStatus) => {
       session.controller.handleRecorderStatus({
         isFinished: status.isFinished,

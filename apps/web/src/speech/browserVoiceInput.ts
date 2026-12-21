@@ -21,7 +21,11 @@ import type {
   SpeechStreamText,
   EnvironmentSpeechStatus,
 } from "@t3tools/contracts";
-import type { CloudSpeechModelId, CloudSpeechProvider } from "@t3tools/contracts";
+import {
+  isCloudSpeechStreamProvider,
+  type CloudSpeechModelId,
+  type CloudSpeechProvider,
+} from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 
 import { readAppleSpeechLocales, resolveAppleSpeechLocale } from "./appleSpeech";
@@ -46,6 +50,7 @@ export function createBrowserVoiceInputPlatform(input: {
   readonly getMicrophoneId: () => string | Promise<string>;
   readonly onLevel: (level: number) => void;
   readonly onText: (text: SpeechStreamText) => void;
+  readonly onLocale?: (locale: string) => void;
   readonly onError: (failure: VoiceInputFailure) => void;
 }) {
   return createBrowserPcmCapture(input, async (options, canStream, recording) => {
@@ -106,9 +111,37 @@ export function createBrowserVoiceInputPlatform(input: {
         options,
       );
       throwIfVoiceTranscriptionAborted(options.signal);
+      const locale = effectiveSpeechLanguage(cloudSpeechLanguages, recordingOptions.speechLanguage);
+      const batch = { locale, transcribe: transcribeRecording };
+      // microcode: providers that can, transcribe while the person speaks
+      const { cloudProvider } = input;
+      if (
+        !streamingEnabled ||
+        !isCloudSpeechStreamProvider(cloudProvider) ||
+        !input.prepared.descriptor?.capabilities.cloudVoiceStreaming
+      )
+        return batch;
+      await recording;
+      if (!canStream()) return batch;
+      const url = await runEnvironmentSpeech(
+        getEnvironmentSpeechStreamUrl(input.prepared),
+        options,
+      );
+      if (!canStream()) return batch;
+      input.onLocale?.(locale);
       return {
-        locale: effectiveSpeechLanguage(cloudSpeechLanguages, recordingOptions.speechLanguage),
-        transcribe: transcribeRecording,
+        ...batch,
+        streaming: openSpeechStream({
+          url,
+          cloudProvider,
+          canSend: input.hasAudioConsent,
+          options: recordingOptions,
+          audioEncoding: "pcm16",
+          partialText: input.getPartialText?.() ?? true,
+          signal: options.signal,
+          onText: input.onText,
+          onError: (error) => input.onError(messageFromError(error)),
+        }),
       };
     }
     const status = await runEnvironmentSpeech(getEnvironmentSpeechStatus(input.prepared), options);
@@ -147,8 +180,10 @@ export function createBrowserVoiceInputPlatform(input: {
     if (!canStream()) return batch;
     const url = await runEnvironmentSpeech(getEnvironmentSpeechStreamUrl(input.prepared), options);
     if (!canStream()) return batch;
+    const locale = nativeStreaming ? language : batchLocale;
+    input.onLocale?.(locale);
     return {
-      locale: nativeStreaming ? language : batchLocale,
+      locale,
       transcribe: transcribeRecording,
       streaming: openSpeechStream({
         url,

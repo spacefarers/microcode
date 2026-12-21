@@ -61,6 +61,7 @@ const withSource = (
               elevenlabs: false,
             }),
           models: Effect.succeed([]),
+          apiKey: () => Effect.succeed("key"),
           setKey: () => Effect.void,
           transcribe: () => Effect.succeed(""),
         }),

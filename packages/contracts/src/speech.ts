@@ -11,6 +11,10 @@ export const CloudSpeechApiKey = TrimmedNonEmptyString.check(
 
 export const CloudSpeechProvider = Schema.Literals(["openai", "xai", "openrouter", "elevenlabs"]);
 export type CloudSpeechProvider = typeof CloudSpeechProvider.Type;
+/** microcode: providers that can transcribe while the person is still speaking. */
+export const CloudSpeechStreamProvider = Schema.Literals(["openai"]);
+export type CloudSpeechStreamProvider = typeof CloudSpeechStreamProvider.Type;
+export const isCloudSpeechStreamProvider = Schema.is(CloudSpeechStreamProvider);
 export const CLOUD_SPEECH_LABELS = {
   openai: "OpenAI",
   xai: "Grok Voice Transcribe",
@@ -423,6 +427,8 @@ export const SpeechStreamCommand = Schema.Union([
     ),
     /** False acknowledges each chunk with `text: null`, for clients that show no live text. */
     partialText: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+    /** microcode: streams to this provider; only when the environment has `cloudVoiceStreaming`. */
+    cloudProvider: Schema.optionalKey(CloudSpeechStreamProvider),
   }),
   Schema.Struct({ type: Schema.Literal("finish") }),
 ]);
