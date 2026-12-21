@@ -27,6 +27,7 @@ import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSi
 import { cn } from "../../lib/cn";
 import { InspectorSheetContext } from "../layout/workspace-inspector-sheet";
 import { VOICE_WAVEFORM_SAMPLE_COUNT } from "./voiceInputMetering";
+import { liveDictationTextAtom } from "../../fork/liveDictation"; // microcode
 import { voiceInputAtom } from "./VoiceInputProvider";
 
 const WAVEFORM_BAR_HEIGHT = 32;
@@ -137,16 +138,32 @@ export const VoiceWaveform = memo(function VoiceWaveform(props: {
 const LEVEL_PILL_WIDTH = 160;
 const LEVEL_PILL_BAR_HEIGHT = 20;
 
+/** microcode: the words heard so far, keeping the newest lines in view as they grow. */
+function LiveDictationText(props: { readonly text: string }) {
+  return (
+    <ComposerSurface
+      animateLayout={false}
+      style={{ alignSelf: "stretch", borderRadius: 18, borderCurve: "circular" }}
+    >
+      <View className="max-h-32 justify-end overflow-hidden px-4 py-2.5">
+        <Text className="text-base text-foreground">{props.text}</Text>
+      </View>
+    </ComposerSurface>
+  );
+}
+
 export function ComposerDictationLevelPill(props: {
   readonly audioLevels: SharedValue<ReadonlyArray<number>>;
 }) {
+  const words = useAtomValue(liveDictationTextAtom); // microcode
   return (
     <View
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
       pointerEvents="none"
-      className="items-center"
+      className="items-center gap-1.5"
     >
+      {words ? <LiveDictationText text={words} /> : null}
       <ComposerSurface
         animateLayout={false}
         style={{ borderRadius: 18, borderCurve: "circular", paddingHorizontal: 12 }}

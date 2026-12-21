@@ -1,5 +1,12 @@
+// microcode: live dictation words, from upstream's t3/voice-live-words branch
+export { resolveVoicePreview } from "./preview.ts";
 export {
   VoiceInputController,
+  resolveTranscriptCommit,
+  resolveTranscriptRange,
+  TRANSCRIPT_WORD_PATTERN,
+  transcriptRanges,
+  type TranscriptAnchor,
   resolveVoiceInputState,
   MICROPHONE_PERMISSION_ERROR,
   voiceInputBlocksSubmission,
@@ -27,6 +34,7 @@ export {
   transcribeCloudPcm,
   getEnvironmentSpeechStatus,
   getEnvironmentSpeechStreamUrl,
+  startEnvironmentVoiceCall, // microcode
   getSpeechModelDownloadOutcome,
   installEnvironmentSpeechModel,
   linkEnvironmentSpeechModels,

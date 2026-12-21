@@ -3,6 +3,7 @@ import { decodeSpeechPcmRequestRaw } from "@t3tools/shared/speech";
 import {
   AuthFilesystemReadScope,
   AuthOrchestrationOperateScope,
+  AuthOrchestrationReadScope, // microcode
   AuthSettingsWriteScope,
   type AuthEnvironmentScope,
   EnvironmentAuthenticatedPrincipal,
@@ -37,6 +38,7 @@ import * as LocalSpeechSynthesis from "./LocalSpeechSynthesis.ts";
 import * as SpeechModelStore from "./SpeechModelStore.ts";
 import * as SpeechService from "./SpeechService.ts";
 import * as MathSpeech from "./MathSpeech.ts";
+import * as LiveCalls from "../fork/LiveCalls.ts"; // microcode
 import * as SpeechSynthesisStreams from "./synthesisStreams.ts";
 
 const parseAudio = Option.liftThrowable(decodeSpeechPcmRequestRaw);
@@ -146,6 +148,7 @@ export const speechHttpApiLayer = HttpApiBuilder.group(
   Effect.fnUntraced(function* (handlers) {
     const speech = yield* SpeechService.SpeechService;
     const cloud = yield* CloudSpeech.CloudSpeech;
+    const calls = yield* LiveCalls.LiveCalls; // microcode
     const openRouter = yield* OpenRouterSignIn.OpenRouterSignIn;
     const environment = yield* ServerEnvironment.ServerEnvironment;
     const local = yield* LocalSpeechSynthesis.LocalSpeechSynthesis;
@@ -406,6 +409,18 @@ export const speechHttpApiLayer = HttpApiBuilder.group(
               }),
             );
           return { text };
+        }),
+      )
+      .handle(
+        "startCall", // microcode
+        Effect.fn("environment.voice.startCall")(function* (args) {
+          yield* guard(args.endpoint.identifier);
+          yield* requireEnvironmentScope(AuthOrchestrationReadScope);
+          return yield* calls.start(args.payload).pipe(
+            Effect.catchTags({
+              ServerSettingsError: (error) => failEnvironmentInternal("internal_error", error),
+            }),
+          );
         }),
       )
       .handle(

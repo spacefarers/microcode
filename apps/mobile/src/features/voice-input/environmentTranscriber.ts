@@ -13,6 +13,8 @@ export function createEnvironmentTranscriber(input: {
   readonly prepare: (signal: AbortSignal) => Promise<string>;
   readonly decode: (uri: string) => Promise<Uint8Array>;
   readonly upload: (pcm: SpeechPcm, signal: AbortSignal) => Promise<string>;
+  /** microcode: transcribes during the recording; null falls back to `upload`. */
+  readonly live?: ((signal: AbortSignal) => Promise<string | null>) | undefined;
 }): VoiceTranscriber {
   function check(signal: AbortSignal) {
     throwIfVoiceTranscriptionAborted(signal);
@@ -39,7 +41,7 @@ export function createEnvironmentTranscriber(input: {
         async start(_uri, { signal }) {
           await ready;
           check(signal);
-          return null;
+          return (await input.live?.(signal)) ?? null;
         },
         async transcribe(uri, { signal }) {
           await ready;

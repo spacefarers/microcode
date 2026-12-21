@@ -2,7 +2,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as SchemaTransformation from "effect/SchemaTransformation";
-import { NonBlankString, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { NonBlankString, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
 
 export const CloudSpeechApiKey = TrimmedNonEmptyString.check(
   Schema.isMaxLength(4096),
@@ -11,6 +11,17 @@ export const CloudSpeechApiKey = TrimmedNonEmptyString.check(
 
 export const CloudSpeechProvider = Schema.Literals(["openai", "xai", "openrouter", "elevenlabs"]);
 export type CloudSpeechProvider = typeof CloudSpeechProvider.Type;
+/** microcode: providers that can transcribe while the person is still speaking. */
+export const CloudSpeechStreamProvider = Schema.Literals(["openai"]);
+export type CloudSpeechStreamProvider = typeof CloudSpeechStreamProvider.Type;
+export const isCloudSpeechStreamProvider = Schema.is(CloudSpeechStreamProvider);
+
+/** microcode: a client's WebRTC offer for a voice call, and the thread the call is about. */
+export const VoiceCallRequest = Schema.Struct({
+  sdp: Schema.NonEmptyString.check(Schema.isMaxLength(100_000)),
+  threadId: Schema.optionalKey(ThreadId),
+});
+export const VoiceCallAnswer = Schema.Struct({ sdp: Schema.String });
 export const CLOUD_SPEECH_LABELS = {
   openai: "OpenAI",
   xai: "Grok Voice Transcribe",
@@ -423,6 +434,8 @@ export const SpeechStreamCommand = Schema.Union([
     ),
     /** False acknowledges each chunk with `text: null`, for clients that show no live text. */
     partialText: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+    /** microcode: streams to this provider; only when the environment has `cloudVoiceStreaming`. */
+    cloudProvider: Schema.optionalKey(CloudSpeechStreamProvider),
   }),
   Schema.Struct({ type: Schema.Literal("finish") }),
 ]);

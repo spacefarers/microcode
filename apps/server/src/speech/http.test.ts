@@ -7,6 +7,7 @@ import { it as effectIt } from "@effect/vitest";
 import { expect, vi } from "vite-plus/test";
 import {
   AuthSessionId,
+  AuthOrchestrationReadScope, // microcode
   AuthOrchestrationOperateScope,
   AuthProvidersManageScope,
   AuthSettingsWriteScope,
@@ -44,6 +45,7 @@ import * as SpeechCleanupTagger from "./cleanup/CleanupTagger.ts";
 import * as SpeechModelStore from "./SpeechModelStore.ts";
 import * as SpeechService from "./SpeechService.ts";
 import * as CloudSpeech from "./CloudSpeech.ts";
+import * as LiveCalls from "../fork/LiveCalls.ts"; // microcode
 import * as LocalSpeechSynthesis from "./LocalSpeechSynthesis.ts";
 import * as SpeechSynthesisStreams from "./synthesisStreams.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -89,6 +91,7 @@ const makeCloudSpeech = (overrides: Partial<CloudSpeech.CloudSpeech["Service"]> 
           elevenlabs: false,
         }),
       models: Effect.succeed([]),
+      apiKey: () => Effect.succeed("key"),
       setKey: () => Effect.void,
       transcribe: () => Effect.succeed(""),
       ...overrides,
@@ -192,6 +195,10 @@ const makeVoiceRoutes = (options: {
   const cloudLayer = makeCloudSpeech(options.cloud);
   return HttpApiBuilder.layer(HttpApi.make("environment").add(EnvironmentVoiceHttpApi)).pipe(
     Layer.provide(speechHttpApiLayer),
+    // microcode
+    Layer.provide(
+      Layer.succeed(LiveCalls.LiveCalls, { start: () => Effect.succeed({ sdp: "answer" }) }),
+    ),
     Layer.provide(
       OpenRouterSignIn.layer.pipe(
         Layer.provide(cloudLayer),
@@ -207,6 +214,36 @@ const makeVoiceRoutes = (options: {
     Layer.provide(baseDependencies),
   );
 };
+
+// microcode
+effectIt.effect.each([
+  { scopes: [AuthOrchestrationOperateScope], status: 403 },
+  { scopes: [AuthOrchestrationReadScope], status: 403 },
+  { scopes: [AuthOrchestrationReadScope, AuthOrchestrationOperateScope], status: 200 },
+])("requires read and operate access for a call ($scopes)", ({ scopes, status }) =>
+  Effect.gen(function* () {
+    const { handler, dispose } = HttpRouter.toWebHandler(
+      makeVoiceRoutes({ auth: principal(...scopes) }).pipe(
+        Layer.provide(HttpServer.layerServices),
+        Layer.provide(NodeServices.layer),
+      ),
+      { disableLogger: true },
+    );
+    yield* Effect.addFinalizer(() => Effect.promise(dispose));
+    const context = yield* Layer.build(NodeServices.layer);
+    const response = yield* Effect.promise(() =>
+      handler(
+        new Request("http://localhost/api/voice/calls", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ sdp: "offer" }),
+        }),
+        context,
+      ),
+    );
+    expect(response.status).toBe(status);
+  }).pipe(Effect.scoped),
+);
 
 effectIt.effect.each([false, true])(
   "guards speech generation and model discovery with operate scope (%s)",

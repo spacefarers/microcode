@@ -7,6 +7,7 @@ import {
   type CloudSpeechProvider,
   type EnvironmentId,
   DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
+  isCloudSpeechStreamProvider,
   type VoiceTranscriptionDestination,
 } from "@t3tools/contracts";
 import {
@@ -16,6 +17,8 @@ import {
   requireCloudSpeechKey,
   transcribeCloudPcm,
   getEnvironmentSpeechStatus,
+  getEnvironmentSpeechStreamUrl,
+  openSpeechStream,
   prewarmEnvironmentSpeech,
   transcribeEnvironmentPcm,
   VoiceTranscriptionError,
@@ -27,6 +30,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { Atom, AsyncResult, AtomRegistry } from "effect/reactivity";
 import { requireOptionalNativeModule } from "expo";
+import type { AudioModule } from "expo-audio";
 import { fetch as expoFetch } from "expo/fetch";
 
 import { appAtomRegistry } from "../../state/atom-registry";
@@ -34,6 +38,7 @@ import { environmentPresentations } from "../../state/presentation";
 import { environmentSession, sessionHasScope } from "../../state/session";
 import { connectionAtomRuntime } from "../../connection/runtime";
 import { uuidv4 } from "../../lib/uuid";
+import { createLiveDictation, liveDictationTextAtom } from "../../fork/liveDictation"; // microcode
 import { createEnvironmentTranscriber } from "./environmentTranscriber";
 import { readVoiceGrant, writeVoiceGrant, type VoiceGrant } from "./voiceGrantStorage";
 
@@ -166,6 +171,25 @@ export function prewarmVoiceDestination(prepared: PreparedConnection, canStart: 
   );
 }
 
+// microcode: iOS only; Android's on-device recognizer already streams
+const audio =
+  process.env.EXPO_OS === "ios"
+    ? requireOptionalNativeModule<Pick<typeof AudioModule, "AudioStream">>("ExpoAudio")
+    : null;
+export const liveDictation = createLiveDictation({
+  createStream: () =>
+    new audio!.AudioStream({ sampleRate: 16_000, channels: 1, encoding: "float32" }),
+  publish: (text) => appAtomRegistry.set(liveDictationTextAtom, text),
+});
+
+/** The provider to stream to while recording, when this phone and environment both can. */
+const liveCloudProvider = (prepared: PreparedConnection, provider?: CloudSpeechProvider) =>
+  audio !== null &&
+  prepared.descriptor?.capabilities.cloudVoiceStreaming &&
+  isCloudSpeechStreamProvider(provider)
+    ? provider
+    : undefined;
+
 function environmentTranscriber(
   prepared: PreparedConnection,
   canSend: () => boolean,
@@ -173,8 +197,27 @@ function environmentTranscriber(
 ) {
   const provider = cloud?.provider;
   const model = cloud?.provider === "openrouter" ? cloud.model : undefined;
+  const cloudProvider = liveCloudProvider(prepared, provider);
   return createEnvironmentTranscriber({
     canSend,
+    live:
+      cloudProvider &&
+      ((signal) =>
+        liveDictation.transcribe(
+          async (onText) =>
+            openSpeechStream({
+              url: await runSpeech(getEnvironmentSpeechStreamUrl(prepared), signal, canSend),
+              cloudProvider,
+              options: DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
+              audioEncoding: "pcm16",
+              signal,
+              canSend,
+              onText,
+              // The failure also rejects `finish`, which falls back to the upload.
+              onError: () => undefined,
+            }),
+          { signal },
+        )),
     prepare: async (signal) => {
       if (provider) {
         await runSpeech(requireCloudSpeechKey(prepared, provider), signal, canSend);
@@ -277,6 +320,7 @@ export const voiceRouteAtom = Atom.make((get) => {
   const connection = get(connectionAtom);
   const registry = get.registry;
   return {
+    live: Boolean(connection && liveCloudProvider(connection, cloud?.provider)), // microcode
     transcriber:
       connection &&
       environmentTranscriber(

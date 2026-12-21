@@ -6,6 +6,7 @@ import Animated, { FadeIn, ReduceMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FullWindowOverlay } from "react-native-screens";
 
+import { VoiceCallBar } from "../../fork/VoiceCall"; // microcode
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSizing";
@@ -29,6 +30,7 @@ export function GlobalVoiceInputControl(props: { readonly children: ReactNode })
     <>
       <View className="flex-1">{props.children}</View>
       {pill && Platform.OS === "ios" ? <FullWindowOverlay>{pill}</FullWindowOverlay> : pill}
+      <VoiceCallBar /> {/* microcode */}
     </>
   );
 }

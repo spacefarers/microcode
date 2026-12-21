@@ -252,7 +252,7 @@ function audioBody(
   for (const term of speechRecognitionWords(
     options.speechHints,
     options.speechCustomWords.map(({ term }) => term),
-    provider === "openai" ? (term) => !/[<>\r\n]/.test(term) : undefined,
+    provider === "openai" ? isOpenAiKeyword : undefined,
   )) {
     form.append(provider === "openai" ? "keywords[]" : "keyterm", term);
   }
@@ -278,6 +278,23 @@ function openRouterBody(model: string, audio: ArrayBuffer, language: string) {
   });
 }
 
+/** OpenAI rejects a whole request over one keyword with these characters. */
+export const isOpenAiKeyword = (term: string) => !/[<>\r\n]/.test(term);
+
+// microcode: shared with live dictation (fork/LiveCloudSpeech.ts)
+export function finishTranscript(text: string, options: SpeechTranscriptionOptions) {
+  const corrected = applySpeechAliases(text, options.speechCustomWords);
+  return (
+    options.speechRemoveFillerWords
+      ? removeSpeechFillerWords(
+          corrected,
+          effectiveSpeechLanguage(cloudSpeechLanguages, options.speechLanguage),
+          options.speechCorrectionWord,
+        )
+      : corrected
+  ).trim();
+}
+
 export class CloudSpeech extends Context.Service<
   CloudSpeech,
   {
@@ -294,6 +311,10 @@ export class CloudSpeech extends Context.Service<
     ) => Effect.Effect<CloudSpeechKeys, ServerSettingsError>;
     /** OpenRouter's public transcription catalog, cached briefly on this server. */
     readonly models: Effect.Effect<ReadonlyArray<CloudSpeechModel>, CloudSpeechError>;
+    /** microcode: the saved key itself, for server connections this service does not make. */
+    readonly apiKey: (
+      provider: CloudSpeechProvider,
+    ) => Effect.Effect<string, CloudSpeechError | ServerSettingsError>;
     readonly setKey: (
       provider: CloudSpeechProvider,
       key: Redacted.Redacted<string> | SecretReference | null,
@@ -792,6 +813,12 @@ export const layer = Layer.effect(
         },
       });
     });
+    const apiKey = Effect.fn("CloudSpeech.apiKey")(function* (provider: CloudSpeechProvider) {
+      return yield* resolveKey(
+        (yield* credentials)[provider],
+        (reason, cause) => new CloudSpeechError({ provider, reason, cause }),
+      );
+    });
     const transcribe = Effect.fn("CloudSpeech.transcribe")(
       function* (
         provider: CloudSpeechProvider,
@@ -862,12 +889,7 @@ export const layer = Layer.effect(
         const { text } = yield* HttpClientResponse.schemaBodyJson(
           EnvironmentSpeechTranscriptionResult,
         )(response).pipe(Effect.mapError(unavailable));
-        const corrected = applySpeechAliases(text, options.speechCustomWords);
-        return (
-          options.speechRemoveFillerWords
-            ? removeSpeechFillerWords(corrected, language, options.speechCorrectionWord)
-            : corrected
-        ).trim();
+        return finishTranscript(text, options);
       },
       (effect, provider) =>
         effect.pipe(
@@ -894,6 +916,14 @@ export const layer = Layer.effect(
           ),
         ),
     );
-    return CloudSpeech.of({ configured, models, setKey, transcribe, synthesisModels, stream });
+    return CloudSpeech.of({
+      configured,
+      models,
+      apiKey,
+      setKey,
+      transcribe,
+      synthesisModels,
+      stream,
+    });
   }),
 );

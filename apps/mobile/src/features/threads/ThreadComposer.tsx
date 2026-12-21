@@ -108,6 +108,7 @@ import {
 import { fileRoutePathSegments } from "../files/filePath";
 import { ComposerActionButton, ComposerInlineControl } from "../../components/ComposerToolbar";
 import { formatTokens } from "@t3tools/shared/usageFormat";
+import { VoiceCallButton } from "../../fork/VoiceCall"; // microcode
 import { ComposerModelControl } from "../../components/ComposerModelControl";
 import {
   composerStripAttachments,
@@ -1294,6 +1295,14 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   {compactControl}
                   {modelControl}
                 </Animated.View>
+                {/* microcode */}
+                {compactEditor.isExpanded ? (
+                  <VoiceCallButton
+                    environmentId={props.environmentId}
+                    threadId={props.selectedThread.id}
+                    label={props.selectedThread.title}
+                  />
+                ) : null}
                 <ComposerDictationButton
                   size={usesLargeControls ? "large" : "regular"}
                   state={voiceInput.state}

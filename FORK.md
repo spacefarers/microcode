@@ -278,7 +278,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 
 | Path           | Change | Reason                                                                                                             |
 | -------------- | ------ | ------------------------------------------------------------------------------------------------------------------ |
-| `docs/user/**` | M      | Rebranded for Microcode: `microcode` CLI, `~/.microcode`, release mirror, no stores or T3 cloud; Settle is Archive |
+| `docs/user/**` | A/M    | Rebranded for Microcode: `microcode` CLI, `~/.microcode`, release mirror, no stores or T3 cloud; Settle is Archive |
 
 ### Naming
 
@@ -370,5 +370,72 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts` | M      | Uses claudeTaskSteps.ts for the process environment and task list    |
 | `apps/web/src/fork/LiveTaskSteps.tsx`                        | A      | The agent's steps, checked off live under the working line           |
 | `apps/web/src/components/ChatView.tsx`                       | M      | Shows LiveTaskSteps at the end of the timeline                       |
+
+### Mobile
+
+| Path                                                                | Change | Reason                                                                  |
+| ------------------------------------------------------------------- | ------ | ----------------------------------------------------------------------- |
+| `apps/mobile/src/features/voice-input/ComposerDictationControl.tsx` | M      | Shows live dictation words above the composer                           |
+| `apps/mobile/src/features/voice-input/VoiceInputProvider.tsx`       | M      | Records through the PCM stream when the cloud provider transcribes live |
+| `apps/mobile/src/features/voice-input/environmentTranscriber.ts`    | M      | Optional live transcript before the upload                              |
+| `apps/mobile/src/features/voice-input/lazyVoiceRecorder.ts`         | M      | Adds the `live` recorder kind                                           |
+| `apps/mobile/src/features/voice-input/voiceDestination.ts`          | M      | Opens the live cloud stream for OpenAI dictation on iPhone              |
+| `apps/mobile/src/fork/liveDictation.ts`                             | A      | iPhone microphone stream for live cloud dictation, with a WAV fallback  |
+| `apps/mobile/package.json`                                          | M      | react-native-webrtc for calls                                           |
+| `apps/mobile/src/components/ui/AppSymbol.android.tsx`               | M      | Phone and muted microphone symbols for calls                            |
+| `apps/mobile/src/features/voice-input/GlobalVoiceInputControl.tsx`  | M      | Mounts the call bar above every screen                                  |
+| `apps/mobile/src/fork/VoiceCall.tsx`                                | A      | Call button and call bar for iPhone                                     |
+| `apps/mobile/src/fork/voiceCallSession.ts`                          | A      | iPhone calls over react-native-webrtc and the app audio session         |
+
+### Server
+
+| Path                                               | Change | Reason                                                                                   |
+| -------------------------------------------------- | ------ | ---------------------------------------------------------------------------------------- |
+| `apps/server/src/environment/ServerEnvironment.ts` | M      | Advertises `cloudVoiceStreaming`                                                         |
+| `apps/server/src/fork/LiveCloudSpeech.ts`          | A      | Streams dictation to OpenAI while the person speaks; uploads the recording if that fails |
+| `apps/server/src/fork/upsampleSpeech.ts`           | A      | 16 kHz dictation audio to the 24 kHz OpenAI's live models read                           |
+| `apps/server/src/speech/CloudSpeech.ts`            | M      | Exposes the saved key and transcript finishing to the fork’s live services               |
+| `apps/server/src/speech/stream.ts`                 | M      | The voice socket can stream to a cloud provider                                          |
+| `apps/server/src/fork/LiveCalls.ts`                | A      | Voice calls: GPT-Live sessions, the tools they use on threads, and spoken agent replies  |
+| `apps/server/src/fork/liveCallPrompt.ts`           | A      | Voice and backend instructions and tool definitions for calls                            |
+| `apps/server/src/speech/http.ts`                   | M      | `POST /api/voice/calls`                                                                  |
+
+### Web
+
+| Path                                                      | Change | Reason                                                                                         |
+| --------------------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------- |
+| `apps/web/src/components/ComposerPromptEditorTiptap.tsx`  | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands |
+| `apps/web/src/components/chat/ChatComposer.tsx`           | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands |
+| `apps/web/src/components/settings/VoiceSettingsPanel.tsx` | M      | Streaming switch for OpenAI, and the live words switch (upstream branch)                       |
+| `apps/web/src/index.css`                                  | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands |
+| `apps/web/src/speech/browserVoiceInput.ts`                | M      | Streams OpenAI dictation; reports the locale for live words (upstream branch)                  |
+| `apps/web/src/speech/useEnvironmentSpeechInput.ts`        | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands |
+| `apps/web/src/speech/voiceInputSession.ts`                | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands |
+| `apps/web/src/speech/voiceLivePreview.ts`                 | A      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands |
+| `apps/web/src/fork/VoiceCall.tsx`                         | A      | Call button and call bar for web and desktop                                                   |
+| `apps/web/src/fork/voiceCallSession.ts`                   | A      | Web and desktop calls over browser WebRTC                                                      |
+| `apps/web/src/routes/_chat.tsx`                           | M      | Mounts the call bar above every view                                                           |
+
+### Shared packages
+
+| Path                                                     | Change | Reason                                                                                         |
+| -------------------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------- |
+| `packages/client-runtime/src/voice-input/controller.ts`  | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands |
+| `packages/client-runtime/src/voice-input/index.ts`       | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands |
+| `packages/client-runtime/src/voice-input/preview.ts`     | A      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands |
+| `packages/client-runtime/src/voice-input/stream.ts`      | M      | Names the cloud provider when opening the voice socket                                         |
+| `packages/contracts/src/environment.ts`                  | M      | `cloudVoiceStreaming` capability                                                               |
+| `packages/contracts/src/speech.ts`                       | M      | Cloud providers that stream, and `cloudProvider` on the voice socket                           |
+| `packages/client-runtime/README.md`                      | M      | Lists `voice-call`                                                                             |
+| `packages/client-runtime/package.json`                   | M      | Exports `voice-call`                                                                           |
+| `packages/client-runtime/src/voice-call/controller.ts`   | A      | Shared call controller                                                                         |
+| `packages/client-runtime/src/voice-call/index.ts`        | A      | Shared call controller                                                                         |
+| `packages/client-runtime/src/voice-input/environment.ts` | M      | Request that answers a call offer                                                              |
+
+### Other
+
+| Path        | Change | Reason                             |
+| ----------- | ------ | ---------------------------------- |
+| `AGENTS.md` | M      | Microcode commits directly to main |
 
 <!-- ledger:end -->
