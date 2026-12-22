@@ -99,7 +99,7 @@ const reportText = (
   ].join("\n\n");
 
 /** Wakes a bot with the result when a thread it launched or messaged finishes. */
-export const makeReports = Effect.gen(function* () {
+const makeReports = Effect.gen(function* () {
   const engine = yield* Orchestrator.OrchestratorV2;
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   const sql = yield* SqlClient.SqlClient;

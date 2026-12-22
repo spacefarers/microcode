@@ -12,7 +12,7 @@ import {
 import { discardComposerDraft } from "../lib/discardComposerDraft";
 import { requestCustomSnooze } from "./customSnoozeDialogStore";
 import { isBotMainThread, openBotInstructions } from "../fork/BotInstructionsDialog"; // microcode
-import { botToggle, SidebarBots, threadsOutsideBots } from "../fork/SidebarBots"; // microcode
+import { botToggle, SidebarBots, threadsOutsideBots, useSidebarBots } from "../fork/SidebarBots"; // microcode
 import { isBotThread } from "@t3tools/shared/fork/threadBots"; // microcode
 import { useAtomValue } from "@effect/atom-react";
 import * as Option from "effect/Option";
@@ -1655,9 +1655,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   // Search hides them, so they drop out while it is open.
   const listedDraftIds = showThreadList ? draftIds : EMPTY_DRAFT_IDS;
   const draftIdByRowKey = new Map<string, DraftId>(listedDraftIds.map((id) => [`draft:${id}`, id]));
-  const orderedRowKeys = [...draftIdByRowKey.keys(), ...orderedThreadKeys];
+  const sidebarBots = useSidebarBots(showThreadList, routeThreadRef); // microcode: bots come first
+  const orderedRowKeys = [
+    ...sidebarBots.mainByKey.keys(), // microcode
+    ...draftIdByRowKey.keys(),
+    ...orderedThreadKeys,
+  ];
   const routeDraftRowKey = `draft:${routeDraftIdForRows}`;
-  const routeRowKey = draftIdByRowKey.has(routeDraftRowKey) ? routeDraftRowKey : routeRowThreadKey;
+  const routeRowKey = draftIdByRowKey.has(routeDraftRowKey)
+    ? routeDraftRowKey
+    : (sidebarBots.activeRowKey ?? routeRowThreadKey); // microcode
 
   const jumpLabelByKey = (() => {
     const mapping = new Map<string, string>();
@@ -3650,7 +3657,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       const navigateToRowKey = (targetRowKey: string | null) => {
         if (!targetRowKey) return false;
         const targetDraftId = draftIdByRowKey.get(targetRowKey);
-        const targetThread = threadByKey.get(targetRowKey);
+        const targetThread =
+          threadByKey.get(targetRowKey) ?? sidebarBots.mainByKey.get(targetRowKey); // microcode
         if (targetDraftId === undefined && !targetThread) return false;
         event.preventDefault();
         event.stopPropagation();
@@ -3694,6 +3702,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     orderedRowKeys,
     routeRowKey,
     routeThreadRef,
+    sidebarBots.mainByKey, // microcode
     threadByKey,
   ]);
 
@@ -3816,6 +3825,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               searchResultCount={searchResultKeys.length}
               activeSearchResultIndex={activeSearchResultIndex}
               onClearSearch={clearThreadSearch}
+            />
+            {/* microcode: bots sit above the threads */}
+            <SidebarBots
+              state={sidebarBots}
+              jumpLabelByKey={showJumpHints ? jumpLabelByKey : null}
+              onOpen={navigateToThread}
             />
           </SidebarGroup>
         }
@@ -4532,7 +4547,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           ) : null}
         </SidebarGroup>
       </SidebarContent>
-      <SidebarBots activeThreadRef={routeThreadRef} onOpen={navigateToThread} /* microcode */ />
       <SidebarChromeFooter isElectron={isElectron} />
     </SidebarFolderDrop>
   );

@@ -459,7 +459,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/web/src/themePalette.ts`                            | M      | Colors for the sent-message motion                                                             |
 | `apps/web/src/components/CommandPaletteThreadActions.tsx` | M      | Icon for the bot action                                                                        |
 | `apps/web/src/contextMenuFallback.ts`                     | M      | Icon for the bot action                                                                        |
-| `apps/web/src/fork/SidebarBots.tsx`                       | A      | Lists bots and the threads they started below the user's own threads                           |
+| `apps/web/src/fork/SidebarBots.tsx`                       | A      | Lists bots and the threads they started above the user's own threads                           |
 | `apps/web/src/components/chat/ThreadNow.tsx`              | M      | Exports its line for the wake line                                                             |
 | `apps/web/src/fork/useThreadWake.tsx`                     | A      | The line at the end of a thread that says what its sleeping agent waits for                    |
 | `apps/web/src/fork/warmCapture.ts`                        | A      | Opens the microphone and audio engine on the Fn press, and closes them if it was a shortcut    |

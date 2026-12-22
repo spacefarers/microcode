@@ -12,6 +12,7 @@ import { ThreadGroupIcon } from "../components/ProjectFavicon";
 import { CollapsibleSectionHeader } from "../components/ui/collapsible-section-header";
 import { resolveHeadingStatus } from "../components/sidebar/SidebarThreadGroup";
 import {
+  JumpHintBadge,
   resolveThreadStatusPresentation,
   TopStatusIcon,
 } from "../components/sidebar/SidebarThreadRow";
@@ -38,6 +39,30 @@ export function threadsOutsideBots(
 export const botToggle = (thread: EnvironmentThreadShell) => [
   { thread, group: isBotThread(thread) ? null : botGroup(thread.title) },
 ];
+
+const refOf = (thread: EnvironmentThreadShell) => scopeThreadRef(thread.environmentId, thread.id);
+const keyOf = (thread: EnvironmentThreadShell) => scopedThreadKey(refOf(thread));
+
+/** The bots, and the main threads the sidebar's shortcuts reach before any other row. */
+export function useSidebarBots(shown: boolean, activeThreadRef: ScopedThreadRef | null) {
+  const threads = useAtomValue(environmentThreadShells.navigationThreadShellsAtom);
+  const [open, setOpen] = useLocalStorage(OPEN_KEY, true, Schema.Boolean);
+  const bots = shown ? listBots(threads) : [];
+  const activeKey = activeThreadRef ? scopedThreadKey(activeThreadRef) : null;
+  const reachable = open ? bots : [];
+  const activeBot = reachable.find((bot) =>
+    [bot.main, ...bot.others].some((thread) => keyOf(thread) === activeKey),
+  );
+  return {
+    bots,
+    open,
+    setOpen,
+    activeKey,
+    mainByKey: new Map(reachable.map((bot) => [keyOf(bot.main), bot.main])),
+    /** The row to step from while any of a bot's threads is open. */
+    activeRowKey: activeBot ? keyOf(activeBot.main) : null,
+  };
+}
 
 function BotStatus({ threads }: { threads: readonly EnvironmentThreadShell[] }) {
   const gt = useGT();
@@ -66,12 +91,12 @@ function BotRow(props: {
   expanded: boolean;
   onToggle: () => void;
   activeKey: string | null;
+  jumpLabel: string | null;
   onOpen: (ref: ScopedThreadRef) => void;
 }) {
   const gt = useGT();
   const { bot, expanded, activeKey } = props;
-  const refOf = (thread: EnvironmentThreadShell) => scopeThreadRef(thread.environmentId, thread.id);
-  const isActive = (thread: EnvironmentThreadShell) => scopedThreadKey(refOf(thread)) === activeKey;
+  const isActive = (thread: EnvironmentThreadShell) => keyOf(thread) === activeKey;
   const listed = expanded ? [bot.main] : [bot.main, ...bot.others];
   return (
     <li className="list-none">
@@ -88,7 +113,11 @@ function BotRow(props: {
             <BotIcon aria-hidden className="size-4 shrink-0 text-(--sidebar-icon-color)" />
           )}
           <span className="min-w-0 flex-1 truncate">{bot.group.name}</span>
-          <BotStatus threads={listed} />
+          {props.jumpLabel ? (
+            <JumpHintBadge label={props.jumpLabel} />
+          ) : (
+            <BotStatus threads={listed} />
+          )}
         </button>
         <button
           type="button"
@@ -117,7 +146,7 @@ function BotRow(props: {
       {expanded && bot.others.length > 0 ? (
         <ul className="ms-4 border-s border-sidebar-border/50 ps-1">
           {bot.others.map((thread) => (
-            <li key={scopedThreadKey(refOf(thread))} className="flex list-none">
+            <li key={keyOf(thread)} className="flex list-none">
               <button
                 type="button"
                 aria-current={isActive(thread) ? "page" : undefined}
@@ -135,19 +164,18 @@ function BotRow(props: {
   );
 }
 
-/** Automations' threads, apart from the user's own and below them. */
+/** Automations' threads, apart from the user's own and above them. */
 export function SidebarBots(props: {
-  activeThreadRef: ScopedThreadRef | null;
+  state: ReturnType<typeof useSidebarBots>;
+  jumpLabelByKey: ReadonlyMap<string, string> | null;
   onOpen: (ref: ScopedThreadRef) => void;
 }) {
   const gt = useGT();
-  const bots = listBots(useAtomValue(environmentThreadShells.navigationThreadShellsAtom));
-  const [open, setOpen] = useLocalStorage(OPEN_KEY, true, Schema.Boolean);
+  const { bots, open, setOpen, activeKey } = props.state;
   const [expanded, setExpanded] = useLocalStorage(EXPANDED_KEY, [], ExpandedBots);
   if (bots.length === 0) return null;
-  const activeKey = props.activeThreadRef ? scopedThreadKey(props.activeThreadRef) : null;
   return (
-    <section data-testid="sidebar-bots" className="shrink-0 px-2 pb-1">
+    <section data-testid="sidebar-bots" className="shrink-0 pt-1">
       <CollapsibleSectionHeader
         expanded={open}
         onClick={() => setOpen(!open)}
@@ -170,6 +198,7 @@ export function SidebarBots(props: {
                 )
               }
               activeKey={activeKey}
+              jumpLabel={props.jumpLabelByKey?.get(keyOf(bot.main)) ?? null}
               onOpen={props.onOpen}
             />
           ))}
