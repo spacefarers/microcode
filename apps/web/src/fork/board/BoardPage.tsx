@@ -33,7 +33,8 @@ import { buildThreadRouteParams } from "../../threadRoutes";
 import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { useUiStateStore } from "../../uiStateStore";
 import { BotMark, useBotMark } from "../SidebarBots";
-import { boardBots as listBoardBots, isBoardBot } from "./boardBot";
+import { boardBots as listBoardBots, isBoardBot, topicBot } from "./boardBot";
+import { useSetThreadGroups } from "../../components/ThreadGroupDialog";
 import { hasDraft, Pin, type PinActions, PinView } from "./BoardPins";
 import { answerSince, boardLayout, cardParts, latestReply, linkedThreads } from "./boardThread";
 import { CardParts } from "./CardParts";
@@ -245,6 +246,34 @@ export function BoardPage() {
   const arrangement = boardProjection ? boardLayout(boardProjection) : null;
   const pendingArrangement = arrangement !== null && arrangement.id !== layout.arranged;
   const arrangeOnOpen = useRef(true);
+  const setGroups = useSetThreadGroups();
+  const adopted = useRef(new Set<string>());
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the Board bot's agent cannot group threads while Thread groups is off, so the Board makes each open thread it launched its own topic bot, keeping its card's place
+  useEffect(() => {
+    const changes = boardBots.flatMap((bot) =>
+      startedBy(bot).flatMap((thread) => {
+        const group = topicBot(thread.title);
+        if (!group || thread.settledOverride === "settled" || adopted.current.has(keyOf(thread)))
+          return [];
+        adopted.current.add(keyOf(thread));
+        return [{ thread, group, from: keyOf(thread), to: `${thread.environmentId}:${group.id}` }];
+      }),
+    );
+    if (changes.length === 0) return;
+    setLayout((current) => ({
+      ...current,
+      frames: {
+        ...current.frames,
+        ...Object.fromEntries(
+          changes.flatMap(({ from, to }) => {
+            const frame = current.frames[from] ?? frames.get(from);
+            return frame ? [[to, frame]] : [];
+          }),
+        ),
+      },
+    }));
+    void setGroups(changes.map(({ thread, group }) => ({ thread, group })));
+  });
   const pins = [...layout.pins, ...(draft ? [draft] : [])].filter(
     (pin) => !pin.resolved && (pin.card === null || byKey.has(pin.card)),
   );
