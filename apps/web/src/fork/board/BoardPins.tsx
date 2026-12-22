@@ -1,5 +1,5 @@
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -8,23 +8,26 @@ import { useState } from "react";
 import ChatMarkdown from "../../components/ChatMarkdown";
 import { Spinner } from "../../components/ui/spinner";
 import { Textarea } from "../../components/ui/textarea";
-import { cn, newMessageId } from "../../lib/utils";
+import { cn } from "../../lib/utils";
 import { readProject } from "../../state/entities";
-import { threadEnvironment, useEnvironmentThread } from "../../state/threads";
-import { useOrchestrationCommand } from "../../state/use-orchestration-command";
+import { useEnvironmentThread } from "../../state/threads";
+import { type CommentHome, useSendComment } from "./boardBot";
 import { pinExchanges, withQuote } from "./boardThread";
 
 /**
  * A comment dropped with Space: on a card it keeps its offset as the card moves, on the canvas it
- * stays put. Its messages and replies live in the bot's thread.
+ * stays put. Its messages and replies live in one thread: the Board bot's, or the bot's that
+ * started it.
  */
 export const Pin = Schema.Struct({
   id: Schema.String,
-  /** The bot its messages go to. */
-  bot: Schema.String,
-  /** Sits on that bot's card rather than the canvas. */
-  card: Schema.Boolean,
-  /** The text it was dropped on, quoted by its messages. */
+  environmentId: EnvironmentId,
+  projectId: ProjectId,
+  /** The thread its messages go to; none until the first one is sent. */
+  thread: Schema.NullOr(ThreadId),
+  /** The card it sits on, or none on the open canvas. */
+  card: Schema.NullOr(Schema.String),
+  /** Where it was left and the text under it, quoted by its messages. */
   quote: Schema.NullOr(Schema.String),
   /** Offset in the card, or canvas position. */
   x: Schema.Number,
@@ -41,33 +44,32 @@ export type Pin = typeof Pin.Type;
 export interface PinActions {
   readonly open: string | null;
   readonly toggle: (pin: Pin, seen: number) => void;
-  readonly sent: (pin: Pin, messageId: string) => void;
+  readonly sent: (pin: Pin, sent: { thread: ThreadId; messageId: string }) => void;
   readonly close: (pin: Pin, seen: number) => void;
   readonly resolve: (pin: Pin) => void;
-  readonly openThread: (thread: EnvironmentThreadShell) => void;
+  readonly openThread: (thread: { environmentId: EnvironmentId; id: ThreadId }) => void;
 }
 
 /** A pin's marker and, while open, its conversation: every exchange, then a box to reply. */
 export function PinView(props: {
   pin: Pin;
-  thread: EnvironmentThreadShell;
-  botName: string;
+  /** Who started it, for a bot's pin. */
+  from?: string;
   actions: PinActions;
   left: number | string;
   top: number;
 }) {
   const gt = useGT();
-  const { pin, thread, actions } = props;
-  const projection = Option.getOrUndefined(
-    useEnvironmentThread(thread.environmentId, thread.id).data,
-  );
+  const { pin, actions } = props;
+  const { environmentId, thread } = pin;
+  const projection = Option.getOrUndefined(useEnvironmentThread(environmentId, thread).data);
   const exchanges = projection ? pinExchanges(projection, pin.messageIds, pin.from) : [];
   const answered = exchanges.filter((exchange) => exchange.done).length;
   const open = actions.open === pin.id;
   const markdown = {
-    cwd: readProject(scopeProjectRef(thread.environmentId, thread.projectId))?.workspaceRoot,
-    environmentId: thread.environmentId,
-    threadRef: scopeThreadRef(thread.environmentId, thread.id),
+    cwd: readProject(scopeProjectRef(environmentId, pin.projectId))?.workspaceRoot,
+    environmentId,
+    ...(thread ? { threadRef: scopeThreadRef(environmentId, thread) } : {}),
   };
   return (
     <>
@@ -96,7 +98,7 @@ export function PinView(props: {
           onPointerDown={(event) => event.stopPropagation()}
         >
           <p className="mb-1 text-muted-foreground text-xs">
-            {pin.from ? gt`From ${{ bot: props.botName }}` : gt`To ${{ bot: props.botName }}`}
+            {props.from ? gt`From ${{ bot: props.from }}` : gt`To the Board bot`}
           </p>
           {exchanges.map((exchange) => (
             <div key={exchange.messageId} className="mb-1.5">
@@ -124,18 +126,18 @@ export function PinView(props: {
             </p>
           ) : null}
           <MessageBox
-            thread={thread}
+            home={pin}
             placeholder={exchanges.length === 0 ? gt`Comment…` : gt`Reply…`}
             quote={pin.quote ?? exchanges[0]?.text ?? exchanges[0]?.reply ?? null}
-            onSent={(messageId) => actions.sent(pin, messageId)}
+            onSent={(sent) => actions.sent(pin, sent)}
             onEscape={() => actions.close(pin, answered)}
           />
-          {exchanges.length > 0 ? (
+          {thread && exchanges.length > 0 ? (
             <div className="flex gap-3 text-muted-foreground text-xs">
               <button
                 type="button"
                 className="cursor-pointer hover:text-foreground"
-                onClick={() => actions.openThread(thread)}
+                onClick={() => actions.openThread({ environmentId, id: thread })}
               >
                 <T>Open in thread</T>
               </button>
@@ -154,33 +156,21 @@ export function PinView(props: {
   );
 }
 
-/** Sends an ordinary message in its own turn, so that turn's reply answers it. */
 function MessageBox(props: {
-  thread: EnvironmentThreadShell;
+  home: CommentHome;
   placeholder: string;
   quote: string | null;
-  onSent: (messageId: string) => void;
+  onSent: (sent: { thread: ThreadId; messageId: string }) => void;
   onEscape: () => void;
 }) {
-  const startTurn = useOrchestrationCommand(threadEnvironment.startTurn);
+  const sendComment = useSendComment();
   const [draft, setDraft] = useState("");
-  const { thread } = props;
   const send = async () => {
     if (draft.trim() === "") return;
-    const messageId = newMessageId();
-    const result = await startTurn({
-      environmentId: thread.environmentId,
-      input: {
-        threadId: thread.id,
-        message: { messageId, role: "user", text: withQuote(props.quote, draft), attachments: [] },
-        runtimeMode: thread.runtimeMode,
-        interactionMode: thread.interactionMode,
-        dispatchMode: "queue",
-      },
-    });
-    if (result._tag === "Failure") return;
+    const sent = await sendComment(props.home, withQuote(props.quote, draft));
+    if (!sent) return;
     setDraft("");
-    props.onSent(messageId);
+    props.onSent(sent);
   };
   return (
     <Textarea

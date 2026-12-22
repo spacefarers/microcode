@@ -16,7 +16,7 @@ const words = (text: string) =>
 
 /** A message that quotes what it is about, so the thread reads the same as the Board. */
 export const withQuote = (quote: string | null, text: string) =>
-  quote ? `> ${quote}\n\n${text.trim()}` : text.trim();
+  quote ? `${quote.replace(/^/gm, "> ")}\n\n${text.trim()}` : text.trim();
 
 const lastReplies = (projection: Projection) => {
   const byRun = new Map<string, Message>();

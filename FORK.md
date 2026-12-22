@@ -471,7 +471,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/web/src/themePalette.ts`                                   | M      | Colors for the sent-message motion                                                             |
 | `apps/web/src/components/CommandPaletteThreadActions.tsx`        | M      | Icon for the bot action                                                                        |
 | `apps/web/src/contextMenuFallback.ts`                            | M      | Icon for the bot action                                                                        |
-| `apps/web/src/fork/SidebarBots.tsx`                              | A      | Lists bots and the threads they started above the user's own; links the Board                  |
+| `apps/web/src/fork/SidebarBots.tsx`                              | A      | Lists bots and their threads above the user's own; links the Board, the Board bot under it     |
 | `apps/web/src/components/chat/ThreadNow.tsx`                     | M      | Exports its line for the wake line                                                             |
 | `apps/web/src/fork/useThreadWake.tsx`                            | A      | The line at the end of a thread that says what its sleeping agent waits for                    |
 | `apps/web/src/fork/warmCapture.ts`                               | A      | Opens the microphone and audio engine on the Fn press, and closes them if it was a shortcut    |
@@ -497,11 +497,12 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/web/src/lib/draftThreadGroup.ts`                           | M      | A new bot's draft starts the bot even with Thread groups off                                   |
 | `apps/web/src/components/chat/TimelineAssistantRows.tsx`         | M      | Shows a bot's highlighted replies through BotHighlight.tsx                                     |
 | `apps/web/src/fork/BotHighlight.tsx`                             | A      | A bot's replies get a thin rule; a question it is waiting on stands out until answered         |
-| `apps/web/src/fork/board/BoardPage.tsx`                          | A      | Board: live bot cards on a canvas; Space drops a comment pin                                   |
-| `apps/web/src/fork/board/BoardPins.tsx`                          | A      | Board: comment pins and their reply threads, read from the bot thread                          |
+| `apps/web/src/fork/board/BoardPage.tsx`                          | A      | Board: cards for bots and the Board bot's threads on a canvas; Space drops a comment           |
+| `apps/web/src/fork/board/BoardPins.tsx`                          | A      | Board: comment pins and their replies, read from the thread they went to                       |
 | `apps/web/src/fork/board/boardThread.ts`                         | A      | Board: a card's latest answer, bot pins and pin replies, from thread state                     |
 | `apps/web/src/routeTree.gen.ts`                                  | M      | Generated route tree; adds the /board route                                                    |
 | `apps/web/src/routes/_chat.board.tsx`                            | A      | The /board route                                                                               |
+| `apps/web/src/fork/board/boardBot.ts`                            | A      | Board: the hidden Board bot that answers or routes comments; started by the first one          |
 
 ### Shared packages
 

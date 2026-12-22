@@ -6,7 +6,8 @@ import {
 } from "@t3tools/client-runtime/environment";
 import { type BotMarkState, resolveBotMark } from "@t3tools/client-runtime/state/bot-mark";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import { listBots, type ListedBot } from "@t3tools/shared/fork/threadBots";
+import type { EnvironmentId, ThreadGroup, ThreadId } from "@t3tools/contracts";
+import { listBots } from "@t3tools/shared/fork/threadBots";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 import * as Option from "effect/Option";
@@ -19,7 +20,9 @@ import { resolveThreadLastVisitedAt } from "../../components/Sidebar.logic";
 import { Button } from "../../components/ui/button";
 import { SidebarInset } from "../../components/ui/sidebar";
 import { Spinner } from "../../components/ui/spinner";
+import { toastManager } from "../../components/ui/toast";
 import { WorkspacePageHeader } from "../../components/WorkspacePageHeader";
+import { useHandleNewThread } from "../../hooks/useHandleNewThread";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { cn, randomUUID } from "../../lib/utils";
 import { workspaceAreaProps } from "../../lib/workspaceFocus";
@@ -29,10 +32,18 @@ import { buildThreadRouteParams } from "../../threadRoutes";
 import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { useUiStateStore } from "../../uiStateStore";
 import { BotMark, useBotMark } from "../SidebarBots";
+import { boardBots as listBoardBots, isBoardBot } from "./boardBot";
 import { Pin, type PinActions, PinView } from "./BoardPins";
 import { latestReply } from "./boardThread";
 
-type Bot = ListedBot<EnvironmentThreadShell>;
+/** A card: a bot with the threads it runs, or a thread the Board bot started. */
+interface Card {
+  readonly key: string;
+  readonly name: string;
+  readonly icon?: ThreadGroup["icon"] | undefined;
+  readonly main: EnvironmentThreadShell;
+  readonly others: readonly EnvironmentThreadShell[];
+}
 const Frame = Schema.Struct({
   x: Schema.Number,
   y: Schema.Number,
@@ -55,13 +66,13 @@ const COLUMNS = 4;
 const ZOOM = { min: 0.3, max: 2 };
 const SHOWN_THREADS = 3;
 const CARD_ATTR = "data-board-card";
+const ROW_ATTR = "data-board-thread";
 const NEEDS = new Set<string>(["input", "action", "approval", "request"]);
 
 const needsYou = (mark: BotMarkState | null) =>
   mark?.kind === "question" || (mark?.kind === "status" && NEEDS.has(mark.status));
 const keyOf = (thread: EnvironmentThreadShell) =>
   scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
-const botKey = (bot: Bot) => `${bot.main.environmentId}:${bot.group.id}`;
 const activityAt = (thread: EnvironmentThreadShell) =>
   thread.latestRun?.completedAt ?? thread.updatedAt;
 const ownsInput = (target: EventTarget | null, controls = "button, a, ") =>
@@ -117,17 +128,18 @@ function dragFrom(
 }
 
 /**
- * Every bot as a live card on a canvas: its conversation's latest answer and the threads it runs.
- * Space drops a comment pin wherever the pointer is. Only the layout and pins stay on this device;
+ * Every bot, and every thread the Board bot started, as a live card on a canvas. Space drops a
+ * comment wherever the pointer is, even with no cards; the Board bot answers or routes it. Only the layout and pins stay on this device;
  * everything they show is read from the threads.
  */
 export function BoardPage() {
   const gt = useGT();
   const navigate = useNavigate();
   const threads = useAtomValue(environmentThreadShells.navigationThreadShellsAtom);
+  const { defaultProjectRef } = useHandleNewThread();
   const visited = useUiStateStore((state) => state.threadLastVisitedAtById);
   const [layout, setLayout] = useLocalStorage(
-    "microcode:board-layout:v2",
+    "microcode:board-layout:v3",
     { frames: {}, pins: [] },
     Layout,
   );
@@ -146,26 +158,48 @@ export function BoardPage() {
   const space = useRef({ held: false, panned: false });
   const wheelSave = useRef(0);
 
-  const cards = listBots(threads)
-    .filter((bot) => !bot.archived)
-    .map((bot) => ({
-      bot,
-      key: botKey(bot),
-      mark: resolveBotMark([bot.main, ...bot.others], bot.main, (thread) =>
-        resolveThreadLastVisitedAt(thread.lastVisitedAt, visited[keyOf(thread)]),
-      ),
-    }));
+  const bots = listBots(threads).filter((bot) => !bot.archived);
+  const boardBots = listBoardBots(threads).filter((bot) => !bot.archived);
+  // The Board bot has no card of its own; each thread it starts gets one.
+  const cards = [
+    ...bots.flatMap((bot): Card[] =>
+      isBoardBot(bot.group)
+        ? []
+        : [
+            {
+              key: `${bot.main.environmentId}:${bot.group.id}`,
+              name: bot.group.name,
+              icon: bot.group.icon,
+              main: bot.main,
+              others: bot.others,
+            },
+          ],
+    ),
+    ...boardBots.flatMap((bot) =>
+      bot.others.map((thread): Card => ({
+        key: keyOf(thread),
+        name: thread.title,
+        main: thread,
+        others: [],
+      })),
+    ),
+  ].map((card) => ({
+    ...card,
+    mark: resolveBotMark([card.main, ...card.others], card.main, (thread) =>
+      resolveThreadLastVisitedAt(thread.lastVisitedAt, visited[keyOf(thread)]),
+    ),
+  }));
   const byKey = new Map(cards.map((card) => [card.key, card]));
   const frames = placeCards(
     cards.map((card) => card.key),
     layout.frames,
   );
   const pins = [...layout.pins, ...(draft ? [draft] : [])].filter(
-    (pin) => byKey.has(pin.bot) && !pin.resolved,
+    (pin) => !pin.resolved && (pin.card === null || byKey.has(pin.card)),
   );
   const waiting = cards.filter(({ mark }) => needsYou(mark));
 
-  const openThread = (thread: EnvironmentThreadShell) =>
+  const openThread = (thread: { environmentId: EnvironmentId; id: ThreadId }) =>
     void navigate({
       to: "/$environmentId/$threadId",
       params: buildThreadRouteParams(scopeThreadRef(thread.environmentId, thread.id)),
@@ -191,9 +225,13 @@ export function BoardPage() {
       if (pin.id !== draft?.id) savePin(pin, (current) => ({ ...current, seen }));
     },
     close: closePin,
-    sent: (pin, messageId) => {
+    sent: (pin, { thread, messageId }) => {
       if (pin.id === draft?.id) setDraft(null);
-      savePin(pin, (current) => ({ ...current, messageIds: [...current.messageIds, messageId] }));
+      savePin(pin, (current) => ({
+        ...current,
+        thread,
+        messageIds: [...current.messageIds, messageId],
+      }));
     },
     resolve: (pin) => {
       setOpen(null);
@@ -234,24 +272,47 @@ export function BoardPage() {
     setJump(jump + 1);
   };
 
-  /** A new pin where the pointer is, on the card under it or on the canvas. */
+  /**
+   * A new comment where the pointer is, on the card under it or on the canvas. It goes to the Board
+   * bot of the card's machine, or of the one already running a Board bot, else the default project's.
+   */
   const dropPin = () => {
     const box = root.current;
     const at = pointer.current;
     const target = document.elementFromPoint(at.x, at.y);
     if (!box || !target || !box.contains(target)) return;
     const { zoom } = live.current;
-    const card = target.closest(`[${CARD_ATTR}]`);
-    const base = { id: randomUUID(), messageIds: [], seen: 0 };
+    const card = byKey.get(target.closest(`[${CARD_ATTR}]`)?.getAttribute(CARD_ATTR) ?? "");
+    const home = card?.main ?? boardBots[0]?.main;
+    const environmentId = home?.environmentId ?? defaultProjectRef?.environmentId;
+    const projectId = home?.projectId ?? defaultProjectRef?.projectId;
+    if (!environmentId || !projectId) {
+      toastManager.add({ type: "error", title: gt`Add a project to comment on the Board` });
+      return;
+    }
+    const base = {
+      id: randomUUID(),
+      environmentId,
+      projectId,
+      thread: null,
+      messageIds: [],
+      seen: 0,
+    };
     let pin: Pin;
     if (card) {
-      const rect = card.getBoundingClientRect();
+      const rect = target.closest(`[${CARD_ATTR}]`)!.getBoundingClientRect();
+      const rowId = target.closest(`[${ROW_ATTR}]`)?.getAttribute(ROW_ATTR);
+      const row = card.others.find((thread) => thread.id === rowId);
       const text = target.closest("p, li, tr, pre, h1, h2, h3, h4, h5, h6")?.textContent ?? "";
+      const quoted = text.replace(/\s+/g, " ").trim().slice(0, 280);
       pin = {
         ...base,
-        bot: card.getAttribute(CARD_ATTR)!,
-        card: true,
-        quote: text.replace(/\s+/g, " ").trim().slice(0, 280) || null,
+        card: card.key,
+        quote: [
+          `On the card "${card.name}" (thread ${card.main.id})`,
+          ...(row ? [`on its thread row "${row.title}" (thread ${row.id})`] : []),
+          ...(quoted && !row ? [quoted] : []),
+        ].join("\n"),
         x: (at.x - rect.left) / zoom,
         y: (at.y - rect.top) / zoom,
       };
@@ -259,12 +320,18 @@ export function BoardPage() {
       const rect = box.getBoundingClientRect();
       const x = (at.x - rect.left - live.current.x) / zoom;
       const y = (at.y - rect.top - live.current.y) / zoom;
-      // On open canvas, the comment goes to the nearest card's bot; its popover says which.
       const nearest = cards
-        .map((entry) => ({ key: entry.key, d: distance(frames.get(entry.key)!, x, y) }))
+        .map((entry) => ({ entry, d: distance(frames.get(entry.key)!, x, y) }))
         .toSorted((first, second) => first.d - second.d)[0];
-      if (!nearest) return;
-      pin = { ...base, bot: nearest.key, card: false, quote: null, x, y };
+      pin = {
+        ...base,
+        card: null,
+        quote: nearest
+          ? `On the open canvas, nearest the card "${nearest.entry.name}" (thread ${nearest.entry.main.id})`
+          : "On the open canvas",
+        x,
+        y,
+      };
     }
     setDraft(pin);
     setOpen(pin.id);
@@ -354,40 +421,28 @@ export function BoardPage() {
             className="absolute top-0 left-0 origin-top-left will-change-transform"
             style={{ transform: transformOf(view) }}
           >
-            {cards.map(({ bot, key, mark }) => (
-              <BotCard
-                key={key}
-                bot={bot}
-                cardKey={key}
+            {cards.map(({ mark, ...card }) => (
+              <BoardCard
+                key={card.key}
+                card={card}
                 mark={mark}
-                frame={frames.get(key)!}
+                frame={frames.get(card.key)!}
                 onFrame={(frame) =>
                   setLayout((current) => ({
                     ...current,
-                    frames: { ...Object.fromEntries(frames), [key]: frame },
+                    frames: { ...Object.fromEntries(frames), [card.key]: frame },
                   }))
                 }
                 zoom={() => live.current.zoom}
-                pins={pins.filter((pin) => pin.bot === key)}
+                pins={pins.filter((pin) => pin.card === card.key)}
                 actions={actions}
               />
             ))}
             {pins
-              .filter((pin) => !pin.card)
-              .map((pin) => {
-                const { bot } = byKey.get(pin.bot)!;
-                return (
-                  <PinView
-                    key={pin.id}
-                    pin={pin}
-                    thread={bot.main}
-                    botName={bot.group.name}
-                    actions={actions}
-                    left={pin.x}
-                    top={pin.y}
-                  />
-                );
-              })}
+              .filter((pin) => pin.card === null)
+              .map((pin) => (
+                <PinView key={pin.id} pin={pin} actions={actions} left={pin.x} top={pin.y} />
+              ))}
           </div>
           <div className="pointer-events-none absolute inset-x-3 bottom-3 flex items-end justify-between gap-3 text-muted-foreground/80 text-xs">
             <p>
@@ -408,9 +463,8 @@ export function BoardPage() {
   );
 }
 
-function BotCard(props: {
-  bot: Bot;
-  cardKey: string;
+function BoardCard(props: {
+  card: Card;
   mark: BotMarkState | null;
   frame: Frame;
   onFrame: (frame: Frame) => void;
@@ -420,8 +474,8 @@ function BotCard(props: {
 }) {
   const messages = useMessages();
   const card = useRef<HTMLElement>(null);
-  const { bot, frame, actions } = props;
-  const main = bot.main;
+  const { card: model, frame, actions } = props;
+  const { main } = model;
   const projection = Option.getOrUndefined(useEnvironmentThread(main.environmentId, main.id).data);
   const reply = projection
     ? latestReply(projection, new Set(props.pins.flatMap((pin) => pin.messageIds)))
@@ -430,8 +484,10 @@ function BotCard(props: {
     const id = `bot:${messageId}`;
     const pin = props.pins.find((saved) => saved.id === id) ?? {
       id,
-      bot: props.cardKey,
-      card: true,
+      environmentId: main.environmentId,
+      projectId: main.projectId,
+      thread: main.id,
+      card: model.key,
       quote: null,
       x: 0,
       y: 0,
@@ -441,7 +497,7 @@ function BotCard(props: {
     };
     return pin.resolved ? [] : [pin];
   });
-  const userPins = props.pins.filter((pin) => pin.card && !pin.from);
+  const userPins = props.pins.filter((pin) => !pin.from);
   const markdown = {
     cwd: readProject(scopeProjectRef(main.environmentId, main.projectId))?.workspaceRoot,
     environmentId: main.environmentId,
@@ -471,7 +527,7 @@ function BotCard(props: {
   return (
     <article
       ref={card}
-      {...{ [CARD_ATTR]: props.cardKey }}
+      {...{ [CARD_ATTR]: model.key }}
       className={cn(
         "absolute flex flex-col rounded-xl border bg-card shadow-sm",
         needsYou(props.mark) && "border-2 border-primary",
@@ -485,13 +541,13 @@ function BotCard(props: {
           reshape(event, (dx, dy) => ({ ...frame, x: frame.x + dx, y: frame.y + dy }))
         }
       >
-        <BotMark mark={props.mark} icon={bot.group.icon} />
+        <BotMark mark={props.mark} icon={model.icon} />
         <button
           type="button"
           className="min-w-0 cursor-pointer truncate text-left font-medium hover:underline"
           onClick={() => actions.openThread(main)}
         >
-          {bot.group.name}
+          {model.name}
         </button>
         <span className="ms-auto shrink-0 text-muted-foreground text-xs">
           {formatRelativeTimeLabel(activityAt(main), undefined, messages)}
@@ -504,15 +560,14 @@ function BotCard(props: {
           <Spinner className="my-3 size-4" />
         ) : null}
       </div>
-      {bot.others.length > 0 ? (
-        <BotThreads threads={bot.others} onOpen={actions.openThread} />
+      {model.others.length > 0 ? (
+        <BotThreads threads={model.others} onOpen={actions.openThread} />
       ) : null}
       {[...userPins, ...botPins].map((pin) => (
         <PinView
           key={pin.id}
           pin={pin}
-          thread={main}
-          botName={bot.group.name}
+          {...(pin.from ? { from: model.name } : {})}
           actions={actions}
           // A bot's pin has no point of its own; its pins line up down the card's edge.
           left={pin.from ? "100%" : pin.x}
@@ -572,6 +627,7 @@ function BotThreadLine(props: {
     <li>
       <button
         type="button"
+        {...{ [ROW_ATTR]: thread.id }}
         className="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-left hover:bg-accent/50 hover:text-foreground"
         onClick={() => props.onOpen(thread)}
       >

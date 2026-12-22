@@ -15,6 +15,7 @@ import { ChevronRightIcon, LayoutDashboardIcon, PlusIcon } from "lucide-react";
 import * as Schema from "effect/Schema";
 
 import { openNewBot } from "./BotInstructionsDialog";
+import { boardBots, isBoardBot } from "./board/boardBot";
 import { useBotMenu } from "./botMenu";
 import { ThreadGroupIcon } from "../components/ProjectFavicon";
 import { canShareWithGuestAtom } from "../components/chat/guestShareAvailability";
@@ -37,6 +38,8 @@ import { useUiStateStore } from "../uiStateStore";
 const OPEN_KEY = "microcode:sidebar-bots-open:v1";
 const EXPANDED_KEY = "microcode:sidebar-bots-expanded:v1";
 const ExpandedBots = Schema.Array(Schema.String);
+/** The Board row's place in the expanded list, beside bots' group ids, which all start `bot-`. */
+const BOARD_ROW = "board";
 
 /** The user's own threads. Search keeps every thread, so a bot's stay findable. */
 export function threadsOutsideBots(
@@ -60,7 +63,9 @@ const keyOf = (thread: EnvironmentThreadShell) => scopedThreadKey(refOf(thread))
 export function useSidebarBots(shown: boolean, activeThreadRef: ScopedThreadRef | null) {
   const threads = useAtomValue(environmentThreadShells.navigationThreadShellsAtom);
   const [open, setOpen] = useLocalStorage(OPEN_KEY, true, Schema.Boolean);
-  const bots = shown ? listBots(threads) : [];
+  const listed = shown ? listBots(threads) : [];
+  // The Board bot works for the Board, so it lists under it rather than among the bots.
+  const bots = listed.filter((bot) => !isBoardBot(bot.group));
   const activeKey = activeThreadRef ? scopedThreadKey(activeThreadRef) : null;
   // Archived bots stay listed to unarchive, but give their shortcuts to the bots in use.
   const reachable = open ? bots.filter((bot) => !bot.archived) : [];
@@ -70,6 +75,7 @@ export function useSidebarBots(shown: boolean, activeThreadRef: ScopedThreadRef 
   return {
     shown,
     bots,
+    boardBots: shown ? boardBots(threads) : [],
     open,
     setOpen,
     activeKey,
@@ -300,10 +306,24 @@ export function SidebarBots(props: {
   onOpen: (ref: ScopedThreadRef) => void;
 }) {
   const gt = useGT();
-  const { shown, bots, open, setOpen, activeKey } = props.state;
+  const { shown, bots, boardBots, open, setOpen, activeKey } = props.state;
   const [expanded, setExpanded] = useLocalStorage(EXPANDED_KEY, [], ExpandedBots);
   const openBotMenu = useBotMenu();
   if (!shown) return null;
+  const toggle = (id: string) =>
+    setExpanded(expanded.includes(id) ? expanded.filter((open) => open !== id) : [...expanded, id]);
+  const botRow = (bot: ListedBot<EnvironmentThreadShell>) => (
+    <BotRow
+      key={`${bot.main.environmentId}:${bot.group.id}`}
+      bot={bot}
+      expanded={expanded.includes(bot.group.id)}
+      onToggle={() => toggle(bot.group.id)}
+      activeKey={activeKey}
+      jumpLabel={props.jumpLabelByKey?.get(keyOf(bot.main)) ?? null}
+      onOpen={props.onOpen}
+      onMenu={(position, source) => openBotMenu(bot, position, source)}
+    />
+  );
   return (
     <section data-testid="sidebar-bots" className="shrink-0 pt-1 pb-2">
       <div className="flex items-center gap-0.5">
@@ -321,15 +341,15 @@ export function SidebarBots(props: {
       </div>
       {open ? (
         <ul className="flex max-h-[40vh] flex-col gap-px overflow-y-auto">
-          {bots.length > 0 ? (
-            <li className="list-none">
+          <li className="list-none">
+            <div className="flex h-8 items-center">
               <Link
                 to="/board"
                 activeProps={{ "aria-current": "page" }}
                 className={cn(
                   rowSurface(false),
                   focusRing,
-                  "flex h-8 items-center gap-2 px-2 aria-[current=page]:bg-sidebar-row-active aria-[current=page]:text-sidebar-foreground",
+                  "flex h-full min-w-0 flex-1 items-center gap-2 px-2 aria-[current=page]:bg-sidebar-row-active aria-[current=page]:text-sidebar-foreground",
                 )}
               >
                 <LayoutDashboardIcon aria-hidden className="size-4 shrink-0 opacity-70" />
@@ -337,26 +357,34 @@ export function SidebarBots(props: {
                   {gt({ context: "sidebar row: page with a live card for every bot" })`Board`}
                 </span>
               </Link>
-            </li>
-          ) : null}
-          {bots.map((bot) => (
-            <BotRow
-              key={bot.group.id}
-              bot={bot}
-              expanded={expanded.includes(bot.group.id)}
-              onToggle={() =>
-                setExpanded(
-                  expanded.includes(bot.group.id)
-                    ? expanded.filter((id) => id !== bot.group.id)
-                    : [...expanded, bot.group.id],
-                )
-              }
-              activeKey={activeKey}
-              jumpLabel={props.jumpLabelByKey?.get(keyOf(bot.main)) ?? null}
-              onOpen={props.onOpen}
-              onMenu={(position, source) => openBotMenu(bot, position, source)}
-            />
-          ))}
+              {boardBots.length > 0 ? (
+                <button
+                  type="button"
+                  aria-expanded={expanded.includes(BOARD_ROW)}
+                  aria-label={gt`Show the Board bot`}
+                  className={cn(
+                    focusRing,
+                    "flex h-full shrink-0 cursor-pointer items-center rounded-md px-2 text-sidebar-muted-foreground hover:text-sidebar-foreground",
+                  )}
+                  onClick={() => toggle(BOARD_ROW)}
+                >
+                  <ChevronRightIcon
+                    aria-hidden
+                    className={cn(
+                      "size-3 transition-transform",
+                      expanded.includes(BOARD_ROW) && "rotate-90",
+                    )}
+                  />
+                </button>
+              ) : null}
+            </div>
+            {expanded.includes(BOARD_ROW) && boardBots.length > 0 ? (
+              <ul className="ms-4 mt-px flex flex-col gap-px border-s border-sidebar-border/50 ps-1">
+                {boardBots.map((bot) => botRow(bot))}
+              </ul>
+            ) : null}
+          </li>
+          {bots.map((bot) => botRow(bot))}
         </ul>
       ) : null}
     </section>
