@@ -10893,13 +10893,10 @@
   "3a1bcd0d2cfebab3": ["Pas de mise à jour · données : ", ["age"]],
   "f2a5741a88124a6e": ["Données anciennes : ", ["age"]],
   "c7f5b5951c634a57": ["Mis à jour ", ["age"]],
-  "4aae96b51d1c6602": ["Widget ", ["name"]],
-  "d02a74571624bece": [
-    "S’exécute toutes les ",
-    ["seconds"],
-    " secondes tant qu’un Board est ouvert, avec les accès de ce bot :"
-  ],
-  "03b82606ac731be3": "Il n’exécute rien : le bot l’a écrit tel quel.",
+  "1fb015beb8e59305": "Son code contient une erreur",
+  "7f254938f888d5f8": [["command"], ", toutes les ", ["seconds"], " secondes"],
+  "ce0d1b0a04342a5b": "Il n’exécute rien sur votre machine.",
+  "ce264e69cd7eca9d": "S’exécute tant qu’un Board est ouvert, avec les accès de ce bot :",
   "f9cabd95baf69946": "Demander au bot de le réparer",
   "6848686ec40ee487": "Mettre en pause",
   "9b3aaf0863dfbe4e": "Le bot de ce commentaire est injoignable",

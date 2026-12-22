@@ -10947,13 +10947,10 @@
   "3a1bcd0d2cfebab3": ["Keine Aktualisierung · Daten von ", ["age"]],
   "f2a5741a88124a6e": ["Alte Daten, von ", ["age"]],
   "c7f5b5951c634a57": ["Aktualisiert ", ["age"]],
-  "4aae96b51d1c6602": ["Widget ", ["name"]],
-  "d02a74571624bece": [
-    "Läuft alle ",
-    ["seconds"],
-    " Sekunden, solange ein Board offen ist, mit den Rechten dieses Bots:"
-  ],
-  "03b82606ac731be3": "Es führt nichts aus: Der Bot hat es so geschrieben, wie es ist.",
+  "1fb015beb8e59305": "Der Code hat einen Fehler",
+  "7f254938f888d5f8": [["command"], ", alle ", ["seconds"], " Sekunden"],
+  "ce0d1b0a04342a5b": "Es führt auf deinem Rechner nichts aus.",
+  "ce264e69cd7eca9d": "Läuft, solange ein Board offen ist, mit den Rechten dieses Bots:",
   "f9cabd95baf69946": "Den Bot bitten, es zu beheben",
   "6848686ec40ee487": "Pausieren",
   "9b3aaf0863dfbe4e": "Der Bot zu diesem Kommentar ist nicht erreichbar",

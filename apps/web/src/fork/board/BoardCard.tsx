@@ -2,6 +2,7 @@ import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environ
 import type { BotMarkState } from "@t3tools/client-runtime/state/bot-mark";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import type { ContextMenuSource, ThreadGroup } from "@t3tools/contracts";
+import { cardLines } from "@t3tools/shared/fork/cardLines";
 import { type ListedBot, openBotQuestion } from "@t3tools/shared/fork/threadBots";
 import { T, useGT, useMessages } from "gt-react";
 import * as Option from "effect/Option";
@@ -18,8 +19,8 @@ import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { BotMark, useBotMark } from "../SidebarBots";
 import { anchorPoint, partProps } from "./anchors";
 import { type Pin, type PinActions, PinView } from "./BoardPins";
-import { answerSince, cardParts, latestReply } from "./boardThread";
-import { CardParts } from "./CardParts";
+import { answerSince, latestReply } from "./boardThread";
+import { CardLines } from "./CardLines";
 import { CardVisual, useNewestRender } from "./CardVisual";
 import { canvasDrag, CLICK_SLOP, followPointer, isHeld } from "./drag";
 import {
@@ -103,7 +104,7 @@ export function BoardCard(props: {
   const others = model.others.toSorted(
     (a, b) => Date.parse(activityAt(b)) - Date.parse(activityAt(a)),
   );
-  const found = useNewestRender(main, others);
+  const rendered = useNewestRender(main, others);
   const projection = Option.getOrUndefined(useEnvironmentThread(main.environmentId, main.id).data);
   const reply = projection
     ? latestReply(
@@ -118,10 +119,15 @@ export function BoardCard(props: {
         openBotQuestion(main),
       )
     : null;
-  // A bot that writes card parts gets them as its card; one that does not shows its latest answer.
-  const parts = projection ? cardParts(projection) : [];
+  // A bot that writes its card gets that; one that does not shows its latest answer.
   const pieces = useBotPieces(main);
-  const written = parts.length > 0 || pieces.length > 0;
+  // A page rendered in a thread stands in until the bot writes code after it.
+  const codeSince = Math.max(0, ...pieces.map(({ createdAt }) => Date.parse(createdAt)));
+  const found = rendered && rendered.at > codeSince ? rendered : null;
+  const lines = projection
+    ? cardLines(projection.messages, new Set(pieces.map(({ name }) => name)))
+    : [];
+  const written = lines.length > 0 || pieces.length > 0;
   // A bot's pins start on its card; one saved anywhere is shown where it was saved.
   const starts = new Set([
     ...(reply?.botPins ?? []),
@@ -160,7 +166,7 @@ export function BoardCard(props: {
   const shows = JSON.stringify([
     found?.render.attachmentId,
     pieces.map(({ name, code }) => [name, code]),
-    written ? parts.map(({ key: name, value }) => [name, value]) : reply?.text,
+    written ? lines.map(({ key: name, value }) => [name, value]) : reply?.text,
   ]);
   const markdown = {
     cwd: readProject(scopeProjectRef(main.environmentId, main.projectId))?.workspaceRoot,
@@ -297,11 +303,11 @@ export function BoardCard(props: {
           others={others}
           markOf={props.markOf}
           activityAt={activityAt}
-          hasParts={written}
+          written={written}
           onOverflow={widen}
         >
-          {parts.length > 0 ? (
-            <CardParts parts={parts} markdown={markdown} />
+          {lines.length > 0 ? (
+            <CardLines lines={lines} markdown={markdown} />
           ) : reply?.text && !written ? (
             <div {...partProps("answer")}>
               <ChatMarkdown text={reply.text} {...markdown} />

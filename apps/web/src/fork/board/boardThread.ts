@@ -1,5 +1,6 @@
 import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts";
 import { botHighlight, COMMENT_STAYS_KEY } from "@t3tools/shared/fork/botHighlight";
+import { blockLines } from "@t3tools/shared/fork/cardLines";
 import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
 import { compactDynamicToolOutput } from "@t3tools/shared/toolOutput";
 import * as DateTime from "effect/DateTime";
@@ -22,24 +23,12 @@ const words = (text: string) =>
 export const withQuote = (quote: string | null, text: string) =>
   quote ? `${quote.replace(/^/gm, "> ")}\n\n${text.trim()}` : text.trim();
 
-/** A bot's card parts: a fenced `board` block of `key: value` lines, which a later one updates. */
-const PARTS = /```board[ \t]*\n([\s\S]*?)```/g;
 const withoutParts = (text: string) =>
   text.replace(/```board(?:-layout)?[ \t]*\n[\s\S]*?```/g, "").trim();
 
 /** How long a comment a bot starts stays open before it resolves itself. A bot can set its own. */
 export const COMMENT_STAYS_SECONDS = 20;
 const STAYS_FOREVER = "forever";
-
-/** The `key: value` lines of a message's card blocks. */
-const blockLines = (text: string) =>
-  [...text.matchAll(PARTS)].flatMap(([, block]) =>
-    block!.split("\n").flatMap((line) => {
-      const at = line.indexOf(":");
-      const value = line.slice(at + 1).trim();
-      return at < 1 || value === "" ? [] : [{ key: line.slice(0, at).trim(), value }];
-    }),
-  );
 
 /** How many seconds a comment stays open while the person can see it, or null for as long as they like. */
 function commentStays(text: string): number | null {
@@ -48,30 +37,6 @@ function commentStays(text: string): number | null {
   if (set.toLowerCase() === STAYS_FOREVER) return null;
   const seconds = Number.parseFloat(set);
   return Number.isFinite(seconds) && seconds > 0 ? seconds : COMMENT_STAYS_SECONDS;
-}
-
-export interface CardPart {
-  readonly key: string;
-  readonly value: string;
-  /** Set or changed by the latest reply that wrote parts. */
-  readonly updated: boolean;
-}
-
-/** The parts a bot wrote for its card, in the order it first wrote them, each at its last value. */
-export function cardParts(projection: Projection): CardPart[] {
-  const parts = new Map<string, string>();
-  let latest = new Set<string>();
-  for (const message of projection.messages) {
-    if (message.role !== "assistant") continue;
-    const written = new Set<string>();
-    for (const { key, value } of blockLines(message.text)) {
-      if (key === COMMENT_STAYS_KEY) continue;
-      if (parts.get(key) !== value) written.add(key);
-      parts.set(key, value);
-    }
-    if (written.size > 0) latest = written;
-  }
-  return [...parts].map(([key, value]) => ({ key, value, updated: latest.has(key) }));
 }
 
 /**

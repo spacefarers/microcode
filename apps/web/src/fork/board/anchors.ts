@@ -17,6 +17,14 @@ const PART_ATTR = "data-board-part";
 /** Marks an element as a component comments can sit on. The name must stay the same between renders. */
 export const partProps = (name: string) => ({ [PART_ATTR]: name });
 
+/** Names a piece of code on a card, so a comment on it can say which. */
+const PIECE = "piece:";
+export const pieceProps = (name: string) => partProps(PIECE + name);
+export function pieceAt(target: Element) {
+  const part = target.closest(`[${PART_ATTR}]`)?.getAttribute(PART_ATTR);
+  return part?.startsWith(PIECE) ? part.slice(PIECE.length) : undefined;
+}
+
 const blocksOf = (part: Element) => [...(part.querySelector(".chat-markdown")?.children ?? [])];
 
 /** The component of `card` at a window point over `target`, or undefined between components. */

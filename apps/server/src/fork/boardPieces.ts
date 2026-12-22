@@ -15,6 +15,7 @@ import {
   piecesUpdate,
   sameJson as same,
 } from "@t3tools/shared/fork/boardPieceUpdates";
+import { type CardLine, cardLines } from "@t3tools/shared/fork/cardLines";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -100,6 +101,8 @@ export class BoardPieceService extends Context.Service<
     readonly list: (
       threadId: ThreadId,
     ) => Effect.Effect<ReadonlyArray<BoardPiece>, BoardPieceError>;
+    /** The values its replies put on the card without code. */
+    readonly lines: (threadId: ThreadId) => Effect.Effect<ReadonlyArray<CardLine>, BoardPieceError>;
     /** Adds or changes one piece of `threadId`'s card, after a run of each new command that works. */
     readonly write: (
       threadId: ThreadId,
@@ -408,6 +411,16 @@ const make = Effect.gen(function* () {
   const list: BoardPieceService["Service"]["list"] = (threadId) =>
     load.pipe(Effect.map((all) => ofThread(all, threadId)));
 
+  const lines: BoardPieceService["Service"]["lines"] = Effect.fn("BoardPieces.lines")(
+    function* (threadId) {
+      const names = new Set(ofThread(yield* load, threadId).map((piece) => piece.name));
+      const { messages } = yield* projections
+        .getThreadRecords(threadId, ["messages"])
+        .pipe(Effect.mapError((cause) => fail("Its replies could not be read.", cause)));
+      return cardLines(messages, names);
+    },
+  );
+
   const write: BoardPieceService["Service"]["write"] = Effect.fn("BoardPieces.write")(function* (
     threadId,
     { name, code: newCode, edits, commands: asked = [] },
@@ -545,7 +558,7 @@ const make = Effect.gen(function* () {
     );
   });
 
-  return BoardPieceService.of({ list, write, control, save: saveState, subscribe });
+  return BoardPieceService.of({ list, lines, write, control, save: saveState, subscribe });
 });
 
 export const layer = Layer.effect(BoardPieceService, make);

@@ -1,9 +1,9 @@
+import type { CardLine } from "@t3tools/shared/fork/cardLines";
 import { useGT } from "gt-react";
 import type { ComponentProps } from "react";
 
 import ChatMarkdown from "../../components/ChatMarkdown";
 import { partProps } from "./anchors";
-import type { CardPart } from "./boardThread";
 
 const PERCENT = /^(\d+(?:\.\d+)?)\s*%$/;
 const FRACTION = /^(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)$/;
@@ -40,15 +40,18 @@ function Spark({ values }: { values: number[] }) {
   );
 }
 
-/** The parts a bot wrote for its card: text, a progress bar, or a small chart, each by its key. */
-export function CardParts(props: {
-  parts: readonly CardPart[];
+/**
+ * The values a bot wrote as lines instead of code: text, a progress bar, or a small chart. They are
+ * data, not code, so they need no page of their own and can link to threads.
+ */
+export function CardLines(props: {
+  lines: readonly CardLine[];
   markdown: Omit<ComponentProps<typeof ChatMarkdown>, "text">;
 }) {
   const gt = useGT();
   return (
     <dl className="grid grid-cols-[fit-content(45%)_1fr] gap-x-4 gap-y-1.5 py-1.5">
-      {props.parts.map(({ key, value, updated }) => {
+      {props.lines.map(({ key, value, updated }) => {
         const progress = progressOf(value);
         return (
           <div

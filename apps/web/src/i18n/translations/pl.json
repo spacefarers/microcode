@@ -11850,13 +11850,10 @@
   "3a1bcd0d2cfebab3": ["Nie aktualizuje się · dane: ", ["age"]],
   "f2a5741a88124a6e": ["Stare dane: ", ["age"]],
   "c7f5b5951c634a57": ["Zaktualizowano ", ["age"]],
-  "4aae96b51d1c6602": ["Widżet ", ["name"]],
-  "d02a74571624bece": [
-    "Uruchamia się co ",
-    ["seconds"],
-    " s, gdy otwarty jest Board, z uprawnieniami tego bota:"
-  ],
-  "03b82606ac731be3": "Niczego nie uruchamia: bot napisał go w tej postaci.",
+  "1fb015beb8e59305": "Jego kod zawiera błąd",
+  "7f254938f888d5f8": [["command"], ", co ", ["seconds"], " s"],
+  "ce0d1b0a04342a5b": "Niczego nie uruchamia na Twoim komputerze.",
+  "ce264e69cd7eca9d": "Działa, gdy otwarty jest Board, z uprawnieniami tego bota:",
   "f9cabd95baf69946": "Poproś bota o naprawę",
   "6848686ec40ee487": "Wstrzymaj",
   "9b3aaf0863dfbe4e": "Bot z tego komentarza jest niedostępny",

@@ -29,7 +29,7 @@ import { environmentThreadShells, useEnvironmentThread } from "../../state/threa
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { useUiStateStore } from "../../uiStateStore";
 import { useBotMenu } from "../botMenu";
-import { anchorAt as anchorOn } from "./anchors";
+import { anchorAt as anchorOn, pieceAt } from "./anchors";
 import {
   botCardKey,
   boardBots as listBoardBots,
@@ -660,6 +660,7 @@ export function BoardPage() {
       const rowId = target.closest(`[${ROW_ATTR}]`)?.getAttribute(ROW_ATTR);
       const row = card.others.find((thread) => thread.id === rowId);
       const text = target.closest("p, li, tr, pre, h1, h2, h3, h4, h5, h6")?.textContent ?? "";
+      const piece = pieceAt(target);
       const quoted = text.replace(/\s+/g, " ").trim().slice(0, 280);
       return {
         on: card,
@@ -667,6 +668,7 @@ export function BoardPage() {
         quote: [
           `On the card "${card.name}" (thread ${card.main.id})`,
           ...(row ? [`on its thread row "${row.title}" (thread ${row.id})`] : []),
+          ...(piece ? [`on its piece "${piece}"`] : []),
           ...(quoted && !row ? [quoted] : []),
         ].join("\n"),
         x: (at.x - rect.left) / zoom,

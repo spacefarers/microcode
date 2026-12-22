@@ -10662,13 +10662,10 @@
   "3a1bcd0d2cfebab3": ["Not updating · data from ", ["age"]],
   "f2a5741a88124a6e": ["Old data, from ", ["age"]],
   "c7f5b5951c634a57": ["Updated ", ["age"]],
-  "4aae96b51d1c6602": ["Widget ", ["name"]],
-  "d02a74571624bece": [
-    "Runs every ",
-    ["seconds"],
-    " seconds while a Board is open, with this bot's access:"
-  ],
-  "03b82606ac731be3": "It runs nothing: the bot wrote it as it is.",
+  "1fb015beb8e59305": "Its code has a mistake",
+  "7f254938f888d5f8": [["command"], ", every ", ["seconds"], " seconds"],
+  "ce0d1b0a04342a5b": "It runs nothing on your machine.",
+  "ce264e69cd7eca9d": "Runs while a Board is open, with this bot's access:",
   "f9cabd95baf69946": "Ask the bot to fix it",
   "6848686ec40ee487": "Pause",
   "9b3aaf0863dfbe4e": "The bot this comment is with cannot be reached",

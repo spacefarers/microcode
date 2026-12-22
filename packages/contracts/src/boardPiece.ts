@@ -160,6 +160,8 @@ export const BoardCardResult = Schema.Struct({
       code: Schema.optional(Schema.String),
     }),
   ),
+  /** What `name: value` lines in its replies put on the card, beside the code. */
+  lines: Schema.optional(Schema.Record(Schema.String, Schema.String)),
   /** What its page complained of when it was drawn with its data. */
   mistakes: Schema.optional(Schema.Array(Schema.String)),
   /** The one piece asked about, as it looks now. */

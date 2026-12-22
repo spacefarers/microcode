@@ -16,7 +16,7 @@ import { cn } from "../../lib/utils";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { formatRelativeTimeLabel } from "../../timestampFormat";
-import { partProps } from "./anchors";
+import { pieceProps } from "./anchors";
 import { useSendComment } from "./boardBot";
 import { useBoardFrame } from "./ThreadVisual";
 
@@ -121,7 +121,7 @@ export function PieceView(props: {
   }, [results, state, saving]);
   const failing = Object.values(results).some(({ error }) => error !== null);
   return (
-    <div className="group/piece" {...partProps(`piece:${piece.name}`)}>
+    <div className="group/piece" {...pieceProps(piece.name)}>
       <div
         // The page brings its own 8px gutter, so its content lines up with the card's text.
         className={cn("relative -mx-2", failing && "opacity-60")}

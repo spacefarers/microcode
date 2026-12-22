@@ -35,7 +35,7 @@ export const BoardCardTool = Tool.make("board_card", {
     "Commands run once now, and nothing is saved if one fails. They need a thread with full access. Have them read credentials where they are stored, and never print them.",
     `A run gets ${limits.timeoutSeconds} seconds and ${limits.outputBytes / 1000} KB.`,
     "You get back a picture of the piece with its real data, and any mistakes: look at it, and fix what is missing or hard to read before you say it is done.",
-    "With only `name`: that piece's code, data and picture. With nothing: all your pieces, and any error.",
+    "With only `name`: that piece's code, data and picture. With nothing: everything on your card, and any error.",
   ].join(" "),
   parameters: BoardCardInput,
   success: BoardCardResult,
@@ -123,7 +123,13 @@ export const layer = McpToolAccess.toLayer(BoardCardToolkit, {
       if (name === undefined) {
         if (!reads) return yield* failure("Pass the piece's `name`.");
         const all = yield* card.list(threadId).pipe(toFailure);
-        return { pieces: all.map((piece) => shown(piece, false)) };
+        const lines = yield* card.lines(threadId).pipe(toFailure);
+        return {
+          pieces: all.map((piece) => shown(piece, false)),
+          ...(lines.length === 0
+            ? {}
+            : { lines: Object.fromEntries(lines.map(({ key, value }) => [key, value])) }),
+        };
       }
       if (reads) {
         const all = yield* card.list(threadId).pipe(toFailure);

@@ -48,7 +48,7 @@ export function useNewestRender(
 
 /**
  * Every bot's card has a visual: the newest one the bot or its recent threads rendered, else the
- * parts it wrote (`fallback`), else a timeline of its threads drawn from what the Board knows.
+ * card it wrote, else a timeline of its threads drawn from what the Board knows.
  */
 export function CardVisual(props: {
   found: ReturnType<typeof useNewestRender>;
@@ -56,10 +56,10 @@ export function CardVisual(props: {
   others: readonly EnvironmentThreadShell[];
   markOf: (thread: EnvironmentThreadShell) => BotMarkState | null;
   activityAt: (thread: EnvironmentThreadShell) => string;
-  /** The bot's own parts or answer, shown when nothing was rendered. */
+  /** The bot's own lines or answer. */
   children: React.ReactNode;
-  /** Whether `children` already draws the bot's parts, which replace the timeline. */
-  hasParts: boolean;
+  /** Whether the bot wrote its card, which replaces the timeline. */
+  written: boolean;
   onOverflow: (pixels: number, render: string) => void;
 }) {
   const newest = props.found;
@@ -71,7 +71,7 @@ export function CardVisual(props: {
           <RenderView found={newest} onOverflow={props.onOverflow} />
         </div>
       ) : null}
-      {newest || props.hasParts ? null : <ThreadTimeline {...props} />}
+      {newest || props.written ? null : <ThreadTimeline {...props} />}
       {props.children}
     </>
   );

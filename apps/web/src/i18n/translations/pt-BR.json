@@ -10856,13 +10856,10 @@
   "3a1bcd0d2cfebab3": ["Sem atualizar · dados de ", ["age"]],
   "f2a5741a88124a6e": ["Dados antigos, de ", ["age"]],
   "c7f5b5951c634a57": ["Atualizado ", ["age"]],
-  "4aae96b51d1c6602": ["Widget ", ["name"]],
-  "d02a74571624bece": [
-    "Executa a cada ",
-    ["seconds"],
-    " segundos enquanto houver um Board aberto, com o acesso deste bot:"
-  ],
-  "03b82606ac731be3": "Não executa nada: o bot o escreveu como está.",
+  "1fb015beb8e59305": "O código tem um erro",
+  "7f254938f888d5f8": [["command"], ", a cada ", ["seconds"], " segundos"],
+  "ce0d1b0a04342a5b": "Não executa nada na sua máquina.",
+  "ce264e69cd7eca9d": "Executa enquanto houver um Board aberto, com o acesso deste bot:",
   "f9cabd95baf69946": "Pedir ao bot para corrigir",
   "6848686ec40ee487": "Pausar",
   "9b3aaf0863dfbe4e": "Não foi possível contatar o bot deste comentário",
