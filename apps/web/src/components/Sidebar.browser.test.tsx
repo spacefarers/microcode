@@ -361,6 +361,7 @@ describe("sidebar numbered jumps", () => {
     expect(items.map((item) => item.id)).toEqual([
       "rename",
       "instructions",
+      "notifications",
       "pin",
       "archive",
       "to-group",
