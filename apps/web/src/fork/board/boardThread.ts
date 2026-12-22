@@ -1,8 +1,8 @@
 import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts";
-import { botHighlight, type BotHighlightKind } from "@t3tools/shared/fork/botHighlight";
+import { botHighlight } from "@t3tools/shared/fork/botHighlight";
 
-type Message = OrchestrationV2ThreadProjection["messages"][number];
-type Run = OrchestrationV2ThreadProjection["runs"][number];
+type Projection = OrchestrationV2ThreadProjection;
+type Message = Projection["messages"][number];
 
 /** A top-level piece of a reply: a paragraph, heading, list item, table or code block. */
 export interface ReplyBlock {
@@ -11,143 +11,120 @@ export interface ReplyBlock {
 }
 
 const FENCE = /^\s{0,3}(`{3,}|~{3,})/;
-const LIST_ITEM = /^\s{0,3}(?:[-*+]|\d{1,9}[.)])\s/;
-const HEADING = /^\s{0,3}#{1,6}\s/;
+const STARTS_BLOCK = /^\s{0,3}(?:[-*+]|\d{1,9}[.)]|#{1,6})\s/;
 
-/** Splits Markdown into blocks a comment can point at, keeping fences and nested lines whole. */
+/** Splits Markdown into the blocks a pin can sit on, keeping fences and nested lines whole. */
 export function replyBlocks(markdown: string): ReplyBlock[] {
   const blocks: string[] = [];
   let current: string[] = [];
   let fence: string | null = null;
   const flush = () => {
-    if (current.some((line) => line.trim() !== "")) blocks.push(current.join("\n"));
+    if (current.length > 0) blocks.push(current.join("\n"));
     current = [];
   };
   for (const line of markdown.split("\n")) {
-    if (fence !== null) {
-      current.push(line);
-      if (line.trim().startsWith(fence)) {
-        fence = null;
-        flush();
-      }
-      continue;
-    }
-    const opens = FENCE.exec(line);
-    if (opens) {
-      flush();
-      fence = opens[1]!;
-      current.push(line);
-      continue;
-    }
-    if (line.trim() === "") {
+    if (fence === null && line.trim() === "") {
       flush();
       continue;
     }
-    if (LIST_ITEM.test(line) || HEADING.test(line)) flush();
+    const opens: RegExpExecArray | null = fence === null ? FENCE.exec(line) : null;
+    if (opens || (fence === null && STARTS_BLOCK.test(line))) flush();
     current.push(line);
-    if (HEADING.test(line)) flush();
+    if (opens) fence = opens[1]!;
+    else if (fence !== null && line.trim().startsWith(fence)) {
+      fence = null;
+      flush();
+    }
   }
   flush();
   return blocks.map((source, index) => ({ key: `${index}`, source }));
 }
 
-const QUOTE_LIMIT = 280;
-const squash = (text: string) => text.replace(/\s+/g, " ").trim();
+/** The start of a block, flattened: what a pin's messages quote and how it finds its block again. */
+export const quoteOf = (source: string) => source.replace(/\s+/g, " ").trim().slice(0, 280);
 
-/** An ordinary message that quotes the block it is about, so the thread reads it the same way. */
-export function quotedComment(block: string, comment: string): string {
-  const flat = squash(block);
-  const quote = flat.length > QUOTE_LIMIT ? `${flat.slice(0, QUOTE_LIMIT - 1)}…` : flat;
-  return `> ${quote}\n\n${comment.trim()}`;
-}
+/** A message that quotes what it is about, so the thread reads the same as the Board. */
+export const withQuote = (quote: string | null, text: string) =>
+  quote ? `> ${quote}\n\n${text.trim()}` : text.trim();
 
-/** The quote and comment of a message that opens by quoting something, or null. */
-export function parseQuotedComment(text: string): { quote: string; comment: string } | null {
-  const lines = text.split("\n");
-  const quoted: string[] = [];
-  while (lines.length > 0 && lines[0]!.startsWith(">")) quoted.push(lines.shift()!.slice(1));
-  const comment = lines.join("\n").trim();
-  if (quoted.length === 0 || comment === "") return null;
-  return { quote: squash(quoted.join(" ")).replace(/…$/, ""), comment };
-}
+const QUOTED = /^(?:>.*\n?)+/;
+const withoutQuote = (text: string) => text.replace(QUOTED, "").trim();
+/** Text as words only, so a quote matches its block whatever Markdown either one kept. */
+const words = (text: string) =>
+  text
+    .replace(/[*_`#>|[\]()-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
 
-/** The block a quote came from, if the reply still holds it. */
-export function blockOfQuote(blocks: readonly ReplyBlock[], quote: string): ReplyBlock | null {
-  if (quote === "") return null;
-  return blocks.find((block) => squash(block.source).startsWith(quote)) ?? null;
-}
-
-export interface BoardComment {
-  readonly messageId: Message["id"];
-  readonly blockKey: string;
-  readonly comment: string;
-  /** The bot's answer, once its turn has one. */
-  readonly reply: string | null;
-  readonly runStatus: Run["status"];
-  readonly done: boolean;
-}
-
-export interface BoardReply {
-  readonly messageId: Message["id"];
-  readonly kind: BotHighlightKind;
-  readonly blocks: readonly ReplyBlock[];
-  readonly comments: readonly BoardComment[];
-}
-
-const lastAssistantText = (messages: readonly Message[], run: Run) => {
-  let found: Message | null = null;
-  for (const message of messages)
-    if (message.role === "assistant" && message.runId === run.id && message.text.trim() !== "")
-      found = message;
-  return found;
+const lastReplies = (projection: Projection) => {
+  const byRun = new Map<string, Message>();
+  for (const message of projection.messages)
+    if (message.role === "assistant" && message.runId && message.text.trim() !== "")
+      byRun.set(message.runId, message);
+  return byRun;
 };
 
 /**
- * What a bot's card shows: the last reply of its latest turn that answered something other than
- * a comment on the card, and the comments on that reply with their answers. A comment is just a
- * message that quotes part of the shown reply; its turn's reply is the answer. One message, read
- * on the card and in the thread alike.
+ * What a bot's card shows: the last reply of its latest finished turn that was not answering one
+ * of `pinned`. A later reply that opens by quoting part of it is the bot commenting there, so it
+ * becomes a pin on that block instead of replacing the card.
  */
-export function boardReplyOf(projection: OrchestrationV2ThreadProjection): BoardReply | null {
-  const messageById = new Map(projection.messages.map((message) => [message.id, message]));
-  const runs = projection.runs.toSorted((a, b) => a.ordinal - b.ordinal);
+export function latestReply(projection: Projection, pinned: ReadonlySet<string>) {
+  const replies = lastReplies(projection);
   let shown: {
-    message: Message;
-    kind: BotHighlightKind;
+    messageId: Message["id"];
     blocks: ReplyBlock[];
-    comments: BoardComment[];
+    botPins: { messageId: string; block: string }[];
   } | null = null;
-  for (const run of runs) {
-    const asked = messageById.get(run.userMessageId);
-    const answer = lastAssistantText(projection.messages, run);
-    const quoted = asked?.role === "user" ? parseQuotedComment(asked.text) : null;
-    const block = quoted && shown ? blockOfQuote(shown.blocks, quoted.quote) : null;
-    if (shown && quoted && block) {
-      shown.comments.push({
-        messageId: run.userMessageId,
-        blockKey: block.key,
-        comment: quoted.comment,
-        reply: answer?.text ?? null,
-        runStatus: run.status,
-        done: run.completedAt !== null,
-      });
+  for (const run of projection.runs.toSorted((a, b) => a.ordinal - b.ordinal)) {
+    const reply = replies.get(run.id);
+    if (!reply || run.completedAt === null || pinned.has(run.userMessageId)) continue;
+    const quoted = words(QUOTED.exec(reply.text)?.[0] ?? "").slice(0, 80);
+    const block =
+      quoted && shown?.blocks.find((candidate) => words(candidate.source).includes(quoted));
+    if (shown && block) {
+      shown.botPins.push({ messageId: reply.id, block: quoteOf(block.source) });
       continue;
     }
-    if (run.completedAt === null || answer === null) continue;
-    const highlight = botHighlight(answer.text, true)!;
-    shown = {
-      message: answer,
-      kind: highlight.kind,
-      blocks: replyBlocks(highlight.body),
-      comments: [],
-    };
+    const body = botHighlight(reply.text, true)?.body ?? reply.text;
+    shown = { messageId: reply.id, blocks: replyBlocks(body), botPins: [] };
   }
-  return shown
-    ? {
-        messageId: shown.message.id,
-        kind: shown.kind,
-        blocks: shown.blocks,
-        comments: shown.comments,
-      }
-    : null;
+  return shown;
+}
+
+/** A pin's exchanges, read live: the bot's opening comment if it started it, then each message sent and its turn's reply. */
+export function pinExchanges(
+  projection: Projection,
+  messageIds: readonly string[],
+  openedBy?: string,
+) {
+  const replies = lastReplies(projection);
+  const find = (id: string) => projection.messages.find((message) => message.id === id);
+  const opener = openedBy ? find(openedBy) : undefined;
+  return [
+    ...(opener
+      ? [
+          {
+            messageId: opener.id,
+            text: null,
+            reply: withoutQuote(opener.text) || opener.text,
+            done: true,
+          },
+        ]
+      : []),
+    ...messageIds.flatMap((messageId) => {
+      const sent = find(messageId);
+      if (!sent) return [];
+      const run = projection.runs.find((candidate) => candidate.userMessageId === messageId);
+      return [
+        {
+          messageId,
+          text: withoutQuote(sent.text) as string | null,
+          reply: (run && replies.get(run.id)?.text) ?? null,
+          done: run?.completedAt != null,
+        },
+      ];
+    }),
+  ];
 }

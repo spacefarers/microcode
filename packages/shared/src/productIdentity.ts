@@ -5,10 +5,8 @@
  */
 
 /**
- * A side-by-side test build. `MICROCODE_VARIANT=board` names the app, ids, schemes, state folder,
- * CLI and port after the variant, so it installs next to Microcode without sharing anything. The
- * packaged macOS app carries the variant in `LSEnvironment`, so its main process and backend read
- * the same values. Browser bundles have no `process` and always see the base identity.
+ * `MICROCODE_VARIANT=board` builds a test app that installs beside Microcode, sharing nothing. The
+ * packaged macOS app sets it in `LSEnvironment`; browser bundles have no `process` and get the base.
  */
 export const IDENTITY_VARIANT = (
   (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env
@@ -16,8 +14,7 @@ export const IDENTITY_VARIANT = (
 )
   .toLowerCase()
   .replace(/[^a-z0-9]/g, "");
-const variantSuffix = (separator: string) =>
-  IDENTITY_VARIANT === "" ? "" : `${separator}${IDENTITY_VARIANT}`;
+const variantSuffix = (separator: string) => (IDENTITY_VARIANT ? separator + IDENTITY_VARIANT : "");
 
 export const PRODUCT_NAME =
   IDENTITY_VARIANT === ""
@@ -40,8 +37,8 @@ export const DEFAULT_SERVER_PORT = 3883 + (IDENTITY_VARIANT === "" ? 0 : 10);
 export const URL_SCHEME = `microcode${variantSuffix("-")}`;
 export const URL_SCHEME_DEV = `${URL_SCHEME}-dev`;
 export const URL_SCHEME_PREVIEW = `${URL_SCHEME}-preview`;
-/** Matches the protocol (`microcode:`, `microcode-dev:`, `microcode-board:`, ...) of any app channel or variant. */
-export const URL_SCHEME_PROTOCOL_PATTERN = /^microcode(?:-[a-z0-9]+)*:$/;
+/** Matches the protocol (`microcode:`, `microcode-dev:`, ...) of any app channel's scheme. */
+export const URL_SCHEME_PROTOCOL_PATTERN = new RegExp(`^${URL_SCHEME}(?:-[a-z]+)?:$`);
 
 /** Reverse-DNS id: Electron appId, Windows AppUserModelId, iOS bundle id, Android package. */
 export const APP_ID = `com.spacefarers.microcode${variantSuffix(".")}`;

@@ -1,10 +1,7 @@
 #!/usr/bin/env bash
-# Builds this checkout as a side-by-side macOS test app and installs it in ~/Applications.
-# The variant (default: board) gives the app its own name, bundle id, scheme, state folder, CLI and
-# port (see IDENTITY_VARIANT in packages/shared/src/productIdentity.ts), so the installed Microcode
-# and its ~/.microcode are never touched. Ad hoc signed; it never auto-updates.
-#
-# Usage, on the Mac, from a checkout used only for this:  fork/deploy-test-app.sh [variant]
+# On the Mac, from a checkout used only for this: builds the branch as a side-by-side test app
+# (IDENTITY_VARIANT in productIdentity.ts) and installs it, ad hoc signed, in ~/Applications.
+# Usage: fork/deploy-test-app.sh [variant]   (default: board)
 set -euo pipefail
 
 variant="${1:-board}"
@@ -13,20 +10,17 @@ cd "$repo"
 
 [[ "$(uname -s)" == "Darwin" ]] || { echo "Run this on the Mac." >&2; exit 1; }
 
-if [[ -n "$(git status --porcelain --untracked-files=no)" ]]; then
-  echo "This checkout has local changes; it should only be used for test builds." >&2
-  exit 1
-fi
+[[ -z "$(git status --porcelain --untracked-files=no)" ]] || { echo "Local changes; refusing." >&2; exit 1; }
 # Update first, then run the updated copy of this script: bash keeps reading the file it started.
 if [[ -z "${DEPLOY_TEST_APP_UPDATED:-}" ]]; then
   git fetch --quiet origin
   git merge --ff-only --quiet '@{u}'
   DEPLOY_TEST_APP_UPDATED=1 exec "$repo/fork/deploy-test-app.sh" "$@"
 fi
-# The build regenerates some tracked files; the checkout was clean, so put them back however it ends.
+# The build regenerates some tracked files; the checkout was clean, so restore them.
 trap 'git checkout -- .' EXIT
 
-# The build needs the repo's Node and a Rust toolchain; rustup may not have put cargo on PATH.
+# The repo's Node, and cargo even when rustup left it off PATH.
 node_version="$(node -p 'require("./package.json").engines.node' 2>/dev/null || true)"
 if ! command -v cargo >/dev/null; then
   for bin in "$HOME"/.rustup/toolchains/stable-*/bin; do [[ -d "$bin" ]] && PATH="$bin:$PATH"; done
