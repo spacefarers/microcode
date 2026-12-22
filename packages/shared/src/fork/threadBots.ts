@@ -100,24 +100,43 @@ export type ListedBot<T> = {
   readonly archived: boolean;
 };
 
-/** Pinned bots first, in pin order, then by name; archived bots last. */
-const botOrder = <T extends { readonly pinnedAt?: string | null | undefined }>(
-  a: ListedBot<T>,
-  b: ListedBot<T>,
-) =>
-  Number(a.archived) - Number(b.archived) ||
-  Number(!a.main.pinnedAt) - Number(!b.main.pinnedAt) ||
-  (a.main.pinnedAt ?? "").localeCompare(b.main.pinnedAt ?? "") ||
-  a.group.name.localeCompare(b.group.name);
+type OrderedMain = {
+  readonly pinnedAt?: string | null | undefined;
+  /** Where the person placed the bot. Archiving clears it, as it does a thread's. */
+  readonly activeOrderKey?: string | null | undefined;
+};
 
-/** The bots among `threads`, pinned first, then by name. */
+/** Which run of the list a bot moves within: pinned or not, while archived bots stay put. */
+export const botTier = (bot: ListedBot<OrderedMain>) =>
+  bot.archived ? null : bot.main.pinnedAt ? "pinned" : "active";
+
+/**
+ * Pinned bots first, then the rest; archived bots last. Within each, bots the person placed keep
+ * their place, and the others (new, unarchived, never moved) follow, pinned by pin time, the rest
+ * by name. Activity never moves a bot.
+ */
+const botOrder = <T extends OrderedMain>(a: ListedBot<T>, b: ListedBot<T>) => {
+  const keyA = a.archived ? null : (a.main.activeOrderKey ?? null);
+  const keyB = b.archived ? null : (b.main.activeOrderKey ?? null);
+  return (
+    Number(a.archived) - Number(b.archived) ||
+    Number(!a.main.pinnedAt) - Number(!b.main.pinnedAt) ||
+    Number(keyA === null) - Number(keyB === null) ||
+    (keyA !== null && keyB !== null && keyA !== keyB ? (keyA < keyB ? -1 : 1) : 0) ||
+    (a.main.pinnedAt ?? "").localeCompare(b.main.pinnedAt ?? "") ||
+    a.group.name.localeCompare(b.group.name) ||
+    a.group.id.localeCompare(b.group.id)
+  );
+};
+
+/** The bots among `threads`, in the order above. */
 export function listBots<
-  T extends Grouped & {
-    readonly createdAt: string;
-    readonly archivedAt: string | null;
-    readonly settledOverride: "settled" | "active" | null;
-    readonly pinnedAt?: string | null | undefined;
-  },
+  T extends Grouped &
+    OrderedMain & {
+      readonly createdAt: string;
+      readonly archivedAt: string | null;
+      readonly settledOverride: "settled" | "active" | null;
+    },
 >(threads: readonly T[]): ListedBot<T>[] {
   const members = new Map<string, T[]>();
   for (const thread of threads) {

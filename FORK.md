@@ -403,7 +403,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/mobile/src/features/threads/use-thread-list-shelf-preferences.ts` | M      | The Working section starts open                                                        |
 | `apps/mobile/src/features/threads/useThreadList.ts`                     | M      | Passes where the Working section ends                                                  |
 | `apps/mobile/src/fork/ThreadActivityRing.tsx`                           | A      | Moving ring for working and waiting threads, and the rule below Working                |
-| `apps/mobile/src/fork/botMenu.ts`                                       | A      | A bot's long-press menu, and Turn into bot on a group heading                          |
+| `apps/mobile/src/fork/botMenu.ts`                                       | A      | A bot's long-press menu with Move up and down, and Turn into bot on a group heading    |
 | `apps/mobile/src/fork/BotHighlight.tsx`                                 | A      | A bot's replies get a thin rule; a question it is waiting on stands out until answered |
 
 ### Server
@@ -472,7 +472,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/web/src/themePalette.ts`                                   | M      | Colors for the sent-message motion                                                             |
 | `apps/web/src/components/CommandPaletteThreadActions.tsx`        | M      | Icon for the bot action                                                                        |
 | `apps/web/src/contextMenuFallback.ts`                            | M      | Icon for the bot action                                                                        |
-| `apps/web/src/fork/SidebarBots.tsx`                              | A      | Lists bots and the threads they started above the user's own threads                           |
+| `apps/web/src/fork/SidebarBots.tsx`                              | A      | Lists bots and the threads they started above the user's own threads; drag reorders bots       |
 | `apps/web/src/components/chat/ThreadNow.tsx`                     | M      | Exports its line for the wake line                                                             |
 | `apps/web/src/fork/useThreadWake.tsx`                            | A      | The line at the end of a thread that says what its sleeping agent waits for                    |
 | `apps/web/src/fork/warmCapture.ts`                               | A      | Opens the microphone and audio engine on the Fn press, and closes them if it was a shortcut    |
@@ -510,7 +510,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `packages/contracts/src/environment.ts`                                  | M      | `cloudVoiceStreaming` capability                                                                         |
 | `packages/contracts/src/speech.ts`                                       | M      | Cloud providers that stream, and `cloudProvider` on the voice socket                                     |
 | `packages/client-runtime/README.md`                                      | M      | Lists `voice-call`                                                                                       |
-| `packages/client-runtime/package.json`                                   | M      | Exports `voice-call` and `state/bot-mark`                                                                |
+| `packages/client-runtime/package.json`                                   | M      | Exports `voice-call`, `state/bot-mark` and `state/bot-order`                                             |
 | `packages/client-runtime/src/voice-call/controller.ts`                   | A      | Shared call controller                                                                                   |
 | `packages/client-runtime/src/voice-call/index.ts`                        | A      | Shared call controller                                                                                   |
 | `packages/client-runtime/src/voice-input/environment.ts`                 | M      | Request that answers a call offer                                                                        |
@@ -546,6 +546,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `packages/source-control-github/src/server/pullRequestReads.graphql.ts`  | M      | Regenerated from pullRequestReads.graphql                                                                |
 | `packages/client-runtime/src/threadGroupEditor.ts`                       | M      | Editing a bot's group keeps it a bot, with its instructions                                              |
 | `packages/shared/src/fork/botHighlight.ts`                               | A      | Reads a bot reply's Result: or Question: label, for web and mobile                                       |
+| `packages/client-runtime/src/state/botOrder.ts`                          | A      | Where the person placed each bot, and the keys a move writes                                             |
 | `packages/client-runtime/src/state/botMark.ts`                           | A      | What a bot's row shows: blocking requests, its open question, its unread reply, then activity            |
 
 ### Other

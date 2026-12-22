@@ -373,6 +373,50 @@ describe("sidebar numbered jumps", () => {
     await userEvent.keyboard("{Control>}1{/Control}");
     await vi.waitFor(() => expect(opened()).toContain(thread.id));
   });
+
+  // microcode
+  it("numbers bots in the order the user placed them", async () => {
+    using stack = new DisposableStack();
+    const previousSettings = getClientSettings();
+    stack.defer(() => __setClientSettingsForTests(previousSettings));
+    __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
+    using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
+    const web = project("web");
+    const alpha = {
+      ...threadShell(web.id, 0),
+      group: { id: "bot-alpha", name: "Alpha", bot: true as const },
+    };
+    // Placed first, ahead of a bot whose name sorts first.
+    const zulu = {
+      ...threadShell(web.id, 1),
+      activeOrderKey: "a",
+      group: { id: "bot-zulu", name: "Zulu", bot: true as const },
+    };
+    vi.mocked(useProjects).mockReturnValue([web]);
+    vi.mocked(useQuietThreadShells).mockReturnValue([alpha, zulu]);
+    const { navigationThreadShellsAtom } = environmentThreadShells;
+    stack.defer(() => Object.assign(environmentThreadShells, { navigationThreadShellsAtom }));
+    Object.assign(environmentThreadShells, {
+      navigationThreadShellsAtom: Atom.make([alpha, zulu]),
+    });
+    vi.mocked(useThreadRouteTarget).mockReturnValue({
+      kind: "server",
+      threadRef: scopeThreadRef(alpha.environmentId, alpha.id),
+    });
+
+    await using screen = await render(
+      <SidebarProvider>
+        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      </SidebarProvider>,
+    );
+    const rows = screen.getByTestId("sidebar-bots").getByRole("listitem");
+    await expect.element(rows.first()).toHaveTextContent("Zulu");
+    const opened = () => screen.router!.state.location.pathname;
+    await userEvent.keyboard("{Control>}1{/Control}");
+    await vi.waitFor(() => expect(opened()).toContain(zulu.id));
+    await userEvent.keyboard("{Control>}2{/Control}");
+    await vi.waitFor(() => expect(opened()).toContain(alpha.id));
+  });
 });
 
 function threadShell(projectId: ProjectId, index: number): EnvironmentThreadShell {

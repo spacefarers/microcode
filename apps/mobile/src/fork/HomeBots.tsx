@@ -108,9 +108,9 @@ export function HomeBots(props: { onOpen: (thread: Thread) => void }) {
               <View className="flex-row items-center">
                 <Menu
                   accessibilityLabel={group.name}
-                  actions={botMenu.menu(bot)}
+                  actions={botMenu.menu(bot, bots)}
                   style={{ minWidth: 0, flex: 1 }}
-                  onPressAction={({ nativeEvent }) => botMenu.run(bot, nativeEvent.event)}
+                  onPressAction={({ nativeEvent }) => botMenu.run(bot, nativeEvent.event, bots)}
                   shouldOpenOnLongPress
                 >
                   <BotThreadRow

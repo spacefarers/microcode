@@ -1,5 +1,28 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
+  closestCenter,
+  type CollisionDetection,
+  DndContext,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
+import { restrictToFirstScrollableAncestor, restrictToVerticalAxis } from "@dnd-kit/modifiers";
+import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import {
+  applyPendingBotOrder,
+  type BotMoveDestination,
+  botOrderThreadKey,
+  type PendingBotOrder,
+  pendingBotOrder,
+  planBotMove,
+} from "@t3tools/client-runtime/state/bot-order";
+import {
+  isAtomCommandInterrupted,
+  squashAtomCommandFailure,
+} from "@t3tools/client-runtime/state/runtime";
+import {
   scopedThreadKey,
   scopeProjectRef,
   scopeThreadRef,
@@ -8,8 +31,15 @@ import { type BotMarkState, resolveBotMark } from "@t3tools/client-runtime/state
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import type { ContextMenuSource, ScopedThreadRef, ThreadGroup } from "@t3tools/contracts";
 import type { MouseEvent as ReactMouseEvent } from "react";
-import { botGroup, isBotThread, listBots, type ListedBot } from "@t3tools/shared/fork/threadBots";
-import { part, plural, useGT } from "gt-react";
+import {
+  botGroup,
+  botTier,
+  isBotThread,
+  listBots,
+  type ListedBot,
+} from "@t3tools/shared/fork/threadBots";
+import { msg, part, plural, useGT, useMessages } from "gt-react";
+import { useState } from "react";
 import { ChevronRightIcon, PlusIcon } from "lucide-react";
 import * as Schema from "effect/Schema";
 
@@ -19,6 +49,9 @@ import { ThreadGroupIcon } from "../components/ProjectFavicon";
 import { canShareWithGuestAtom } from "../components/chat/guestShareAvailability";
 import { contextMenuSourceOf, openContextMenuFromKeyboard } from "../contextMenuSource";
 import { useThreadActionMenu } from "../hooks/useThreadActionMenu";
+import { useThreadActions } from "../hooks/useThreadActions";
+import { SidebarPointerSensor } from "../components/Sidebar.pointer";
+import { stackedThreadToast, toastManager } from "../components/ui/toast";
 import { readProject } from "../state/entities";
 import { CollapsibleSectionHeader } from "../components/ui/collapsible-section-header";
 import { SharedTooltipTrigger } from "../components/ui/shared-tooltip";
@@ -59,16 +92,48 @@ const keyOf = (thread: EnvironmentThreadShell) => scopedThreadKey(refOf(thread))
 export function useSidebarBots(shown: boolean, activeThreadRef: ScopedThreadRef | null) {
   const threads = useAtomValue(environmentThreadShells.navigationThreadShellsAtom);
   const [open, setOpen] = useLocalStorage(OPEN_KEY, true, Schema.Boolean);
-  const bots = shown ? listBots(threads) : [];
+  const [pending, setPending] = useState<PendingBotOrder>(new Map());
+  const { reorderActiveThread } = useThreadActions();
+  const m = useMessages();
+  // Moves on their way show at once, so rows and Cmd+number agree before the server answers.
+  const bots = shown ? listBots(applyPendingBotOrder(threads, pending)) : [];
   const activeKey = activeThreadRef ? scopedThreadKey(activeThreadRef) : null;
   // Archived bots stay listed to unarchive, but give their shortcuts to the bots in use.
   const reachable = open ? bots.filter((bot) => !bot.archived) : [];
   const activeBot = reachable.find((bot) =>
     [bot.main, ...bot.others].some((thread) => keyOf(thread) === activeKey),
   );
+  /** Saves the bot's new place; a move within its run (pinned or not) only. */
+  const move = (botId: string, destination: BotMoveDestination) => {
+    const writes = planBotMove(bots, botId, destination);
+    if (writes === null) return;
+    setPending((current) => pendingBotOrder(current, writes));
+    void (async () => {
+      for (const { main, orderKey } of writes) {
+        const result = await reorderActiveThread(refOf(main), orderKey);
+        if (result._tag === "Success" || isAtomCommandInterrupted(result)) continue;
+        setPending((current) => {
+          const next = new Map(current);
+          for (const write of writes) next.delete(botOrderThreadKey(write.main));
+          return next;
+        });
+        toastManager.add(
+          stackedThreadToast({
+            type: "error",
+            title: m(msg("Failed to reorder bots")),
+            description:
+              thrownErrorMessage(squashAtomCommandFailure(result), m) ??
+              m(msg("An error occurred.")),
+          }),
+        );
+        return;
+      }
+    })();
+  };
   return {
     shown,
     bots,
+    move,
     open,
     setOpen,
     activeKey,
@@ -207,15 +272,26 @@ function BotRow(props: {
   const listed = expanded ? [bot.main] : [bot.main, ...bot.others];
   const count = bot.others.length;
   const mark = useBotMark(listed, bot.main);
+  // The whole item moves, so an expanded bot carries its threads; only its own row picks it up.
+  const sortable = useSortable({ id: bot.group.id, disabled: botTier(bot) === null });
   return (
-    <li className="list-none">
+    <li
+      ref={sortable.setNodeRef}
+      className={cn("list-none", sortable.isDragging && "relative z-10")}
+      style={{
+        transform: CSS.Translate.toString(sortable.transform),
+        transition: sortable.transition,
+      }}
+    >
       {/* One surface for the whole row, so hover and selection span the count too. */}
       <div
         className={cn(
           rowSurface(isActive(bot.main)),
           "group/bot flex h-8 items-center",
           bot.archived && "opacity-60",
+          sortable.isDragging && "bg-sidebar-row-active shadow-sm",
         )}
+        {...sortable.listeners}
       >
         <button
           type="button"
@@ -290,13 +366,32 @@ function BotRow(props: {
 export function SidebarBots(props: {
   state: ReturnType<typeof useSidebarBots>;
   jumpLabelByKey: ReadonlyMap<string, string> | null;
+  /** How far a press travels before it drags, as in the thread list. */
+  dragDistance: number;
   onOpen: (ref: ScopedThreadRef) => void;
 }) {
   const gt = useGT();
   const { shown, bots, open, setOpen, activeKey } = props.state;
   const [expanded, setExpanded] = useLocalStorage(EXPANDED_KEY, [], ExpandedBots);
   const openBotMenu = useBotMenu();
+  const sensors = useSensors(
+    useSensor(SidebarPointerSensor, {
+      distance: props.dragDistance,
+      onAttach: () => {},
+      onFinish: () => {},
+      commitReleasePosition: true,
+    }),
+  );
   if (!shown) return null;
+  const tierById = new Map(bots.map((bot) => [bot.group.id, botTier(bot)]));
+  // A bot moves among its own run: pinned bots stay first and archived ones last.
+  const collision: CollisionDetection = (args) =>
+    closestCenter({
+      ...args,
+      droppableContainers: args.droppableContainers.filter(
+        (container) => tierById.get(String(container.id)) === tierById.get(String(args.active.id)),
+      ),
+    });
   return (
     <section data-testid="sidebar-bots" className="shrink-0 pt-1 pb-2">
       <div className="flex items-center gap-0.5">
@@ -313,26 +408,46 @@ export function SidebarBots(props: {
         </button>
       </div>
       {open ? (
-        <ul className="flex max-h-[40vh] flex-col gap-px overflow-y-auto">
-          {bots.map((bot) => (
-            <BotRow
-              key={bot.group.id}
-              bot={bot}
-              expanded={expanded.includes(bot.group.id)}
-              onToggle={() =>
-                setExpanded(
-                  expanded.includes(bot.group.id)
-                    ? expanded.filter((id) => id !== bot.group.id)
-                    : [...expanded, bot.group.id],
-                )
-              }
-              activeKey={activeKey}
-              jumpLabel={props.jumpLabelByKey?.get(keyOf(bot.main)) ?? null}
-              onOpen={props.onOpen}
-              onMenu={(position, source) => openBotMenu(bot, position, source)}
-            />
-          ))}
-        </ul>
+        <DndContext
+          sensors={sensors}
+          collisionDetection={collision}
+          modifiers={[restrictToVerticalAxis, restrictToFirstScrollableAncestor]}
+          onDragEnd={({ active, over }) => {
+            if (!over || over.id === active.id) return;
+            const ids = bots.map((bot) => bot.group.id);
+            props.state.move(String(active.id), {
+              targetId: String(over.id),
+              placement:
+                ids.indexOf(String(over.id)) > ids.indexOf(String(active.id)) ? "after" : "before",
+            });
+          }}
+        >
+          <SortableContext
+            items={bots.map((bot) => bot.group.id)}
+            strategy={verticalListSortingStrategy}
+          >
+            <ul className="flex max-h-[40vh] flex-col gap-px overflow-y-auto">
+              {bots.map((bot) => (
+                <BotRow
+                  key={bot.group.id}
+                  bot={bot}
+                  expanded={expanded.includes(bot.group.id)}
+                  onToggle={() =>
+                    setExpanded(
+                      expanded.includes(bot.group.id)
+                        ? expanded.filter((id) => id !== bot.group.id)
+                        : [...expanded, bot.group.id],
+                    )
+                  }
+                  activeKey={activeKey}
+                  jumpLabel={props.jumpLabelByKey?.get(keyOf(bot.main)) ?? null}
+                  onOpen={props.onOpen}
+                  onMenu={(position, source) => openBotMenu(bot, position, source)}
+                />
+              ))}
+            </ul>
+          </SortableContext>
+        </DndContext>
       ) : null}
     </section>
   );

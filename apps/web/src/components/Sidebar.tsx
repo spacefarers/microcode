@@ -3832,6 +3832,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             <SidebarBots
               state={sidebarBots}
               jumpLabelByKey={showJumpHints ? jumpLabelByKey : null}
+              dragDistance={SIDEBAR_DRAG_DISTANCE}
               onOpen={navigateToThread}
             />
           </SidebarGroup>

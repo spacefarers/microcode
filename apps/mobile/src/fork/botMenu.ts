@@ -4,6 +4,7 @@ import {
   threadRuntimeCanArchive,
 } from "@t3tools/client-runtime/state/models";
 import { hasUnseenCompletion } from "@t3tools/client-runtime/state/thread-status";
+import { planBotMove } from "@t3tools/client-runtime/state/bot-order";
 import { AuthOrchestrationOperateScope, type ThreadGroup } from "@t3tools/contracts";
 import {
   asBotGroup,
@@ -24,6 +25,9 @@ import { useAtomCommand } from "../state/use-atom-command";
 
 type Thread = EnvironmentThreadShell;
 type Bot = ListedBot<Thread>;
+
+/** Thread rows' Move up and Move down, for a bot's place among the bots. */
+const MOVES = { "move-up": "up", "move-down": "down" } as const;
 
 /** Every thread under the group, including ones a filter or the archive hides. */
 const membersOf = (groupId: string) =>
@@ -46,8 +50,10 @@ export function useBotMenu() {
   const actions = useThreadListActions();
   const visit = useAtomCommand(threadEnvironment.visit, { reportFailure: false });
   const markUnread = useAtomCommand(threadEnvironment.markUnread, { reportFailure: false });
+  const reorderActive = useAtomCommand(threadEnvironment.reorderActive);
 
-  const menu = (bot: Bot): MenuAction[] => {
+  /** `bots` is the list the bot is in, for its Move up and Move down. */
+  const menu = (bot: Bot, bots: readonly Bot[]): MenuAction[] => {
     const finished = finishedOf(bot).length;
     const disabled = !readEnvironmentScope(bot.main.environmentId, AuthOrchestrationOperateScope);
     const item = (id: BotMenuAction): MenuAction => {
@@ -95,15 +101,46 @@ export function useBotMenu() {
           return base(gt`Delete bot…`, "trash", true);
       }
     };
-    return botMenu(bot, finished, replyRead(bot.main)).map((section, index) => ({
-      id: `section:${index}`,
-      title: "",
-      displayInline: true,
-      subactions: section.map(item),
+    const moves: MenuAction[] = [
+      { id: "move-up", title: gt`Move up`, image: "arrow.up" },
+      { id: "move-down", title: gt`Move down`, image: "arrow.down" },
+    ].map((action) => ({
+      ...action,
+      attributes: {
+        disabled:
+          disabled ||
+          planBotMove(bots, bot.group.id, MOVES[action.id as keyof typeof MOVES]) === null,
+      },
     }));
+    const sections = botMenu(bot, finished, replyRead(bot.main)).map(
+      (section, index): MenuAction => ({
+        id: `section:${index}`,
+        title: "",
+        displayInline: true,
+        subactions: section.map(item),
+      }),
+    );
+    // Moves sit with the first section's pin, which also places the bot.
+    return [
+      { ...sections[0]!, subactions: [...sections[0]!.subactions!, ...moves] },
+      ...sections.slice(1),
+    ];
   };
 
-  const run = (bot: Bot, action: string) => {
+  const run = (bot: Bot, action: string, bots: readonly Bot[]) => {
+    if (action in MOVES) {
+      const writes = planBotMove(bots, bot.group.id, MOVES[action as keyof typeof MOVES]) ?? [];
+      void (async () => {
+        for (const { main, orderKey } of writes) {
+          const result = await reorderActive({
+            environmentId: main.environmentId,
+            input: { threadId: main.id, orderKey },
+          });
+          if (result._tag === "Failure") return;
+        }
+      })();
+      return;
+    }
     switch (action as BotMenuAction) {
       case "rename":
         navigation.navigate("ThreadGroupEdit", bot.group);
