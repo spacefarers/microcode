@@ -1,4 +1,4 @@
-import type { PullRequestDetail } from "@t3tools/contracts";
+import type { PullRequestDetail, PullRequestMergeMethod } from "@t3tools/contracts";
 import { msg } from "gt-react";
 
 import type { MessageResolver } from "~/i18n/messages";
@@ -26,13 +26,26 @@ export function showsBypassMerge(input: {
   );
 }
 
-export async function confirmBypassMerge(resolve: MessageResolver, method: string) {
+const BYPASS_MERGE_DESCRIPTIONS: Record<PullRequestMergeMethod, string> = {
+  merge: msg(
+    "This merges now using a merge commit and bypasses branch rules, so required checks and reviews are skipped.",
+  ),
+  squash: msg(
+    "This squashes and merges now, bypassing branch rules, so required checks and reviews are skipped.",
+  ),
+  rebase: msg(
+    "This rebases and merges now, bypassing branch rules, so required checks and reviews are skipped.",
+  ),
+  "fast-forward": msg(
+    "This fast-forwards now, bypassing branch rules, so required checks and reviews are skipped.",
+  ),
+};
+
+export async function confirmBypassMerge(resolve: MessageResolver, method: PullRequestMergeMethod) {
   const confirmed = await readLocalApi()?.dialogs.confirm(
     [
       resolve(msg("Merge without waiting for requirements?")),
-      resolve(
-        msg`This merges now (${{ method }}) and bypasses branch rules, so required checks and reviews are skipped.`,
-      ),
+      resolve(BYPASS_MERGE_DESCRIPTIONS[method]),
     ].join("\n"),
     { variant: "destructive" },
   );

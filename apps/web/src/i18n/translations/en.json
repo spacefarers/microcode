@@ -18851,12 +18851,11 @@
     ],
     " and their conversation history."
   ],
+  "4b0cbe5f7ce240c3": "This merges now using a merge commit and bypasses branch rules, so required checks and reviews are skipped.",
+  "f7c883ebc57cb940": "This squashes and merges now, bypassing branch rules, so required checks and reviews are skipped.",
+  "a5435caf703630bf": "This rebases and merges now, bypassing branch rules, so required checks and reviews are skipped.",
+  "f1f71f519a5e3bee": "This fast-forwards now, bypassing branch rules, so required checks and reviews are skipped.",
   "ee14f73415247fcc": "Merge without waiting for requirements?",
-  "b919057b2006e814": [
-    "This merges now (",
-    ["method"],
-    ") and bypasses branch rules, so required checks and reviews are skipped."
-  ],
   "c5da1f708037dc57": "Could not update the wake",
   "58e13ddce38fce98": [
     [

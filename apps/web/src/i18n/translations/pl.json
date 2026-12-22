@@ -20561,12 +20561,11 @@
     ],
     " wraz z historią rozmów."
   ],
+  "4b0cbe5f7ce240c3": "To scala teraz za pomocą commita scalającego i omija reguły gałęzi, więc wymagane testy i recenzje zostaną pominięte.",
+  "f7c883ebc57cb940": "To spłaszcza i scala teraz, omijając reguły gałęzi, więc wymagane testy i recenzje zostaną pominięte.",
+  "a5435caf703630bf": "To wykonuje rebase i scala teraz, omijając reguły gałęzi, więc wymagane testy i recenzje zostaną pominięte.",
+  "f1f71f519a5e3bee": "To przewija gałąź teraz, omijając reguły gałęzi, więc wymagane testy i recenzje zostaną pominięte.",
   "ee14f73415247fcc": "Scalić bez czekania na spełnienie wymagań?",
-  "b919057b2006e814": [
-    "To scala od razu (",
-    ["method"],
-    ") i pomija reguły gałęzi, więc wymagane sprawdzenia i recenzje zostaną pominięte."
-  ],
   "c5da1f708037dc57": "Nie udało się zmienić wybudzenia",
   "58e13ddce38fce98": [
     [

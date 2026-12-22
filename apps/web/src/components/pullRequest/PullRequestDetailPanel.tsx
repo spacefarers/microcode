@@ -1693,7 +1693,7 @@ export function PullRequestDetailPanel({
       hasMergeMethod: allowedMergeMethods.length > 0,
     })
       ? async () => {
-          if (await confirmBypassMerge(resolve, selectedMergeMethodLabel)) {
+          if (await confirmBypassMerge(resolve, selectedMergeMethod)) {
             void perform("merge", selectedMergeMethod, undefined, true);
           }
         }

@@ -19131,12 +19131,11 @@
     ],
     " und deren Verlauf endgültig gelöscht."
   ],
+  "4b0cbe5f7ce240c3": "Das mergt sofort mit einem Merge-Commit und umgeht die Branch-Regeln, sodass erforderliche Checks und Reviews übersprungen werden.",
+  "f7c883ebc57cb940": "Das squasht und mergt sofort und umgeht die Branch-Regeln, sodass erforderliche Checks und Reviews übersprungen werden.",
+  "a5435caf703630bf": "Das rebased und mergt sofort und umgeht die Branch-Regeln, sodass erforderliche Checks und Reviews übersprungen werden.",
+  "f1f71f519a5e3bee": "Das führt sofort einen Fast-Forward durch und umgeht die Branch-Regeln, sodass erforderliche Checks und Reviews übersprungen werden.",
   "ee14f73415247fcc": "Ohne Erfüllung der Anforderungen mergen?",
-  "b919057b2006e814": [
-    "Das mergt sofort (",
-    ["method"],
-    ") und umgeht die Branch-Regeln, sodass erforderliche Checks und Reviews übersprungen werden."
-  ],
   "c5da1f708037dc57": "Der Wecktermin konnte nicht geändert werden",
   "58e13ddce38fce98": [
     [

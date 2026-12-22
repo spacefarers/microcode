@@ -266,7 +266,10 @@ function CheckRow({
           ) : log.log === null ? (
             <p className="text-muted-foreground text-xs">{log.detail ?? gt`No log available.`}</p>
           ) : (
-            <pre className="max-h-80 overflow-auto rounded-md border bg-muted/40 p-2 font-mono text-2xs leading-4 whitespace-pre-wrap wrap-anywhere">
+            <pre
+              ref={scrollToEnd}
+              className="max-h-80 overflow-auto rounded-md border bg-muted/40 p-2 font-mono text-2xs leading-4 whitespace-pre-wrap wrap-anywhere"
+            >
               {log.truncated ? `…\n${log.log}` : log.log}
             </pre>
           )}
@@ -274,6 +277,11 @@ function CheckRow({
       )}
     </li>
   );
+}
+
+// The failure is almost always at the end of the tail.
+function scrollToEnd(element: HTMLPreElement | null) {
+  if (element) element.scrollTop = element.scrollHeight;
 }
 
 /** GitHub's merge box checks: counted, grouped by state, each with details, its log and re-run. */
@@ -313,9 +321,11 @@ export function PullRequestChecksList({
 
   return (
     <div className="flex flex-col gap-2">
-      <p className="px-2 text-xs text-muted-foreground">
-        {present.map((group) => resolve(groupLabel(group, groups.get(group)!.length))).join(", ")}
-      </p>
+      {present.length > 1 ? (
+        <p className="px-2 text-xs text-muted-foreground">
+          {present.map((group) => resolve(groupLabel(group, groups.get(group)!.length))).join(", ")}
+        </p>
+      ) : null}
       <div className="mx-2 flex h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
         {present.map((group) => (
           <span

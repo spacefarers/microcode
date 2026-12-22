@@ -19069,12 +19069,11 @@
     ],
     " y su historial de conversación."
   ],
+  "4b0cbe5f7ce240c3": "Esto fusiona ahora con un commit de fusión y omite las reglas de la rama, así que se saltan las comprobaciones y revisiones obligatorias.",
+  "f7c883ebc57cb940": "Esto aplasta y fusiona ahora, omitiendo las reglas de la rama, así que se saltan las comprobaciones y revisiones obligatorias.",
+  "a5435caf703630bf": "Esto hace rebase y fusiona ahora, omitiendo las reglas de la rama, así que se saltan las comprobaciones y revisiones obligatorias.",
+  "f1f71f519a5e3bee": "Esto hace un avance rápido ahora, omitiendo las reglas de la rama, así que se saltan las comprobaciones y revisiones obligatorias.",
   "ee14f73415247fcc": "¿Fusionar sin esperar a que se cumplan los requisitos?",
-  "b919057b2006e814": [
-    "Esto fusiona ahora (",
-    ["method"],
-    ") y omite las reglas de la rama, así que se saltan las comprobaciones y revisiones obligatorias."
-  ],
   "c5da1f708037dc57": "No se pudo cambiar la activación",
   "58e13ddce38fce98": [
     [

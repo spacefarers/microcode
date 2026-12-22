@@ -19100,12 +19100,11 @@
     ],
     " e o histórico delas."
   ],
+  "4b0cbe5f7ce240c3": "Isso faz o merge agora com um commit de merge e ignora as regras da branch, então verificações e revisões obrigatórias são puladas.",
+  "f7c883ebc57cb940": "Isso faz squash e merge agora, ignorando as regras da branch, então verificações e revisões obrigatórias são puladas.",
+  "a5435caf703630bf": "Isso faz rebase e merge agora, ignorando as regras da branch, então verificações e revisões obrigatórias são puladas.",
+  "f1f71f519a5e3bee": "Isso faz fast-forward agora, ignorando as regras da branch, então verificações e revisões obrigatórias são puladas.",
   "ee14f73415247fcc": "Fazer merge sem esperar os requisitos?",
-  "b919057b2006e814": [
-    "Isso faz o merge agora (",
-    ["method"],
-    ") e ignora as regras da branch, então verificações e revisões obrigatórias são puladas."
-  ],
   "c5da1f708037dc57": "Não foi possível alterar o despertar",
   "58e13ddce38fce98": [
     [
