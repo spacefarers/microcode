@@ -283,6 +283,19 @@ export const onlyForBoardCards = (): boolean => {
   return scope?.boardCard === true;
 };
 
+/** microcode: whether a caller with this scope is offered a tool, asked outside a request. */
+export const enabledFor = <P>(
+  scope: McpInvocationScope,
+  enabledWhen: ((payload: P) => boolean) | undefined,
+  payload: P,
+): boolean =>
+  enabledWhen === undefined ||
+  Effect.runSync(
+    Effect.sync(() => enabledWhen(payload)).pipe(
+      Effect.provideService(McpInvocationContext, scope),
+    ),
+  );
+
 /** `McpSchema.EnabledWhen` for agent feedback tools, for every client including `t3 feedback`. */
 export const hiddenWhileFeedbackOff = (): boolean => {
   const fiber = Fiber.getCurrent();

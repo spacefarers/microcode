@@ -250,8 +250,8 @@ export class HtmlRender extends Context.Service<
         readonly width?: number | undefined;
         readonly appearance?: ThemeAppearance | undefined;
         readonly localImages: boolean;
-        /** microcode: the page's own policy loads nothing, so paths and units in it are only text. */
-        readonly sealed?: boolean | undefined;
+        /** microcode: the page loads nothing but through this, so paths and units in it are only text. */
+        readonly sealed?: HeadlessChrome.PageReach | undefined;
       },
     ) => Effect.Effect<
       HtmlPreview,
@@ -762,7 +762,7 @@ const make = Effect.gen(function* () {
       readonly width?: number | undefined;
       readonly appearance?: ThemeAppearance | undefined;
       readonly localImages: boolean;
-      readonly sealed?: boolean | undefined; // microcode
+      readonly sealed?: HeadlessChrome.PageReach | undefined; // microcode
     },
   ) {
     const width = Math.min(
@@ -806,6 +806,7 @@ const make = Effect.gen(function* () {
         width,
         urlFragment: htmlRenderThemeFragment(theme),
         appearance,
+        reach: input.sealed, // microcode
       }).pipe(Effect.provideContext(services)),
     );
     return {

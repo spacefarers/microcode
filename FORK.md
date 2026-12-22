@@ -438,13 +438,15 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/server/src/assets/AssetAccess.ts`                     | M      | Reads rendered pages up to their own size limit for the Board                                   |
 | `apps/server/src/htmlRender/HtmlRender.ts`                  | M      | Exports the page size limit; pictures Board code, whose own policy loads nothing                |
 | `apps/server/src/feedback/scrubFeedback.ts`                 | M      | Exports the credential rules, which data and errors on Board cards go through too               |
-| `apps/server/src/fork/threadCommand.ts`                     | A      | Runs a command an agent set, with its thread's access, for `wake_me` and Board cards            |
 | `apps/server/src/mcp/McpToolAccess.ts`                      | M      | Access for `board_card`                                                                         |
-| `apps/server/src/fork/agentShellEnvironment.ts`             | A      | Gives a command run for a bot the same accounts as the bot's own shell                          |
 | `apps/server/src/fork/boardCardTool.ts`                     | A      | `board_card`, offered only to bots: the code on their card                                      |
-| `apps/server/src/fork/boardPieces.ts`                       | A      | Code on Board cards: runs its commands while a Board is open; one file per bot                  |
+| `apps/server/src/fork/boardPieces.ts`                       | A      | Code on Board cards, what it loaded and saved last; one file per bot                            |
 | `apps/server/src/fork/pieceCode.ts`                         | A      | Small edits to a piece's code, and mistakes found before the person sees them                   |
 | `apps/server/src/fork/cardToolNotice.ts`                    | A      | Has sessions list their tools again when a thread becomes or stops being a bot                  |
+| `apps/server/src/fork/cleanJson.ts`                         | A      | Takes credentials out of the data Board cards show                                              |
+| `apps/server/src/fork/ownTools.ts`                          | A      | Lets code on a card call Microcode's own tools as its bot                                       |
+| `apps/server/src/fork/pieceRequests.ts`                     | A      | Everything code on a card gets from outside it: web hosts and tools its bot declared            |
+| `apps/server/src/htmlRender/headlessChrome.ts`              | M      | A pictured Board page may ask the server for what it declared                                   |
 
 ### Web
 

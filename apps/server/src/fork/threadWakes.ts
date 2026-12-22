@@ -20,12 +20,10 @@ import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import type * as SqlClient from "effect/sql/SqlClient";
 
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import type * as ProcessRunner from "../processRunner.ts";
 import * as DueHint from "../scheduling/DueHint.ts";
-import { makeRunThreadCommand } from "./threadCommand.ts";
-
-type ThreadCommandServices = Parameters<typeof makeRunThreadCommand>[0];
 
 const MINUTE_MS = 60_000;
 const DEFAULT_CHECK_DEADLINE_MINUTES = 24 * 60;
@@ -33,7 +31,8 @@ const MAX_BACKOFF_MINUTES = 60;
 const QUIET_CHECKS_PER_BACKOFF = 12;
 /** One failed check is usually the network; a broken one must not leave the agent asleep. */
 const FAILURES_BEFORE_WAKE = 3;
-const CHECK_LIMITS = { timeoutSeconds: 60, outputBytes: 4_000 };
+const CHECK_TIMEOUT = "60 seconds";
+const CHECK_OUTPUT_BYTES = 4_000;
 
 export const WAKE_DROPPED_ERROR =
   "The agent finished without choosing its next wake, so nothing is being watched.";
@@ -86,8 +85,11 @@ export const makeThreadWakes = <E>(services: {
   readonly sql: SqlClient.SqlClient;
   readonly scope: Scope.Scope;
   readonly processRunner: Option.Option<ProcessRunner.ProcessRunner["Service"]>;
-  readonly getThread: ThreadCommandServices["getThread"];
-  readonly maxRuntimeMode: ThreadCommandServices["maxRuntimeMode"];
+  readonly getThread: (threadId: ThreadId) => Effect.Effect<{
+    readonly projectId: string;
+    readonly worktreePath: string | null;
+    readonly runtimeMode: string;
+  } | null>;
   readonly notifyChanged: Effect.Effect<void>;
   readonly fail: (message: string, cause?: unknown) => E;
 }) => {
@@ -96,20 +98,54 @@ export const makeThreadWakes = <E>(services: {
   const running = Ref.makeUnsafe<ReadonlySet<string>>(new Set());
   const saveFailed = Effect.mapError((cause: unknown) => fail("Could not save the wake.", cause));
 
-  const runCommand = makeRunThreadCommand({ ...services, inPlanMode: true });
   /** What the command printed, or why it did not count. */
-  const runCheck = (threadId: ThreadId, command: string) =>
-    runCommand(threadId, command, CHECK_LIMITS).pipe(
-      Effect.map((ran) =>
-        Result.mapBoth(ran, {
-          onFailure: ({ kind, message }) =>
-            kind === "refused"
-              ? "Checks need a thread with full access. Use `inMinutes` or `at` instead."
-              : message,
-          onSuccess: ({ text, clean }) => clean(text),
-        }),
-      ),
+  const runCheck = Effect.fn("ThreadWakes.runCheck")(function* (
+    threadId: ThreadId,
+    command: string,
+  ) {
+    if (Option.isNone(services.processRunner)) {
+      return Result.fail("Checks cannot run on this server.");
+    }
+    const thread = yield* services.getThread(threadId);
+    if (thread === null) return Result.fail("The thread is gone.");
+    // The server runs the command itself, outside the agent's sandbox and approvals.
+    if (thread.runtimeMode !== "full-access") {
+      return Result.fail("Checks need a thread with full access. Use `inMinutes` or `at` instead.");
+    }
+    const [project] = yield* sql<{ readonly workspace_root: string }>`
+      SELECT workspace_root FROM projection_projects
+      WHERE project_id = ${thread.projectId} AND deleted_at IS NULL
+    `.pipe(
+      NodeSqliteClient.readOnly,
+      Effect.orElseSucceed(() => []),
     );
+    const cwd = thread.worktreePath ?? project?.workspace_root;
+    if (cwd === undefined) return Result.fail("Could not find the project folder.");
+    const ran = yield* services.processRunner.value
+      .run({
+        command: (yield* HostProcess.isWindows) ? "cmd.exe" : "/bin/sh",
+        args: [command],
+        shell: true,
+        cwd,
+        timeout: CHECK_TIMEOUT,
+        timeoutBehavior: "timedOutResult",
+        maxOutputBytes: CHECK_OUTPUT_BYTES,
+        outputMode: "truncate",
+      })
+      .pipe(Effect.result);
+    if (Result.isFailure(ran)) return Result.fail(`It could not start: ${ran.failure.message}`);
+    const { code, stderr, stdout, stdoutTruncated, timedOut } = ran.success;
+    if (timedOut) return Result.fail(`It took longer than ${CHECK_TIMEOUT}.`);
+    if (code !== 0) {
+      return Result.fail(
+        `It exited with ${code ?? "no code"}. ${(stderr || stdout).trim()}`.trim(),
+      );
+    }
+    if (stdoutTruncated) {
+      return Result.fail(`It printed over ${CHECK_OUTPUT_BYTES} bytes. Print only what matters.`);
+    }
+    return Result.succeed(stdout.trim());
+  });
 
   const arm = Effect.fn("ThreadWakes.arm")(function* (
     { thread, wake }: ArmWakeInput,

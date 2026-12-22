@@ -1,13 +1,26 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import { BOARD_PIECE_LIMITS, type BoardPiece, type EnvironmentId } from "@t3tools/contracts";
-import { pieceNews, piecePage } from "@t3tools/shared/fork/piecePage";
+import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+import {
+  BOARD_PIECE_LIMITS,
+  type BoardPiece,
+  type BoardPieceAnswer,
+  type BoardPieceRequest,
+  type EnvironmentId,
+} from "@t3tools/contracts";
+import {
+  pieceAnswer,
+  type PieceMessage,
+  pieceNews,
+  piecePage,
+} from "@t3tools/shared/fork/piecePage";
 import { HTML_RENDER_MIN_HEIGHT, htmlRenderHeightFollower } from "@t3tools/shared/htmlRender";
 import { T, useGT, useMessages } from "gt-react";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { EllipsisIcon } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
+import { requestConfirmDialog } from "../../confirmDialog";
 import { HtmlRenderDocument } from "../../components/files/BrowserDocumentFrame";
 import { Button } from "../../components/ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../../components/ui/popover";
@@ -35,8 +48,8 @@ const isVisible = () => document.visibilityState === "visible";
 const lastSeen = new Map<EnvironmentId, ReadonlyMap<string, BoardPiece>>();
 
 /**
- * The pieces of the bot's card, oldest first. Holding this is what keeps their commands running, so
- * a hidden window lets go of it.
+ * The pieces of the bot's card, oldest first. A hidden window lets go of them, and their pages load
+ * nothing until it is back.
  */
 export function useBotPieces(main: EnvironmentThreadShell): readonly BoardPiece[] {
   const { environmentId } = main;
@@ -113,14 +126,62 @@ function useSaves(
   };
 }
 
-/** One piece: the bot's code in its page, fed what its commands print, and how current that is. */
+/** More than this is not read before it is allowed, so it is not offered. */
+const REVIEW_CHARS = 3_000;
+/** Text as it is, with whatever could hide or reorder part of it spelled out. */
+const plainly = (text: string) =>
+  text.replace(/[\p{Cf}\p{Zl}\p{Zp}]/gu, (hidden) => `\\u{${hidden.codePointAt(0)!.toString(16)}}`);
+
+/**
+ * Passes a page's requests to the server, which decides whether its bot declared them. What would
+ * change something is put to the person first, in a dialog of the app that no page can draw or press.
+ */
+function useRequests({ threadId, name, writtenAt }: BoardPiece, main: EnvironmentThreadShell) {
+  const gt = useGT();
+  const send = useAtomCommand(serverEnvironment.requestForBoardPiece, {
+    label: "load a card's data",
+    reportFailure: false,
+  });
+  return async (
+    request: BoardPieceRequest,
+  ): Promise<{ answer: BoardPieceAnswer } | { error: string }> => {
+    if (!isVisible()) return refused(gt`The Board is not on screen.`);
+    const ask = async (confirmed: boolean) => {
+      const result = await send({
+        environmentId: main.environmentId,
+        input: { threadId, name, writtenAt, request, confirmed },
+      });
+      return result._tag === "Success"
+        ? { answer: result.value }
+        : { error: messageOf(squashAtomCommandFailure(result)) };
+    };
+    const first = await ask(false);
+    if ("error" in first || first.answer.kind !== "confirm") return first;
+    // Only as the person's own click goes on: a page that asks by itself gets no dialog.
+    if (navigator.userActivation?.isActive === false)
+      return refused(gt`Changing something needs your click.`);
+    const details = plainly(
+      JSON.stringify(request.kind === "call" ? request.input : (request.body ?? ""), null, 2),
+    );
+    if (details.length > REVIEW_CHARS) return refused(gt`That is too long to review.`);
+    const allowed = await requestConfirmDialog(
+      `${gt`Allow "${{ name }}" on this card to do this?`}\n\n${plainly(first.answer.what)}\n${details}`,
+    );
+    return allowed === true ? ask(true) : refused(gt`You did not allow it.`);
+  };
+}
+const refused = (error: string) => ({ error });
+const messageOf = (error: unknown) =>
+  error instanceof Error && error.message ? error.message : "The request failed.";
+
+/** One piece: the bot's code in its page, what it asks for, and how current its data is. */
 export function PieceView(props: {
   piece: BoardPiece;
   main: EnvironmentThreadShell;
   onOverflow: (pixels: number, page: string) => void;
 }) {
   const { piece, main } = props;
-  const { results, state } = piece;
+  const { results, state, paused } = piece;
   const id = `${piece.threadId}:${piece.name}`;
   const frame = useRef<HTMLIFrameElement>(null);
   const [height, setHeight] = useState(() => heights.get(id) ?? FIRST_HEIGHT);
@@ -130,6 +191,35 @@ export function PieceView(props: {
   const { settled, saving, heard, keep, restart } = useSaves(piece, main.environmentId, (kept) =>
     setUnsaved(!kept),
   );
+  const [refresh, setRefresh] = useState(0);
+  const request = useRequests(piece, main);
+  const keepResult = useAtomCommand(serverEnvironment.keepBoardResult, {
+    label: "keep a card's data",
+    reportFailure: false,
+  });
+  const post = (message: unknown) => frame.current?.contentWindow?.postMessage(message, "*");
+  const receive = (message: PieceMessage) => {
+    switch (message.type) {
+      case "save":
+        return keep(message.state, message.count);
+      case "error":
+        return setMistake(message.message);
+      case "loaded":
+        return void keepResult({
+          environmentId: main.environmentId,
+          input: {
+            threadId: piece.threadId,
+            name: piece.name,
+            writtenAt: piece.writtenAt,
+            ...message.loaded,
+          },
+        });
+      case "request":
+        return void request(message.request).then((outcome) =>
+          post(pieceAnswer(message.id, outcome)),
+        );
+    }
+  };
   useBoardFrame(frame, {
     overflow: (pixels) => props.onOverflow(pixels, piecePageId(piece)),
     height: (reported, now) => {
@@ -140,22 +230,26 @@ export function PieceView(props: {
       heights.set(id, next);
       setHeight(next);
     },
-    piece: (message) =>
-      message.type === "save" ? keep(message.state, message.count) : setMistake(message.message),
+    piece: receive,
   });
   // Only the piece can be in the frame: the page around it lets it go nowhere else.
   const tell = () =>
-    frame.current?.contentWindow?.postMessage(
-      pieceNews(results, settled && !saving.current ? { state, count: heard.current } : null),
-      "*",
+    post(
+      pieceNews(results, settled && !saving.current ? { state, count: heard.current } : null, {
+        paused,
+        refresh,
+      }),
     );
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- hands new results to the sandboxed page, which updates in place
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- hands what changed to the sandboxed page, which updates in place
   useEffect(() => {
     frame.current?.contentWindow?.postMessage(
-      pieceNews(results, settled && !saving.current ? { state, count: heard.current } : null),
+      pieceNews(results, settled && !saving.current ? { state, count: heard.current } : null, {
+        paused,
+        refresh,
+      }),
       "*",
     );
-  }, [results, state, settled, saving, heard]);
+  }, [results, state, settled, saving, heard, paused, refresh]);
   const failing = Object.values(results).some(({ error }) => error !== null);
   return (
     <div className="group/piece" {...pieceProps(piece.name)}>
@@ -179,7 +273,13 @@ export function PieceView(props: {
           }}
         />
       </div>
-      <PieceLine piece={piece} main={main} mistake={mistake} unsaved={unsaved} />
+      <PieceLine
+        piece={piece}
+        main={main}
+        mistake={mistake}
+        unsaved={unsaved}
+        onRefresh={() => setRefresh(refresh + 1)}
+      />
     </div>
   );
 }
@@ -192,22 +292,24 @@ function PieceLine(props: {
   mistake: string | null;
   /** Whether the last thing it wanted to keep could not be saved. */
   unsaved: boolean;
+  onRefresh: () => void;
 }) {
   const gt = useGT();
   const messages = useMessages();
   const { piece, main, mistake, unsaved } = props;
   const { environmentId } = main;
-  const { name, threadId, paused, commands, results } = piece;
+  const { name, threadId, paused, sites, tools, results } = piece;
   const now = Date.parse(`${useNowMinute()}Z`);
   const control = useAtomCommand(serverEnvironment.controlBoardPiece, {
     label: "change a card",
   });
   const sendComment = useSendComment();
-  const act = (action: "pause" | "resume" | "refresh" | "remove") =>
+  const act = (action: "pause" | "resume" | "remove") =>
     void control({ environmentId, input: { threadId, name, action } });
-  const runs = commands.map((command) => ({ ...command, ...results[command.name] }));
+  const runs = Object.entries(results).map(([live, result]) => ({ live, ...result }));
+  const reaches = [...sites, ...tools];
   const errors = [
-    ...runs.flatMap((run) => (run.error ? [`${run.name}: ${run.error}`] : [])),
+    ...runs.flatMap((run) => (run.error ? [`${run.live}: ${run.error}`] : [])),
     ...(mistake === null ? [] : [mistake]),
   ];
   // The oldest data on the piece is the honest answer for all of it.
@@ -256,24 +358,26 @@ function PieceLine(props: {
           <PopoverPopup side="bottom" align="end" width="lg" padding="compact">
             <div className="flex flex-col gap-2 text-sm">
               <p className="font-medium wrap-anywhere">{name}</p>
-              {runs.length === 0 ? (
-                <p className="text-muted-foreground text-xs">
-                  <T>It runs nothing on your machine.</T>
-                </p>
-              ) : (
-                <p className="text-muted-foreground text-xs">
-                  <T>Runs while a Board is open, with this bot's access:</T>
-                </p>
+              <p className="text-muted-foreground text-xs">
+                {reaches.length === 0 ? (
+                  <T>It reaches nothing outside this card.</T>
+                ) : (
+                  <T>While a Board is open, its code may reach only these:</T>
+                )}
+              </p>
+              {reaches.length === 0 ? null : (
+                <ul className="flex flex-wrap gap-1.5 font-mono text-xs">
+                  {reaches.map((reach) => (
+                    <li key={reach} className="rounded-md bg-muted px-1.5 py-0.5 wrap-anywhere">
+                      {reach}
+                    </li>
+                  ))}
+                </ul>
               )}
-              {runs.map(({ name: command, run, everySeconds }) => (
-                <div key={command}>
-                  <p className="text-muted-foreground text-xs">
-                    {gt`${{ command }}, every ${{ seconds: everySeconds }} seconds`}
-                  </p>
-                  <pre className="max-h-48 overflow-auto rounded-md bg-muted p-2 font-mono text-xs whitespace-pre-wrap wrap-anywhere">
-                    {run}
-                  </pre>
-                </div>
+              {runs.map(({ live, everySeconds }) => (
+                <p key={live} className="text-muted-foreground text-xs">
+                  {gt`${{ live }}, every ${{ seconds: everySeconds }} seconds`}
+                </p>
               ))}
               {errors.map((error) => (
                 <p key={error} className="text-warning text-xs whitespace-pre-wrap wrap-anywhere">
@@ -298,7 +402,7 @@ function PieceLine(props: {
                 {runs.length === 0 ? null : (
                   <>
                     {paused ? null : (
-                      <Button size="xs" variant="outline" onClick={() => act("refresh")}>
+                      <Button size="xs" variant="outline" onClick={props.onRefresh}>
                         <T>Run now</T>
                       </Button>
                     )}

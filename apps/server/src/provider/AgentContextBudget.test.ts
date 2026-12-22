@@ -26,7 +26,8 @@ import * as DeviceService from "../device/DeviceService.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as EnvironmentThemeService from "../environmentTheme.ts";
 import * as BoardPieces from "../fork/boardPieces.ts"; // microcode
-import * as AgentSourceControlEnvironment from "../sourceControl/AgentSourceControlEnvironment.ts"; // microcode
+import * as OwnTools from "../fork/ownTools.ts"; // microcode
+import * as PieceRequests from "../fork/pieceRequests.ts"; // microcode
 import * as HomeWidgets from "../homeWidgets.ts";
 import * as GitManager from "../git/GitManager.ts";
 import * as GitWorkflowService from "../git/GitWorkflowService.ts";
@@ -205,11 +206,11 @@ const layerIdentityAndStores = Layer.mergeAll(
   DocumentText.layer,
   EnvironmentThemeService.layer,
   HomeWidgets.layer,
-  BoardPieces.layer.pipe(
-    Layer.provide(AgentSourceControlEnvironment.layerNone),
-    Layer.provide(ProjectionStoreV2.layer),
-    Layer.provide(ProcessRunner.layer),
-  ), // microcode
+  // microcode
+  PieceRequests.layer.pipe(
+    Layer.provideMerge(BoardPieces.layer),
+    Layer.provide(Layer.merge(ProjectionStoreV2.layer, OwnTools.layer)),
+  ),
   HostResources.layer,
   ProjectStore.layer,
   ProjectionStoreV2.layer,

@@ -8,23 +8,29 @@ export const BOARD_PIECE_DEFAULT_NAME = "main";
 /** How wide a card is until its content needs more, in CSS pixels. */
 export const BOARD_CARD_WIDTH = 380;
 
-/** Every limit on what the code on a bot's card holds and costs, in one place. */
+/** Every limit on what the code on a bot's card holds, reaches and costs, in one place. */
 export const BOARD_PIECE_LIMITS = {
   perBot: 12,
   nameChars: 40,
   codeChars: 32_000,
-  commandsPerPiece: 6,
-  commandChars: 4_000,
-  /** What one run may print. */
-  outputBytes: 16_000,
+  /** Sites, and tools, one piece may declare. */
+  accessPerPiece: 12,
+  livesPerPiece: 12,
+  /** What one `board.live` may load. */
+  resultBytes: 64_000,
+  /** What the server passes to a page in one answer. */
+  responseBytes: 1_000_000,
+  /** What a page may send in one request. */
+  requestBytes: 32_000,
   timeoutSeconds: 30,
+  /** Requests of one piece under way at once, and in a minute, from every device together. */
+  atOnce: 6,
+  perMinute: 90,
   minSeconds: 5,
   defaultSeconds: 60,
   maxSeconds: 24 * 60 * 60,
-  /** The longest wait between tries of a command that keeps failing, unless its own is longer. */
+  /** The longest wait between tries of a load that keeps failing, unless its own is longer. */
   maxBackoffSeconds: 15 * 60,
-  /** Commands running at once, over every bot. */
-  atOnce: 4,
   /** What a piece may keep with `board.save`. */
   stateBytes: 8_000,
   /** The shortest time between two saves of one piece. */
@@ -37,41 +43,36 @@ const Name = TrimmedNonEmptyString.check(
   Schema.isPattern(/^[^\p{Cc}"'`\\]+$/u),
 );
 
-/** A command the server runs for a piece. It is set with the code, never by the code. */
-export const BoardCommand = Schema.Struct({
-  name: Name,
-  run: Schema.String,
+/** What a `board.live` of a piece loaded last, kept so a card shows it at once. */
+export const BoardResult = Schema.Struct({
+  data: Schema.Unknown,
+  /** When it last loaded. Data is as of then. */
+  checkedAt: Schema.NullOr(IsoDateTime),
+  /** Why the last load failed; null while it works. */
+  error: Schema.NullOr(Schema.String),
   everySeconds: Schema.Int,
 });
-export type BoardCommand = typeof BoardCommand.Type;
+export type BoardResult = typeof BoardResult.Type;
 
-export const BoardCommandResult = Schema.Struct({
-  /** What the command last printed, parsed when it is JSON; null until it has. */
-  data: Schema.Unknown,
-  /** When the command last worked. Data is as of then. */
-  checkedAt: Schema.NullOr(IsoDateTime),
-  /** Why the last run did not count; null while it works. */
-  error: Schema.NullOr(Schema.String),
-});
-export type BoardCommandResult = typeof BoardCommandResult.Type;
-
-/** A named piece of a bot's card: code the bot wrote, and what its commands last printed. */
+/** A named piece of a bot's card: code the bot wrote, what it may reach, and what it loaded last. */
 export const BoardPiece = Schema.Struct({
-  /** The bot's main thread, whose permissions and folder the commands run with. */
+  /** The bot's main thread, which the piece's tool calls act as. */
   threadId: ThreadId,
   name: Name,
   /** HTML with scripts, run in a sandboxed page. */
   code: Schema.String,
-  commands: Schema.Array(BoardCommand),
-  /** By command name. */
-  results: Schema.Record(Schema.String, BoardCommandResult),
+  /** The only sites and tools its page may reach, set with the code and never by it. */
+  sites: Schema.Array(Schema.String),
+  tools: Schema.Array(Schema.String),
+  /** By the name of the `board.live`. */
+  results: Schema.Record(Schema.String, BoardResult),
   /** What the code keeps with `board.save`; null until it has. */
   state: Schema.Unknown,
   /** How many times `state` changed, so a page knows whether it is newer than its own. */
   saves: Schema.Int,
   paused: Schema.Boolean,
   createdAt: IsoDateTime,
-  /** When the bot last changed the code or its commands. */
+  /** When the bot last changed the code or what it may reach. */
   writtenAt: IsoDateTime,
 });
 export type BoardPiece = typeof BoardPiece.Type;
@@ -98,12 +99,73 @@ export type BoardPiecesUpdate = typeof BoardPiecesUpdate.Type;
 
 export const BoardPieceControlInput = Schema.Struct({
   ...Target,
-  action: Schema.Literals(["pause", "resume", "refresh", "remove"]),
+  action: Schema.Literals(["pause", "resume", "remove"]),
 });
 export type BoardPieceControlInput = typeof BoardPieceControlInput.Type;
 
 export const BoardPieceSaveInput = Schema.Struct({ ...Target, state: Schema.Unknown });
 export type BoardPieceSaveInput = typeof BoardPieceSaveInput.Type;
+
+/** A page of the code written at `writtenAt`; one of older code has no say any more. */
+const Page = { ...Target, writtenAt: IsoDateTime };
+
+export const BoardPieceResultInput = Schema.Struct({
+  ...Page,
+  live: Name,
+  everySeconds: Schema.Int.check(
+    Schema.isBetween({
+      minimum: BOARD_PIECE_LIMITS.minSeconds,
+      maximum: BOARD_PIECE_LIMITS.maxSeconds,
+    }),
+  ),
+  /** What it loaded, or why it could not. */
+  outcome: Schema.Union([
+    Schema.Struct({ data: Schema.Unknown }),
+    Schema.Struct({ error: Schema.String }),
+  ]),
+});
+export type BoardPieceResultInput = typeof BoardPieceResultInput.Type;
+
+/** What a page asks the server for: a web address, or one of the bot's tools. */
+export const BoardPieceRequest = Schema.Union([
+  Schema.Struct({
+    kind: Schema.Literal("fetch"),
+    url: Schema.String,
+    method: Schema.String,
+    headers: Schema.Record(Schema.String, Schema.String),
+    body: Schema.optional(Schema.String),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("call"),
+    tool: Schema.String,
+    input: Schema.Record(Schema.String, Schema.Unknown),
+  }),
+]);
+export type BoardPieceRequest = typeof BoardPieceRequest.Type;
+
+export const BoardPieceRequestInput = Schema.Struct({
+  ...Page,
+  request: BoardPieceRequest,
+  /** The person allowed this very request in a dialog of the app, which a page cannot draw. */
+  confirmed: Schema.optional(Schema.Boolean),
+});
+export type BoardPieceRequestInput = typeof BoardPieceRequestInput.Type;
+
+export const BoardPieceAnswer = Schema.Union([
+  Schema.Struct({
+    kind: Schema.Literal("response"),
+    url: Schema.String,
+    status: Schema.Int,
+    headers: Schema.Record(Schema.String, Schema.String),
+    /** Text as it is, anything else as Base64. */
+    body: Schema.String,
+    encoded: Schema.Boolean,
+  }),
+  Schema.Struct({ kind: Schema.Literal("result"), value: Schema.Unknown }),
+  /** It would change something, so the person has to allow it first. */
+  Schema.Struct({ kind: Schema.Literal("confirm"), what: Schema.String }),
+]);
+export type BoardPieceAnswer = typeof BoardPieceAnswer.Type;
 
 const limits = BOARD_PIECE_LIMITS;
 
@@ -115,7 +177,7 @@ export const BoardCardInput = Schema.Struct({
   ),
   code: Schema.optional(
     Schema.String.check(Schema.isMaxLength(limits.codeChars)).annotate({
-      description: "All of its HTML and scripts. Required for a new piece.",
+      description: "All of its HTML and JavaScript. Required for a new piece.",
     }),
   ),
   edits: Schema.optional(
@@ -123,25 +185,15 @@ export const BoardCardInput = Schema.Struct({
       description: "Small changes instead of `code`. Each `find` must be in the code exactly once.",
     }),
   ),
-  commands: Schema.optional(
-    Schema.Array(
-      Schema.Struct({
-        name: Name.annotate({ description: "What the code calls it in `board.live`." }),
-        run: Schema.optional(
-          Schema.String.check(Schema.isMaxLength(limits.commandChars)).annotate({
-            description:
-              "Shell command. When it cannot get the data, let it exit non-zero: the card then says so. Never print a stand-in such as 0.",
-          }),
-        ),
-        every: Schema.optional(
-          Schema.Int.check(
-            Schema.isBetween({ minimum: limits.minSeconds, maximum: limits.maxSeconds }),
-          ).annotate({ description: `Seconds. Default ${limits.defaultSeconds}.` }),
-        ),
-      }),
-    ).annotate({
-      description: "Commands to add or change. One the code no longer names is dropped.",
+  sites: Schema.optional(
+    Schema.Array(Schema.String).check(Schema.isMaxLength(limits.accessPerPiece)).annotate({
+      description: 'Hosts `fetch` may reach, such as "api.github.com". Replaces the list.',
     }),
+  ),
+  tools: Schema.optional(
+    Schema.Array(Schema.String)
+      .check(Schema.isMaxLength(limits.accessPerPiece))
+      .annotate({ description: "Your tools `board.call` may use, by name. Replaces the list." }),
   ),
   remove: Schema.optional(Schema.Boolean),
 });
@@ -152,12 +204,13 @@ export const BoardCardResult = Schema.Struct({
     Schema.Struct({
       name: Schema.String,
       status: Schema.Literals(["shown", "paused", "removed"]),
-      commands: Schema.optional(
+      sites: Schema.optional(Schema.Array(Schema.String)),
+      tools: Schema.optional(Schema.Array(Schema.String)),
+      live: Schema.optional(
         Schema.Array(
           Schema.Struct({
             name: Schema.String,
             every: Schema.Int,
-            run: Schema.optional(Schema.String),
             checkedAt: Schema.optional(IsoDateTime),
             error: Schema.optional(Schema.String),
             data: Schema.optional(Schema.Unknown),
@@ -170,7 +223,7 @@ export const BoardCardResult = Schema.Struct({
   ),
   /** What `name: value` lines in its replies put on the card, beside the code. */
   lines: Schema.optional(Schema.Record(Schema.String, Schema.String)),
-  /** What its page complained of when it was drawn with its data. */
+  /** What its page complained of when it ran. */
   mistakes: Schema.optional(Schema.Array(Schema.String)),
   /** Why there is no picture, so its absence does not read as approval. */
   unseen: Schema.optional(Schema.String),

@@ -1,16 +1,10 @@
+import * as Result from "effect/Result";
 import { expect, it } from "vite-plus/test";
 
-import * as Result from "effect/Result";
-
-import { cleanJson, nextRunDelaySeconds, readOutput } from "./boardPieces.ts";
+import { siteHost } from "./boardPieces.ts";
+import { cleanJson } from "./cleanJson.ts";
 import { codeProblem, editCode } from "./pieceCode.ts";
-
-it("backs off a failing script, but never runs a slow one sooner than asked", () => {
-  expect([0, 1, 2, 20].map((failures) => nextRunDelaySeconds(60, failures))).toEqual([
-    60, 120, 240, 900,
-  ]);
-  expect(nextRunDelaySeconds(3600, 3)).toBe(3600);
-});
+import { toolTarget } from "./pieceRequests.ts";
 
 it("takes credentials out of data wherever they hide, and leaves the JSON whole", () => {
   const token = `ghp_${"a1B2".repeat(9)}`;
@@ -29,25 +23,9 @@ it("takes credentials out of data wherever they hide, and leaves the JSON whole"
       ahead: 3,
     }),
   );
-  // JSON spells some characters of a password another way.
-  const password = 'Tr0ub"4dor&3x';
-  const clean = (text: string) => text.replaceAll(password, "[redacted]");
-  expect(readOutput({ text: JSON.stringify({ password }), clean })).toEqual(
-    Result.succeed({ password: "[redacted]" }),
-  );
-  const pin = (text: string) => text.replaceAll("48213377", "[redacted]");
-  expect(readOutput({ text: '{"pin":48213377,"n":5}', clean: pin })).toEqual(
-    Result.succeed({ pin: "[redacted]", n: 5 }),
-  );
-});
-
-it("reads what a command printed, and takes nothing for nothing", () => {
-  const read = (text: string) => readOutput({ text, clean: (part) => part });
-  expect(read('[{"n":1}]')).toEqual(Result.succeed([{ n: 1 }]));
-  expect(read("up 3 days")).toEqual(Result.succeed("up 3 days"));
-  expect(read("[]")).toEqual(Result.succeed([]));
-  for (const nothing of ["", "{}", "null", "[".repeat(5000) + "]".repeat(5000)])
-    expect(Result.isFailure(read(nothing))).toBe(true);
+  let deep: unknown = 1;
+  for (let depth = 0; depth < 5000; depth += 1) deep = [deep];
+  expect(Result.isFailure(cleanJson(deep))).toBe(true);
 });
 
 it("edits code only where the change is plain", () => {
@@ -57,10 +35,27 @@ it("edits code only where the change is plain", () => {
 });
 
 it("tells the bot what its code gets wrong before the person sees it", () => {
-  const live = `<script>board.live("prs", (prs) => {})</script>`;
-  expect(codeProblem(live, ["prs"])).toBeNull();
-  expect(codeProblem(live, [])).toContain(`board.live("prs") has no command`);
-  expect(codeProblem("<script>const a = ;</script>", [])).toContain("does not parse");
-  expect(codeProblem("<script>localStorage.a = 1</script>", [])).toContain("board.save");
-  expect(codeProblem(`<script src="https://cdn/x.js"></script>`, [])).toContain("no network");
+  const none = { sites: [], tools: [] };
+  const code = `<script>fetch("https://api.acme.dev/x"); board.call("t3_thread_list")</script>`;
+  expect(codeProblem(code, none)).toContain("api.acme.dev");
+  expect(codeProblem(code, { sites: ["api.acme.dev"], tools: [] })).toContain("t3_thread_list");
+  expect(codeProblem(code, { sites: ["api.acme.dev"], tools: ["t3_thread_list"] })).toBeNull();
+  expect(codeProblem("<script>const a = ;</script>", none)).toContain("does not parse");
+  expect(codeProblem("<script>localStorage.a = 1</script>", none)).toContain("board.save");
+  expect(codeProblem(`<script src="https://cdn/x.js"></script>`, none)).toContain("inline");
+});
+
+it("takes a site as the one host requests are checked against", () => {
+  expect(siteHost("API.github.com")).toBe("api.github.com");
+  expect(siteHost("https://api.github.com/repos")).toBe("api.github.com");
+  for (const odd of ["*.github.com", "http://a.dev", "localhost", "https://a.dev@b", "[::1]", ""])
+    expect(siteHost(odd)).toBeNull();
+});
+
+it("knows a tool by any name its bot has for it", () => {
+  const own = { server: null, tool: "t3_thread_list" };
+  expect(toolTarget("t3_thread_list")).toEqual(own);
+  expect(toolTarget("mcp__t3-code__t3_thread_list")).toEqual(own);
+  expect(toolTarget("mcp__linear__ListIssues")).toEqual({ server: "linear", tool: "ListIssues" });
+  expect(toolTarget("linear/ListIssues")).toEqual({ server: "linear", tool: "ListIssues" });
 });

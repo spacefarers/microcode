@@ -38,9 +38,15 @@ model.
   `settings:write`, whether it arrives in a settings patch or a project update. A scheduled
   task's gate script is the same kind of host command and rides on the task's
   `orchestration:operate` save; agents cannot set one because MCP `schedule_task` omits it.
-  The check command of `wake_me` and the script of a `board_card` are ones an agent can set.
-  They skip the agent's sandbox and approvals, so the thread must have full access both when one is
-  set and each time it runs, and ordinary task saves cannot carry one.
+  The check command of `wake_me` is one an agent can set. It skips the agent's sandbox and
+  approvals, so the thread must have full access both when it is set and each time it runs, and
+  ordinary task saves cannot carry one.
+- **Code on a Board card is not trusted at run time.** Its bot wrote it, but it handles outside data
+  and may be taken over by it. Its page has no network and no origin; what it asks for goes through
+  [`pieceRequests.ts`](../../apps/server/src/fork/pieceRequests.ts), which allows only the hosts and
+  tools the bot declared when it wrote the piece, never a private address, and never the tool that
+  declares them. A page can fake a click, so what would change something is confirmed in a dialog of
+  the app. Nothing on a card reaches a shell.
 - **Backward-compatible scope evolution.** Token exchange intersects requested scopes with the
   pairing grant, dropping retired/unknown names and failing before consuming a link if none remain.
   Stored grants are never expanded when scopes split. Auth responses preserve legacy `scopes`

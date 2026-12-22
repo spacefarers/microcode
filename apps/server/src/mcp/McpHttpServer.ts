@@ -91,6 +91,9 @@ import * as ThemeHandlers from "./toolkits/theme/handlers.ts";
 import { hasBoardCard } from "../fork/bots.ts"; // microcode
 import { announceCardTool } from "../fork/cardToolNotice.ts"; // microcode
 import * as BoardPieces from "../fork/boardPieces.ts"; // microcode
+import * as OwnTools from "../fork/ownTools.ts"; // microcode
+import * as ServerEnvironment from "../environment/ServerEnvironment.ts"; // microcode
+import * as PieceRequests from "../fork/pieceRequests.ts"; // microcode
 import * as BoardCardTool from "../fork/boardCardTool.ts"; // microcode
 import { HomeWidgetToolkit } from "./toolkits/homeWidgets/tools.ts";
 import * as HomeWidgetHandlers from "./toolkits/homeWidgets/handlers.ts";
@@ -1696,6 +1699,7 @@ const registerBoardCard = Effect.fn("McpHttpServer.registerBoardCard")(function*
   const htmlRender = yield* HtmlRender.HtmlRender;
   const threads = yield* ThreadManagementService.ThreadManagementService;
   const pieces = yield* BoardPieces.BoardPieceService;
+  const requests = yield* PieceRequests.PieceRequests;
   const built = yield* decodeAsAdvertised(BoardCardTool.BoardCardToolkit);
   yield* registerImageTool(
     BoardCardTool.BoardCardTool,
@@ -1708,12 +1712,86 @@ const registerBoardCard = Effect.fn("McpHttpServer.registerBoardCard")(function*
         Effect.provideService(HtmlRender.HtmlRender, htmlRender),
         Effect.provideService(ThreadManagementService.ThreadManagementService, threads),
         Effect.provideService(BoardPieces.BoardPieceService, pieces),
+        Effect.provideService(PieceRequests.PieceRequests, requests),
       ),
     "board",
     (error) =>
       isOrchestratorMcpFailure(error) || AiError.isAiError(error)
         ? error.message
         : (parameterValidationMessage(error) ?? "The card could not be changed."),
+  );
+});
+
+// microcode
+const offerOwnTools = Effect.gen(function* () {
+  // A server built without threads, as some tests are, has no bot to call a tool as.
+  const services = Option.all({
+    offered: yield* Effect.serviceOption(OwnTools.OwnTools),
+    projections: yield* Effect.serviceOption(ProjectionStore.ProjectionStoreV2),
+    environment: yield* Effect.serviceOption(ServerEnvironment.ServerEnvironment),
+  });
+  if (Option.isNone(services)) return;
+  const { offered, projections, environment } = services.value;
+  const server = yield* McpServer.McpServer;
+  const serverSettings = yield* ServerSettings.ServerSettingsService;
+  const environmentId = yield* environment.getEnvironmentId;
+  const client = McpSchema.McpServerClient.of({
+    clientId: 0,
+    clientCapabilities: {},
+    clientInfo: enabledWhenFallbackClient.clientInfo,
+    protocolVersion: enabledWhenFallbackClient.protocolVersion,
+    initializePayload: enabledWhenFallbackClient,
+    getClient: Effect.die("In-process calls have no client to reach."),
+  });
+  yield* offered.offer(
+    OwnTools.ownToolCalls({
+      tools: () => server.tools,
+      offeredTo: (scope, { tool, annotations }) => {
+        const enabledWhen = Context.getOrUndefined(annotations, McpSchema.EnabledWhen);
+        return (
+          !McpToolAccess.THREAD_ONLY.has(enabledWhen) &&
+          tool.name !== McpToolExposure.TOOL_SEARCH &&
+          tool.name !== McpToolExposure.TOOL_CALL &&
+          McpInvocationContext.enabledFor(scope, enabledWhen, enabledWhenFallbackClient)
+        );
+      },
+      callTool: (scope, name, input) =>
+        server
+          .callTool({ name, arguments: input })
+          .pipe(
+            Effect.provideService(McpSchema.McpServerClient, client),
+            Effect.provideService(McpInvocationContext.McpInvocationContext, scope),
+          ),
+      messageOf: (failure) => failure.message,
+      scopeOf: Effect.fnUntraced(function* (threadId) {
+        const thread = yield* projections
+          .getThreadShell(threadId)
+          .pipe(Effect.orElseSucceed(() => null));
+        const settings = yield* serverSettings.getSettings.pipe(Effect.orElseSucceed(() => null));
+        if (thread === null || settings === null) return null;
+        const caller = `board:${threadId}`;
+        return McpInvocationContext.withRuntimeModeCeiling(
+          {
+            environmentId,
+            requestNamespace: caller,
+            thread: {
+              threadId,
+              providerSessionId: caller,
+              providerInstanceId: thread.modelSelection.instanceId,
+              subagent: false,
+            },
+            client: undefined,
+            // Not the browser or a device: those act on what the person is looking at.
+            capabilities: new Set(["orchestration", "worktree", "pull-requests", "issues"]),
+            issuedAt: yield* Clock.currentTimeMillis,
+            linkedEnvironments: false,
+            workflows: settings.workflowsEnabled,
+            threadGroups: settings.threadGroupsEnabled,
+          },
+          serverSettings.managedPolicy?.limits?.maxRuntimeMode,
+        );
+      }),
+    }),
   );
 });
 
@@ -2040,6 +2118,7 @@ export const layerToolSearch = Layer.mergeAll(
   servedToolkitRegistration(ToolSearchToolkit, ToolSearchHandlers.layer),
   Layer.effectDiscard(registerToolCall()),
   layerDeferredListing,
+  Layer.effectDiscard(offerOwnTools), // microcode
   // microcode
   Layer.effectDiscard(
     McpServer.McpServer.pipe(

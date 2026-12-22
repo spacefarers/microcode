@@ -150,8 +150,9 @@ import * as PreviewBrowser from "./preview/PreviewBrowser.ts";
 import * as ProcessRunner from "./processRunner.ts";
 import * as GitManager from "./git/GitManager.ts";
 import * as EnvironmentTheme from "./environmentTheme.ts";
-import * as AgentSourceControlEnvironment from "./sourceControl/AgentSourceControlEnvironment.ts"; // microcode
 import * as BoardPieces from "./fork/boardPieces.ts"; // microcode
+import * as OwnTools from "./fork/ownTools.ts"; // microcode
+import * as PieceRequests from "./fork/pieceRequests.ts"; // microcode
 import * as HomeWidgets from "./homeWidgets.ts";
 import * as Keybindings from "./keybindings.ts";
 import * as ServerRuntimeStartup from "./serverRuntimeStartup.ts";
@@ -802,14 +803,7 @@ const layerServerRestart = Layer.effect(
 );
 
 // microcode
-const layerBoardPieces = BoardPieces.layer.pipe(
-  Layer.provide(
-    AgentSourceControlEnvironment.layer.pipe(Layer.provide(layerRepositoryIdentityResolver)),
-  ),
-  Layer.provide(SecretResolver.layer),
-  Layer.provide(ProjectionStoreV2.layer),
-  Layer.provide(ProcessRunner.layer),
-);
+const layerBoardPieces = BoardPieces.layer.pipe(Layer.provide(ProjectionStoreV2.layer));
 
 const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   AgentAwarenessRelay.layer,
@@ -855,6 +849,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
     }),
   ).pipe(Layer.provide(DelegatedTaskQuestionReactor.layer), Layer.provide(ProjectionStoreV2.layer)),
   Layer.effectDiscard(Bots.startReports).pipe(Layer.provide(ProjectionStoreV2.layer)), // microcode
+  PieceRequests.layer.pipe(Layer.provide(ProjectionStoreV2.layer)), // microcode
   Layer.effectDiscard(
     Effect.gen(function* () {
       yield* (yield* OrchestrationMilestones.OrchestrationMilestones).start();
@@ -904,7 +899,8 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   Layer.provideMerge(SecretResolver.layer),
   // Above the settings it writes when a theme is applied.
   Layer.provideMerge(
-    Layer.mergeAll(EnvironmentTheme.layer, HomeWidgets.layer, layerBoardPieces), // microcode
+    // microcode
+    Layer.mergeAll(EnvironmentTheme.layer, HomeWidgets.layer, layerBoardPieces, OwnTools.layer),
   ),
   Layer.provideMerge(layerServerSettings),
   Layer.provideMerge(layerSourceControlProviderRegistry),

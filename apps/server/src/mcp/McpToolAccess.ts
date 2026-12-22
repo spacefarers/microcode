@@ -449,7 +449,8 @@ const linksUnavailable = new OrchestratorMcpFailure({
   message: "This environment cannot reach linked environments.",
 });
 
-const THREAD_ONLY = new Set<unknown>([
+// microcode: exported, since a card's code calls tools without a turn of its bot
+export const THREAD_ONLY = new Set<unknown>([
   McpInvocationContext.hiddenFromOutsideClients,
   McpInvocationContext.hiddenWithoutBackgroundWait,
   McpInvocationContext.onlyForBoardCards, // microcode

@@ -159,6 +159,7 @@ import * as NativeChildWorkQuery from "./orchestration-v2/NativeChildWorkQuery.t
 import * as ServerConfig from "./config.ts";
 import * as EnvironmentTheme from "./environmentTheme.ts";
 import * as BoardPieces from "./fork/boardPieces.ts"; // microcode
+import * as PieceRequests from "./fork/pieceRequests.ts"; // microcode
 import * as HomeWidgets from "./homeWidgets.ts";
 import * as Keybindings from "./keybindings.ts";
 import * as ExternalLauncher from "./process/externalLauncher.ts";
@@ -3389,6 +3390,7 @@ const layerWsRpc = (
         const scheduledTasks = yield* ScheduledTasks.ScheduledTaskService;
         const homeWidgets = yield* HomeWidgets.HomeWidgetService;
         const boardPieces = yield* BoardPieces.BoardPieceService; // microcode
+        const pieceRequests = yield* PieceRequests.PieceRequests; // microcode
         const workflows = yield* Workflows.Workflows;
         const workflowDefinitions = yield* WorkflowRuntime.WorkflowDefinitions;
         // The service's messages are built from its own attributes, so they are safe to send.
@@ -3986,6 +3988,8 @@ const layerWsRpc = (
           [WS_METHODS.boardPiecesSubscribe]: (_input) => boardPieces.subscribe(), // microcode
           [WS_METHODS.boardPiecesControl]: (input) => boardPieces.control(input), // microcode
           [WS_METHODS.boardPiecesSave]: (input) => boardPieces.save(input), // microcode
+          [WS_METHODS.boardPiecesLoaded]: (input) => boardPieces.loaded(input), // microcode
+          [WS_METHODS.boardPiecesRequest]: (input) => pieceRequests.request(input), // microcode
           [WS_METHODS.homeWidgetsApplyEdits]: (input) =>
             Effect.annotateCurrentSpan({ "home_widget.id": input.id }).pipe(
               Effect.andThen(homeWidgets.applyEdits(input)),

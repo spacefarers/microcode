@@ -90,7 +90,7 @@ const decodeExceptionThrown = Schema.decodeUnknownOption(
 const decodeRequestPaused = Schema.decodeUnknownOption(
   Schema.Struct({
     requestId: Schema.String,
-    request: Schema.Struct({ url: Schema.String }),
+    request: Schema.Struct({ url: Schema.String, postData: Schema.optional(Schema.String) }), // microcode: postData
     frameId: Schema.optional(Schema.String),
     resourceType: Schema.optional(Schema.String),
   }),
@@ -175,12 +175,23 @@ interface PageEvents {
   omittedConsoleMessages: number;
 }
 
+/** microcode: the one address of the page's own a page may post to, and who answers there. */
+export interface PageReach {
+  readonly path: string;
+  readonly answer: (body: string) => Effect.Effect<string>;
+  /** Done once the page is ready to be looked at. */
+  readonly settled: string;
+}
+export const PAGE_REACH_ORIGIN = PAGE_ORIGIN;
+
 // CDP pipe uses fd 3 in, fd 4 out and NUL-delimited JSON.
 const launchBrowser = Effect.fnUntraced(function* (input: {
   readonly executable: string;
   readonly noSandbox: boolean;
   readonly profileDirectory: string;
+  readonly reach?: PageReach | undefined; // microcode
 }) {
+  const scope = yield* Effect.scope; // microcode
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const proxy = yield* publicProxy.pipe(
     Effect.mapError(
@@ -304,6 +315,24 @@ const launchBrowser = Effect.fnUntraced(function* (input: {
       const url = paused.request.url.split("#", 1)[0]!;
       if (url === PAGE_URL && body !== undefined) {
         return yield* fulfillPage(sessionId, paused.requestId, body);
+      }
+      // microcode: not awaited, so other messages still arrive while it is worked out
+      if (input.reach !== undefined && url === `${PAGE_ORIGIN}${input.reach.path}`) {
+        return yield* input.reach.answer(paused.request.postData ?? "").pipe(
+          Effect.flatMap((answer) =>
+            post(
+              "Fetch.fulfillRequest",
+              {
+                requestId: paused.requestId,
+                responseCode: 200,
+                responseHeaders: [{ name: "Content-Type", value: "application/json" }],
+                body: Buffer.from(answer, "utf8").toString("base64"),
+              },
+              sessionId,
+            ),
+          ),
+          Effect.forkIn(scope),
+        );
       }
       // Subframes may show other sites covered by Local Network Access; the main frame stays on T3's page.
       const otherSiteFrame =
@@ -500,7 +529,14 @@ const launchBrowser = Effect.fnUntraced(function* (input: {
       yield* Deferred.await(loaded);
       yield* send(
         "Runtime.evaluate",
-        { expression: SETTLE_EXPRESSION, awaitPromise: true },
+        {
+          // microcode
+          expression:
+            input.reach === undefined
+              ? SETTLE_EXPRESSION
+              : `Promise.race([${input.reach.settled}, new Promise((late) => setTimeout(late, 10000))]).then(() => ${SETTLE_EXPRESSION})`,
+          awaitPromise: true,
+        },
         Ignored,
         sessionId,
       );
@@ -577,6 +613,7 @@ export const captureHtmlScreenshot = Effect.fn("headlessChrome.captureHtmlScreen
     readonly width: number;
     readonly urlFragment: string;
     readonly appearance: ThemeAppearance;
+    readonly reach?: PageReach | undefined; // microcode
   }) {
     const path = yield* Path.Path;
     const directory = yield* scratchDirectory;
@@ -584,6 +621,7 @@ export const captureHtmlScreenshot = Effect.fn("headlessChrome.captureHtmlScreen
       executable: input.executable,
       noSandbox: input.noSandbox,
       profileDirectory: path.join(directory, "profile"),
+      reach: input.reach, // microcode
     });
     const page = yield* browser.openPage(input.width, input.appearance);
     const contentHeight = yield* page.load(pageBody(input.html), input.urlFragment);

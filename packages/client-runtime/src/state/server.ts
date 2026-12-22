@@ -2114,6 +2114,16 @@ export function createServerEnvironmentAtoms<R, E>(
       label: "environment-data:server:board-piece:save",
       tag: WS_METHODS.boardPiecesSave,
     }),
+    // microcode
+    keepBoardResult: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:board-piece:loaded",
+      tag: WS_METHODS.boardPiecesLoaded,
+    }),
+    // microcode
+    requestForBoardPiece: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:board-piece:request",
+      tag: WS_METHODS.boardPiecesRequest,
+    }),
     deleteHomeWidget: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:home-widget:delete",
       tag: WS_METHODS.homeWidgetsDelete,

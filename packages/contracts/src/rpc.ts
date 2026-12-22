@@ -509,8 +509,11 @@ import {
 } from "./homeWidget.ts";
 // microcode
 import {
+  BoardPieceAnswer,
   BoardPieceControlInput,
   BoardPieceError,
+  BoardPieceRequestInput,
+  BoardPieceResultInput,
   BoardPieceSaveInput,
   BoardPiecesUpdate,
 } from "./boardPiece.ts";
@@ -734,6 +737,8 @@ export const WS_METHODS = {
   boardPiecesSubscribe: "boardPieces.subscribe", // microcode
   boardPiecesControl: "boardPieces.control", // microcode
   boardPiecesSave: "boardPieces.save", // microcode
+  boardPiecesLoaded: "boardPieces.loaded", // microcode
+  boardPiecesRequest: "boardPieces.request", // microcode
   scheduledTasksUpsert: "scheduledTasks.upsert",
   scheduledTasksSetEnabled: "scheduledTasks.setEnabled",
   scheduledTasksDelete: "scheduledTasks.delete",
@@ -2745,6 +2750,20 @@ const WsBoardPiecesSubscribeRpc = Rpc.make(WS_METHODS.boardPiecesSubscribe, {
 });
 
 // microcode
+const WsBoardPiecesLoadedRpc = Rpc.make(WS_METHODS.boardPiecesLoaded, {
+  payload: BoardPieceResultInput,
+  success: Schema.Void,
+  error: Schema.Union([BoardPieceError, EnvironmentAuthorizationError]),
+});
+
+// microcode
+const WsBoardPiecesRequestRpc = Rpc.make(WS_METHODS.boardPiecesRequest, {
+  payload: BoardPieceRequestInput,
+  success: BoardPieceAnswer,
+  error: Schema.Union([BoardPieceError, EnvironmentAuthorizationError]),
+});
+
+// microcode
 const WsBoardPiecesSaveRpc = Rpc.make(WS_METHODS.boardPiecesSave, {
   payload: BoardPieceSaveInput,
   /** The piece's `saves` with this one in. */
@@ -2937,6 +2956,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsBoardPiecesSubscribeRpc, // microcode
   WsBoardPiecesControlRpc, // microcode
   WsBoardPiecesSaveRpc, // microcode
+  WsBoardPiecesLoadedRpc, // microcode
+  WsBoardPiecesRequestRpc, // microcode
   WsScheduledTasksUpsertRpc,
   WsScheduledTasksSetEnabledRpc,
   WsScheduledTasksDeleteRpc,

@@ -4,15 +4,13 @@ import { expect, it } from "vite-plus/test";
 import { applyBoardPieces, piecesUpdate } from "./boardPieceUpdates.ts";
 
 const AT = "2026-01-01T00:00:00.000Z";
-const result = (data: unknown) => ({ data, checkedAt: AT, error: null });
+const result = (data: unknown) => ({ data, checkedAt: AT, error: null, everySeconds: 60 });
 const piece = (name: string, over: Partial<BoardPiece> = {}): BoardPiece => ({
   threadId: ThreadId.make("bot"),
   name,
   code: "<p></p>",
-  commands: [
-    { name: "a", run: "true", everySeconds: 60 },
-    { name: "b", run: "true", everySeconds: 60 },
-  ],
+  sites: [],
+  tools: ["t3_thread_list"],
   results: { a: result(1), b: result(1) },
   state: { open: true },
   saves: 1,
@@ -28,7 +26,7 @@ it("sends a client only what it lacks, and it ends up with the same pieces", () 
   const before = mapOf(piece("same"), piece("ran"), piece("edited"), piece("gone"));
   const edited = piece("edited", {
     code: "<b></b>",
-    commands: [],
+    tools: [],
     results: {},
     writtenAt: "2026-01-01T00:01:00.000Z",
   });

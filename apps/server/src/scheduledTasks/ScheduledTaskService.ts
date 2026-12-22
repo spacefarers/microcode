@@ -637,7 +637,6 @@ export const layer = Layer.effect(
       processRunner,
       getThread: (threadId) =>
         threadManagement.getThreadShell(threadId).pipe(Effect.orElseSucceed(() => null)),
-      maxRuntimeMode: managedPolicy.document?.limits?.maxRuntimeMode,
       notifyChanged,
       fail: (message, cause) => taskError(message, { cause }),
     });
