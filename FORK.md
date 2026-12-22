@@ -434,6 +434,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/server/src/pullRequest/PullRequestService.ts`         | M      | Advertises check logs and reruns; passes the bypass-rules merge and its permission              |
 | `apps/server/src/fork/botNotes.ts`                          | A      | A bot's notes file: given to each thread it launches, filled from their final messages          |
 | `apps/server/src/fork/botQuestions.ts`                      | A      | Wakes a bot to ask again when its question to the person sat unanswered, with backoff and a cap |
+| `apps/server/src/http.ts`                                   | M      | Serves a rendered page shown on the Board with the boardFrame.ts script                         |
 
 ### Web
 
@@ -497,7 +498,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/web/src/lib/draftThreadGroup.ts`                           | M      | A new bot's draft starts the bot even with Thread groups off                                   |
 | `apps/web/src/components/chat/TimelineAssistantRows.tsx`         | M      | Shows a bot's highlighted replies through BotHighlight.tsx                                     |
 | `apps/web/src/fork/BotHighlight.tsx`                             | A      | A bot's replies get a thin rule; a question it is waiting on stands out until answered         |
-| `apps/web/src/fork/board/BoardPage.tsx`                          | A      | Board: cards for bots and the Board bot's threads on a canvas; Space drops a comment           |
+| `apps/web/src/fork/board/BoardPage.tsx`                          | A      | Board: the canvas and its cards for bots and the Board bot's threads; Space drops a comment    |
 | `apps/web/src/fork/board/BoardPins.tsx`                          | A      | Board: comment pins and their replies, read from the thread they went to                       |
 | `apps/web/src/fork/board/boardThread.ts`                         | A      | Board: card answers and parts, the Board bot's layout, pin replies and routed answers          |
 | `apps/web/src/routeTree.gen.ts`                                  | M      | Generated route tree; adds the /board route                                                    |
@@ -507,6 +508,14 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/web/src/fork/board/ThreadVisual.tsx`                       | A      | Board: the latest visual a thread rendered, on its card and in the comment that asked          |
 | `apps/web/src/components/chat/ComposerPrimaryActions.tsx`        | M      | Exports the send button look for the Board's comment box                                       |
 | `apps/web/src/fork/board/CardVisual.tsx`                         | A      | Board: every bot's card has a visual: its threads' newest render, its parts, or a timeline     |
+| `apps/web/src/components/chat/HtmlRenderFrame.tsx`               | M      | Lets the Board address a rendered page's URL and frame                                         |
+| `apps/web/src/components/files/BrowserDocumentFrame.tsx`         | M      | Lets the Board load a rendered page before it is near the screen                               |
+| `apps/web/src/fork/board/BoardCard.tsx`                          | A      | Board: one card, as big as what its bot wrote; it moves but has no size of its own             |
+| `apps/web/src/fork/board/ResolvedComments.tsx`                   | A      | Board: the list resolved comments can be reopened from                                         |
+| `apps/web/src/fork/board/anchors.ts`                             | A      | Board: keeps a comment on its card's component as the card changes size                        |
+| `apps/web/src/fork/board/drag.ts`                                | A      | Board: the one way cards, comments, panning and selecting follow the pointer                   |
+| `apps/web/src/fork/board/frames.ts`                              | A      | Board: card widths, placing cards so none covers another, and fitting the view                 |
+| `apps/web/src/fork/board/needs.ts`                               | A      | Board: whether work waits on the person                                                        |
 
 ### Shared packages
 
@@ -556,6 +565,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `packages/client-runtime/src/threadGroupEditor.ts`                       | M      | Editing a bot's group keeps it a bot, with its instructions                                    |
 | `packages/shared/src/fork/botHighlight.ts`                               | A      | Reads a bot reply's Result: or Question: label, for web and mobile                             |
 | `packages/client-runtime/src/state/botMark.ts`                           | A      | What a bot's row shows: blocking requests, its open question, its unread reply, then activity  |
+| `packages/shared/src/fork/boardFrame.ts`                                 | A      | Script that makes a rendered page part of the Board: fixed viewport, wheel and Space passed on |
 
 ### Other
 

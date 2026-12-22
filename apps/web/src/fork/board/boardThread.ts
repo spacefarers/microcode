@@ -1,5 +1,7 @@
 import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts";
 import { botHighlight } from "@t3tools/shared/fork/botHighlight";
+import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
+import { compactDynamicToolOutput } from "@t3tools/shared/toolOutput";
 import * as DateTime from "effect/DateTime";
 
 type Projection = OrchestrationV2ThreadProjection;
@@ -24,6 +26,31 @@ const PARTS = /```board[ \t]*\n([\s\S]*?)```/g;
 const withoutParts = (text: string) =>
   text.replace(/```board(?:-layout)?[ \t]*\n[\s\S]*?```/g, "").trim();
 
+/** How long a comment a bot starts stays open before it resolves itself. A bot can set its own. */
+export const COMMENT_STAYS_SECONDS = 20;
+/** The line of a card block that says how long that reply's comment stays: seconds, or `forever`. */
+export const COMMENT_STAYS_KEY = "comment-stays";
+const STAYS_FOREVER = "forever";
+
+/** The `key: value` lines of a message's card blocks. */
+const blockLines = (text: string) =>
+  [...text.matchAll(PARTS)].flatMap(([, block]) =>
+    block!.split("\n").flatMap((line) => {
+      const at = line.indexOf(":");
+      const value = line.slice(at + 1).trim();
+      return at < 1 || value === "" ? [] : [{ key: line.slice(0, at).trim(), value }];
+    }),
+  );
+
+/** How many seconds a comment stays open while the person can see it, or null for as long as they like. */
+export function commentStays(text: string): number | null {
+  const set = blockLines(text).findLast(({ key }) => key === COMMENT_STAYS_KEY)?.value;
+  if (set === undefined) return COMMENT_STAYS_SECONDS;
+  if (set.toLowerCase() === STAYS_FOREVER) return null;
+  const seconds = Number.parseFloat(set);
+  return Number.isFinite(seconds) && seconds > 0 ? seconds : COMMENT_STAYS_SECONDS;
+}
+
 export interface CardPart {
   readonly key: string;
   readonly value: string;
@@ -38,15 +65,11 @@ export function cardParts(projection: Projection): CardPart[] {
   for (const message of projection.messages) {
     if (message.role !== "assistant") continue;
     const written = new Set<string>();
-    for (const [, block] of message.text.matchAll(PARTS))
-      for (const line of block!.split("\n")) {
-        const at = line.indexOf(":");
-        const key = line.slice(0, at).trim();
-        const value = line.slice(at + 1).trim();
-        if (at < 1 || value === "") continue;
-        if (parts.get(key) !== value) written.add(key);
-        parts.set(key, value);
-      }
+    for (const { key, value } of blockLines(message.text)) {
+      if (key === COMMENT_STAYS_KEY) continue;
+      if (parts.get(key) !== value) written.add(key);
+      parts.set(key, value);
+    }
     if (written.size > 0) latest = written;
   }
   return [...parts].map(([key, value]) => ({ key, value, updated: latest.has(key) }));
@@ -76,12 +99,28 @@ export function boardLayout(projection: Projection) {
   return null;
 }
 
-/** Threads a reply links to, the way agents mention them, so a comment can follow its request. */
-export const linkedThreads = (text: string) =>
-  [...text.matchAll(/t3-thread:\/\/v2\/([^/\s)]+)\/([^\s)]+)/g)].map(([, environmentId, id]) => ({
-    environmentId: decodeURIComponent(environmentId!),
-    id: decodeURIComponent(id!),
-  }));
+const HANDS_ON = new Set(["t3_thread_send", "t3_thread_launch"]);
+
+/**
+ * Threads a run handed its request to, so a comment can follow it: the ones its reply links to,
+ * else the ones it sent to or launched, since models do not always link them.
+ */
+function routedThreads(projection: Projection, run: { readonly id: string }, reply: string) {
+  const linked = [...reply.matchAll(/t3-thread:\/\/v2\/([^/\s)]+)\/([^\s)]+)/g)].map(
+    ([, environmentId, id]) => ({
+      environmentId: decodeURIComponent(environmentId!),
+      id: decodeURIComponent(id!),
+    }),
+  );
+  if (linked.length > 0) return linked;
+  const ids = projection.visibleTurnItems.flatMap(({ item }) => {
+    if (item.type !== "dynamic_tool" || item.runId !== run.id) return [];
+    if (!HANDS_ON.has(resolveT3McpToolId(item.toolName) ?? "")) return [];
+    const id = compactDynamicToolOutput(item.output)?.threadId;
+    return id ? [id] : [];
+  });
+  return [...new Set(ids)].map((id) => ({ environmentId: null, id }));
+}
 
 /** A finished reply as it reads on the Board: no label or card parts, and whether it asks. */
 export function asShown(text: string, final = true) {
@@ -118,10 +157,14 @@ const lastReplies = (projection: Projection) => {
 
 /**
  * What a bot's card shows: its latest finished reply not answering one of `pinned`. A reply that
- * quotes it, `labeled` (Result:, Question:) on a card with parts, and an open question (`asking`)
- * become pins on the card instead.
+ * quotes it, `labeled` (Result:, Question:) on a card with parts, and an open question (`asking`,
+ * the reply sent at `askedAt`) become pins on the card instead.
  */
-export function latestReply(projection: Projection, pinned: ReadonlySet<string>) {
+export function latestReply(
+  projection: Projection,
+  pinned: ReadonlySet<string>,
+  askedAt: string | null,
+) {
   const replies = lastReplies(projection);
   let shown: { text: string; botPins: string[] } | null = null;
   const labeled: string[] = [];
@@ -130,8 +173,9 @@ export function latestReply(projection: Projection, pinned: ReadonlySet<string>)
     const reply = replies.get(run.id);
     if (!reply || run.completedAt === null || pinned.has(run.userMessageId)) continue;
     if (botHighlight(reply.text) !== null) labeled.push(reply.id);
-    asking = asShown(reply.text).question ? reply.id : null;
-    if (asking) continue;
+    if (askedAt !== null && DateTime.toEpochMillis(reply.createdAt) === Date.parse(askedAt))
+      asking = reply.id;
+    if (asShown(reply.text).question) continue;
     const quote = words(QUOTED.exec(reply.text)?.[0] ?? "").slice(0, 80);
     if (shown && quote && words(shown.text).includes(quote)) shown.botPins.push(reply.id);
     else
@@ -146,6 +190,18 @@ export function latestReply(projection: Projection, pinned: ReadonlySet<string>)
     labeled: labeled.slice(-5),
     asking,
   };
+}
+
+/** Whether the person has yet to read this message: they neither opened the thread nor wrote in it since. */
+export function isUnread(
+  projection: Projection,
+  messageId: string,
+  readAt: readonly (string | null | undefined)[],
+) {
+  const message = projection.messages.find(({ id }) => id === messageId);
+  if (!message) return false;
+  const sent = DateTime.toEpochMillis(message.createdAt);
+  return readAt.every((at) => !at || Date.parse(at) < sent);
 }
 
 /** A pin's exchanges, read live: the bot's opening comment if it started it, then each message sent and its turn's reply. */
@@ -166,6 +222,8 @@ export function pinExchanges(
             reply: withoutParts(withoutQuote(opener.text) || opener.text),
             sentAt: opener.createdAt,
             done: true,
+            stays: commentStays(opener.text),
+            routes: [],
           },
         ]
       : []),
@@ -173,13 +231,17 @@ export function pinExchanges(
       const sent = find(messageId);
       if (!sent) return [];
       const run = projection.runs.find((candidate) => candidate.userMessageId === messageId);
+      const reply = run && replies.has(run.id) ? replies.get(run.id)!.text : null;
       return [
         {
           messageId,
           text: withoutQuote(sent.text) as string | null,
-          reply: run && replies.has(run.id) ? withoutParts(replies.get(run.id)!.text) : null,
+          reply: reply === null ? null : withoutParts(reply),
           sentAt: sent.createdAt,
           done: run?.completedAt != null,
+          stays: null,
+          routes:
+            run?.completedAt != null && reply !== null ? routedThreads(projection, run, reply) : [],
         },
       ];
     }),

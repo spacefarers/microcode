@@ -2,6 +2,7 @@ import { useGT } from "gt-react";
 import type { ComponentProps } from "react";
 
 import ChatMarkdown from "../../components/ChatMarkdown";
+import { partProps } from "./anchors";
 import type { CardPart } from "./boardThread";
 
 const PERCENT = /^(\d+(?:\.\d+)?)\s*%$/;
@@ -46,18 +47,25 @@ export function CardParts(props: {
 }) {
   const gt = useGT();
   return (
-    <dl className="flex flex-col gap-1.5 py-1">
+    <dl className="grid grid-cols-[fit-content(45%)_1fr] gap-x-4 gap-y-1.5 py-1.5">
       {props.parts.map(({ key, value, updated }) => {
         const progress = progressOf(value);
         return (
-          <div key={key} className="flex gap-3">
-            <dt className="flex w-24 shrink-0 items-center gap-1.5 self-start truncate text-muted-foreground text-xs leading-5">
-              {updated ? (
-                <span aria-label={gt`Updated`} className="size-1.5 shrink-0 rounded-full bg-info" />
-              ) : null}
+          <div
+            key={key}
+            className="col-span-2 grid grid-cols-subgrid"
+            {...partProps(`part:${key}`)}
+          >
+            <dt className="text-muted-foreground text-xs leading-5 wrap-anywhere">
               {key}
+              {updated ? (
+                <span
+                  aria-label={gt`Updated`}
+                  className="ms-1.5 inline-block size-1.5 rounded-full bg-info align-middle"
+                />
+              ) : null}
             </dt>
-            <dd className="min-w-0 flex-1">
+            <dd className="min-w-0">
               {progress !== null ? (
                 <div className="flex items-center gap-2 leading-5">
                   <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">

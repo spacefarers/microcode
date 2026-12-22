@@ -356,6 +356,8 @@ export function HtmlRenderDocument(props: {
   readonly onUnhandledEscape?: () => void;
   /** Keeps the page's scrollIntoView calls from scrolling the host, for frames inline in the chat. */
   readonly containScroll?: boolean | undefined;
+  /** microcode: loads the page before it is near the screen, where its size decides a layout. */
+  readonly eager?: boolean | undefined;
   /** Reports fullscreen changes so virtualized rows can stay mounted. */
   readonly onFullscreenChange?: ((fullscreen: boolean) => void) | undefined;
 }) {
@@ -521,7 +523,7 @@ export function HtmlRenderDocument(props: {
         sandbox="allow-scripts allow-forms"
         // Lets a page's video or image viewer take the screen.
         allow="fullscreen"
-        loading={props.onUnhandledEscape === undefined ? "lazy" : "eager"}
+        loading={props.onUnhandledEscape === undefined && !props.eager ? "lazy" : "eager"} // microcode
         onLoad={(event) => {
           setLoaded(true);
           const frame = event.currentTarget;

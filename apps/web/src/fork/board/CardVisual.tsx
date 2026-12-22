@@ -3,6 +3,8 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/model
 import { useGT } from "gt-react";
 
 import { cn } from "../../lib/utils";
+import { partProps } from "./anchors";
+import { NEEDS_PERSON } from "./needs";
 import { RenderView, useLatestRender } from "./ThreadVisual";
 
 /** How many of a bot's threads, newest first, the card looks through for a visual or a bar. */
@@ -20,7 +22,7 @@ const TONE: Record<Tone, string> = {
 function toneOf(mark: BotMarkState | null): Tone {
   if (mark?.kind === "question") return "needs";
   if (mark?.kind !== "status") return "done";
-  if (["input", "action", "approval", "request"].includes(mark.status)) return "needs";
+  if (NEEDS_PERSON.has(mark.status)) return "needs";
   if (["working", "preparing", "connecting", "reconnecting"].includes(mark.status))
     return "working";
   return mark.status === "failed" ? "failed" : "done";
@@ -43,6 +45,7 @@ export function CardVisual(props: {
   children: React.ReactNode;
   /** Whether `children` already draws the bot's parts, which replace the timeline. */
   hasParts: boolean;
+  onOverflow: (pixels: number, render: string) => void;
 }) {
   const own = useLatestRender(ref(props.main));
   const first = useLatestRender(ref(props.others[0]));
@@ -53,7 +56,12 @@ export function CardVisual(props: {
   );
   return (
     <>
-      {newest ? <RenderView found={newest} /> : null}
+      {newest ? (
+        // The page brings its own 8px gutter, so its content lines up with the card's text.
+        <div className="relative -mx-2" {...partProps("visual")}>
+          <RenderView found={newest} onOverflow={props.onOverflow} />
+        </div>
+      ) : null}
       {newest || props.hasParts ? null : <ThreadTimeline {...props} />}
       {props.children}
     </>
@@ -85,10 +93,10 @@ function ThreadTimeline(props: {
     count("done") > 0 ? gt`${{ count: count("done") }} done` : null,
   ].filter(Boolean);
   return (
-    <figure className="my-1.5 flex flex-col gap-1 rounded-md border bg-muted/30 px-2.5 py-2">
+    <figure className="flex flex-col gap-1.5 py-1.5" {...partProps("timeline")}>
       {spans.map(({ thread, tone, start, end }) => (
         <div key={thread.id} className="flex items-center gap-2 text-xs">
-          <span className="w-2/5 shrink-0 truncate text-muted-foreground" dir="auto">
+          <span className="w-2/5 shrink-0 text-muted-foreground wrap-anywhere" dir="auto">
             {thread.title}
           </span>
           <div className="relative h-1.5 flex-1 rounded-full bg-muted">

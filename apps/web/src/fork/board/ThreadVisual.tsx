@@ -1,7 +1,13 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import {
+  type BoardFrameMessage,
+  boardFrameUrl,
+  readBoardFrameMessage,
+} from "@t3tools/shared/fork/boardFrame";
 import { htmlRenderFromToolItem } from "@t3tools/shared/toolOutput";
 import * as DateTime from "effect/DateTime";
+import { createContext, useContext, useEffect, useEffectEvent, useRef } from "react";
 
 import { HtmlRenderFrame } from "../../components/chat/HtmlRenderFrame";
 import { useThreadVisibleTurnItems } from "../../state/entities";
@@ -26,17 +32,53 @@ export function useLatestRender(thread: ThreadRef | null, since = 0) {
   return null;
 }
 
-/** Shows a render found by useLatestRender. */
-export function RenderView(props: { found: NonNullable<ReturnType<typeof useLatestRender>> }) {
+/**
+ * What a live visual's page passes on so the canvas moves as if the page were part of it, with
+ * points already in window coordinates.
+ */
+export const BoardInput = createContext<
+  ((message: Exclude<BoardFrameMessage, { type: "width" }>) => void) | null
+>(null);
+
+/** Shows a render found by useLatestRender, at its page's full height. */
+export function RenderView(props: {
+  found: NonNullable<ReturnType<typeof useLatestRender>>;
+  /** The page is this many pixels wider than its frame. */
+  onOverflow?: (pixels: number, render: string) => void;
+}) {
   const { found } = props;
+  const { attachmentId, height } = found.render;
+  const frame = useRef<HTMLIFrameElement>(null);
+  const input = useContext(BoardInput);
+  const receive = useEffectEvent((event: MessageEvent) => {
+    const element = frame.current;
+    if (!element || event.source !== element.contentWindow) return;
+    const message = readBoardFrameMessage(event.data);
+    if (message === null) return;
+    if (message.type === "width") {
+      props.onOverflow?.(message.width - element.clientWidth, attachmentId);
+      return;
+    }
+    if (message.type === "space") return input?.(message);
+    const box = element.getBoundingClientRect();
+    const scale = box.width / element.offsetWidth;
+    input?.({ ...message, x: box.left + message.x * scale, y: box.top + message.y * scale });
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- listens for what the sandboxed page passes on
+  useEffect(() => {
+    const listen = (event: MessageEvent) => receive(event);
+    window.addEventListener("message", listen);
+    return () => window.removeEventListener("message", listen);
+  }, []);
   return (
-    <div className="my-1.5 overflow-hidden rounded-md border">
-      <HtmlRenderFrame
-        environmentId={found.environmentId}
-        htmlRender={found.render}
-        threadRef={found.threadRef}
-      />
-    </div>
+    <HtmlRenderFrame
+      key={attachmentId}
+      environmentId={found.environmentId}
+      htmlRender={found.render}
+      threadRef={found.threadRef}
+      frameRef={frame}
+      pageUrl={(url) => boardFrameUrl(url, height, window.location.href)}
+    />
   );
 }
 

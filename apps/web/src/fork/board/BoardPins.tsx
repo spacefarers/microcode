@@ -27,8 +27,11 @@ import { cn } from "../../lib/utils";
 import { BotHighlightLabel, botHighlightClass } from "../BotHighlight";
 import { readProject } from "../../state/entities";
 import { useEnvironmentThread } from "../../state/threads";
+import { Anchor } from "./anchors";
 import { type CommentHome, useSendComment } from "./boardBot";
 import { answerSince, asShown, pinExchanges, withQuote } from "./boardThread";
+import { CLICK_SLOP, followPointer } from "./drag";
+import { READABLE } from "./frames";
 import { ThreadVisual } from "./ThreadVisual";
 
 /**
@@ -49,12 +52,21 @@ export const Pin = Schema.Struct({
   /** Offset in the card, or canvas position. */
   x: Schema.Number,
   y: Schema.Number,
+  /** The card's component it sits on, which it follows; x and y serve while that one is gone. */
+  at: Schema.optional(Anchor),
   messageIds: Schema.Array(Schema.String),
   /** Replies the person has seen. */
   seen: Schema.Number,
   /** The bot message that started it, when the bot did. */
   from: Schema.optional(Schema.String),
   resolved: Schema.optional(Schema.Boolean),
+  /** When it was resolved, epoch ms, and how it opened, for the list it can be reopened from. */
+  resolvedAt: Schema.optional(Schema.Number),
+  about: Schema.optional(Schema.String),
+  /** The person wants a bot's comment to stay, so it never resolves itself. */
+  stay: Schema.optional(Schema.Boolean),
+  /** The person closed a bot's comment, so it no longer opens on its own. */
+  collapsed: Schema.optional(Schema.Boolean),
   /** The person put it here, so a bot's pin leaves the card's edge. */
   placed: Schema.optional(Schema.Boolean),
   /** Earlier threads of the conversation, before a reply followed it to the bot it was handed to. */
@@ -72,57 +84,118 @@ export const Pin = Schema.Struct({
 export type Pin = typeof Pin.Type;
 
 export interface PinActions {
+  /** The comment the person opened, which a press elsewhere closes. */
   readonly open: string | null;
-  readonly toggle: (pin: Pin, seen: number) => void;
+  /** Opens the comment, or closes one that is `shown`. */
+  readonly toggle: (pin: Pin, seen: number, shown: boolean) => void;
   readonly sent: (pin: Pin, sent: { thread: ThreadId; messageId: string }) => void;
   readonly close: (pin: Pin, seen: number) => void;
-  readonly resolve: (pin: Pin) => void;
+  readonly resolve: (pin: Pin, about: string) => void;
+  /** Keeps a bot's comment from resolving itself, or lets it again. */
+  readonly keep: (pin: Pin, stay: boolean) => void;
   readonly openThread: (thread: { environmentId: EnvironmentId; id: ThreadId }) => void;
   readonly zoom: () => number;
-  /** Threads a reply handed the comment to: its thread links, or the bot it names. */
-  readonly routes: (reply: string) => readonly { environmentId: string; id: string }[];
   /** Puts the pin wherever it was dropped: on the card there, or on the canvas. */
   readonly move: (pin: Pin, at: { x: number; y: number }) => void;
 }
 
-const DRAG_THRESHOLD = 4;
-
-/**
- * Follows a press that moves a few pixels, painting only the element's transform; a shorter one
- * stays a click. `onDrop` gets where the element's origin, the pin's point, landed on screen.
- */
-function dragElement(
+/** Drags a comment by a press on it; `onDrop` gets where its bubble, the comment's point, landed. */
+function dragPin(
   event: ReactPointerEvent<HTMLElement>,
   zoom: number,
   onDrop: (at: { x: number; y: number }) => void,
 ) {
   if (event.button !== 0) return;
   const element = event.currentTarget;
-  const start = { x: event.clientX, y: event.clientY };
-  let dragging = false;
-  const move = (next: PointerEvent) => {
-    const dx = next.clientX - start.x;
-    const dy = next.clientY - start.y;
-    if (!dragging && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
-    dragging = true;
-    // Lets the drop find what is under the pin rather than the dragged element.
-    element.style.pointerEvents = "none";
-    element.style.transform = `translate(${dx / zoom}px, ${dy / zoom}px)`;
-  };
-  const end = () => {
-    window.removeEventListener("pointermove", move);
-    window.removeEventListener("pointerup", end);
-    if (!dragging) return;
-    const swallow = (click: MouseEvent) => click.stopPropagation();
-    window.addEventListener("click", swallow, { capture: true, once: true });
-    setTimeout(() => window.removeEventListener("click", swallow, { capture: true }));
-    const landed = element.getBoundingClientRect();
-    onDrop({ x: landed.left, y: landed.top });
-    element.style.pointerEvents = "";
-    element.style.transform = "";
-  };
-  window.addEventListener("pointermove", move);
-  window.addEventListener("pointerup", end);
+  followPointer(event, {
+    threshold: CLICK_SLOP,
+    onMove: (dx, dy) => {
+      element.style.transform = `translate(${dx / zoom}px, ${dy / zoom}px)`;
+    },
+    onEnd: (moved) => {
+      if (!moved) return;
+      const swallow = (click: MouseEvent) => click.stopPropagation();
+      window.addEventListener("click", swallow, { capture: true, once: true });
+      setTimeout(() => window.removeEventListener("click", swallow, { capture: true }));
+      const bubble = element.firstElementChild!.getBoundingClientRect();
+      // Lets the drop find what is under the comment rather than the comment.
+      element.style.pointerEvents = "none";
+      onDrop({ x: bubble.left + bubble.width / 2, y: bubble.top + bubble.height / 2 });
+      element.style.pointerEvents = "";
+      element.style.transform = "";
+    },
+  });
+}
+
+const TICK_MS = 1000;
+/** A comment about to resolve itself fades out over its last tick; the class is its transition. */
+const FADE_CLASS = "transition-opacity duration-1000";
+const TIMES_KEY = "microcode:board-comment-time:v1";
+const TIMES_KEPT = 100;
+
+/** How long the person has had each bot's comment in front of them, so a reload does not start over. */
+const readTimes = () => {
+  try {
+    return new Map(
+      JSON.parse(window.localStorage.getItem(TIMES_KEY) ?? "[]") as [string, number][],
+    );
+  } catch {
+    return new Map<string, number>();
+  }
+};
+const writeTime = (pinId: string, seen: number | null) => {
+  const times = readTimes();
+  times.delete(pinId);
+  if (seen !== null) times.set(pinId, seen);
+  try {
+    window.localStorage.setItem(TIMES_KEY, JSON.stringify([...times].slice(-TIMES_KEPT)));
+  } catch {
+    // Without storage the time starts over after a reload.
+  }
+};
+
+/** Whether the person can read `element` now: on screen, not covered, and not zoomed out too far. */
+function isReadable(element: HTMLElement) {
+  if (document.visibilityState !== "visible") return false;
+  const box = element.getBoundingClientRect();
+  if (box.width / element.offsetWidth < READABLE) return false;
+  const front = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+  return front !== null && element.contains(front);
+}
+
+/** Runs `onDone` once the person has had the comment in front of them, untouched, for `seconds`. */
+function useSelfResolve(
+  box: React.RefObject<HTMLElement | null>,
+  pinId: string,
+  seconds: number | null,
+  onDone: () => void,
+) {
+  const done = useEffectEvent(onDone);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- counts time on screen, which only the DOM and a clock know
+  useEffect(() => {
+    if (seconds === null) return;
+    let seen = readTimes().get(pinId) ?? 0;
+    const tick = () => {
+      const element = box.current;
+      if (!element) return;
+      const busy =
+        element.matches(":hover") || element.contains(document.activeElement) || hasDraft(pinId);
+      if (busy || !isReadable(element)) {
+        element.style.opacity = "";
+        return;
+      }
+      seen += TICK_MS;
+      if (seen >= seconds * 1000) {
+        writeTime(pinId, null);
+        done();
+        return;
+      }
+      writeTime(pinId, seen);
+      element.style.opacity = seen + TICK_MS >= seconds * 1000 ? "0" : "";
+    };
+    const timer = window.setInterval(tick, TICK_MS);
+    return () => window.clearInterval(timer);
+  }, [box, pinId, seconds]);
 }
 
 /** Unsent text of each comment, kept while its box is closed. */
@@ -138,8 +211,12 @@ export function PinView(props: {
   from?: string;
   actions: PinActions;
   selected?: boolean;
-  left: number | string;
-  top: number;
+  /** Its point on the card or canvas; none for one in the card's column of new comments. */
+  at?: { x: number; y: number };
+  /** A bot's comment that shows its text without being opened. */
+  expanded?: boolean;
+  /** Its bot waits on the person, so it never resolves itself. */
+  waits?: boolean;
 }) {
   const gt = useGT();
   const { pin, actions } = props;
@@ -147,13 +224,14 @@ export function PinView(props: {
   const projection = Option.getOrUndefined(useEnvironmentThread(environmentId, thread).data);
   const exchanges = projection ? pinExchanges(projection, pin.messageIds, pin.from) : [];
   const answered = exchanges.filter((exchange) => exchange.done).length;
-  const open = actions.open === pin.id;
+  const opened = actions.open === pin.id;
+  const open = opened || props.expanded === true;
   // Once a reply names the bot it handed the comment to, answers go to that bot.
   const last = exchanges.at(-1);
-  const handedTo = last?.done && last.reply ? (actions.routes(last.reply)[0] ?? null) : null;
+  const handedTo = last?.routes[0] ?? null;
   const handed = Option.getOrUndefined(
     useEnvironmentThread(
-      handedTo ? EnvironmentId.make(handedTo.environmentId) : null,
+      handedTo ? EnvironmentId.make(handedTo.environmentId ?? environmentId) : null,
       handedTo ? ThreadId.make(handedTo.id) : null,
     ).data,
   );
@@ -167,10 +245,18 @@ export function PinView(props: {
     environmentId,
     ...(thread ? { threadRef: scopeThreadRef(environmentId, thread) } : {}),
   };
+  const first = exchanges[0];
+  const about = (first?.text ?? asShown(first?.reply ?? "").body)
+    .replace(/\s+/g, " ")
+    .slice(0, 120);
+  const box = useRef<HTMLDivElement>(null);
+  const untouched = pin.from !== undefined && pin.messageIds.length === 0;
+  const stays = open && untouched && !props.waits ? (first?.stays ?? null) : null;
+  useSelfResolve(box, pin.id, pin.stay ? null : stays, () => actions.resolve(pin, about));
   const close = useEffectEvent(() => actions.close(pin, answered));
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a press anywhere outside the open comment, or Escape, closes it
   useEffect(() => {
-    if (!open) return;
+    if (!opened) return;
     const press = (event: PointerEvent) => {
       if (!(event.target as Element).closest(`[data-board-pin="${pin.id}"]`)) close();
     };
@@ -183,18 +269,18 @@ export function PinView(props: {
       window.removeEventListener("pointerdown", press, { capture: true });
       window.removeEventListener("keydown", key);
     };
-  }, [open, pin.id]);
+  }, [opened, pin.id]);
   return (
     <div
       data-board-pin={pin.id}
-      className={cn("absolute", open ? "z-20" : "z-10")}
-      style={{ left: props.left, top: props.top }}
+      className={cn(props.at ? "absolute" : "relative min-h-6", open ? "z-20" : "z-10")}
+      style={props.at && { left: props.at.x, top: props.at.y }}
       onPointerDown={(event) => {
         event.stopPropagation();
         // The bubble, the header and the frame move the comment; the text and box keep the pointer.
         const target = event.target as Element;
         if (!target.closest("[data-pin-grip]") || target.closest("[data-pin-body]")) return;
-        dragElement(event, actions.zoom(), (at) => actions.move(pin, at));
+        dragPin(event, actions.zoom(), (at) => actions.move(pin, at));
       }}
     >
       <button
@@ -203,11 +289,12 @@ export function PinView(props: {
         aria-label={gt`Comment`}
         aria-expanded={open}
         className={cn(
-          "absolute flex size-6 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full rounded-bl-none border-2 border-background font-mono text-2xs text-primary-foreground shadow",
+          "absolute left-0 z-10 flex size-6 -translate-x-1/2 cursor-pointer items-center justify-center rounded-full rounded-bl-none border-2 border-background font-mono text-2xs text-primary-foreground shadow",
+          props.at && "-translate-y-1/2",
           pin.from && !asking ? "bg-info" : "bg-primary",
           props.selected && "ring-2 ring-primary ring-offset-1 ring-offset-background",
         )}
-        onClick={() => actions.toggle(pin, answered)}
+        onClick={() => actions.toggle(pin, answered, open)}
       >
         {asking ? "?" : exchanges.length || "+"}
         {asking || (!open && answered > pin.seen) ? (
@@ -221,12 +308,30 @@ export function PinView(props: {
       </button>
       {open ? (
         <div
+          ref={box}
           data-pin-grip
-          className="absolute -top-3 left-4 w-80 cursor-grab rounded-2xl border bg-popover p-2.5 text-sm shadow-md"
+          className={cn(
+            "w-80 cursor-grab rounded-2xl border bg-popover p-2.5 text-sm shadow-md",
+            FADE_CLASS,
+            props.at ? "absolute -top-3 left-4" : "relative ms-4",
+          )}
         >
-          <p className="mb-1.5 text-muted-foreground text-xs">
-            {props.from ? gt`From ${{ bot: props.from }}` : gt`To the Board bot`}
-          </p>
+          <div className="mb-1.5 flex gap-3 text-muted-foreground text-xs">
+            <p className="min-w-0 flex-1 wrap-anywhere">
+              {props.from ? gt`From ${{ bot: props.from }}` : gt`To the Board bot`}
+            </p>
+            {stays !== null ? (
+              <button
+                type="button"
+                data-pin-body
+                aria-pressed={pin.stay === true}
+                className="shrink-0 cursor-pointer hover:text-foreground aria-pressed:text-primary"
+                onClick={() => actions.keep(pin, !pin.stay)}
+              >
+                <T>Keep open</T>
+              </button>
+            ) : null}
+          </div>
           <div data-pin-body className="cursor-auto">
             {(pin.before ?? []).map((leg, index) => (
               <EarlierLeg
@@ -234,11 +339,10 @@ export function PinView(props: {
                 environmentId={environmentId}
                 projectId={pin.projectId}
                 leg={leg}
-                routes={actions.routes}
                 {...(index === 0 && pin.from ? { from: pin.from } : {})}
               />
             ))}
-            <Exchanges exchanges={exchanges} markdown={markdown} routes={actions.routes} current />
+            <Exchanges exchanges={exchanges} markdown={markdown} current />
             {exchanges.some((exchange) => !exchange.done) ? (
               <p className="mb-1 flex items-center gap-1.5 text-muted-foreground text-xs">
                 <Spinner className="size-3" />
@@ -247,11 +351,12 @@ export function PinView(props: {
             ) : null}
             <MessageBox
               pinId={pin.id}
+              focused={opened}
               home={
                 handedTo
                   ? {
                       ...pin,
-                      environmentId: EnvironmentId.make(handedTo.environmentId),
+                      environmentId: EnvironmentId.make(handedTo.environmentId ?? environmentId),
                       thread: ThreadId.make(handedTo.id),
                     }
                   : pin
@@ -272,7 +377,7 @@ export function PinView(props: {
                 <button
                   type="button"
                   className="cursor-pointer hover:text-foreground"
-                  onClick={() => actions.resolve(pin)}
+                  onClick={() => actions.resolve(pin, about)}
                 >
                   <T>Resolve</T>
                 </button>
@@ -299,7 +404,6 @@ type Markdown = {
 function Exchanges(props: {
   exchanges: readonly Exchange[];
   markdown: Markdown;
-  routes: PinActions["routes"];
   /** The thread replies go to now; an earlier one's questions were answered elsewhere. */
   current?: boolean;
   until?: number;
@@ -336,20 +440,18 @@ function Exchanges(props: {
           <div className={cn(botHighlightClass(highlight))}>
             <BotHighlightLabel shown={highlight} />
             <ChatMarkdown text={shown.body} isStreaming={!exchange.done} {...props.markdown} />
-            {exchange.done
-              ? props
-                  .routes(exchange.reply!)
-                  .map((routed) => (
-                    <RoutedAnswer
-                      key={`${routed.environmentId}:${routed.id}`}
-                      environmentId={EnvironmentId.make(routed.environmentId)}
-                      threadId={ThreadId.make(routed.id)}
-                      since={exchange.sentAt}
-                      current={props.current === true && index === props.exchanges.length - 1}
-                      {...(props.until === undefined ? {} : { until: props.until })}
-                    />
-                  ))
-              : null}
+            {exchange.routes.map((routed) => (
+              <RoutedAnswer
+                key={`${routed.environmentId}:${routed.id}`}
+                environmentId={EnvironmentId.make(
+                  routed.environmentId ?? props.markdown.environmentId,
+                )}
+                threadId={ThreadId.make(routed.id)}
+                since={exchange.sentAt}
+                current={props.current === true && index === props.exchanges.length - 1}
+                {...(props.until === undefined ? {} : { until: props.until })}
+              />
+            ))}
           </div>
         ) : exchange.done ? (
           <p className="text-muted-foreground text-xs">
@@ -366,7 +468,6 @@ function EarlierLeg(props: {
   environmentId: EnvironmentId;
   projectId: ProjectId;
   leg: NonNullable<Pin["before"]>[number];
-  routes: PinActions["routes"];
   from?: string;
 }) {
   const { environmentId, leg } = props;
@@ -380,7 +481,6 @@ function EarlierLeg(props: {
         environmentId,
         threadRef: scopeThreadRef(environmentId, leg.thread),
       }}
-      routes={props.routes}
       until={leg.until}
     />
   );
@@ -407,7 +507,9 @@ function RoutedAnswer(props: {
     <div
       className={cn("mt-1.5 border-s-2 border-info/60 ps-2", highlight.mark && "border-primary")}
     >
-      <p className="mb-0.5 truncate text-muted-foreground text-xs">{projection.thread.title}</p>
+      <p className="mb-0.5 text-muted-foreground text-xs wrap-anywhere">
+        {projection.thread.title}
+      </p>
       <ThreadVisual environmentId={environmentId} threadId={threadId} since={props.since} />
       <BotHighlightLabel shown={highlight} />
       {answer !== null ? (
@@ -430,6 +532,8 @@ function RoutedAnswer(props: {
 /** The chat composer's surface and send button, sized for a comment, and its send motion. */
 function MessageBox(props: {
   pinId: string;
+  /** Takes the keyboard as it opens; a comment that opened by itself never does. */
+  focused: boolean;
   home: CommentHome;
   placeholder: string;
   quote: string | null;
@@ -463,7 +567,7 @@ function MessageBox(props: {
             ref={(element) => {
               field.current = element;
               // Plain autoFocus would scroll the canvas to bring the box into view.
-              if (element && document.activeElement !== element)
+              if (element && props.focused && document.activeElement !== element)
                 element.focus({ preventScroll: true });
             }}
             rows={1}

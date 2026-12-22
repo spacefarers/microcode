@@ -20,6 +20,7 @@ import {
   HTML_RENDER_ESCAPE_SCRIPT,
   HTML_RENDER_FULLSCREEN_PARAM,
 } from "@t3tools/shared/htmlRender";
+import { BOARD_FRAME_PARAM, withBoardFrame } from "@t3tools/shared/fork/boardFrame"; // microcode
 import { hostPreviewMimeTypeFromExtension } from "@t3tools/shared/filePreview";
 import { mediaMimeTypeFromExtension } from "@t3tools/shared/mediaPreview";
 import {
@@ -283,6 +284,7 @@ export const assetFileResponse = Effect.fn("assetFileResponse")(function* (
     readonly renderIntent?: "mcp-app" | "file-preview";
     readonly mcpAppDocumentProof?: string;
     readonly forwardHtmlEscape?: boolean;
+    readonly boardFrame?: boolean; // microcode
   },
   rangeHeader?: string,
   ifRangeHeader?: string,
@@ -338,6 +340,19 @@ export const assetFileResponse = Effect.fn("assetFileResponse")(function* (
         method,
         conditionalHeaders?.ifNoneMatch,
       );
+    }
+  }
+  // microcode: a page shown on the Board gets the script that makes it part of the canvas
+  if (
+    asset.boardFrame &&
+    !asset.download &&
+    headers["Content-Type"] === "text/html; charset=utf-8"
+  ) {
+    const bytes = yield* readMcpAppHtml(asset.path);
+    // A page too large to buffer is served as is.
+    if (bytes !== null) {
+      const html = withBoardFrame(new TextDecoder().decode(bytes));
+      return bytesOrHeadResponse(new TextEncoder().encode(html), headers, method);
     }
   }
   if (
@@ -903,7 +918,11 @@ export const layerAssetRoute = HttpRouter.add(
       );
     }
     return yield* assetFileResponse(
-      { ...asset, forwardHtmlEscape: url.value.searchParams.has(HTML_RENDER_FULLSCREEN_PARAM) },
+      {
+        ...asset,
+        forwardHtmlEscape: url.value.searchParams.has(HTML_RENDER_FULLSCREEN_PARAM),
+        boardFrame: url.value.searchParams.has(BOARD_FRAME_PARAM), // microcode
+      },
       request.method === "GET" ? request.headers.range : undefined,
       request.headers["if-range"],
       request.method === "HEAD" ? "HEAD" : "GET",

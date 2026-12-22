@@ -15,7 +15,7 @@ import { ChevronRightIcon, LayoutDashboardIcon, PlusIcon } from "lucide-react";
 import * as Schema from "effect/Schema";
 
 import { openNewBot } from "./BotInstructionsDialog";
-import { boardBots, personBots } from "./board/boardBot";
+import { boardBots, botCardKey, personBots } from "./board/boardBot";
 import { useBotMenu } from "./botMenu";
 import { ThreadGroupIcon } from "../components/ProjectFavicon";
 import { canShareWithGuestAtom } from "../components/chat/guestShareAvailability";
@@ -313,7 +313,7 @@ export function SidebarBots(props: {
     setExpanded(expanded.includes(id) ? expanded.filter((open) => open !== id) : [...expanded, id]);
   const botRow = (bot: ListedBot<EnvironmentThreadShell>) => (
     <BotRow
-      key={`${bot.main.environmentId}:${bot.group.id}`}
+      key={botCardKey(bot)}
       bot={bot}
       expanded={expanded.includes(bot.group.id)}
       onToggle={() => toggle(bot.group.id)}

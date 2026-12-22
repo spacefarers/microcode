@@ -40,6 +40,9 @@ export function HtmlRenderFrame(props: {
   readonly htmlRender: HtmlRenderReference;
   readonly threadRef: ScopedThreadRef | undefined;
   readonly onFullscreenChange?: (fullscreen: boolean) => void;
+  /** microcode: the page's URL and frame, for a host that talks to the page and lays it out. */
+  readonly pageUrl?: (url: string) => string;
+  readonly frameRef?: React.RefObject<HTMLIFrameElement | null>;
 }) {
   const gt = useGT();
   const { attachmentId, title } = props.htmlRender;
@@ -89,7 +92,8 @@ export function HtmlRenderFrame(props: {
       {src !== null ? (
         <>
           <HtmlRenderDocument
-            src={src}
+            src={props.pageUrl?.(src) ?? src} // microcode
+            {...(props.frameRef ? { frameRef: props.frameRef, eager: true } : {})} // microcode
             title={title}
             threadRef={props.threadRef}
             className="block size-full"
