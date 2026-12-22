@@ -2211,7 +2211,13 @@ const AssistantMessageRow = memo(function AssistantMessageRow(props: AssistantMe
       : EMPTY_ASSISTANT_MESSAGE_TEXT_ATOM,
   );
   const renderedText = liveText ?? message.text;
-  const shown = useBotHighlight(props.environmentId, props.threadId, renderedText); // microcode
+  // microcode: a bot's turn-ending reply stands out
+  const shown = useBotHighlight(
+    props.environmentId,
+    props.threadId,
+    renderedText,
+    showAssistantMeta,
+  );
   if (renderedText.trim().length === 0 && attachments.length === 0) {
     return null;
   }

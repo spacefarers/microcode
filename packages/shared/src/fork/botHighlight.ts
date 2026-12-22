@@ -32,15 +32,16 @@ export function questionText(text: string): string {
 }
 
 /**
- * The highlight a bot's message gets: its "Result:" or "Question:" label, or null. A message
- * that ends by asking something is a question whatever its label, so the ask is never buried.
+ * The highlight a bot's message gets. A message that ends by asking something is a question
+ * whatever its label, so the ask is never buried. A turn's last reply is a result even without
+ * the label, since models drop labels; earlier unlabeled messages (acks, progress) get none.
  */
-export function botHighlight(text: string): BotHighlight | null {
+export function botHighlight(text: string, final = false): BotHighlight | null {
   const match = LABEL.exec(text);
   const body = match ? text.slice(match[0].length).trimStart() : text;
   if (asksQuestion(body)) return { kind: "question", body };
-  if (!match) return null;
-  return { kind: match[1]!.toLowerCase() as BotHighlightKind, body };
+  if (match) return { kind: match[1]!.toLowerCase() as BotHighlightKind, body };
+  return final ? { kind: "result", body } : null;
 }
 
 /** Whether the thread is a bot's own conversation rather than one the bot started. */

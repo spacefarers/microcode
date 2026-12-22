@@ -21,16 +21,22 @@ type Shown = {
 };
 
 /**
- * In a bot's own conversation, the replies it labels "Result:" or "Question:" stand out and the
- * rest (acknowledgements, progress) steps back. Every other thread shows text as it is.
+ * In a bot's own conversation, each turn's last reply and anything labeled "Result:" or
+ * "Question:" stand out, and the rest (acknowledgements, progress) steps back. Every other thread
+ * shows text as it is.
  */
-export function useBotHighlight(environmentId: EnvironmentId, threadId: ThreadId, text: string) {
+export function useBotHighlight(
+  environmentId: EnvironmentId,
+  threadId: ThreadId,
+  text: string,
+  final: boolean,
+) {
   const bot = useAtomValue(
     environmentThreadShells.quietThreadShellAtom(scopeThreadRef(environmentId, threadId)),
     (shell) => isBotConversation(shell?.group),
   );
   if (!bot) return { kind: null, quiet: false, text } satisfies Shown;
-  const highlight = botHighlight(text);
+  const highlight = botHighlight(text, final);
   return (
     highlight
       ? { kind: highlight.kind, quiet: false, text: highlight.body }
@@ -57,12 +63,12 @@ export function BotHighlightLabel({ shown }: { shown: Shown }) {
       <SymbolView
         name={question ? "questionmark.circle.fill" : "checkmark.circle"}
         size={13}
-        tintColorClassName={question ? "accent-primary-text" : "accent-foreground-muted"}
+        tintColorClassName={question ? "accent-primary-text" : "accent-foreground"}
       />
       <Text
         className={cn(
           "font-chrome text-2xs uppercase tracking-[0.8px]",
-          question ? "text-primary-text" : "text-foreground-muted",
+          question ? "text-primary-text" : "text-foreground",
         )}
       >
         {question ? gt`Needs you` : gt`Result`}

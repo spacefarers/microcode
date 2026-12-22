@@ -51,6 +51,7 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
   const shown = useBotHighlight(
     ctx.threadRef,
     emptyResponse && !row.suppressEmptyResponse ? gt`(empty response)` : text,
+    row.showAssistantMeta && !emptyResponse, // microcode
   );
   const messageText = shown.text; // microcode
 
