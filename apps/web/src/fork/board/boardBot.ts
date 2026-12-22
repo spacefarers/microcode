@@ -2,6 +2,7 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/model
 import type { EnvironmentId, ProjectId, ThreadGroup, ThreadId } from "@t3tools/contracts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { botGroup, listBots, withBotInstructions } from "@t3tools/shared/fork/threadBots";
+import { BOT_INSTRUCTIONS_MAX_LENGTH } from "@t3tools/contracts";
 
 import { useSetThreadGroups } from "../../components/ThreadGroupDialog";
 import { readEnvironmentSettings } from "../../hooks/useSettings";
@@ -18,14 +19,15 @@ import { DEFAULT_INTERACTION_MODE } from "../../types";
  * line also marks the group as the Board's, which keeps it out of the bot list without a new field.
  */
 const MARK = "You are the Board bot.";
-const CARD_RULES = `Your card on the Board shows parts you write. End a reply with a fenced code block tagged board, one part per line as "key: value". A later block updates the keys it names and keeps the rest, so never repeat the whole card. Keep a few stable keys: status, progress, the main numbers. Values: short text, "n%" or "n/m" for a progress bar, or 3 or more comma-separated numbers for a small chart. Write a block only when something on the card changes. To show something visual or interactive, render it with html_render rather than only saving a file: your card and the comment that asked show your latest render.`;
+const CARD_MARK = "Your card on the Board shows parts you write.";
+const CARD_RULES = `${CARD_MARK} End a reply with a fenced code block tagged board, one part per line as "key: value". A later block updates the keys it names and keeps the rest, so never repeat the whole card. Keep a few stable keys: status, progress, the main numbers. Values: short text, "n%" or "n/m" for a progress bar, or 3 or more comma-separated numbers for a small chart. Write a block only when something on the card changes. Make your card visual: when there is something to see (a site, a chart, options to compare), call html_render with it, or ask the thread doing the work to; a saved file or the Artifact tool does not show on the Board. Your card and the comment that asked show the newest render from you or your threads.`;
 const INSTRUCTIONS = `${MARK} Every message is a comment the person left on the Microcode Board, a canvas of live cards for their bots and threads. It opens with quoted lines saying where it was left: which card or thread row (with thread ids) and the text under the pointer.
 
 You route and organize; you never do the work. You never answer a comment's content yourself, and you never ask the person anything: clarifying questions, answers and results all come from topic bots, on their own cards. Work is organized by topic, not by request. A topic is a lasting area of the person's work, such as recall reliability, a release, dinner plans or a side project. Each topic has one bot, and its card and comments are that topic's home.
 
 Send every comment, even a quick question, to one topic bot:
 1. A topic a bot already owns (the card it was left on, or a bot in t3_thread_list whose name or instructions cover it): send the comment to that bot's main thread with t3_thread_send, with its context in full. Small asks go to the closest topic bot.
-2. Otherwise, or when the person asks for a bot, make the topic's bot at once, even when details are missing; it asks for them itself. Launch a thread with t3_thread_launch, title: the topic's short name (not the request), message: the bot's role (the topic's scope: what belongs to it and what to watch), the comment in full as its first task, and a note to ask the person for anything it needs as a reply starting "Question:". The Board makes every thread you launch its own topic bot, named by that title and given the card rules; do not group it yourself.
+2. Otherwise, or when the person asks for a bot, make the topic's bot at once, even when details are missing; it asks for them itself. Launch a thread with t3_thread_launch, title: the topic's short name (not the request), message: the bot's role (the topic's scope: what belongs to it and what to watch), the comment in full as its first task, a note to ask the person for anything it needs as a reply starting "Question:", and this line as written: "Show your work on your Board card by calling html_render with it; a saved file or the Artifact tool does not show there." The Board makes every thread you launch its own topic bot, named by that title and given the card rules; do not group it yourself.
 When unsure which topic fits, pick the closest bot or make a new one; never ask. Never make one bot per request.
 
 Never archive in the same turn a result arrives, and never archive a bot or thread whose results the person has not opened. Keep the Board tidy: when asked, or when topic bots go stale or overlap, merge them (send the old bot's open work and notes to the bot that stays) and archive the stale ones with t3_thread_organize (action "archive"); archived threads leave the Board once the person has seen them. To arrange cards, put a fenced code block tagged board-layout in your reply: one line per group of cards that belong together, card names comma-separated, most important group first. Your latest block replaces earlier ones; cards the person moved stay where they put them.
@@ -39,9 +41,23 @@ export function topicBot(title: string) {
     group &&
     withBotInstructions(
       group,
-      `You are the "${group.name}" bot on the person's Microcode Board: everything about this topic comes to you. ${CARD_RULES}`,
+      `You are the "${group.name}" bot on the person's Microcode Board: everything about this topic comes to you.\n\n${CARD_RULES}`,
     )
   );
+}
+
+/**
+ * A bot on the Board with today's card rules ending its instructions, so every bot fills its card
+ * however it was made; null when it has them, is the Board bot, or they would not fit.
+ */
+export function withCardRules(group: ThreadGroup) {
+  if (isBoardBot(group)) return null;
+  const own = group.instructions ?? "";
+  const kept = own.split(CARD_MARK)[0]!.trim();
+  const text = kept ? `${kept}\n\n${CARD_RULES}` : CARD_RULES;
+  return text === own || text.length > BOT_INSTRUCTIONS_MAX_LENGTH
+    ? null
+    : withBotInstructions(group, text);
 }
 
 export const isBoardBot = (group: ThreadGroup) => group.instructions?.startsWith(MARK) === true;

@@ -33,11 +33,12 @@ import { buildThreadRouteParams } from "../../threadRoutes";
 import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { useUiStateStore } from "../../uiStateStore";
 import { BotMark, useBotMark } from "../SidebarBots";
-import { boardBots as listBoardBots, isBoardBot, topicBot } from "./boardBot";
+import { boardBots as listBoardBots, isBoardBot, topicBot, withCardRules } from "./boardBot";
 import { useSetThreadGroups } from "../../components/ThreadGroupDialog";
 import { hasDraft, Pin, type PinActions, PinView } from "./BoardPins";
 import { answerSince, boardLayout, cardParts, latestReply, linkedThreads } from "./boardThread";
 import { CardParts } from "./CardParts";
+import { CardVisual } from "./CardVisual";
 import { ThreadVisual } from "./ThreadVisual";
 
 /** A card: a bot with the threads it runs, or a thread the Board bot started. */
@@ -197,6 +198,9 @@ export function BoardPage() {
     const seen = resolveThreadLastVisitedAt(thread.lastVisitedAt, visited[keyOf(thread)]);
     return done != null && (seen === undefined || Date.parse(seen) < Date.parse(done));
   };
+  const visitedAt = (thread: EnvironmentThreadShell) =>
+    resolveThreadLastVisitedAt(thread.lastVisitedAt, visited[keyOf(thread)]);
+  const markOf = (thread: EnvironmentThreadShell) => resolveBotMark([thread], thread, visitedAt);
   const bots = listBots(threads).filter((bot) => !bot.archived || unseen(bot.main));
   const boardBots = listBoardBots(threads).filter((bot) => !bot.archived);
   const startedBy = (bot: (typeof boardBots)[number]) =>
@@ -233,9 +237,7 @@ export function BoardPage() {
     ),
   ].map((card) => ({
     ...card,
-    mark: resolveBotMark([card.main, ...card.others], card.main, (thread) =>
-      resolveThreadLastVisitedAt(thread.lastVisitedAt, visited[keyOf(thread)]),
-    ),
+    mark: resolveBotMark([card.main, ...card.others], card.main, visitedAt),
   }));
   const byKey = new Map(cards.map((card) => [card.key, card]));
   const frames = placeCards([cards.map((card) => card.key)], layout.frames);
@@ -248,7 +250,7 @@ export function BoardPage() {
   const arrangeOnOpen = useRef(true);
   const setGroups = useSetThreadGroups();
   const adopted = useRef(new Set<string>());
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the Board bot's agent cannot group threads while Thread groups is off, so the Board makes each open thread it launched its own topic bot, keeping its card's place
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the Board bot's agent cannot group threads while Thread groups is off, so the Board makes each open thread it launched its own topic bot, keeping its card's place, and gives every bot on it the current card rules
   useEffect(() => {
     const changes = boardBots.flatMap((bot) =>
       startedBy(bot).flatMap((thread) => {
@@ -259,6 +261,14 @@ export function BoardPage() {
         return [{ thread, group, from: keyOf(thread), to: `${thread.environmentId}:${group.id}` }];
       }),
     );
+    const refreshed = bots.flatMap((bot) => {
+      const group = withCardRules(bot.group);
+      const key = `${bot.main.environmentId}:${group?.instructions}`;
+      if (!group || adopted.current.has(key)) return [];
+      adopted.current.add(key);
+      return [bot.main, ...bot.others].map((thread) => ({ thread, group }));
+    });
+    if (refreshed.length > 0) void setGroups(refreshed);
     if (changes.length === 0) return;
     setLayout((current) => ({
       ...current,
@@ -500,6 +510,44 @@ export function BoardPage() {
     setJump(jump + 1);
   };
 
+  /** Fits every card in view, no larger than actual size. */
+  const fitAll = () => {
+    const box = root.current;
+    const all = [...frames.values()];
+    if (!box || all.length === 0) return;
+    const left = Math.min(...all.map((f) => f.x));
+    const top = Math.min(...all.map((f) => f.y));
+    const width = Math.max(...all.map((f) => f.x + f.w)) - left + 2 * GAP;
+    const height = Math.max(...all.map((f) => f.y + f.h)) - top + 2 * GAP;
+    const zoom = Math.max(
+      ZOOM.min,
+      Math.min(1, box.clientWidth / width, box.clientHeight / height),
+    );
+    const next = {
+      zoom,
+      x: (box.clientWidth - width * zoom) / 2 - (left - GAP) * zoom,
+      y: (box.clientHeight - height * zoom) / 2 - (top - GAP) * zoom,
+    };
+    show(next);
+    setView(next);
+  };
+  const fitted = useRef(false);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a saved view can leave every card off-screen; it is measured against the canvas once cards exist
+  useEffect(() => {
+    const box = root.current;
+    if (fitted.current || !box || frames.size === 0) return;
+    fitted.current = true;
+    const { x, y, zoom } = live.current;
+    const visible = [...frames.values()].some(
+      (f) =>
+        x + (f.x + f.w) * zoom > 0 &&
+        x + f.x * zoom < box.clientWidth &&
+        y + (f.y + f.h) * zoom > 0 &&
+        y + f.y * zoom < box.clientHeight,
+    );
+    if (!visible) fitAll();
+  });
+
   /** Where a comment at this point sits: on the card under it, quoting what it is on, or on the canvas. */
   const anchorAt = (at: { x: number; y: number }) => {
     const box = root.current;
@@ -699,6 +747,7 @@ export function BoardPage() {
                 }
                 zoom={() => live.current.zoom}
                 pins={pins}
+                markOf={markOf}
                 saved={savedIds}
                 selected={selected}
                 actions={actions}
@@ -738,6 +787,16 @@ export function BoardPage() {
                 {gt`Arrange as the Board bot suggests`}
               </Button>
             ) : null}
+            {cards.length > 0 ? (
+              <Button
+                size="sm"
+                variant="outline"
+                className={cn("pointer-events-auto", !pendingArrangement && "ms-auto")}
+                onClick={fitAll}
+              >
+                {gt`Show all`}
+              </Button>
+            ) : null}
             {waiting.length > 0 ? (
               <Button size="sm" className="pointer-events-auto" onClick={jumpToWaiting}>
                 {gt`${{ count: waiting.length }} need you`}
@@ -762,6 +821,7 @@ function BoardCard(props: {
   saved: ReadonlySet<string>;
   selected: ReadonlySet<string>;
   actions: PinActions;
+  markOf: (thread: EnvironmentThreadShell) => BotMarkState | null;
 }) {
   const messages = useMessages();
   const card = useRef<HTMLElement>(null);
@@ -860,14 +920,23 @@ function BoardCard(props: {
         </span>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3.5 pb-2 text-sm">
-        <ThreadVisual environmentId={main.environmentId} threadId={main.id} />
-        {parts.length > 0 ? (
-          <CardParts parts={parts} markdown={markdown} />
-        ) : reply?.text ? (
-          <ChatMarkdown text={reply.text} {...markdown} />
-        ) : projection === undefined ? (
-          <Spinner className="my-3 size-4" />
-        ) : null}
+        <CardVisual
+          main={main}
+          others={model.others.toSorted(
+            (a, b) => Date.parse(activityAt(b)) - Date.parse(activityAt(a)),
+          )}
+          markOf={props.markOf}
+          activityAt={activityAt}
+          hasParts={parts.length > 0}
+        >
+          {parts.length > 0 ? (
+            <CardParts parts={parts} markdown={markdown} />
+          ) : reply?.text ? (
+            <ChatMarkdown text={reply.text} {...markdown} />
+          ) : projection === undefined ? (
+            <Spinner className="my-3 size-4" />
+          ) : null}
+        </CardVisual>
       </div>
       {model.others.length > 0 ? (
         <BotThreads threads={model.others} onOpen={actions.openThread} />

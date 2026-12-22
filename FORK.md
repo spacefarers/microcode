@@ -506,6 +506,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/web/src/fork/board/CardParts.tsx`                          | A      | Board: the parts a bot writes for its card: text, progress bars, small charts                  |
 | `apps/web/src/fork/board/ThreadVisual.tsx`                       | A      | Board: the latest visual a thread rendered, on its card and in the comment that asked          |
 | `apps/web/src/components/chat/ComposerPrimaryActions.tsx`        | M      | Exports the send button look for the Board's comment box                                       |
+| `apps/web/src/fork/board/CardVisual.tsx`                         | A      | Board: every bot's card has a visual: its threads' newest render, its parts, or a timeline     |
 
 ### Shared packages
 
