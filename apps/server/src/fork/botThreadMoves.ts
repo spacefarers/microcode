@@ -91,12 +91,20 @@ export const agentGroupMove = Effect.fn("Bots.agentGroupMove")(function* (
     : filed.group;
 });
 
-/** A bot cannot archive, snooze or stop its own conversation; the user does that from its menu. */
+/** What a bot may not do to its own conversation; the user does these from its menu. */
+const SELF_PROTECTED_ACTIONS: ReadonlySet<string> = new Set([
+  "settle",
+  "archive",
+  "snooze",
+  "stop",
+]);
+
 export const refuseBotSelf = Effect.fn("Bots.refuseSelf")(function* (
   threads: ThreadManagement.ThreadManagementService["Service"],
   threadId: ThreadId | undefined,
   action: string,
 ) {
+  if (!SELF_PROTECTED_ACTIONS.has(action)) return;
   const scope = yield* McpInvocationContext.McpInvocationContext;
   const self = scope.thread?.threadId;
   if (self === undefined || (threadId !== undefined && threadId !== self)) return;

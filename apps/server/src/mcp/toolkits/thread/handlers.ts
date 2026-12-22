@@ -510,8 +510,7 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
   t3_thread_organize: writesThread((input) =>
     Effect.gen(function* () {
       const { threads, projection, caller } = yield* readThread(input.threadId);
-      if (["settle", "archive", "snooze"].includes(input.action))
-        yield* refuseBotSelf(threads, projection.thread.id, input.action); // microcode
+      yield* refuseBotSelf(threads, projection.thread.id, input.action); // microcode
       const common = { commandId: yield* newCommandId(), threadId: projection.thread.id };
       if (input.action === "settle" || input.action === "archive") {
         // microcode: thread Archive is Settle, so archive is an alias
