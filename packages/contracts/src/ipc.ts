@@ -1179,6 +1179,8 @@ export type SystemSettingsPane = typeof SystemSettingsPaneSchema.Type;
 
 export interface DesktopFnDictationKeyEvent {
   readonly state: "down" | "up" | "cancel";
+  /** microcode: on "up", the window lost focus with the key still down, so this is no finished tap. */
+  readonly blurred?: true;
   readonly windowName?: string | undefined;
 }
 

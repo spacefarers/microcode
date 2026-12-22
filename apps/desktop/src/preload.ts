@@ -307,10 +307,18 @@ contextBridge.exposeInMainWorld("desktopBridge", {
         onFnDictationKey: (listener: (event: DesktopFnDictationKeyEvent) => void) => {
           const wrappedListener = (_event: Electron.IpcRendererEvent, payload: unknown) => {
             if (typeof payload !== "object" || payload === null || !("state" in payload)) return;
-            const { state, windowName } = payload as { state?: unknown; windowName?: unknown };
+            const { state, windowName, blurred } = payload as {
+              state?: unknown;
+              windowName?: unknown;
+              blurred?: unknown;
+            };
             if (state !== "down" && state !== "up" && state !== "cancel") return;
             if (windowName !== undefined && typeof windowName !== "string") return;
-            listener(windowName === undefined ? { state } : { state, windowName });
+            listener({
+              state,
+              ...(blurred === true ? { blurred } : {}),
+              ...(windowName === undefined ? {} : { windowName }),
+            });
           };
           ipcRenderer.on(IpcChannels.FN_DICTATION_KEY_CHANNEL, wrappedListener);
           return () => {

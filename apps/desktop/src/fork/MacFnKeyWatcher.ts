@@ -19,43 +19,48 @@ export type StartMacFnKeyProcess = (
 const MAC_FN_BLUR_STOP_DELAY_MS = 3_000;
 
 // CoreGraphics registers osascript as a foreground app; go background-only first to avoid a Dock tile.
-// Starts tainted if Fn is already down when attached, and cancels if another key or modifier is
-// pressed while Fn is held so Fn+Backspace / Fn+Arrow / Fn+F-key combos never trigger dictation.
-const POLLER_SCRIPT = `
+// Reads the Fn key itself, not the Fn flag: arrow, navigation and F-keys raise that flag too, and it
+// can stay up after they are let go, so Command+Left could end looking like Fn. Another key pressed
+// with Fn makes it a shortcut, as does one of those (codes 96 up) already held; a letter may linger.
+export const POLLER_SCRIPT = `
 ObjC.import("AppKit");
 $.NSApplication.sharedApplication.setActivationPolicy($.NSApplicationActivationPolicyProhibited);
 ObjC.import("CoreGraphics");
 ObjC.import("unistd");
 function run() {
-  const FN_MASK = 0x800000;
+  const HID_STATE = 1;
+  const FN_KEY = 63;
   const OTHER_MOD_MASK = 0x1e0000;
+  const FIRST_FUNCTION_KEY = 96;
+  const held = (key) => Boolean($.CGEventSourceKeyState(HID_STATE, key));
+  const fnKey = () => held(FN_KEY);
+  const functionKeyHeld = () => {
+    for (let key = FIRST_FUNCTION_KEY; key < 128; key += 1) {
+      if (held(key)) return true;
+    }
+    return false;
+  };
   const keyDowns = () => $.CGEventSourceCounterForEventType(0, $.kCGEventKeyDown);
-  let state = ($.CGEventSourceFlagsState(0) & FN_MASK) !== 0 ? "tainted" : "idle";
-  let downKeyDowns = keyDowns();
-  let prevKeyDowns = downKeyDowns;
+  let state = fnKey() ? "tainted" : "idle";
+  let prevKeyDowns = keyDowns();
   console.log("ready");
   while ($.getppid() !== 1) {
-    const flags = $.CGEventSourceFlagsState(0);
-    const fn = (flags & FN_MASK) !== 0;
-    const otherMod = (flags & OTHER_MOD_MASK) !== 0;
+    const fn = fnKey();
+    const otherMod = ($.CGEventSourceFlagsState(0) & OTHER_MOD_MASK) !== 0;
     const keys = keyDowns();
+    const typed = keys !== prevKeyDowns;
     if (state === "idle") {
       if (fn) {
-        if (!otherMod && keys === prevKeyDowns) {
-          state = "down";
-          downKeyDowns = keys;
-          console.log("down");
-        } else {
-          state = "tainted";
-        }
+        state = otherMod || typed || functionKeyHeld() ? "tainted" : "down";
+        if (state === "down") console.log("down");
       }
     } else if (state === "down") {
-      if (!fn) {
-        state = "idle";
-        console.log(keys === downKeyDowns ? "up" : "cancel");
-      } else if (otherMod || keys !== downKeyDowns) {
-        state = "tainted";
+      if (typed || (fn && otherMod)) {
+        state = fn ? "tainted" : "idle";
         console.log("cancel");
+      } else if (!fn) {
+        state = "idle";
+        console.log("up");
       }
     } else if (!fn) {
       state = "idle";
@@ -158,15 +163,19 @@ export function createMacFnDictationController(options: {
     }
   };
 
-  const emit = (state: MacFnKeySignal, windowName: string | undefined) => {
-    options.onEvent(windowName === undefined ? { state } : { state, windowName });
+  const emit = (state: MacFnKeySignal, windowName: string | undefined, blurred = false) => {
+    options.onEvent({
+      state,
+      ...(blurred ? { blurred: true as const } : {}),
+      ...(windowName === undefined ? {} : { windowName }),
+    });
   };
 
-  const releaseActiveDown = (state: "up" | "cancel") => {
+  const releaseActiveDown = (state: "up" | "cancel", blurred = false) => {
     if (!activeDown) return;
     const { windowName } = activeDown;
     activeDown = null;
-    emit(state, windowName);
+    emit(state, windowName, blurred);
   };
 
   const stopProcess = () => {
@@ -260,7 +269,7 @@ export function createMacFnDictationController(options: {
     clearFocusedWindow(windowId) {
       if (disposed || focused?.id !== windowId) return;
       focused = null;
-      releaseActiveDown("up");
+      releaseActiveDown("up", true);
       scheduleStop();
     },
     dispose() {

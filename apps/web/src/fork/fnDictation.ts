@@ -103,6 +103,11 @@ function abandonPress(press: FnActivePress | null) {
   if (press?.kind === "starting" && !press.started) press.releaseCapture?.();
 }
 
+/** Losing focus this early is Fn+C or the like opening something, not a tap or a hold. */
+function isUnfinishedTap(press: FnActivePress | null): boolean {
+  return press?.kind === "starting" && performance.now() - press.startedAt < FN_HOLD_THRESHOLD_MS;
+}
+
 function detachIfIdle() {
   if (targets.size === 0 && fnPress === null && unsubscribeBridge) {
     const release = unsubscribeBridge;
@@ -141,7 +146,7 @@ function findOwnerForWindow(windowName: string) {
 function handleFnDictationKeyEvent(event: DesktopFnDictationKeyEvent): void {
   const eventWindowName = event.windowName ?? "";
 
-  if (event.state === "cancel") {
+  if (event.state === "cancel" || (event.blurred && isUnfinishedTap(fnPress))) {
     if (!fnPress || fnPress.windowName !== eventWindowName) return;
     const press = fnPress;
     abandonPress(press);

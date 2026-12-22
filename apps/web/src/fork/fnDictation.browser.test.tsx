@@ -135,6 +135,30 @@ it("ignores Fn+key chords before and after the chord guard without leaving a rec
   expect(speech.cancel).toHaveBeenCalledOnce();
 });
 
+it("drops a press the window loses focus in, but keeps what a hold recorded", async () => {
+  using _timers = fakeTimers();
+  using bridge = installFnBridge();
+  const speech = actions();
+  await using _screen = await render(<Probe speech={speech} />);
+  using clock = vi.spyOn(performance, "now").mockReturnValue(0);
+
+  // Fn+C opens Control Center before the watcher sees the C.
+  bridge.emit({ state: "down" });
+  clock.mockReturnValue(50);
+  bridge.emit({ state: "up", blurred: true });
+  vi.advanceTimersByTime(FN_CHORD_GUARD_MS);
+  expect(speech.start).not.toHaveBeenCalled();
+
+  clock.mockReturnValue(0);
+  bridge.emit({ state: "down" });
+  vi.advanceTimersByTime(FN_CHORD_GUARD_MS);
+  clock.mockReturnValue(FN_HOLD_THRESHOLD_MS + 50);
+  bridge.emit({ state: "up", blurred: true });
+  await speech.start.mock.results[0]?.value;
+  expect(speech.stop).toHaveBeenCalledOnce();
+  expect(speech.cancel).not.toHaveBeenCalled();
+});
+
 it("routes pop-out Fn events only to the matching pop-out window", async () => {
   using _timers = fakeTimers();
   using bridge = installFnBridge();
@@ -159,7 +183,7 @@ it("routes pop-out Fn events only to the matching pop-out window", async () => {
   expect(popoutSpeech.start).toHaveBeenCalledOnce();
 });
 
-it("holds the middle mouse button to record like Fn, and leaves links their middle click", async () => {
+it("holds the middle mouse button to record like Fn, and ignores links, other buttons and modifiers", async () => {
   using _timers = fakeTimers();
   using _bridge = installFnBridge();
   const speech = actions();
@@ -170,16 +194,26 @@ it("holds the middle mouse button to record like Fn, and leaves links their midd
       <a href="#link">Link</a>
     </>,
   );
-  const mouse = (type: "mousedown" | "mouseup", name: string) => {
-    const event = new MouseEvent(type, { button: 1, bubbles: true, cancelable: true });
+  const mouse = (type: "mousedown" | "mouseup", name: string, init?: MouseEventInit) => {
+    const event = new MouseEvent(type, { button: 1, bubbles: true, cancelable: true, ...init });
     screen.getByText(name).element().dispatchEvent(event);
     return event;
   };
 
   expect(mouse("mousedown", "Link").defaultPrevented).toBe(false);
   mouse("mouseup", "Link");
+  for (const init of [
+    { metaKey: true },
+    { metaKey: true, button: 0 },
+    { button: 0 },
+    { button: 2 },
+  ]) {
+    expect(mouse("mousedown", "Message", init).defaultPrevented).toBe(false);
+    mouse("mouseup", "Message", init);
+  }
   vi.advanceTimersByTime(FN_CHORD_GUARD_MS);
   expect(speech.start).not.toHaveBeenCalled();
+  expect(speech.prewarm).not.toHaveBeenCalled();
 
   using clock = vi.spyOn(performance, "now").mockReturnValue(0);
   expect(mouse("mousedown", "Message").defaultPrevented).toBe(true);

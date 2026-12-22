@@ -1,8 +1,11 @@
+import * as NodeVM from "node:vm";
+
 import type { DesktopFnDictationKeyEvent } from "@t3tools/contracts";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {
   createMacFnDictationController,
+  POLLER_SCRIPT,
   type MacFnKeySignal,
   type StartMacFnKeyProcess,
 } from "./MacFnKeyWatcher.ts";
@@ -25,6 +28,111 @@ function makeFakeProcessFactory() {
 
 afterEach(() => {
   vi.useRealTimers();
+});
+
+const FN = 0x800000;
+const CMD = 0x100008;
+const SHIFT = 0x20002;
+/** What macOS puts on an arrow key's own events, Fn held or not. */
+const ARROW = 0xa00000;
+
+type KeyInput = { counted?: "keyDown"; fnKey?: boolean; leftKey?: boolean; flags: number };
+const fnDown = (flags = FN): KeyInput => ({ fnKey: true, flags });
+const fnUp = (flags = 0): KeyInput => ({ fnKey: false, flags });
+const modifier = (flags: number): KeyInput => ({ flags });
+const keyDown = (flags: number): KeyInput => ({ counted: "keyDown", leftKey: true, flags });
+/** Neither an auto-repeat nor a key-up is counted as a key-down, but both carry the key's flags. */
+const autorepeat = (flags: number): KeyInput => ({ flags });
+const keyUp = (flags: number): KeyInput => ({ leftKey: false, flags });
+
+/** Runs the poller with one array of key events between polls; the flags are the last event's. */
+function pollerSignals(polls: ReadonlyArray<ReadonlyArray<KeyInput>>, initialFnKey = false) {
+  const signals: string[] = [];
+  let keyDowns = 0;
+  let fnKey = initialFnKey;
+  let leftKey = false;
+  let flags = initialFnKey ? FN : 0;
+  let poll = 0;
+  NodeVM.runInNewContext(`${POLLER_SCRIPT}\nrun();`, {
+    ObjC: { import: () => {} },
+    console: { log: (line: string) => signals.push(line) },
+    delay: () => {
+      for (const input of polls[poll] ?? []) {
+        if (input.counted) keyDowns += 1;
+        fnKey = input.fnKey ?? fnKey;
+        leftKey = input.leftKey ?? leftKey;
+        flags = input.flags;
+      }
+      poll += 1;
+    },
+    $: {
+      NSApplication: { sharedApplication: { setActivationPolicy: () => {} } },
+      CGEventSourceCounterForEventType: () => keyDowns,
+      CGEventSourceFlagsState: () => flags,
+      CGEventSourceKeyState: (_state: number, key: number) =>
+        (key === 63 && fnKey) || (key === 123 && leftKey),
+      getppid: () => (poll > polls.length ? 1 : 2),
+    },
+  });
+  expect(signals.shift()).toBe("ready");
+  return signals;
+}
+
+describe("Fn key poller", () => {
+  it.each([
+    ["Fn on its own", [[fnDown()], [], [fnUp()]], ["down", "up"]],
+    [
+      "Fn right after an arrow key",
+      [[keyDown(ARROW)], [keyUp(ARROW)], [], [fnDown()], [fnUp()]],
+      ["down", "up"],
+    ],
+    [
+      "Fn pressed as Shift is released",
+      [[modifier(SHIFT)], [], [modifier(0), fnDown()], [fnUp()]],
+      ["down", "up"],
+    ],
+    ["Fn+Backspace", [[fnDown()], [keyDown(FN)], [keyUp(FN)], [fnUp()]], ["down", "cancel"]],
+    ["Fn then Command", [[fnDown()], [modifier(FN | CMD)], [modifier(FN)]], ["down", "cancel"]],
+    ["Fn released as Command goes down", [[fnDown()], [], [fnUp(), modifier(CMD)]], ["down", "up"]],
+    [
+      "Fn+Left with Fn released first",
+      [[fnDown()], [keyDown(ARROW)], [fnUp(), autorepeat(ARROW)], [keyUp(ARROW)], []],
+      ["down", "cancel"],
+    ],
+  ])("reports %s", (_name, polls, expected) => {
+    expect(pollerSignals(polls)).toEqual(expected);
+  });
+
+  it.each([
+    ["an arrow key", [[keyDown(ARROW)], [autorepeat(ARROW)], [keyUp(ARROW)], []]],
+    [
+      "Command+Left with Command released first",
+      [
+        [modifier(CMD)],
+        [keyDown(ARROW | CMD)],
+        [modifier(0)],
+        [autorepeat(ARROW)],
+        [keyUp(ARROW)],
+        [],
+      ],
+    ],
+    [
+      "Shift+Left with Shift released first",
+      [[modifier(SHIFT)], [keyDown(ARROW | SHIFT)], [modifier(0)], [keyUp(ARROW)], []],
+    ],
+    [
+      "Command+Fn with Command released first",
+      [[modifier(CMD)], [fnDown(FN | CMD)], [modifier(FN)], [fnUp()]],
+    ],
+    ["Fn pressed over a held arrow", [[keyDown(ARROW)], [], [fnDown(ARROW)], [fnUp(ARROW)], []]],
+    ["Fn pressed as a key is typed", [[keyDown(0), fnDown()], [], [fnUp()]]],
+  ])("ignores %s", (_name, polls) => {
+    expect(pollerSignals(polls)).toEqual([]);
+  });
+
+  it("ignores an Fn key already held when it starts", () => {
+    expect(pollerSignals([[], [fnUp()], []], true)).toEqual([]);
+  });
 });
 
 describe("createMacFnDictationController", () => {
@@ -84,7 +192,7 @@ describe("createMacFnDictationController", () => {
     launches[0]!.emit("cancel");
     expect(events).toEqual([
       { state: "down" },
-      { state: "up" },
+      { state: "up", blurred: true },
       { state: "down", windowName: "popout-1" },
       { state: "cancel", windowName: "popout-1" },
     ]);

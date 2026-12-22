@@ -33,6 +33,7 @@ export function listenForMiddleClick(
           release("cancel");
           return;
         }
+        if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
         if (!isElementOfAnyWindow(event.target) || event.target.closest(OWN_MIDDLE_CLICK)) return;
         // Keeps autoscroll and paste from starting, and focus in the composer.
         event.preventDefault();
