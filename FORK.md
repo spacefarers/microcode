@@ -437,6 +437,11 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/server/src/http.ts`                                   | M      | Serves a rendered page shown on the Board with the boardFrame.ts script                         |
 | `apps/server/src/assets/AssetAccess.ts`                     | M      | Reads rendered pages up to their own size limit for the Board                                   |
 | `apps/server/src/htmlRender/HtmlRender.ts`                  | M      | Exports the page size limit                                                                     |
+| `apps/server/src/feedback/scrubFeedback.ts`                 | M      | Exports the credential rules, which widget data and errors go through too                       |
+| `apps/server/src/fork/boardWidgetTools.ts`                  | A      | `board_widget`, offered only to bots: their card's live widgets                                 |
+| `apps/server/src/fork/boardWidgets.ts`                      | A      | Live widgets: runs their scripts while a Board is open and keeps each bot's in one file         |
+| `apps/server/src/fork/threadCommand.ts`                     | A      | Runs a command an agent set, with its thread's access, for `wake_me` and widgets                |
+| `apps/server/src/mcp/McpToolAccess.ts`                      | M      | Access for `board_widget`                                                                       |
 
 ### Web
 
@@ -518,6 +523,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/web/src/fork/board/drag.ts`                                | A      | Board: the one way cards, comments, panning and selecting follow the pointer                   |
 | `apps/web/src/fork/board/frames.ts`                              | A      | Board: card widths, placing cards so none covers another, and fitting the view                 |
 | `apps/web/src/fork/board/needs.ts`                               | A      | Board: whether work waits on the person                                                        |
+| `apps/web/src/fork/board/Widgets.tsx`                            | A      | Board: live widgets, how current they are, and run, pause, remove or ask for a fix             |
 
 ### Shared packages
 
@@ -568,6 +574,13 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `packages/shared/src/fork/botHighlight.ts`                               | A      | Reads a bot reply's Result: or Question: label, for web and mobile                             |
 | `packages/client-runtime/src/state/botMark.ts`                           | A      | What a bot's row shows: blocking requests, its open question, its unread reply, then activity  |
 | `packages/shared/src/fork/boardFrame.ts`                                 | A      | Script that makes a rendered page part of the Board: fixed viewport, wheel and Space passed on |
+| `packages/client-runtime/src/rpc/client.ts`                              | M      | Subscribes to live widgets                                                                     |
+| `packages/client-runtime/src/state/boardWidgets.ts`                      | A      | Keeps live widgets current from their updates                                                  |
+| `packages/client-runtime/src/state/server.ts`                            | M      | Live widgets and the command that controls them                                                |
+| `packages/contracts/src/boardWidget.ts`                                  | A      | Live widgets: every limit, the update format and the tool's input                              |
+| `packages/shared/src/fork/boardWidgetUpdates.ts`                         | A      | Sends only the widget fields that changed                                                      |
+| `packages/shared/src/fork/widgetComponents.ts`                           | A      | The registry of a widget's ready-made components                                               |
+| `packages/shared/src/fork/widgetPage.ts`                                 | A      | A widget's sandboxed page: no network, data by message, `{{path}}` values                      |
 
 ### Other
 
