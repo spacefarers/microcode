@@ -1,6 +1,7 @@
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as SchemaTransformation from "effect/SchemaTransformation";
+import * as Struct from "effect/Struct"; // microcode
 
 import { AuthMcpClientAccess } from "./auth.ts";
 import {
@@ -38,7 +39,7 @@ import { secretRequestPageUrl } from "./secretRequest.ts";
 import { hasOnlyPairedSurrogates } from "./threadMetadataMcp.ts";
 import { LastThreadTitleRegeneration, ThreadTitleRegeneration } from "./threadTitle.ts";
 import {
-  ThreadGroup,
+  ThreadGroup as StoredThreadGroup, // microcode
   OrchestrationV2Actor,
   OrchestrationV2CreationSource,
   OrchestrationV2DelegatedFrom,
@@ -57,6 +58,11 @@ import { ProviderDriverKind, ProviderInstanceId } from "./providerInstance.ts";
 
 const OrchestratorMcpPrompt = TrimmedNonEmptyString.check(Schema.isMaxLength(120_000));
 const OrchestratorMcpTitle = TrimmedNonEmptyString.check(Schema.isMaxLength(512));
+
+// microcode: a bot's question stamp is the server's to set, and stays out of agents' tool schemas.
+export const OrchestratorMcpThreadGroup = StoredThreadGroup.mapFields(Struct.omit(["askedAt"]));
+const ThreadGroup = OrchestratorMcpThreadGroup;
+
 export const OrchestratorMcpClientRequestId = TrimmedNonEmptyString.check(Schema.isMaxLength(256))
   .check(
     Schema.makeFilter((value) =>

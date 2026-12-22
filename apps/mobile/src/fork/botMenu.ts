@@ -3,6 +3,7 @@ import {
   type EnvironmentThreadShell,
   threadRuntimeCanArchive,
 } from "@t3tools/client-runtime/state/models";
+import { hasUnseenCompletion } from "@t3tools/client-runtime/state/thread-status";
 import { AuthOrchestrationOperateScope, type ThreadGroup } from "@t3tools/contracts";
 import {
   asBotGroup,
@@ -18,7 +19,8 @@ import { useThreadListActions } from "../features/home/useThreadListActions";
 import { changeThreadGroups } from "../features/threads/threadGroupActions";
 import { appAtomRegistry } from "../state/atom-registry";
 import { readEnvironmentScope } from "../state/session";
-import { environmentThreadShells } from "../state/threads";
+import { environmentThreadShells, threadEnvironment } from "../state/threads";
+import { useAtomCommand } from "../state/use-atom-command";
 
 type Thread = EnvironmentThreadShell;
 type Bot = ListedBot<Thread>;
@@ -32,12 +34,18 @@ const membersOf = (groupId: string) =>
 const finishedOf = (bot: Bot) =>
   bot.others.filter((thread) => threadRuntimeCanArchive(thread.runtime));
 
+/** Whether the person read the bot's last reply, or null while it has none to read. */
+const replyRead = (main: Thread) =>
+  main.latestRun?.completedAt ? !hasUnseenCompletion(main) : null;
+
 /** The bot's own long-press menu, the same actions in the same order as on web. */
 export function useBotMenu() {
   const gt = useGT();
   const m = useMessages();
   const navigation = useNavigation();
   const actions = useThreadListActions();
+  const visit = useAtomCommand(threadEnvironment.visit, { reportFailure: false });
+  const markUnread = useAtomCommand(threadEnvironment.markUnread, { reportFailure: false });
 
   const menu = (bot: Bot): MenuAction[] => {
     const finished = finishedOf(bot).length;
@@ -47,7 +55,11 @@ export function useBotMenu() {
         id,
         title,
         image,
-        attributes: { disabled, destructive },
+        // Read markers are the person's own, so read-only clients keep them.
+        attributes: {
+          disabled: disabled && id !== "mark-read" && id !== "mark-unread",
+          destructive,
+        },
       });
       switch (id) {
         case "rename":
@@ -58,6 +70,10 @@ export function useBotMenu() {
           return base(gt`Pin to top`, "pin");
         case "unpin":
           return base(gt`Unpin`, "pin.slash");
+        case "mark-read":
+          return base(gt`Mark read`, "checkmark.circle");
+        case "mark-unread":
+          return base(gt`Mark unread`, "envelope.badge");
         case "archive-finished":
           return base(
             gt`Archive ${plural(
@@ -79,7 +95,7 @@ export function useBotMenu() {
           return base(gt`Delete bot…`, "trash", true);
       }
     };
-    return botMenu(bot, finished).map((section, index) => ({
+    return botMenu(bot, finished, replyRead(bot.main)).map((section, index) => ({
       id: `section:${index}`,
       title: "",
       displayInline: true,
@@ -103,6 +119,18 @@ export function useBotMenu() {
         return;
       case "unpin":
         void actions.unpinThread(bot.main);
+        return;
+      case "mark-read":
+        void visit({
+          environmentId: bot.main.environmentId,
+          input: { threadId: bot.main.id, visitedAt: new Date().toISOString() },
+        });
+        return;
+      case "mark-unread":
+        void markUnread({
+          environmentId: bot.main.environmentId,
+          input: { threadId: bot.main.id },
+        });
         return;
       case "archive-finished":
         void actions.settleThreads(finishedOf(bot));

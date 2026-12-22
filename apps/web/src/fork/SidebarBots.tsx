@@ -4,6 +4,7 @@ import {
   scopeProjectRef,
   scopeThreadRef,
 } from "@t3tools/client-runtime/environment";
+import { type BotMarkState, resolveBotMark } from "@t3tools/client-runtime/state/bot-mark";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import type { ContextMenuSource, ScopedThreadRef, ThreadGroup } from "@t3tools/contracts";
 import type { MouseEvent as ReactMouseEvent } from "react";
@@ -21,13 +22,13 @@ import { useThreadActionMenu } from "../hooks/useThreadActionMenu";
 import { readProject } from "../state/entities";
 import { CollapsibleSectionHeader } from "../components/ui/collapsible-section-header";
 import { SharedTooltipTrigger } from "../components/ui/shared-tooltip";
-import { resolveHeadingStatus } from "../components/sidebar/SidebarThreadGroup";
 import {
   JumpHintBadge,
   resolveThreadStatusPresentation,
   TopStatusIcon,
 } from "../components/sidebar/SidebarThreadRow";
 import { useLocalStorage } from "../hooks/useLocalStorage";
+import { resolveThreadLastVisitedAt } from "../components/Sidebar.logic";
 import { cn } from "../lib/utils";
 import { environmentThreadShells } from "../state/threads";
 import { useUiStateStore } from "../uiStateStore";
@@ -77,18 +78,38 @@ export function useSidebarBots(shown: boolean, activeThreadRef: ScopedThreadRef 
   };
 }
 
-/**
- * The leading mark of a bot row: the most urgent status of its threads as an icon, with the word
- * in a tooltip and read aloud. A quiet bot shows its own icon, or a faint dot that keeps names in line.
- */
-function BotMark(props: {
-  threads: readonly EnvironmentThreadShell[];
-  icon?: ThreadGroup["icon"] | undefined;
-}) {
-  const gt = useGT();
+function useBotMark(threads: readonly EnvironmentThreadShell[], own: EnvironmentThreadShell) {
   const visited = useUiStateStore((state) => state.threadLastVisitedAtById);
-  const urgent = resolveHeadingStatus(props.threads, visited);
-  const shown = urgent && resolveThreadStatusPresentation(gt, { ...urgent, woke: false });
+  return resolveBotMark(threads, own, (thread) =>
+    resolveThreadLastVisitedAt(thread.lastVisitedAt, visited[keyOf(thread)]),
+  );
+}
+
+/**
+ * The leading mark of a bot row: whatever most needs the person, as an icon with the word in a
+ * tooltip and read aloud. A quiet bot shows its own icon, or a faint dot that keeps names in line.
+ */
+function BotMark(props: { mark: BotMarkState | null; icon?: ThreadGroup["icon"] | undefined }) {
+  const gt = useGT();
+  const { mark } = props;
+  const shown =
+    mark === null
+      ? null
+      : mark.kind === "question"
+        ? {
+            label: gt({ context: "a bot's sidebar row: it asked the user and waits" })`Asked you`,
+            icon: "input" as const,
+            className: "text-indigo-600 dark:text-indigo-300",
+          }
+        : mark.kind === "unread"
+          ? {
+              label: gt({
+                context: "a bot's sidebar row: it replied and the user has not read it",
+              })`Unread`,
+              icon: "done" as const,
+              className: "text-success-foreground",
+            }
+          : resolveThreadStatusPresentation(gt, { ...mark, woke: false, unread: false });
   return (
     <span className="flex size-4 shrink-0 items-center justify-center">
       {shown ? (
@@ -107,6 +128,10 @@ function BotMark(props: {
     </span>
   );
 }
+
+/** A row's name stands out while the person has something to read or answer there. */
+const nameEmphasis = (mark: BotMarkState | null) =>
+  (mark?.kind === "question" || mark?.kind === "unread") && "font-medium text-sidebar-foreground";
 
 /** The thread's usual menu (archive, pin, bot actions...) on right-click or the menu key. */
 function useThreadMenuHandlers(thread: EnvironmentThreadShell) {
@@ -144,6 +169,7 @@ function BotThreadRow(props: {
 }) {
   const { thread } = props;
   const menu = useThreadMenuHandlers(thread);
+  const mark = useBotMark([thread], thread);
   return (
     <li className="list-none">
       <button
@@ -157,8 +183,8 @@ function BotThreadRow(props: {
         onClick={() => props.onOpen(refOf(thread))}
         {...menu}
       >
-        <BotMark threads={[thread]} />
-        <span className="min-w-0 flex-1 truncate" dir="auto">
+        <BotMark mark={mark} />
+        <span className={cn("min-w-0 flex-1 truncate", nameEmphasis(mark))} dir="auto">
           {thread.title}
         </span>
       </button>
@@ -180,6 +206,7 @@ function BotRow(props: {
   const isActive = (thread: EnvironmentThreadShell) => keyOf(thread) === activeKey;
   const listed = expanded ? [bot.main] : [bot.main, ...bot.others];
   const count = bot.others.length;
+  const mark = useBotMark(listed, bot.main);
   return (
     <li className="list-none">
       {/* One surface for the whole row, so hover and selection span the count too. */}
@@ -204,8 +231,8 @@ function BotRow(props: {
           }}
           onKeyDown={openContextMenuFromKeyboard}
         >
-          <BotMark threads={listed} icon={bot.group.icon} />
-          <span className="min-w-0 flex-1 truncate" dir="auto">
+          <BotMark mark={mark} icon={bot.group.icon} />
+          <span className={cn("min-w-0 flex-1 truncate", nameEmphasis(mark))} dir="auto">
             {bot.group.name}
           </span>
           {props.jumpLabel ? <JumpHintBadge label={props.jumpLabel} /> : null}

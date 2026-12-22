@@ -19069,6 +19069,7 @@
   "cc542f625db37f50": "Encerrar chamada",
   "b1fc079e065e4b28": "Fixar no topo",
   "b3b87fb870e58948": "Desafixar",
+  "2a8a775041a05483": "Marcar como lido",
   "f5d712c21ab93a66": [
     [
       "count",
@@ -20735,6 +20736,8 @@
   "64579675536418bf": "Ocultar log",
   "c6f9ccfa9792e8c1": "Executar novamente",
   "9ed792fb64e9cf0b": "Carregando log…",
+  "7ea15bff8ab7533c": "Perguntou a você",
+  "7fc9807b077b8804": "Não lido",
   "0faf99576edf98ea": "Adicionar um gerador de texto",
   "cb48e98d00817f82": "Escreve títulos de threads, mensagens de commit e outros textos curtos sem iniciar um agente de código. Sua chave de API é armazenada neste ambiente.",
   "cb36fd455e309749": "Serviço",

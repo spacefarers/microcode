@@ -58,17 +58,36 @@ export function botMain<T extends Grouped & { readonly createdAt: string }>(
 }
 
 /** The group of a thread the bot starts. The bot's instructions are for its main thread alone. */
-export const launchedByBot = ({ instructions: _, ...bot }: ThreadGroup): ThreadGroup => ({
+export const launchedByBot = ({
+  instructions: _,
+  askedAt: __,
+  ...bot
+}: ThreadGroup): ThreadGroup => ({
   ...bot,
   launched: true,
 });
 
 /** What a bot's group holds beyond a plain group's. */
-export const botDetails = ({ bot, instructions, launched }: ThreadGroup) => ({
+export const botDetails = ({ bot, instructions, launched, askedAt }: ThreadGroup) => ({
   ...(bot ? { bot } : {}),
   ...(instructions ? { instructions } : {}),
   ...(launched ? { launched } : {}),
+  ...(askedAt ? { askedAt } : {}),
 });
+
+/**
+ * When the bot's open question was asked, or null when nothing waits on the person. Their reply
+ * clears it at once; the server clears it for good when the bot's next reply asks nothing.
+ */
+export function openBotQuestion(main: {
+  readonly group?: ThreadGroup | null | undefined;
+  readonly latestUserAuthoredMessageAt?: string | null | undefined;
+}): string | null {
+  const askedAt = main.group?.askedAt;
+  if (!askedAt) return null;
+  const answeredAt = main.latestUserAuthoredMessageAt;
+  return answeredAt && Date.parse(answeredAt) >= Date.parse(askedAt) ? null : askedAt;
+}
 
 export type ListedBot<T> = {
   readonly group: ThreadGroup;
@@ -125,6 +144,8 @@ export type BotMenuAction =
   | "instructions"
   | "pin"
   | "unpin"
+  | "mark-read"
+  | "mark-unread"
   | "archive-finished"
   | "archive"
   | "unarchive"
@@ -133,14 +154,21 @@ export type BotMenuAction =
 
 /**
  * A bot's right-click menu, most used first, in sections. `finished` counts the threads it
- * started that are no longer running. Each action's reverse sits in the same place.
+ * started that are no longer running; `read` is whether its last reply was read, or null while
+ * it has none. Each action's reverse sits in the same place.
  */
 export function botMenu(
   bot: ListedBot<{ readonly pinnedAt?: string | null | undefined }>,
   finished: number,
+  read: boolean | null = null,
 ): BotMenuAction[][] {
   return [
-    ["rename", "instructions", bot.main.pinnedAt ? "unpin" : "pin"],
+    [
+      "rename",
+      "instructions",
+      bot.main.pinnedAt ? "unpin" : "pin",
+      ...(read === null ? [] : [read ? ("mark-unread" as const) : ("mark-read" as const)]),
+    ],
     [
       ...(finished > 0 ? ["archive-finished" as const] : []),
       bot.archived ? "unarchive" : "archive",

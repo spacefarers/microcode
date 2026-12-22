@@ -10735,6 +10735,8 @@
   "415b630709663c28": "Créer",
   "c481c54a8fbf7b1d": "Instructions du bot",
   "f0ef4dc5f545dbe1": "À quoi sert ce bot. Il confie déjà le travail à ses propres fils.",
+  "1ed1f39c8685d7f9": "T’a posé une question",
+  "844fbb654247881f": "Non lu",
   "1030bd90b7424d8e": "Bots",
   "5f7f8574b44545a1": ["Fils lancés par ", ["bot"]],
   "706bb5028cfc3e64": "Un appel est en cours",
@@ -10748,6 +10750,7 @@
   "73d28359cd450c43": "Renommer…",
   "b1fc079e065e4b28": "Épingler en haut",
   "b3b87fb870e58948": "Désépingler",
+  "2a8a775041a05483": "Marquer comme lu",
   "f5d712c21ab93a66": [
     [
       "count",

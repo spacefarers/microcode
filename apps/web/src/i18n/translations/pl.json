@@ -20526,6 +20526,7 @@
   "cc542f625db37f50": "Zakończ rozmowę",
   "b1fc079e065e4b28": "Przypnij na górze",
   "b3b87fb870e58948": "Odepnij",
+  "2a8a775041a05483": "Oznacz jako przeczytane",
   "f5d712c21ab93a66": [
     [
       "count",
@@ -22235,6 +22236,8 @@
   "64579675536418bf": "Ukryj log",
   "c6f9ccfa9792e8c1": "Uruchom ponownie",
   "9ed792fb64e9cf0b": "Ładowanie logu…",
+  "7ea15bff8ab7533c": "Zadał ci pytanie",
+  "7fc9807b077b8804": "Nieprzeczytane",
   "0faf99576edf98ea": "Dodaj generator tekstu",
   "cb48e98d00817f82": "Pisze tytuły wątków, komunikaty commitów i inne krótkie teksty bez uruchamiania agenta kodującego. Twój klucz API jest przechowywany w tym środowisku.",
   "cb36fd455e309749": "Usługa",

@@ -8,6 +8,7 @@ import {
   botMenu,
   launchedByBot,
   listBots,
+  openBotQuestion,
   withBotInstructions,
 } from "./threadBots.ts";
 
@@ -75,8 +76,22 @@ it("lists pinned bots first and archived bots last, and offers each action's rev
   ]);
   expect(botMenu(bots[3]!, 0)[0]).toContain("unpin");
   expect(botMenu(bots[3]!, 0)[1]).toEqual(["unarchive"]);
+  expect(botMenu(bots[2]!, 0, false)[0]).toContain("mark-read");
+  expect(botMenu(bots[2]!, 0, true)[0]).toContain("mark-unread");
 
   const withInstructions = withBotInstructions(botGroup("Slack")!, "Answer Slack.");
   expect(asPlainGroup(withInstructions).bot).toBeUndefined();
   expect(asBotGroup(asPlainGroup(withInstructions))).toEqual(withInstructions);
+});
+
+it("keeps a bot's question open until the person replies, and off the threads it starts", () => {
+  const group = { ...botGroup("Slack")!, askedAt: "2026-01-02T10:00:00.000Z" };
+  expect(openBotQuestion({ group })).toBe(group.askedAt);
+  expect(openBotQuestion({ group, latestUserAuthoredMessageAt: "2026-01-02T09:00:00.000Z" })).toBe(
+    group.askedAt,
+  );
+  expect(
+    openBotQuestion({ group, latestUserAuthoredMessageAt: "2026-01-02T10:05:00.000Z" }),
+  ).toBeNull();
+  expect(launchedByBot(group).askedAt).toBeUndefined();
 });

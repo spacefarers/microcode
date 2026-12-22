@@ -1,8 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
+import { type BotMarkState, resolveBotMark } from "@t3tools/client-runtime/state/bot-mark";
 import { isBotThread, listBots } from "@t3tools/shared/fork/threadBots";
-import { useGT } from "gt-react-native";
+import { msg, useGT } from "gt-react-native";
 import { Fragment, useState } from "react";
 import { Pressable, type PressableProps, View } from "react-native";
 
@@ -10,14 +10,37 @@ import { AppText as Text } from "../components/ui/AppText";
 import { SymbolView } from "../components/ui/AppSymbol";
 import { ListSection } from "../components/ui/ListSection";
 import { Menu } from "../components/ui/Menu";
+import { cn } from "../lib/cn";
 import { ThreadRowStatus, threadRowStatusLabel } from "../features/threads/thread-list-items";
 import { steadyBotThreadShellsAtom } from "../state/threads";
 import { useBotMenu } from "./botMenu";
 
 type Thread = EnvironmentThreadShell;
 
+/** The status a bot's row shows: what most needs the person, as the thread list draws it. */
+function botMarkLabel(mark: BotMarkState | null) {
+  if (mark === null) return undefined;
+  if (mark.kind === "status")
+    return threadRowStatusLabel(mark.status, { goalActive: mark.goal, unread: false });
+  const label = threadRowStatusLabel(mark.kind === "question" ? "input" : "ready", {
+    goalActive: false,
+    unread: true,
+  });
+  return (
+    label && {
+      ...label,
+      label:
+        mark.kind === "question"
+          ? msg({ context: "a bot's row: it asked the user and waits" })`Asked you`
+          : msg({ context: "a bot's row: it replied and the user has not read it" })`Unread`,
+    }
+  );
+}
+
 function BotThreadRow(props: {
   thread: Thread;
+  /** The threads whose status the row sums up; the thread alone when omitted. */
+  family?: readonly Thread[];
   title: string;
   nested?: boolean;
   dimmed?: boolean;
@@ -25,10 +48,9 @@ function BotThreadRow(props: {
   onTouchStart?: PressableProps["onTouchStart"];
 }) {
   const { thread } = props;
-  const label = threadRowStatusLabel(resolveThreadListStatus(thread), {
-    goalActive: thread.goal?.status === "active",
-    unread: false,
-  });
+  const mark = resolveBotMark(props.family ?? [thread], thread, (row) => row.lastVisitedAt);
+  const label = botMarkLabel(mark);
+  const emphasis = mark?.kind === "question" || mark?.kind === "unread";
   return (
     <Pressable
       accessibilityRole="button"
@@ -48,7 +70,10 @@ function BotThreadRow(props: {
           type="monochrome"
         />
       )}
-      <Text className="min-w-0 flex-1 text-foreground" numberOfLines={1}>
+      <Text
+        className={cn("min-w-0 flex-1 text-foreground", emphasis && "font-t3-bold")}
+        numberOfLines={1}
+      >
         {props.title}
       </Text>
       {label ? (
@@ -88,6 +113,7 @@ export function HomeBots(props: { onOpen: (thread: Thread) => void }) {
                 >
                   <BotThreadRow
                     thread={main}
+                    family={expanded === group.id ? [main] : [main, ...others]}
                     title={group.name}
                     dimmed={bot.archived}
                     onPress={() => props.onOpen(main)}

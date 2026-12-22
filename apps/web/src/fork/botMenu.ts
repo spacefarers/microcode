@@ -1,4 +1,4 @@
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import {
   type EnvironmentThreadShell,
@@ -21,14 +21,17 @@ import {
   type BotMenuAction,
   type ListedBot,
 } from "@t3tools/shared/fork/threadBots";
+import { hasUnseenCompletion } from "@t3tools/client-runtime/state/thread-status";
 import { msg, part, plural, useMessages } from "gt-react";
 
 import { openThreadGroupDialog, useSetThreadGroups } from "../components/ThreadGroupDialog";
 import { stackedThreadToast, toastManager } from "../components/ui/toast";
-import { useThreadActions } from "../hooks/useThreadActions";
+import { resolveThreadLastVisitedAt } from "../components/Sidebar.logic";
+import { useMarkThreadVisited, useThreadActions } from "../hooks/useThreadActions";
 import { readLocalApi } from "../localApi";
 import { readThreadShells } from "../state/entities";
 import { readEnvironmentScope } from "../state/session";
+import { useUiStateStore } from "../uiStateStore";
 import { openBotInstructions } from "./BotInstructionsDialog";
 
 type Thread = EnvironmentThreadShell;
@@ -44,11 +47,27 @@ const membersOf = (bot: Bot) =>
 const finishedOf = (bot: Bot) =>
   bot.others.filter((thread) => threadRuntimeCanArchive(thread.runtime));
 
+/** Whether the person read the bot's last reply, or null while it has none to read. */
+function replyRead(main: Thread): boolean | null {
+  const completedAt = main.latestRun?.completedAt;
+  if (!completedAt) return null;
+  const local = useUiStateStore.getState().threadLastVisitedAtById[scopedThreadKey(refOf(main))];
+  const lastVisitedAt = resolveThreadLastVisitedAt(main.lastVisitedAt, local);
+  return !hasUnseenCompletion({ ...main, lastVisitedAt });
+}
+
 /** The bot's own right-click menu: what a person does with the bot, not with one thread. */
 export function useBotMenu() {
   const m = useMessages();
-  const { settleThread, unsettleThread, pinThread, confirmAndUnpinThread, deleteThread } =
-    useThreadActions();
+  const {
+    settleThread,
+    unsettleThread,
+    pinThread,
+    confirmAndUnpinThread,
+    deleteThread,
+    markThreadUnread,
+  } = useThreadActions();
+  const markThreadVisited = useMarkThreadVisited();
   const setThreadGroups = useSetThreadGroups();
 
   const fail = async (title: string, run: () => Promise<AtomCommandResult<unknown, unknown>>) => {
@@ -78,6 +97,10 @@ export function useBotMenu() {
           return { label: m(msg("Pin to top")), icon: "pin" };
         case "unpin":
           return { label: m(msg("Unpin")), icon: "pin-off" };
+        case "mark-read":
+          return { label: m(msg("Mark read")), icon: "circle-check" };
+        case "mark-unread":
+          return { label: m(msg("Mark unread")), icon: "mail-open" };
         case "archive-finished":
           return {
             label: m(
@@ -101,12 +124,13 @@ export function useBotMenu() {
           return { label: m(msg("Delete bot…")), icon: "trash", destructive: true };
       }
     };
-    return botMenu(bot, finished).flatMap((section, index) =>
+    return botMenu(bot, finished, replyRead(bot.main)).flatMap((section, index) =>
       section.map((id, at) => ({
         id,
         ...item(id),
         ...(index > 0 && at === 0 ? { separatorBefore: true } : {}),
-        ...(canOperate ? {} : { disabled: true }),
+        // Read markers are the person's own, so read-only clients keep them.
+        ...(canOperate || id === "mark-read" || id === "mark-unread" ? {} : { disabled: true }),
       })),
     );
   };
@@ -124,6 +148,12 @@ export function useBotMenu() {
         return fail(m(msg("Failed to pin bot")), () => pinThread(main));
       case "unpin":
         return fail(m(msg("Failed to unpin bot")), () => confirmAndUnpinThread(main));
+      case "mark-read":
+        markThreadVisited(main, new Date().toISOString());
+        return;
+      case "mark-unread":
+        markThreadUnread(main);
+        return;
       case "archive-finished":
         for (const thread of finishedOf(bot))
           await fail(m(msg("Failed to archive thread")), () => settleThread(refOf(thread)));

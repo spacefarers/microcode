@@ -10690,6 +10690,8 @@
   "415b630709663c28": "Crear",
   "c481c54a8fbf7b1d": "Instrucciones del bot",
   "f0ef4dc5f545dbe1": "Para qué sirve este bot. Ya reparte el trabajo entre sus propios hilos.",
+  "1ed1f39c8685d7f9": "Te preguntó",
+  "844fbb654247881f": "No leído",
   "1030bd90b7424d8e": "Bots",
   "5f7f8574b44545a1": ["Hilos iniciados por ", ["bot"]],
   "706bb5028cfc3e64": "Hay una llamada en curso",
@@ -10703,6 +10705,7 @@
   "73d28359cd450c43": "Cambiar nombre…",
   "b1fc079e065e4b28": "Fijar arriba",
   "b3b87fb870e58948": "Desfijar",
+  "2a8a775041a05483": "Marcar como leído",
   "f5d712c21ab93a66": [
     [
       "count",

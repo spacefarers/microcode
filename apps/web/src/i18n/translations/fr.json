@@ -19147,6 +19147,7 @@
   "cc542f625db37f50": "Raccrocher",
   "b1fc079e065e4b28": "Épingler en haut",
   "b3b87fb870e58948": "Désépingler",
+  "2a8a775041a05483": "Marquer comme lu",
   "f5d712c21ab93a66": [
     [
       "count",
@@ -20813,6 +20814,8 @@
   "64579675536418bf": "Masquer le journal",
   "c6f9ccfa9792e8c1": "Relancer",
   "9ed792fb64e9cf0b": "Chargement du journal…",
+  "7ea15bff8ab7533c": "T’a posé une question",
+  "7fc9807b077b8804": "Non lu",
   "0faf99576edf98ea": "Ajouter un générateur de texte",
   "cb48e98d00817f82": "Rédige les titres des fils, les messages de commit et d’autres textes courts sans démarrer d’agent de code. Votre clé d’API est stockée dans cet environnement.",
   "cb36fd455e309749": "Service",

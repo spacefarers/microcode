@@ -18929,6 +18929,7 @@
   "cc542f625db37f50": "Avsluta samtal",
   "b1fc079e065e4b28": "Fäst överst",
   "b3b87fb870e58948": "Lossa",
+  "2a8a775041a05483": "Markera som läst",
   "f5d712c21ab93a66": [
     [
       "count",
@@ -20595,6 +20596,8 @@
   "64579675536418bf": "Dölj logg",
   "c6f9ccfa9792e8c1": "Kör om",
   "9ed792fb64e9cf0b": "Läser in logg…",
+  "7ea15bff8ab7533c": "Frågade dig",
+  "7fc9807b077b8804": "Oläst",
   "0faf99576edf98ea": "Lägg till en textgenerator",
   "cb48e98d00817f82": "Skriver trådtitlar, commit-meddelanden och annan kort text utan att starta en kodagent. Din API-nyckel lagras i den här miljön.",
   "cb36fd455e309749": "Tjänst",

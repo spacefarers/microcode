@@ -5334,7 +5334,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           cause: "Group monograms must contain at most two characters.",
         });
       }
-      if (sameThreadGroup(command.group, thread.group)) return;
+      if (
+        sameThreadGroup(command.group, thread.group) &&
+        command.group?.askedAt === thread.group?.askedAt // microcode
+      )
+        return;
     }
     if (
       command.type === "thread.metadata.update" &&

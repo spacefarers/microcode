@@ -19100,6 +19100,7 @@
   "cc542f625db37f50": "Auflegen",
   "b1fc079e065e4b28": "Oben anheften",
   "b3b87fb870e58948": "Lösen",
+  "2a8a775041a05483": "Als gelesen markieren",
   "f5d712c21ab93a66": [
     [
       "count",
@@ -20769,6 +20770,8 @@
   "64579675536418bf": "Log ausblenden",
   "c6f9ccfa9792e8c1": "Erneut ausführen",
   "9ed792fb64e9cf0b": "Log wird geladen…",
+  "7ea15bff8ab7533c": "Hat dich gefragt",
+  "7fc9807b077b8804": "Ungelesen",
   "0faf99576edf98ea": "Textgenerator hinzufügen",
   "cb48e98d00817f82": "Schreibt Thread-Titel, Commit-Nachrichten und andere kurze Texte, ohne einen Coding-Agenten zu starten. Dein API-Schlüssel wird in dieser Umgebung gespeichert.",
   "cb36fd455e309749": "Dienst",

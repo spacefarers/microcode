@@ -18819,6 +18819,7 @@
   "cc542f625db37f50": "End call",
   "b1fc079e065e4b28": "Pin to top",
   "b3b87fb870e58948": "Unpin",
+  "2a8a775041a05483": "Mark read",
   "f5d712c21ab93a66": [
     "Archive ",
     [
@@ -20479,6 +20480,8 @@
   "64579675536418bf": "Hide log",
   "c6f9ccfa9792e8c1": "Re-run",
   "9ed792fb64e9cf0b": "Loading log…",
+  "7ea15bff8ab7533c": "Asked you",
+  "7fc9807b077b8804": "Unread",
   "0faf99576edf98ea": "Add a text generator",
   "cb48e98d00817f82": "Writes thread titles, commit messages, and other short text without starting a coding agent. Your API key is stored on this environment.",
   "cb36fd455e309749": "Service",

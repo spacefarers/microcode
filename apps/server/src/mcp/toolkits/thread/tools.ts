@@ -16,7 +16,7 @@ import {
   OrchestratorMcpFailure,
   OrchestratorMcpModelSelection,
   OrchestrationV2DispatchCommandResult,
-  ThreadGroup,
+  OrchestratorMcpThreadGroup as ThreadGroup, // microcode: no question stamp for agents
   ThreadId,
   RunId,
   NonNegativeInt,
