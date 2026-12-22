@@ -4,7 +4,25 @@
  * upstream's. Keep it import-free: Node, browsers, React Native and app.config.ts all load it.
  */
 
-export const PRODUCT_NAME = "Microcode";
+/**
+ * A side-by-side test build. `MICROCODE_VARIANT=board` names the app, ids, schemes, state folder,
+ * CLI and port after the variant, so it installs next to Microcode without sharing anything. The
+ * packaged macOS app carries the variant in `LSEnvironment`, so its main process and backend read
+ * the same values. Browser bundles have no `process` and always see the base identity.
+ */
+export const IDENTITY_VARIANT = (
+  (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env
+    ?.MICROCODE_VARIANT ?? ""
+)
+  .toLowerCase()
+  .replace(/[^a-z0-9]/g, "");
+const variantSuffix = (separator: string) =>
+  IDENTITY_VARIANT === "" ? "" : `${separator}${IDENTITY_VARIANT}`;
+
+export const PRODUCT_NAME =
+  IDENTITY_VARIANT === ""
+    ? "Microcode"
+    : `Microcode ${IDENTITY_VARIANT[0]!.toUpperCase()}${IDENTITY_VARIANT.slice(1)}`;
 /** The upstream "T3 Connect" relay feature. */
 export const CONNECT_PRODUCT_NAME = "Microcode Connect";
 /** @public Attribution line for notices; no source module imports it yet. */
@@ -12,37 +30,37 @@ export const UPSTREAM_ATTRIBUTION =
   "Microcode is an unofficial fork of T3 Code; not affiliated with T3 Tools, Inc.";
 
 /** The CLI command and its launcher shim's file name (upstream: `t3`). */
-export const CLI_COMMAND = "microcode";
+export const CLI_COMMAND = `microcode${variantSuffix("-")}`;
 /** The per-user home folder under `~` (upstream: `.t3`). */
-export const STATE_DIR_NAME = ".microcode";
-/** Default server and desktop backend port (upstream: 3773). */
-export const DEFAULT_SERVER_PORT = 3883;
+export const STATE_DIR_NAME = `.microcode${variantSuffix("-")}`;
+/** Default server and desktop backend port (upstream: 3773). A variant sits 10 above it. */
+export const DEFAULT_SERVER_PORT = 3883 + (IDENTITY_VARIANT === "" ? 0 : 10);
 
 /** Custom URL schemes for desktop windows, pairing links and mobile deep links. */
-export const URL_SCHEME = "microcode";
-export const URL_SCHEME_DEV = "microcode-dev";
-export const URL_SCHEME_PREVIEW = "microcode-preview";
-/** Matches the protocol (`microcode:`, `microcode-dev:`, ...) of any app channel's scheme. */
-export const URL_SCHEME_PROTOCOL_PATTERN = new RegExp(`^${URL_SCHEME}(?:-[a-z]+)?:$`);
+export const URL_SCHEME = `microcode${variantSuffix("-")}`;
+export const URL_SCHEME_DEV = `${URL_SCHEME}-dev`;
+export const URL_SCHEME_PREVIEW = `${URL_SCHEME}-preview`;
+/** Matches the protocol (`microcode:`, `microcode-dev:`, `microcode-board:`, ...) of any app channel or variant. */
+export const URL_SCHEME_PROTOCOL_PATTERN = /^microcode(?:-[a-z0-9]+)*:$/;
 
 /** Reverse-DNS id: Electron appId, Windows AppUserModelId, iOS bundle id, Android package. */
-export const APP_ID = "com.spacefarers.microcode";
+export const APP_ID = `com.spacefarers.microcode${variantSuffix(".")}`;
 export const APP_ID_DEV = `${APP_ID}.dev`;
 export const APP_ID_PREVIEW = `${APP_ID}.preview`;
 /** Linux `.desktop` entry id and window class (upstream: `com.t3tools.T3Code`). */
-export const LINUX_DESKTOP_ENTRY_ID = "com.spacefarers.Microcode";
+export const LINUX_DESKTOP_ENTRY_ID = `com.spacefarers.Microcode${variantSuffix(".")}`;
 /** Linux executable and package file name; distinct from the `microcode` CLI command. */
-export const LINUX_EXECUTABLE_NAME = "microcode-desktop";
+export const LINUX_EXECUTABLE_NAME = `microcode${variantSuffix("-")}-desktop`;
 /** Electron userData folder names under the platform app-data directory. */
 export const DESKTOP_USER_DATA_DIR_NAMES = {
-  production: "microcode",
-  development: "microcode-dev",
+  production: `microcode${variantSuffix("-")}`,
+  development: `microcode${variantSuffix("-")}-dev`,
 } as const;
 /** Desktop artifact file name prefix (upstream: `T3-Code`). */
-export const DESKTOP_ARTIFACT_NAME_PREFIX = "Microcode";
+export const DESKTOP_ARTIFACT_NAME_PREFIX = `Microcode${variantSuffix("-")}`;
 
 /** systemd unit and Task Scheduler names (upstream: `t3code`). */
-export const SERVICE_NAME = "microcode";
+export const SERVICE_NAME = `microcode${variantSuffix("-")}`;
 /** launchd label; the `.service` suffix keeps it apart from the desktop bundle id. */
 export const SERVICE_LAUNCHD_LABEL = `${APP_ID}.service`;
 

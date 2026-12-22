@@ -71,6 +71,7 @@ export * from "./usage.ts";
 export * from "./scheduledTask.ts";
 export * from "./threadWake.ts"; // microcode
 export * from "./pullRequestCheckActions.ts"; // microcode
+export * from "./board.ts"; // microcode
 export * from "./homeWidget.ts";
 export * from "./milestones.ts";
 export * from "./workflow.ts";

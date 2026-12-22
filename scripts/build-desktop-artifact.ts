@@ -67,6 +67,7 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import {
   APP_ID,
   DESKTOP_ARTIFACT_NAME_PREFIX,
+  IDENTITY_VARIANT,
   LINUX_DESKTOP_ENTRY_ID,
   LINUX_EXECUTABLE_NAME,
   PRODUCT_NAME,
@@ -3074,7 +3075,10 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
     for (const [key, value] of Object.entries(extendInfo)) {
       if (typeof value === "string") extendInfo[key] = rewriteBrandText(value);
     }
+    // microcode: a test variant resolves its own identity at runtime and never updates into Microcode.
+    if (IDENTITY_VARIANT !== "") extendInfo.LSEnvironment = { MICROCODE_VARIANT: IDENTITY_VARIANT };
   }
+  if (IDENTITY_VARIANT !== "") buildConfig.publish = null; // microcode
 
   if (platform === "mac" && target === "dmg") {
     buildConfig.dmg = {

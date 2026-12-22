@@ -10,3 +10,4 @@ apps/web/src/i18n/translations/*.json	vp run --filter @t3tools/web i18n:generate
 apps/mobile/src/i18n/translations/*.json	vp run --filter @t3tools/mobile i18n:generate
 apps/desktop/src/i18n/translations/*.json	vp run --filter @t3tools/desktop i18n:generate
 packages/source-control-github/src/server/*.graphql.ts	vp run --filter @t3tools/source-control-github generate
+apps/web/src/routeTree.gen.ts	vp run --filter @t3tools/web build

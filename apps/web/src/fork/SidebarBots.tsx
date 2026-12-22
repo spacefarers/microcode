@@ -10,7 +10,8 @@ import type { ContextMenuSource, ScopedThreadRef, ThreadGroup } from "@t3tools/c
 import type { MouseEvent as ReactMouseEvent } from "react";
 import { botGroup, isBotThread, listBots, type ListedBot } from "@t3tools/shared/fork/threadBots";
 import { part, plural, useGT } from "gt-react";
-import { ChevronRightIcon, PlusIcon } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { ChevronRightIcon, LayoutDashboardIcon, PlusIcon } from "lucide-react";
 import * as Schema from "effect/Schema";
 
 import { openNewBot } from "./BotInstructionsDialog";
@@ -303,6 +304,13 @@ export function SidebarBots(props: {
         <CollapsibleSectionHeader expanded={open} onClick={() => setOpen(!open)}>
           {gt({ context: "sidebar section: automations with their own threads" })`Bots`}
         </CollapsibleSectionHeader>
+        <Link
+          to="/board"
+          aria-label={gt`Board`}
+          className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-sidebar-muted-foreground/70 hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
+        >
+          <LayoutDashboardIcon aria-hidden className="size-3.5" />
+        </Link>
         <button
           type="button"
           aria-label={gt`New bot`}
