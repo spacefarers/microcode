@@ -10721,6 +10721,23 @@
   "077f9ec884e17e9e": "Mikrofon einschalten",
   "7777229329a92acb": "Mikrofon stummschalten",
   "cc542f625db37f50": "Auflegen",
+  "73d28359cd450c43": "Umbenennen…",
+  "b1fc079e065e4b28": "Oben anheften",
+  "b3b87fb870e58948": "Lösen",
+  "f5d712c21ab93a66": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Abgeschlossenen Thread archivieren",
+        "other": [["count"], " abgeschlossene Threads archivieren"]
+      }
+    ]
+  ],
+  "bc55ac26b7b282bf": "Bot archivieren",
+  "cbf2598196f8629e": "Bot wiederherstellen",
+  "040a4ac328760d5f": "In normale Gruppe umwandeln",
+  "0e3830a74f58654a": "Bot löschen…",
   "c5da1f708037dc57": "Der Wecktermin konnte nicht geändert werden",
   "6f86690345b0dd7f": ["Wacht in ", ["time"], " auf: ", ["title"]],
   "a60718d62a16a793": ["Wird nicht mehr beobachtet: ", ["title"]],
@@ -13879,6 +13896,7 @@
   "0b27c2ea7684e0ce": [["project"], ", fehlgeschlagen"],
   "14f5d6a341385b4b": [["project"], ", fertig"],
   "330909a8f9f827e3": [["project"], ", arbeitet"],
+  "7ae7628f353590f5": "Turn into bot",
   "ef49c6f22f633457": "Angeheftet",
   "aeb972e11dbabcdc": "Andere Umgebungen",
   "58781dc210c29b9b": "Anheften",

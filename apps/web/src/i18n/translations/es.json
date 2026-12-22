@@ -19016,6 +19016,39 @@
   "077f9ec884e17e9e": "Activar micrófono",
   "7777229329a92acb": "Silenciar micrófono",
   "cc542f625db37f50": "Colgar",
+  "b1fc079e065e4b28": "Fijar arriba",
+  "b3b87fb870e58948": "Desfijar",
+  "f5d712c21ab93a66": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Archivar hilo terminado",
+        "other": ["Archivar ", ["count"], " hilos terminados"]
+      }
+    ]
+  ],
+  "bc55ac26b7b282bf": "Archivar bot",
+  "cbf2598196f8629e": "Desarchivar bot",
+  "040a4ac328760d5f": "Convertir en grupo normal",
+  "0e3830a74f58654a": "Eliminar bot…",
+  "51f33aa0345c7e30": "No se pudo fijar el bot",
+  "a36f5267a3f51dbc": "No se pudo desfijar el bot",
+  "49b51d5956dfd2eb": "No se pudo archivar el bot",
+  "d3b6643f72071e2c": "No se pudo desarchivar el bot",
+  "28e1e0f4e813baf8": ["¿Eliminar el bot «", ["name"], "»?"],
+  "026fda8b92a490d4": [
+    "Esto elimina de forma permanente ",
+    [
+      "count",
+      "plural",
+      {
+        "one": "su hilo",
+        "other": ["sus ", ["count"], " hilos"]
+      }
+    ],
+    " y su historial de conversación."
+  ],
   "ee14f73415247fcc": "¿Fusionar sin esperar a que se cumplan los requisitos?",
   "b919057b2006e814": [
     "Esto fusiona ahora (",
@@ -21874,6 +21907,7 @@
   "f2c2d92538d121a6": "Falló",
   "615d2fdc0a93bb24": "Reactivado",
   "3289313a9cc92802": "Hecho",
+  "e7216984f39779e8": "Convertir en bot",
   "915c92ecde05b381": "Pendiente",
   "231c9f85d96ddef0": ["Incidencia ", ["key"], ": ", ["title"], ", ", ["state"]],
   "aa39617918698ec0": [

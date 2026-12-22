@@ -10604,6 +10604,23 @@
   "077f9ec884e17e9e": "Slå på mikrofonen",
   "7777229329a92acb": "Stäng av mikrofonen",
   "cc542f625db37f50": "Avsluta samtal",
+  "73d28359cd450c43": "Byt namn…",
+  "b1fc079e065e4b28": "Fäst överst",
+  "b3b87fb870e58948": "Lossa",
+  "f5d712c21ab93a66": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Arkivera avslutad tråd",
+        "other": ["Arkivera ", ["count"], " avslutade trådar"]
+      }
+    ]
+  ],
+  "bc55ac26b7b282bf": "Arkivera bot",
+  "cbf2598196f8629e": "Återställ bot från arkivet",
+  "040a4ac328760d5f": "Gör till vanlig grupp",
+  "0e3830a74f58654a": "Radera bot…",
   "c5da1f708037dc57": "Det gick inte att ändra väckningen",
   "6f86690345b0dd7f": ["Vaknar om ", ["time"], ": ", ["title"]],
   "a60718d62a16a793": ["Bevakar inte längre: ", ["title"]],
@@ -13712,6 +13729,7 @@
   "0b27c2ea7684e0ce": [["project"], ", misslyckades"],
   "14f5d6a341385b4b": [["project"], ", klar"],
   "330909a8f9f827e3": [["project"], ", arbetar"],
+  "7ae7628f353590f5": "Turn into bot",
   "ef49c6f22f633457": "Fästa",
   "aeb972e11dbabcdc": "Andra miljöer",
   "58781dc210c29b9b": "Fäst",

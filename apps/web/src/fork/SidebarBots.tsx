@@ -5,7 +5,7 @@ import {
   scopeThreadRef,
 } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ContextMenuSource, ScopedThreadRef } from "@t3tools/contracts";
 import type { MouseEvent as ReactMouseEvent } from "react";
 import { botGroup, isBotThread, listBots, type ListedBot } from "@t3tools/shared/fork/threadBots";
 import { useGT } from "gt-react";
@@ -13,8 +13,8 @@ import { BotIcon, ChevronRightIcon, PencilIcon } from "lucide-react";
 import * as Schema from "effect/Schema";
 
 import { openBotInstructions } from "./BotInstructionsDialog";
+import { useBotMenu } from "./botMenu";
 import { ThreadGroupIcon } from "../components/ProjectFavicon";
-import { openThreadGroupDialog } from "../components/ThreadGroupDialog";
 import { canShareWithGuestAtom } from "../components/chat/guestShareAvailability";
 import { contextMenuSourceOf, openContextMenuFromKeyboard } from "../contextMenuSource";
 import { useThreadActionMenu } from "../hooks/useThreadActionMenu";
@@ -59,7 +59,8 @@ export function useSidebarBots(shown: boolean, activeThreadRef: ScopedThreadRef 
   const [open, setOpen] = useLocalStorage(OPEN_KEY, true, Schema.Boolean);
   const bots = shown ? listBots(threads) : [];
   const activeKey = activeThreadRef ? scopedThreadKey(activeThreadRef) : null;
-  const reachable = open ? bots : [];
+  // Archived bots stay listed to unarchive, but give their shortcuts to the bots in use.
+  const reachable = open ? bots.filter((bot) => !bot.archived) : [];
   const activeBot = reachable.find((bot) =>
     [bot.main, ...bot.others].some((thread) => keyOf(thread) === activeKey),
   );
@@ -89,13 +90,12 @@ function BotStatus({ threads }: { threads: readonly EnvironmentThreadShell[] }) 
 }
 
 /** The thread's usual menu (archive, pin, bot actions...) on right-click or the menu key. */
-function useThreadMenuHandlers(thread: EnvironmentThreadShell, onStartRename?: () => void) {
+function useThreadMenuHandlers(thread: EnvironmentThreadShell) {
   const canShareWithGuest = useAtomValue(canShareWithGuestAtom(thread.environmentId));
   const { openMenu } = useThreadActionMenu({
     threadRef: refOf(thread),
     projectCwd:
       readProject(scopeProjectRef(thread.environmentId, thread.projectId))?.workspaceRoot ?? null,
-    onStartRename,
     canShareWithGuest,
   });
   return {
@@ -145,24 +145,25 @@ function BotRow(props: {
   activeKey: string | null;
   jumpLabel: string | null;
   onOpen: (ref: ScopedThreadRef) => void;
+  onMenu: (position: { x: number; y: number }, source: ContextMenuSource) => void;
 }) {
   const gt = useGT();
   const { bot, expanded, activeKey } = props;
   const isActive = (thread: EnvironmentThreadShell) => keyOf(thread) === activeKey;
   const listed = expanded ? [bot.main] : [bot.main, ...bot.others];
-  // Renaming the bot renames its group, which every one of its threads carries.
-  const menu = useThreadMenuHandlers(bot.main, () =>
-    openThreadGroupDialog({ kind: "rename", group: bot.group, threads: [bot.main, ...bot.others] }),
-  );
   return (
     <li className="list-none">
       <div className="group/bot flex items-center gap-0.5">
         <button
           type="button"
           aria-current={isActive(bot.main) ? "page" : undefined}
-          className={rowClass(isActive(bot.main))}
+          className={cn(rowClass(isActive(bot.main)), bot.archived && "opacity-60")}
           onClick={() => props.onOpen(refOf(bot.main))}
-          {...menu}
+          onContextMenu={(event) => {
+            event.preventDefault();
+            props.onMenu({ x: event.clientX, y: event.clientY }, contextMenuSourceOf(event));
+          }}
+          onKeyDown={openContextMenuFromKeyboard}
         >
           {bot.group.icon ? (
             <ThreadGroupIcon icon={bot.group.icon} className="size-4 shrink-0" />
@@ -225,6 +226,7 @@ export function SidebarBots(props: {
   const gt = useGT();
   const { bots, open, setOpen, activeKey } = props.state;
   const [expanded, setExpanded] = useLocalStorage(EXPANDED_KEY, [], ExpandedBots);
+  const openBotMenu = useBotMenu();
   if (bots.length === 0) return null;
   return (
     <section data-testid="sidebar-bots" className="shrink-0 pt-1">
@@ -252,6 +254,7 @@ export function SidebarBots(props: {
               activeKey={activeKey}
               jumpLabel={props.jumpLabelByKey?.get(keyOf(bot.main)) ?? null}
               onOpen={props.onOpen}
+              onMenu={(position, source) => openBotMenu(bot, position, source)}
             />
           ))}
         </ul>

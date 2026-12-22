@@ -18907,6 +18907,39 @@
   "077f9ec884e17e9e": "Slå på mikrofonen",
   "7777229329a92acb": "Stäng av mikrofonen",
   "cc542f625db37f50": "Avsluta samtal",
+  "b1fc079e065e4b28": "Fäst överst",
+  "b3b87fb870e58948": "Lossa",
+  "f5d712c21ab93a66": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Arkivera avslutad tråd",
+        "other": ["Arkivera ", ["count"], " avslutade trådar"]
+      }
+    ]
+  ],
+  "bc55ac26b7b282bf": "Arkivera bot",
+  "cbf2598196f8629e": "Återställ bot från arkivet",
+  "040a4ac328760d5f": "Gör till vanlig grupp",
+  "0e3830a74f58654a": "Radera bot…",
+  "51f33aa0345c7e30": "Det gick inte att fästa boten",
+  "a36f5267a3f51dbc": "Det gick inte att lossa boten",
+  "49b51d5956dfd2eb": "Det gick inte att arkivera boten",
+  "d3b6643f72071e2c": "Det gick inte att återställa boten",
+  "28e1e0f4e813baf8": ["Radera boten ”", ["name"], "”?"],
+  "026fda8b92a490d4": [
+    "Detta raderar permanent ",
+    [
+      "count",
+      "plural",
+      {
+        "one": "dess tråd",
+        "other": ["dess ", ["count"], " trådar"]
+      }
+    ],
+    " och deras konversationshistorik."
+  ],
   "ee14f73415247fcc": "Slå ihop utan att vänta på att kraven uppfylls?",
   "b919057b2006e814": [
     "Det här slår ihop nu (",
@@ -21766,6 +21799,7 @@
   "f2c2d92538d121a6": "Misslyckades",
   "615d2fdc0a93bb24": "Väckt",
   "3289313a9cc92802": "Klar",
+  "e7216984f39779e8": "Gör till bot",
   "915c92ecde05b381": "Väntar",
   "231c9f85d96ddef0": ["Ärende ", ["key"], ": ", ["title"], ", ", ["state"]],
   "aa39617918698ec0": [

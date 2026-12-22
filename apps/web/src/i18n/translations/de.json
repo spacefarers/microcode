@@ -19078,6 +19078,39 @@
   "077f9ec884e17e9e": "Mikrofon einschalten",
   "7777229329a92acb": "Mikrofon stummschalten",
   "cc542f625db37f50": "Auflegen",
+  "b1fc079e065e4b28": "Oben anheften",
+  "b3b87fb870e58948": "Lösen",
+  "f5d712c21ab93a66": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Abgeschlossenen Thread archivieren",
+        "other": [["count"], " abgeschlossene Threads archivieren"]
+      }
+    ]
+  ],
+  "bc55ac26b7b282bf": "Bot archivieren",
+  "cbf2598196f8629e": "Bot wiederherstellen",
+  "040a4ac328760d5f": "In normale Gruppe umwandeln",
+  "0e3830a74f58654a": "Bot löschen…",
+  "51f33aa0345c7e30": "Bot konnte nicht angeheftet werden",
+  "a36f5267a3f51dbc": "Bot konnte nicht gelöst werden",
+  "49b51d5956dfd2eb": "Bot konnte nicht archiviert werden",
+  "d3b6643f72071e2c": "Bot konnte nicht wiederhergestellt werden",
+  "28e1e0f4e813baf8": ["Bot „", ["name"], "“ löschen?"],
+  "026fda8b92a490d4": [
+    "Dadurch werden ",
+    [
+      "count",
+      "plural",
+      {
+        "one": "sein Thread",
+        "other": ["seine ", ["count"], " Threads"]
+      }
+    ],
+    " und deren Verlauf endgültig gelöscht."
+  ],
   "ee14f73415247fcc": "Ohne Erfüllung der Anforderungen mergen?",
   "b919057b2006e814": [
     "Das mergt sofort (",
@@ -21958,6 +21991,7 @@
   "f2c2d92538d121a6": "Fehlgeschlagen",
   "615d2fdc0a93bb24": "Aufgeweckt",
   "3289313a9cc92802": "Fertig",
+  "e7216984f39779e8": "In Bot umwandeln",
   "915c92ecde05b381": "Ausstehend",
   "231c9f85d96ddef0": ["Issue ", ["key"], ": ", ["title"], ", ", ["state"]],
   "aa39617918698ec0": [

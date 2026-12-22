@@ -345,29 +345,28 @@ describe("sidebar numbered jumps", () => {
     await userEvent.keyboard("{Control>}{Shift>}{BracketLeft}{/Shift}{/Control}");
     await vi.waitFor(() => expect(opened()).toContain(bot.id));
 
-    // Right-clicking a bot offers its main thread's menu, renaming the bot itself.
+    // Right-clicking a bot offers the bot's own menu, each action beside its reverse.
     const show = vi.fn().mockResolvedValue(null);
     vi.mocked(readLocalApi).mockReturnValue({ contextMenu: { show } } as never);
-    vi.mocked(readThreadShell).mockImplementation(
-      (ref) => [thread, bot].find((shell) => shell.id === ref.threadId) ?? null,
-    );
     vi.mocked(readThreadShells).mockReturnValue([thread, bot]);
-    vi.mocked(readEnvironmentServerConfigLoaded).mockReturnValue(true);
     vi.mocked(readEnvironmentScope).mockReturnValue(true);
     stack.defer(() => {
       vi.mocked(readEnvironmentScope).mockReset();
       vi.mocked(readLocalApi).mockReset();
-      vi.mocked(readThreadShell).mockReset();
       vi.mocked(readThreadShells).mockReset();
-      vi.mocked(readEnvironmentServerConfigLoaded).mockReset();
     });
     await userEvent.click(bots.getByRole("button", { name: "Triage" }), { button: "right" });
     await vi.waitFor(() => expect(show).toHaveBeenCalledOnce());
     const items = show.mock.calls[0]![0] as ReadonlyArray<{ id: string; disabled?: boolean }>;
-    expect(items.map((item) => item.id)).toEqual(
-      expect.arrayContaining(["rename", "settle", "bot-instructions", "bot"]),
-    );
-    expect(items.find((item) => item.id === "rename")?.disabled).toBeFalsy();
+    expect(items.map((item) => item.id)).toEqual([
+      "rename",
+      "instructions",
+      "pin",
+      "archive",
+      "to-group",
+      "delete",
+    ]);
+    expect(items.some((item) => item.disabled)).toBe(false);
 
     await userEvent.click(bots.getByRole("button", { name: /^Bots/ }));
     stack.defer(() => localStorage.removeItem("microcode:sidebar-bots-open:v1"));

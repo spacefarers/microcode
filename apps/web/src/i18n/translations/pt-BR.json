@@ -19047,6 +19047,39 @@
   "077f9ec884e17e9e": "Ativar microfone",
   "7777229329a92acb": "Silenciar microfone",
   "cc542f625db37f50": "Encerrar chamada",
+  "b1fc079e065e4b28": "Fixar no topo",
+  "b3b87fb870e58948": "Desafixar",
+  "f5d712c21ab93a66": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Arquivar conversa concluída",
+        "other": ["Arquivar ", ["count"], " conversas concluídas"]
+      }
+    ]
+  ],
+  "bc55ac26b7b282bf": "Arquivar bot",
+  "cbf2598196f8629e": "Desarquivar bot",
+  "040a4ac328760d5f": "Transformar em grupo comum",
+  "0e3830a74f58654a": "Excluir bot…",
+  "51f33aa0345c7e30": "Falha ao fixar o bot",
+  "a36f5267a3f51dbc": "Falha ao desafixar o bot",
+  "49b51d5956dfd2eb": "Falha ao arquivar o bot",
+  "d3b6643f72071e2c": "Falha ao desarquivar o bot",
+  "28e1e0f4e813baf8": ["Excluir o bot \"", ["name"], "\"?"],
+  "026fda8b92a490d4": [
+    "Isso exclui permanentemente ",
+    [
+      "count",
+      "plural",
+      {
+        "one": "sua conversa",
+        "other": ["suas ", ["count"], " conversas"]
+      }
+    ],
+    " e o histórico delas."
+  ],
   "ee14f73415247fcc": "Fazer merge sem esperar os requisitos?",
   "b919057b2006e814": [
     "Isso faz o merge agora (",
@@ -21903,6 +21936,7 @@
   "f2c2d92538d121a6": "Falhou",
   "615d2fdc0a93bb24": "Despertou",
   "3289313a9cc92802": "Pronta",
+  "e7216984f39779e8": "Transformar em bot",
   "915c92ecde05b381": "Pendente",
   "231c9f85d96ddef0": ["Issue ", ["key"], ": ", ["title"], ", ", ["state"]],
   "aa39617918698ec0": [

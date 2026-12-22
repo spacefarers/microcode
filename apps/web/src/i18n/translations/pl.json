@@ -20502,6 +20502,43 @@
   "077f9ec884e17e9e": "Włącz mikrofon",
   "7777229329a92acb": "Wycisz mikrofon",
   "cc542f625db37f50": "Zakończ rozmowę",
+  "b1fc079e065e4b28": "Przypnij na górze",
+  "b3b87fb870e58948": "Odepnij",
+  "f5d712c21ab93a66": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Archiwizuj zakończony wątek",
+        "other": ["Archiwizuj ", ["count"], " zakończonych wątków"],
+        "few": ["Archiwizuj ", ["count"], " zakończone wątki"],
+        "many": ["Archiwizuj ", ["count"], " zakończonych wątków"]
+      }
+    ]
+  ],
+  "bc55ac26b7b282bf": "Archiwizuj bota",
+  "cbf2598196f8629e": "Przywróć bota z archiwum",
+  "040a4ac328760d5f": "Zmień w zwykłą grupę",
+  "0e3830a74f58654a": "Usuń bota…",
+  "51f33aa0345c7e30": "Nie udało się przypiąć bota",
+  "a36f5267a3f51dbc": "Nie udało się odpiąć bota",
+  "49b51d5956dfd2eb": "Nie udało się zarchiwizować bota",
+  "d3b6643f72071e2c": "Nie udało się przywrócić bota z archiwum",
+  "28e1e0f4e813baf8": ["Usunąć bota „", ["name"], "”?"],
+  "026fda8b92a490d4": [
+    "Spowoduje to trwałe usunięcie ",
+    [
+      "count",
+      "plural",
+      {
+        "one": "jego wątku",
+        "other": ["jego ", ["count"], " wątków"],
+        "few": ["jego ", ["count"], " wątków"],
+        "many": ["jego ", ["count"], " wątków"]
+      }
+    ],
+    " wraz z historią rozmów."
+  ],
   "ee14f73415247fcc": "Scalić bez czekania na spełnienie wymagań?",
   "b919057b2006e814": [
     "To scala od razu (",
@@ -23503,6 +23540,7 @@
   "f2c2d92538d121a6": "Niepowodzenie",
   "615d2fdc0a93bb24": "Obudzony",
   "3289313a9cc92802": "Gotowe",
+  "e7216984f39779e8": "Zmień w bota",
   "915c92ecde05b381": "Oczekujące",
   "231c9f85d96ddef0": ["Zgłoszenie ", ["key"], ": ", ["title"], ", ", ["state"]],
   "aa39617918698ec0": [

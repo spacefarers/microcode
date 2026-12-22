@@ -19125,6 +19125,39 @@
   "077f9ec884e17e9e": "Réactiver le micro",
   "7777229329a92acb": "Couper le micro",
   "cc542f625db37f50": "Raccrocher",
+  "b1fc079e065e4b28": "Épingler en haut",
+  "b3b87fb870e58948": "Désépingler",
+  "f5d712c21ab93a66": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Archiver le fil terminé",
+        "other": ["Archiver ", ["count"], " fils terminés"]
+      }
+    ]
+  ],
+  "bc55ac26b7b282bf": "Archiver le bot",
+  "cbf2598196f8629e": "Désarchiver le bot",
+  "040a4ac328760d5f": "Convertir en groupe normal",
+  "0e3830a74f58654a": "Supprimer le bot…",
+  "51f33aa0345c7e30": "Impossible d’épingler le bot",
+  "a36f5267a3f51dbc": "Impossible de désépingler le bot",
+  "49b51d5956dfd2eb": "Impossible d’archiver le bot",
+  "d3b6643f72071e2c": "Impossible de désarchiver le bot",
+  "28e1e0f4e813baf8": ["Supprimer le bot « ", ["name"], " » ?"],
+  "026fda8b92a490d4": [
+    "Cette action supprime définitivement ",
+    [
+      "count",
+      "plural",
+      {
+        "one": "son fil",
+        "other": ["ses ", ["count"], " fils"]
+      }
+    ],
+    " et leur historique de conversation."
+  ],
   "ee14f73415247fcc": "Fusionner sans attendre que les exigences soient remplies ?",
   "b919057b2006e814": [
     "Cela fusionne maintenant (",
@@ -22003,6 +22036,7 @@
   "f2c2d92538d121a6": "Échec",
   "615d2fdc0a93bb24": "Réveillé",
   "3289313a9cc92802": "Terminé",
+  "e7216984f39779e8": "Convertir en bot",
   "915c92ecde05b381": "En attente",
   "231c9f85d96ddef0": ["Ticket ", ["key"], " : ", ["title"], ", ", ["state"]],
   "aa39617918698ec0": [

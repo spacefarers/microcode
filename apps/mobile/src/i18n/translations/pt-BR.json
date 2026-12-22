@@ -10677,6 +10677,23 @@
   "077f9ec884e17e9e": "Ativar microfone",
   "7777229329a92acb": "Silenciar microfone",
   "cc542f625db37f50": "Encerrar chamada",
+  "73d28359cd450c43": "Renomear…",
+  "b1fc079e065e4b28": "Fixar no topo",
+  "b3b87fb870e58948": "Desafixar",
+  "f5d712c21ab93a66": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Arquivar conversa concluída",
+        "other": ["Arquivar ", ["count"], " conversas concluídas"]
+      }
+    ]
+  ],
+  "bc55ac26b7b282bf": "Arquivar bot",
+  "cbf2598196f8629e": "Desarquivar bot",
+  "040a4ac328760d5f": "Transformar em grupo comum",
+  "0e3830a74f58654a": "Excluir bot…",
   "c5da1f708037dc57": "Não foi possível alterar o despertar",
   "6f86690345b0dd7f": ["Desperta em ", ["time"], ": ", ["title"]],
   "a60718d62a16a793": ["Não está mais observando: ", ["title"]],
@@ -13819,6 +13836,7 @@
   "0b27c2ea7684e0ce": [["project"], ", falhou"],
   "14f5d6a341385b4b": [["project"], ", pronto"],
   "330909a8f9f827e3": [["project"], ", trabalhando"],
+  "7ae7628f353590f5": "Turn into bot",
   "ef49c6f22f633457": "Fixados",
   "aeb972e11dbabcdc": "Outros ambientes",
   "58781dc210c29b9b": "Fixar",

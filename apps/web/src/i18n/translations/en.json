@@ -18797,6 +18797,40 @@
   "077f9ec884e17e9e": "Unmute microphone",
   "7777229329a92acb": "Mute microphone",
   "cc542f625db37f50": "End call",
+  "b1fc079e065e4b28": "Pin to top",
+  "b3b87fb870e58948": "Unpin",
+  "f5d712c21ab93a66": [
+    "Archive ",
+    [
+      "count",
+      "plural",
+      {
+        "one": "finished thread",
+        "other": [["count"], " finished threads"]
+      }
+    ]
+  ],
+  "bc55ac26b7b282bf": "Archive bot",
+  "cbf2598196f8629e": "Unarchive bot",
+  "040a4ac328760d5f": "Make a regular group",
+  "0e3830a74f58654a": "Delete bot…",
+  "51f33aa0345c7e30": "Failed to pin bot",
+  "a36f5267a3f51dbc": "Failed to unpin bot",
+  "49b51d5956dfd2eb": "Failed to archive bot",
+  "d3b6643f72071e2c": "Failed to unarchive bot",
+  "28e1e0f4e813baf8": ["Delete bot \"", ["name"], "\"?"],
+  "026fda8b92a490d4": [
+    "This permanently deletes ",
+    [
+      "count",
+      "plural",
+      {
+        "one": "its thread",
+        "other": ["its ", ["count"], " threads"]
+      }
+    ],
+    " and their conversation history."
+  ],
   "ee14f73415247fcc": "Merge without waiting for requirements?",
   "b919057b2006e814": [
     "This merges now (",
@@ -21614,6 +21648,7 @@
   "f2c2d92538d121a6": "Failed",
   "615d2fdc0a93bb24": "Woke",
   "3289313a9cc92802": "Done",
+  "e7216984f39779e8": "Turn into bot",
   "915c92ecde05b381": "Pending",
   "231c9f85d96ddef0": ["Issue ", ["key"], ": ", ["title"], ", ", ["state"]],
   "aa39617918698ec0": [

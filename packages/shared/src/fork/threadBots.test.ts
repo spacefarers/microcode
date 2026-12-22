@@ -1,6 +1,15 @@
 import { expect, it } from "vite-plus/test";
 
-import { botGroup, botMain, launchedByBot, listBots, withBotInstructions } from "./threadBots.ts";
+import {
+  asBotGroup,
+  asPlainGroup,
+  botGroup,
+  botMain,
+  botMenu,
+  launchedByBot,
+  listBots,
+  withBotInstructions,
+} from "./threadBots.ts";
 
 it("names one bot per name and lists its launched threads under the first", () => {
   expect(botGroup("Mini Michael (Slack)")).toEqual({
@@ -41,4 +50,33 @@ it("gives instructions to a bot's own conversation, never to a thread it launche
   const main = { createdAt: "2026-01-02", group: bot };
   const launched = { createdAt: "2026-01-01", group: launchedByBot(bot) };
   expect(botMain([launched, main])).toBe(main);
+});
+
+it("lists pinned bots first and archived bots last, and offers each action's reverse", () => {
+  const bot = (name: string, pinnedAt: string | null, settled = false) => ({
+    id: name,
+    createdAt: "2026-01-01",
+    archivedAt: null,
+    pinnedAt,
+    settledOverride: settled ? ("settled" as const) : null,
+    group: botGroup(name),
+  });
+  const bots = listBots([
+    bot("Archived", "2026-01-01", true),
+    bot("Alerts", null),
+    bot("Zeta", "2026-01-03"),
+    bot("Slack", "2026-01-02"),
+  ]);
+  expect(bots.map(({ group }) => group.name)).toEqual(["Slack", "Zeta", "Alerts", "Archived"]);
+  expect(botMenu(bots[2]!, 2)).toEqual([
+    ["rename", "instructions", "pin"],
+    ["archive-finished", "archive"],
+    ["to-group", "delete"],
+  ]);
+  expect(botMenu(bots[3]!, 0)[0]).toContain("unpin");
+  expect(botMenu(bots[3]!, 0)[1]).toEqual(["unarchive"]);
+
+  const withInstructions = withBotInstructions(botGroup("Slack")!, "Answer Slack.");
+  expect(asPlainGroup(withInstructions).bot).toBeUndefined();
+  expect(asBotGroup(asPlainGroup(withInstructions))).toEqual(withInstructions);
 });

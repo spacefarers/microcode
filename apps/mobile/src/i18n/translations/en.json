@@ -10497,6 +10497,24 @@
   "077f9ec884e17e9e": "Unmute microphone",
   "7777229329a92acb": "Mute microphone",
   "cc542f625db37f50": "End call",
+  "73d28359cd450c43": "Rename…",
+  "b1fc079e065e4b28": "Pin to top",
+  "b3b87fb870e58948": "Unpin",
+  "f5d712c21ab93a66": [
+    "Archive ",
+    [
+      "count",
+      "plural",
+      {
+        "one": "finished thread",
+        "other": [["count"], " finished threads"]
+      }
+    ]
+  ],
+  "bc55ac26b7b282bf": "Archive bot",
+  "cbf2598196f8629e": "Unarchive bot",
+  "040a4ac328760d5f": "Make a regular group",
+  "0e3830a74f58654a": "Delete bot…",
   "c5da1f708037dc57": "Could not update the wake",
   "6f86690345b0dd7f": ["Wakes in ", ["time"], ": ", ["title"]],
   "a60718d62a16a793": ["No longer watching: ", ["title"]],
@@ -13602,6 +13620,7 @@
   "0b27c2ea7684e0ce": [["project"], ", failed"],
   "14f5d6a341385b4b": [["project"], ", done"],
   "330909a8f9f827e3": [["project"], ", working"],
+  "7ae7628f353590f5": "Turn into bot",
   "ef49c6f22f633457": "Pinned",
   "aeb972e11dbabcdc": "Other environments",
   "58781dc210c29b9b": "Pin",

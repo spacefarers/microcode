@@ -10693,6 +10693,23 @@
   "077f9ec884e17e9e": "Activar micrófono",
   "7777229329a92acb": "Silenciar micrófono",
   "cc542f625db37f50": "Colgar",
+  "73d28359cd450c43": "Cambiar nombre…",
+  "b1fc079e065e4b28": "Fijar arriba",
+  "b3b87fb870e58948": "Desfijar",
+  "f5d712c21ab93a66": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Archivar hilo terminado",
+        "other": ["Archivar ", ["count"], " hilos terminados"]
+      }
+    ]
+  ],
+  "bc55ac26b7b282bf": "Archivar bot",
+  "cbf2598196f8629e": "Desarchivar bot",
+  "040a4ac328760d5f": "Convertir en grupo normal",
+  "0e3830a74f58654a": "Eliminar bot…",
   "c5da1f708037dc57": "No se pudo cambiar la activación",
   "6f86690345b0dd7f": ["Se activa en ", ["time"], ": ", ["title"]],
   "a60718d62a16a793": ["Ya no se vigila: ", ["title"]],
@@ -13839,6 +13856,7 @@
   "0b27c2ea7684e0ce": [["project"], ", con errores"],
   "14f5d6a341385b4b": [["project"], ", terminado"],
   "330909a8f9f827e3": [["project"], ", en curso"],
+  "7ae7628f353590f5": "Turn into bot",
   "ef49c6f22f633457": "Fijados",
   "aeb972e11dbabcdc": "Otros entornos",
   "58781dc210c29b9b": "Fijar",

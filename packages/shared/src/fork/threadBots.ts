@@ -75,14 +75,27 @@ export type ListedBot<T> = {
   readonly main: T;
   /** Its other threads still at hand, newest first. */
   readonly others: readonly T[];
+  /** The person archived the bot's main thread, so it lists last and takes no shortcut. */
+  readonly archived: boolean;
 };
 
-/** The bots among `threads`, by name. */
+/** Pinned bots first, in pin order, then by name; archived bots last. */
+const botOrder = <T extends { readonly pinnedAt?: string | null | undefined }>(
+  a: ListedBot<T>,
+  b: ListedBot<T>,
+) =>
+  Number(a.archived) - Number(b.archived) ||
+  Number(!a.main.pinnedAt) - Number(!b.main.pinnedAt) ||
+  (a.main.pinnedAt ?? "").localeCompare(b.main.pinnedAt ?? "") ||
+  a.group.name.localeCompare(b.group.name);
+
+/** The bots among `threads`, pinned first, then by name. */
 export function listBots<
   T extends Grouped & {
     readonly createdAt: string;
     readonly archivedAt: string | null;
     readonly settledOverride: "settled" | "active" | null;
+    readonly pinnedAt?: string | null | undefined;
   },
 >(threads: readonly T[]): ListedBot<T>[] {
   const members = new Map<string, T[]>();
@@ -101,7 +114,43 @@ export function listBots<
         others: unordered
           .filter((thread) => thread !== main && thread.settledOverride !== "settled")
           .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+        archived: main.settledOverride === "settled",
       };
     })
-    .sort((a, b) => a.group.name.localeCompare(b.group.name));
+    .sort(botOrder);
 }
+
+export type BotMenuAction =
+  | "rename"
+  | "instructions"
+  | "pin"
+  | "unpin"
+  | "archive-finished"
+  | "archive"
+  | "unarchive"
+  | "to-group"
+  | "delete";
+
+/**
+ * A bot's right-click menu, most used first, in sections. `finished` counts the threads it
+ * started that are no longer running. Each action's reverse sits in the same place.
+ */
+export function botMenu(
+  bot: ListedBot<{ readonly pinnedAt?: string | null | undefined }>,
+  finished: number,
+): BotMenuAction[][] {
+  return [
+    ["rename", "instructions", bot.main.pinnedAt ? "unpin" : "pin"],
+    [
+      ...(finished > 0 ? ["archive-finished" as const] : []),
+      bot.archived ? "unarchive" : "archive",
+    ],
+    ["to-group", "delete"],
+  ];
+}
+
+/** The same threads as a plain group, keeping what turning it back into a bot needs. */
+export const asPlainGroup = ({ bot: _, ...group }: ThreadGroup): ThreadGroup => group;
+
+/** A plain group made a bot again, instructions and all. */
+export const asBotGroup = (group: ThreadGroup): ThreadGroup => ({ ...group, bot: true });

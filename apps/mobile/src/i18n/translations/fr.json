@@ -10738,6 +10738,23 @@
   "077f9ec884e17e9e": "Réactiver le micro",
   "7777229329a92acb": "Couper le micro",
   "cc542f625db37f50": "Raccrocher",
+  "73d28359cd450c43": "Renommer…",
+  "b1fc079e065e4b28": "Épingler en haut",
+  "b3b87fb870e58948": "Désépingler",
+  "f5d712c21ab93a66": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Archiver le fil terminé",
+        "other": ["Archiver ", ["count"], " fils terminés"]
+      }
+    ]
+  ],
+  "bc55ac26b7b282bf": "Archiver le bot",
+  "cbf2598196f8629e": "Désarchiver le bot",
+  "040a4ac328760d5f": "Convertir en groupe normal",
+  "0e3830a74f58654a": "Supprimer le bot…",
   "c5da1f708037dc57": "Impossible de modifier le réveil",
   "6f86690345b0dd7f": ["Se réveille dans ", ["time"], " : ", ["title"]],
   "a60718d62a16a793": ["N’est plus surveillé : ", ["title"]],
@@ -13888,6 +13905,7 @@
   "0b27c2ea7684e0ce": [["project"], ", en échec"],
   "14f5d6a341385b4b": [["project"], ", terminé"],
   "330909a8f9f827e3": [["project"], ", en cours"],
+  "7ae7628f353590f5": "Turn into bot",
   "ef49c6f22f633457": "Épinglés",
   "aeb972e11dbabcdc": "Autres environnements",
   "58781dc210c29b9b": "Épingler",

@@ -106,6 +106,19 @@ export function changeThreadGroup(input: Thread, group: ThreadGroup, m: M) {
   void setThreadGroups([{ thread: input, group }]);
 }
 
+/** microcode: moves many threads at once, for a bot made a group or a group made a bot. */
+export function changeThreadGroups(changes: ReadonlyArray<GroupChange>, m: M) {
+  if (
+    changes.length === 0 ||
+    !canChange(
+      changes.map(({ thread }) => thread),
+      m,
+    )
+  )
+    return;
+  void setThreadGroups(changes);
+}
+
 /** Asks for a name. Typing the name of a listed group joins it. */
 export function addThreadToNewGroup(input: Thread, m: M) {
   // Read before prompting so a move synced while the prompt is open is refused, not overwritten.
