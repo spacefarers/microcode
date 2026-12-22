@@ -1,18 +1,26 @@
 import { SEND_DURATION_MS, sendProgress } from "@t3tools/client-runtime/send-motion";
-import type { ChatMessage } from "../../types";
 
-const pending = new WeakMap<ChatMessage, { surface: HTMLElement; from: DOMRect }>();
+const pending = new WeakMap<object, { surface: HTMLElement; from: DOMRect }>();
 
-export function markMessageForEntrance(message: ChatMessage, surface?: HTMLElement | null): void {
+/**
+ * Remembers where a sent message's text starts. The chat composer reads its rich-text editor;
+ * a plain text field (the Board's comment box) passes where its text starts.
+ */
+export function markMessageForEntrance(
+  message: object,
+  surface?: HTMLElement | null,
+  textStart?: DOMRect,
+): void {
   const editor = surface?.querySelector<HTMLElement>("[data-composer-rich-text]");
   const view = surface?.ownerDocument.defaultView;
-  if (!surface || !editor || !view || view.matchMedia("(prefers-reduced-motion: reduce)").matches)
-    return;
-  const from = editor.firstElementChild?.getBoundingClientRect();
-  if (from?.width && editor.scrollTop === 0) pending.set(message, { surface, from });
+  if (!surface || !view || view.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const from =
+    textStart ??
+    (editor?.scrollTop === 0 ? editor.firstElementChild?.getBoundingClientRect() : undefined);
+  if (from?.width) pending.set(message, { surface, from });
 }
 
-export function animateSentMessage(message: ChatMessage, bubble: HTMLElement): void {
+export function animateSentMessage(message: object, bubble: HTMLElement): void {
   const origin = pending.get(message);
   if (!origin) return;
   pending.delete(message);

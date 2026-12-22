@@ -24,6 +24,7 @@ import { toastManager } from "../../components/ui/toast";
 import { WorkspacePageHeader } from "../../components/WorkspacePageHeader";
 import { useHandleNewThread } from "../../hooks/useHandleNewThread";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
+import { useMarkThreadVisited, useThreadActions } from "../../hooks/useThreadActions";
 import { cn, randomUUID } from "../../lib/utils";
 import { workspaceAreaProps } from "../../lib/workspaceFocus";
 import { readProject } from "../../state/entities";
@@ -33,8 +34,8 @@ import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { useUiStateStore } from "../../uiStateStore";
 import { BotMark, useBotMark } from "../SidebarBots";
 import { boardBots as listBoardBots, isBoardBot } from "./boardBot";
-import { Pin, type PinActions, PinView } from "./BoardPins";
-import { answerSince, boardLayout, cardParts, latestReply } from "./boardThread";
+import { hasDraft, Pin, type PinActions, PinView } from "./BoardPins";
+import { answerSince, boardLayout, cardParts, latestReply, linkedThreads } from "./boardThread";
 import { CardParts } from "./CardParts";
 import { ThreadVisual } from "./ThreadVisual";
 
@@ -84,6 +85,11 @@ const activityAt = (thread: EnvironmentThreadShell) =>
 const ownsInput = (target: EventTarget | null, controls = "button, a, ") =>
   target instanceof Element &&
   target.closest(`${controls}input, textarea, select, [contenteditable]`) !== null;
+/** Shift or Cmd/Ctrl adds to or takes from the selection. */
+const additive = (event: { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean }) =>
+  event.shiftKey || event.metaKey || event.ctrlKey;
+/** A press that moved less than this (in pixels, width plus height) is a click: it clears. */
+const DRAG_SELECT = 6;
 const overlaps = (a: Frame, b: Frame) =>
   a.x < b.x + b.w + GAP && b.x < a.x + a.w + GAP && a.y < b.y + b.h + GAP && b.y < a.y + a.h + GAP;
 const distance = (frame: Frame, x: number, y: number) =>
@@ -171,6 +177,11 @@ export function BoardPage() {
   );
   const [draft, setDraft] = useState<Pin | null>(null);
   const [open, setOpen] = useState<string | null>(null);
+  /** Selected card keys and pin ids. */
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const marquee = useRef<HTMLDivElement>(null);
+  const { settleThread } = useThreadActions();
+  const markThreadVisited = useMarkThreadVisited();
   const [jump, setJump] = useState(0);
   const root = useRef<HTMLDivElement>(null);
   const layer = useRef<HTMLDivElement>(null);
@@ -288,8 +299,10 @@ export function BoardPage() {
     }));
   const closePin = (pin: Pin, seen: number) => {
     setOpen(null);
-    if (pin.id === draft?.id) setDraft(null);
-    else savePin(pin, (current) => ({ ...current, seen }));
+    if (pin.id !== draft?.id) return savePin(pin, (current) => ({ ...current, seen }));
+    setDraft(null);
+    // A new comment with unsent text stays where it was left.
+    if (hasDraft(pin.id)) savePin(pin, (current) => current);
   };
   const actions: PinActions = {
     open,
@@ -301,17 +314,37 @@ export function BoardPage() {
     close: closePin,
     sent: (pin, { thread, messageId }) => {
       if (pin.id === draft?.id) setDraft(null);
-      savePin(pin, (current) => ({
-        ...current,
-        thread,
-        messageIds: [...current.messageIds, messageId],
-      }));
+      savePin(pin, (current) =>
+        current.thread === null || current.thread === thread
+          ? { ...current, thread, messageIds: [...current.messageIds, messageId] }
+          : // Handed on: the conversation follows the bot that has the work.
+            {
+              ...current,
+              before: [
+                ...(current.before ?? []),
+                { thread: current.thread, messageIds: current.messageIds, until: Date.now() },
+              ],
+              thread,
+              messageIds: [messageId],
+              seen: 0,
+            },
+      );
     },
     resolve: (pin) => {
       setOpen(null);
       savePin(pin, (current) => ({ ...current, resolved: true }));
     },
     openThread,
+    routes: (reply) => {
+      const linked = linkedThreads(reply);
+      if (linked.length > 0) return linked;
+      // Models do not always link it; the bot named in the note is enough.
+      const text = reply.toLowerCase();
+      const card = cards
+        .filter((entry) => entry.name.length > 2 && text.includes(entry.name.toLowerCase()))
+        .toSorted((a, b) => b.name.length - a.name.length)[0];
+      return card ? [{ environmentId: card.main.environmentId, id: card.main.id }] : [];
+    },
     zoom: () => live.current.zoom,
     move: (pin, at) => {
       const anchor = anchorAt(at);
@@ -326,14 +359,6 @@ export function BoardPage() {
       });
       if (pin.id === draft?.id) setDraft(moved(pin));
       else savePin(pin, moved);
-    },
-    nudge: (pin, dx, dy) => {
-      const offset = (current: Pin) => ({
-        ...current,
-        popover: { x: (current.popover?.x ?? 0) + dx, y: (current.popover?.y ?? 0) + dy },
-      });
-      if (pin.id === draft?.id) setDraft(offset(pin));
-      else savePin(pin, offset);
     },
   };
 
@@ -352,6 +377,83 @@ export function BoardPage() {
       },
       () => setView(live.current),
     );
+  };
+  /** Draws a box from the press; what it touches is selected, added to the selection with Shift. */
+  const select = (event: PointerEvent) => {
+    const box = root.current;
+    const band = marquee.current;
+    if (!box || !band) return;
+    const origin = box.getBoundingClientRect();
+    const start = { x: event.clientX, y: event.clientY };
+    let rect = new DOMRect(start.x, start.y, 0, 0);
+    dragFrom(
+      event,
+      (dx, dy) => {
+        rect = new DOMRect(
+          Math.min(start.x, start.x + dx),
+          Math.min(start.y, start.y + dy),
+          Math.abs(dx),
+          Math.abs(dy),
+        );
+        Object.assign(band.style, {
+          display: "block",
+          left: `${rect.left - origin.left}px`,
+          top: `${rect.top - origin.top}px`,
+          width: `${rect.width}px`,
+          height: `${rect.height}px`,
+        });
+      },
+      () => {
+        band.style.display = "none";
+        const touched = [...box.querySelectorAll(`[${CARD_ATTR}], [data-board-pin]`)].flatMap(
+          (element) => {
+            // A pin's own box is its 0-size point; its bubble is what shows.
+            const r = (
+              element.firstElementChild && element.hasAttribute("data-board-pin")
+                ? element.firstElementChild
+                : element
+            ).getBoundingClientRect();
+            const hit =
+              rect.width + rect.height > DRAG_SELECT &&
+              r.left < rect.right &&
+              rect.left < r.right &&
+              r.top < rect.bottom &&
+              rect.top < r.bottom;
+            const id = element.getAttribute(CARD_ATTR) ?? element.getAttribute("data-board-pin");
+            return hit && id ? [id] : [];
+          },
+        );
+        setSelected((current) => new Set([...(additive(event) ? current : []), ...touched]));
+      },
+    );
+  };
+  /** Archives the selected bots and threads the way the sidebar does, and resolves selected comments. */
+  const removeSelected = () => {
+    const now = new Date().toISOString();
+    // Keeps every card where it is now, so none shifts and an unarchived one comes back here.
+    setLayout((current) => ({
+      ...current,
+      frames: { ...current.frames, ...Object.fromEntries(frames) },
+    }));
+    for (const id of selected) {
+      const card = byKey.get(id);
+      if (card) {
+        const ref = scopeThreadRef(card.main.environmentId, card.main.id);
+        // Seen, so the Board's keep-until-seen rule does not hold it on the canvas.
+        markThreadVisited(ref, now);
+        void settleThread(ref).then((result) => {
+          if (result._tag === "Failure")
+            toastManager.add({
+              type: "error",
+              title: gt`Failed to archive ${{ name: card.name }}`,
+            });
+        });
+        continue;
+      }
+      const pin = pins.find((entry) => entry.id === id) ?? null;
+      if (pin) savePin(pin, (current) => ({ ...current, resolved: true }));
+    }
+    setSelected(new Set());
   };
   const jumpToWaiting = () => {
     const card = waiting[jump % waiting.length];
@@ -464,9 +566,15 @@ export function BoardPage() {
     wheelSave.current = window.setTimeout(() => setView(live.current), 300);
   });
   const onKey = useEffectEvent((event: KeyboardEvent) => {
-    if (event.key === "Escape" && open !== null) {
-      setOpen(null);
-      setDraft(null);
+    if (
+      event.type === "keydown" &&
+      (event.key === "Backspace" || event.key === "Delete") &&
+      selected.size > 0 &&
+      !ownsInput(event.target, "")
+    ) {
+      event.preventDefault();
+      removeSelected();
+      return;
     }
     // Space is the Board's comment key even on a focused button; only text fields keep it.
     if (event.key !== " " || event.metaKey || event.ctrlKey || event.altKey) return;
@@ -514,11 +622,34 @@ export function BoardPage() {
             pointer.current = { x: event.clientX, y: event.clientY };
           }}
           onPointerDown={(event) => {
+            // Space-drag, the middle button and touch pan; the wheel and trackpad pan too.
+            if (
+              event.button === 1 ||
+              (event.button === 0 && (space.current.held || event.pointerType === "touch"))
+            )
+              return pan(event);
             if (event.button !== 0) return;
-            if (space.current.held || !(event.target as Element).closest(`[${CARD_ATTR}]`))
-              pan(event);
+            if (!(event.target as Element).closest(`[${CARD_ATTR}], [data-board-pin]`))
+              select(event);
+          }}
+          onClickCapture={(event) => {
+            if (!additive(event)) return;
+            const target = (event.target as Element).closest(`[${CARD_ATTR}], [data-board-pin]`);
+            const id = target?.getAttribute(CARD_ATTR) ?? target?.getAttribute("data-board-pin");
+            if (!id) return;
+            event.preventDefault();
+            event.stopPropagation();
+            setSelected((current) => {
+              const next = new Set(current);
+              if (!next.delete(id)) next.add(id);
+              return next;
+            });
           }}
         >
+          <div
+            ref={marquee}
+            className="pointer-events-none absolute z-30 hidden rounded-sm border border-primary bg-primary/10"
+          />
           <div
             ref={layer}
             className="absolute top-0 left-0 origin-top-left will-change-transform"
@@ -540,6 +671,7 @@ export function BoardPage() {
                 zoom={() => live.current.zoom}
                 pins={pins}
                 saved={savedIds}
+                selected={selected}
                 actions={actions}
               />
             ))}
@@ -553,6 +685,7 @@ export function BoardPage() {
                     pin={pin}
                     {...(from ? { from } : {})}
                     actions={actions}
+                    selected={selected.has(pin.id)}
                     left={pin.x}
                     top={pin.y}
                   />
@@ -562,8 +695,8 @@ export function BoardPage() {
           <div className="pointer-events-none absolute inset-x-3 bottom-3 flex items-end justify-between gap-3 text-muted-foreground/80 text-xs">
             <p>
               <T>
-                Tap Space to comment where the pointer is · hold Space or drag the background to pan
-                · ⌘/Ctrl-scroll to zoom
+                Tap Space to comment where the pointer is · drag to select, Backspace archives ·
+                scroll, hold Space or middle-drag to pan · ⌘/Ctrl-scroll to zoom
               </T>
             </p>
             {pendingArrangement ? (
@@ -598,6 +731,7 @@ function BoardCard(props: {
   pins: readonly Pin[];
   /** Comments saved on this device, resolved ones too, so a bot's is only started once. */
   saved: ReadonlySet<string>;
+  selected: ReadonlySet<string>;
   actions: PinActions;
 }) {
   const messages = useMessages();
@@ -617,6 +751,7 @@ function BoardCard(props: {
   const opened = new Set([
     ...(reply?.botPins ?? []),
     ...(parts.length > 0 ? (reply?.labeled ?? []) : []),
+    ...(reply?.asking ? [reply.asking] : []),
   ]);
   const started = [...opened].flatMap((messageId): Pin[] => {
     const id = `bot:${messageId}`;
@@ -672,6 +807,7 @@ function BoardCard(props: {
       className={cn(
         "absolute flex flex-col rounded-xl border bg-card shadow-sm",
         needsYou(props.mark) && "border-2 border-primary",
+        props.selected.has(model.key) && "ring-2 ring-primary ring-offset-2 ring-offset-background",
         shown.some((pin) => pin.id === actions.open) && "z-20",
       )}
       style={{ left: frame.x, top: frame.y, width: frame.w, height: frame.h }}
@@ -698,7 +834,7 @@ function BoardCard(props: {
         <ThreadVisual environmentId={main.environmentId} threadId={main.id} />
         {parts.length > 0 ? (
           <CardParts parts={parts} markdown={markdown} />
-        ) : reply ? (
+        ) : reply?.text ? (
           <ChatMarkdown text={reply.text} {...markdown} />
         ) : projection === undefined ? (
           <Spinner className="my-3 size-4" />
@@ -713,6 +849,7 @@ function BoardCard(props: {
           pin={pin}
           {...(pin.from ? { from: model.name } : {})}
           actions={actions}
+          selected={props.selected.has(pin.id)}
           // A bot's pin has no point of its own until moved; they line up down the card's edge.
           left={edge.includes(pin) ? "100%" : pin.x}
           top={edge.includes(pin) ? 48 + 28 * edge.indexOf(pin) : pin.y}
@@ -805,7 +942,7 @@ function ThreadAnswer(props: {
       <ThreadVisual environmentId={thread.environmentId} threadId={thread.id} />
       {answer !== null ? (
         <ChatMarkdown
-          text={answer}
+          text={answer.body}
           cwd={undefined}
           environmentId={thread.environmentId}
           threadRef={scopeThreadRef(thread.environmentId, thread.id)}

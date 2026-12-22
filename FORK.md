@@ -465,7 +465,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/web/src/fork/browserBookmarksStore.ts`                     | A      | Persistent bookmarks, 2,000-entry global history, and Omnibox suggestion ranker                |
 | `apps/web/src/components/chat/ComposerSurface.tsx`               | M      | Start point of the sent-message motion                                                         |
 | `apps/web/src/components/chat/TimelineUserMessageRow.tsx`        | M      | End point of the sent-message motion                                                           |
-| `apps/web/src/components/chat/sendFlight.ts`                     | A      | Moves sent text from the composer into its bubble                                              |
+| `apps/web/src/components/chat/sendFlight.ts`                     | A      | Moves sent text from the composer, or the Board's comment box, into its bubble                 |
 | `apps/web/src/components/chat/useComposerSend.ts`                | M      | Starts the sent-message motion                                                                 |
 | `apps/web/src/speech/browserPcmCapture.ts`                       | M      | Records from the microphone warmCapture.ts opened                                              |
 | `apps/web/src/themePalette.ts`                                   | M      | Colors for the sent-message motion                                                             |
@@ -505,6 +505,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/web/src/fork/board/boardBot.ts`                            | A      | Board: the hidden Board bot that answers, routes, makes bots and arranges the Board            |
 | `apps/web/src/fork/board/CardParts.tsx`                          | A      | Board: the parts a bot writes for its card: text, progress bars, small charts                  |
 | `apps/web/src/fork/board/ThreadVisual.tsx`                       | A      | Board: the latest visual a thread rendered, on its card and in the comment that asked          |
+| `apps/web/src/components/chat/ComposerPrimaryActions.tsx`        | M      | Exports the send button look for the Board's comment box                                       |
 
 ### Shared packages
 

@@ -83,8 +83,17 @@ export const linkedThreads = (text: string) =>
     id: decodeURIComponent(id!),
   }));
 
-/** A thread's latest finished answer after `since`, or null while it has none. */
-export function answerSince(projection: Projection, since?: DateTime.Utc) {
+/** A finished reply as it reads on the Board: no label or card parts, and whether it asks. */
+export function asShown(text: string, final = true) {
+  const highlight = botHighlight(text, final);
+  return {
+    body: withoutParts(highlight?.body ?? text),
+    question: highlight?.kind === "question",
+  };
+}
+
+/** A thread's latest finished answer after `since` (and by `until`, epoch ms), or null while it has none. */
+export function answerSince(projection: Projection, since?: DateTime.Utc, until = Infinity) {
   const replies = lastReplies(projection);
   const after = since ? DateTime.toEpochMillis(since) : 0;
   const run = projection.runs
@@ -92,12 +101,11 @@ export function answerSince(projection: Projection, since?: DateTime.Utc) {
       (run) =>
         run.completedAt !== null &&
         DateTime.toEpochMillis(run.completedAt) > after &&
+        DateTime.toEpochMillis(run.completedAt) <= until &&
         replies.has(run.id),
     )
     .toSorted((a, b) => b.ordinal - a.ordinal)[0];
-  if (!run) return null;
-  const text = replies.get(run.id)!.text;
-  return withoutParts(botHighlight(text, true)?.body ?? text);
+  return run ? asShown(replies.get(run.id)!.text) : null;
 }
 
 const lastReplies = (projection: Projection) => {
@@ -109,19 +117,21 @@ const lastReplies = (projection: Projection) => {
 };
 
 /**
- * What a bot's card shows: the last reply of its latest finished turn that was not answering one
- * of `pinned`. A later reply that opens by quoting it is the bot commenting on it, so it becomes a
- * pin on the card instead of replacing it. `labeled` is its latest Result: and Question: replies,
- * which become pins on a card that shows parts instead of answers.
+ * What a bot's card shows: its latest finished reply not answering one of `pinned`. A reply that
+ * quotes it, `labeled` (Result:, Question:) on a card with parts, and an open question (`asking`)
+ * become pins on the card instead.
  */
 export function latestReply(projection: Projection, pinned: ReadonlySet<string>) {
   const replies = lastReplies(projection);
   let shown: { text: string; botPins: string[] } | null = null;
   const labeled: string[] = [];
+  let asking: string | null = null;
   for (const run of projection.runs.toSorted((a, b) => a.ordinal - b.ordinal)) {
     const reply = replies.get(run.id);
     if (!reply || run.completedAt === null || pinned.has(run.userMessageId)) continue;
     if (botHighlight(reply.text) !== null) labeled.push(reply.id);
+    asking = asShown(reply.text).question ? reply.id : null;
+    if (asking) continue;
     const quote = words(QUOTED.exec(reply.text)?.[0] ?? "").slice(0, 80);
     if (shown && quote && words(shown.text).includes(quote)) shown.botPins.push(reply.id);
     else
@@ -130,7 +140,12 @@ export function latestReply(projection: Projection, pinned: ReadonlySet<string>)
         botPins: [],
       };
   }
-  return shown && { ...shown, labeled: labeled.slice(-5) };
+  return {
+    text: shown?.text ?? null,
+    botPins: shown?.botPins ?? [],
+    labeled: labeled.slice(-5),
+    asking,
+  };
 }
 
 /** A pin's exchanges, read live: the bot's opening comment if it started it, then each message sent and its turn's reply. */
