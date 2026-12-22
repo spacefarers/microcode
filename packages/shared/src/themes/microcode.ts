@@ -323,10 +323,11 @@ ${cssConsoleVariables(MICROCODE_CONSOLE.dark)}
   letter-spacing: -0.01em;
 }
 
-/* User message: architectural ember-whisper prompt card without muddy drop shadow. */
-:root [data-user-message-bubble] {
+/* User message: architectural ember-whisper prompt card without muddy drop shadow. The hairline is
+   inset because timeline rows clip at the bubble's edges. */
+:root [data-user-message-bubble=""] {
   border-radius: ${MICROCODE_CONSOLE_SHAPE.promptRadius}px;
-  box-shadow: 0 0 0 1px var(--mc-prompt-hairline), var(--mc-highlight);
+  box-shadow: inset 0 0 0 1px var(--mc-prompt-hairline), var(--mc-highlight);
 }
 
 /* Header: unify menu and toolbar triggers with the quiet ghost toggle buttons. */

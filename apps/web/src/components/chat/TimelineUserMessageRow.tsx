@@ -1199,7 +1199,8 @@ function UserTimelineRow({
           !folded && !mediaOnly && !fileCardsOnly && !audioOnly && "p-3",
           folded && expanded && "w-full",
         )}
-        data-user-message-bubble=""
+        // microcode: "bare" holds only media, cards or a player, which draw their own shape
+        data-user-message-bubble={mediaOnly || fileCardsOnly || audioOnly ? "bare" : ""}
         ref={(bubble) => {
           if (bubble) animateSentMessage(row.message, bubble);
         }}

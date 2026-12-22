@@ -465,7 +465,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/web/src/fork/BrowserSiteInfoPopover.tsx`                   | A      | Address bar TLS/security indicator and per-origin site permissions / external-app manager      |
 | `apps/web/src/fork/browserBookmarksStore.ts`                     | A      | Persistent bookmarks, 2,000-entry global history, and Omnibox suggestion ranker                |
 | `apps/web/src/components/chat/ComposerSurface.tsx`               | M      | Start point of the sent-message motion                                                         |
-| `apps/web/src/components/chat/TimelineUserMessageRow.tsx`        | M      | End point of the sent-message motion                                                           |
+| `apps/web/src/components/chat/TimelineUserMessageRow.tsx`        | M      | Sent-message motion's end point; media-only bubbles get no border                              |
 | `apps/web/src/components/chat/sendFlight.ts`                     | A      | Moves sent text from the composer into its bubble                                              |
 | `apps/web/src/components/chat/useComposerSend.ts`                | M      | Starts the sent-message motion                                                                 |
 | `apps/web/src/speech/browserPcmCapture.ts`                       | M      | Records from the microphone warmCapture.ts opened                                              |
