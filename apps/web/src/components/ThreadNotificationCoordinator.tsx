@@ -54,6 +54,12 @@ import {
 import { useUiStateStore } from "../uiStateStore";
 import { environmentProjects } from "../state/projects";
 import { primaryEnvironmentIdAtom } from "../state/primaryEnvironment";
+import {
+  botNotificationSettingsAtom,
+  botQuestionTitle,
+  mayAlert,
+  withBotQuestion,
+} from "../fork/botAlerts"; // microcode
 
 interface NotificationState extends ThreadNotificationObservation {
   readonly raw: OrchestrationV2ThreadShell;
@@ -183,6 +189,11 @@ export function startThreadNotifications(
     m: MessageResolver,
   ) => {
     const { thread, status } = state;
+    // microcode: by default only bots alert, and only when they need the person
+    if (
+      !mayAlert(registry.get(botNotificationSettingsAtom(environmentId)), state, kind, Date.now())
+    )
+      return;
     if (
       !inProjectScope(environmentId, thread) ||
       registry
@@ -192,8 +203,10 @@ export function startThreadNotifications(
       return;
     const { notificationMode: mode, inAppNotificationsEnabled } = getClientSettings();
     const active = activeThread();
-    const title =
-      kind === "completion"
+    const question = botQuestionTitle(state); // microcode
+    const title = question
+      ? m(question) // microcode
+      : kind === "completion"
         ? m(msg("Thread completed"))
         : status === "approval"
           ? m(msg("Approval needed"))
@@ -347,7 +360,8 @@ export function startThreadNotifications(
       const settled = completed && !monitorHoldsWakeCompletion(rawThread);
       const parsedCompletedAt = Date.parse(thread.latestRun?.completedAt ?? "");
       const completedAt = Number.isFinite(parsedCompletedAt) ? parsedCompletedAt : null;
-      const state = {
+      const state = withBotQuestion({
+        // microcode
         raw: rawThread,
         subagentRequest,
         thread,
@@ -357,7 +371,7 @@ export function startThreadNotifications(
         settled,
         completedAt: settled ? completedAt : null,
         backgroundWake: rawThread.latestRunBackgroundWake === true,
-      };
+      });
       next.set(thread.id, state);
       changed.push([prior, state]);
       closeVisitedPending(environmentId, thread);

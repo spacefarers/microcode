@@ -11,6 +11,7 @@ import {
   rebrandConfigStrings,
   resolveMobileForkIdentity,
 } from "./fork.identity.ts";
+import { PAGE_SOUND } from "../../packages/shared/src/fork/botPush.ts"; // microcode
 // microcode: the Microcode default fonts (Public Sans, JetBrains Mono).
 import { CONSOLE_ANDROID_FONT_FAMILIES, CONSOLE_IOS_FONT_FILES } from "./src/fork/consoleFonts.ts";
 
@@ -298,6 +299,10 @@ const config: ExpoConfig = {
     ...(associatedDomains.length > 0 ? { associatedDomains } : {}),
     entitlements: {
       "keychain-access-groups": [`$(AppIdentifierPrefix)${variant.iosBundleIdentifier}`],
+      // microcode: bots' pages get through Focus
+      ...(forkIdentity.iosTimeSensitive
+        ? { "com.apple.developer.usernotifications.time-sensitive": true }
+        : {}),
     },
     infoPlist: {
       UISupportedInterfaceOrientations: [
@@ -421,6 +426,9 @@ const config: ExpoConfig = {
         icon: variant.assets.androidNotificationIcon,
         color: variant.assets.androidNotificationColor,
         mode: APP_VARIANT === "development" ? "development" : "production",
+        // microcode: the sound of a bot's page, and pushes that clear answered questions
+        sounds: [`./assets/sounds/${PAGE_SOUND}`],
+        enableBackgroundRemoteNotifications: true,
       },
     ],
     // Gate Clerk here: withoutIosPersonalTeamCapabilities runs too early to strip its entitlement.

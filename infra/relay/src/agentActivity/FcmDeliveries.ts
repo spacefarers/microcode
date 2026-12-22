@@ -22,6 +22,7 @@ import * as AgentActivityRows from "./AgentActivityRows.ts";
 import * as LiveActivities from "./LiveActivities.ts";
 import * as FcmDeliveryQueueSender from "./FcmDeliveryQueueSender.ts";
 import * as FcmClient from "./FcmClient.ts";
+import { alertableRows } from "../fork/silencedThreads.ts"; // microcode
 import { androidActivityData, androidRecipientData, fitFcmData } from "./fcmPayloads.ts";
 import { makeAggregateState, statusForPhase } from "./agentActivityAggregate.ts";
 import { isExpiredAgentActivityState, notificationForActivity } from "./agentActivityPayloads.ts";
@@ -284,7 +285,8 @@ const make = Effect.gen(function* () {
             previousAggregate,
             nextAggregate: {
               ...aggregate,
-              activities: aggregate.activities.filter((row) =>
+              // microcode: silenced threads
+              activities: alertableRows(aggregate.activities, states).filter((row) =>
                 allowedEnvironments.has(row.environmentId),
               ),
             },

@@ -1,0 +1,8 @@
+{
+  "platforms": ["apple"],
+  "apple": {
+    "modules": ["MicrocodeBotNotificationsModule"],
+    "appDelegateSubscribers": ["MicrocodeBotNotificationsSubscriber"],
+    "podspecPath": "ios/MicrocodeBotNotifications.podspec"
+  }
+}

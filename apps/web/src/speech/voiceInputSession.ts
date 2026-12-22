@@ -737,6 +737,15 @@ export function useVoiceOwnerPresented(ownerKey: string | null): boolean {
   );
 }
 
+/** microcode: ends every recording; what was said so far is still transcribed. */
+export function stopVoiceInput(): void {
+  for (const session of sessions.keys()) {
+    if (session.state.phase === "recording") void session.stop();
+    // Nothing was said yet, and it would start to listen after this.
+    else if (session.state.phase === "preparing") session.cancel();
+  }
+}
+
 export function backgroundVoiceInput() {
   for (const session of sessions.keys()) {
     if (

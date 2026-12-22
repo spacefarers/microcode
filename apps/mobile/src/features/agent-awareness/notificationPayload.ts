@@ -1,3 +1,5 @@
+import { isNotificationTap } from "../../fork/botNotifications"; // microcode
+
 function dataFromNotificationResponse(response: unknown): Record<string, unknown> | null {
   if (typeof response !== "object" || response === null) {
     return null;
@@ -31,7 +33,9 @@ function identifierFromNotificationResponse(response: unknown): string | null {
     return null;
   }
   const identifier = (request as { readonly identifier?: unknown }).identifier;
-  return typeof identifier === "string" ? identifier : null;
+  // microcode: a push that replaces an earlier one keeps its identifier, so the date tells them apart
+  const { date } = notification as { readonly date?: unknown };
+  return typeof identifier === "string" ? `${identifier}@${String(date)}` : null;
 }
 
 function encodeThreadDeepLink(input: {
@@ -104,6 +108,7 @@ export function routeAgentNotificationResponseOnce(input: {
   readonly response: unknown;
   readonly navigate: (deepLink: string) => void;
 }): void {
+  if (!isNotificationTap(input.response)) return; // microcode
   const responseId = identifierFromNotificationResponse(input.response);
   if (responseId && input.handledResponseIds.has(responseId)) {
     return;

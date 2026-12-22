@@ -102,6 +102,7 @@ import * as ThreadMetadataMcpService from "./ThreadMetadataMcpService.ts";
 import * as McpSessionRegistry from "./McpSessionRegistry.ts";
 import * as PreviewAutomationBroker from "./PreviewAutomationBroker.ts";
 import * as OrchestratorHandlers from "./toolkits/orchestrator/handlers.ts";
+import * as PageUser from "../fork/pageUser.ts"; // microcode
 import { OrchestratorToolkit } from "./toolkits/orchestrator/tools.ts";
 import * as PreviewHandlers from "./toolkits/preview/handlers.ts";
 import {
@@ -374,7 +375,7 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
       ),
     );
   };
-  // microcode: one indexed read, made only while Thread groups is off
+  // microcode: one indexed read
   const lookupBotConversation = (threadId: ThreadId | undefined) =>
     threadId === undefined || Option.isNone(projections)
       ? Effect.succeed(false)
@@ -486,6 +487,7 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
     const forge =
       limited.thread === undefined ? undefined : yield* lookupForge(limited.thread.threadId);
     const toolExposure = parseMcpToolExposureMode(request.headers[MCP_TOOL_EXPOSURE_HEADER]);
+    const botConversation = yield* lookupBotConversation(limited.thread?.threadId); // microcode
     return {
       ...limited,
       questionCursor:
@@ -496,7 +498,8 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
       agentFeedback,
       workflows,
       // microcode: a bot's conversation sorts threads under it with Thread groups off too
-      threadGroups: threadGroups || (yield* lookupBotConversation(limited.thread?.threadId)),
+      threadGroups: threadGroups || botConversation,
+      botConversation, // microcode
       origin,
       ...(forge === undefined ? {} : { forge }),
       ...(toolExposure === undefined ? {} : { toolExposure }),
@@ -1644,6 +1647,12 @@ const layerWorkflowToolkit = servedToolkitRegistration(WorkflowToolkit, Workflow
 
 export const layerMessageToolkit = servedToolkitRegistration(MessageToolkit, MessageHandlers.layer);
 
+// microcode
+export const layerPageUserToolkit = servedToolkitRegistration(
+  PageUser.PageUserToolkit,
+  PageUser.layer,
+);
+
 const layerWorktreeToolkitRegistration = servedToolkitRegistration(
   WorktreeToolkit,
   WorktreeHandlers.layer,
@@ -1766,6 +1775,7 @@ export const layerTools = Layer.mergeAll(
   layerDeviceToolkit,
   layerHtmlToolkit,
   layerMessageToolkit,
+  layerPageUserToolkit, // microcode
 );
 
 const enabledWhenFallbackClient = {

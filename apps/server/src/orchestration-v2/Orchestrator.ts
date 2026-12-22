@@ -118,7 +118,7 @@ import { outputRequestProblem } from "./runOutput.ts";
 import { userFacingDispatchErrorMessage } from "./UserFacingErrors.ts";
 import * as WorktreeSetupTracker from "../project/WorktreeSetupTracker.ts";
 import { withoutParentSpan } from "../serverActivation.ts";
-import { isBotGroup } from "@t3tools/shared/fork/threadBots"; // microcode
+import { BOT_PAGE_COMMAND, isBotGroup, sameBotStamps } from "@t3tools/shared/fork/threadBots"; // microcode
 import { fileUnderBot } from "../fork/botThreadMoves.ts"; // microcode
 import { recordThreadOpen } from "@t3tools/shared/paletteSearch";
 import { isSlashCommand } from "@t3tools/shared/composerTrigger";
@@ -5318,7 +5318,13 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           cause: "Thread groups is off on this machine. Turn it on in its Settings → Labs.",
         });
       }
-      if (command.expectedGroup !== undefined && !sameGroup(command.expectedGroup)) {
+      if (
+        command.expectedGroup !== undefined &&
+        (!sameGroup(command.expectedGroup) ||
+          // microcode: writing back a group read too early would drop the bot's open question
+          (command.commandId.startsWith(BOT_PAGE_COMMAND) &&
+            !sameBotStamps(command.expectedGroup, thread.group)))
+      ) {
         return yield* new OrchestratorDispatchError({
           commandId: command.commandId,
           commandType: command.type,
@@ -5337,7 +5343,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       }
       if (
         sameThreadGroup(command.group, thread.group) &&
-        command.group?.askedAt === thread.group?.askedAt // microcode
+        sameBotStamps(command.group, thread.group) // microcode
       )
         return;
     }

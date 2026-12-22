@@ -8,12 +8,14 @@ import * as HttpIncomingMessage from "effect/http/HttpIncomingMessage";
 import type * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as HttpTraceContext from "effect/http/HttpTraceContext";
+import { BOT_REPLY_HOOK } from "@t3tools/shared/fork/botPush"; // microcode
 import { withRelayClientTracing } from "@t3tools/shared/relayTracing";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 
 import * as Metrics from "../observability/Metrics.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as Workflows from "../workflows/Workflows.ts";
+import * as BotNotifications from "../fork/botNotifications.ts"; // microcode
 import * as RelayDeliveryProof from "./RelayDeliveryProof.ts";
 import * as ScheduledTaskService from "./ScheduledTaskService.ts";
 
@@ -42,6 +44,7 @@ export const layer = HttpApiBuilder.group(
     const relayDeliveryProof = yield* RelayDeliveryProof.RelayDeliveryProof;
     const workflows = yield* Workflows.Workflows;
     const managedPolicy = yield* ManagedPolicy.ManagedPolicy;
+    const botNotifications = yield* BotNotifications.BotNotifications; // microcode
     /**
      * The endpoint is raw so the signature is checked over the exact body
      * bytes; the service checks the token and signature.
@@ -81,6 +84,15 @@ export const layer = HttpApiBuilder.group(
       if (Option.isNone(body)) return yield* tooLarge("body_too_large_or_unreadable");
       if (body.value.byteLength > WEBHOOK_MAX_BODY_BYTES) {
         return yield* tooLarge("body_too_large");
+      }
+
+      // microcode: an answer from a bot's notification, which its token alone authorizes
+      if (params.hookId === BOT_REPLY_HOOK) {
+        const outcome = yield* botNotifications.answer(
+          params.token,
+          new TextDecoder().decode(body.value),
+        );
+        return json(BotNotifications.REPLY_STATUS[outcome], { outcome }, outcome);
       }
 
       const headers: Record<string, string> = {};

@@ -253,6 +253,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   cloudVoiceStreaming: Schema.optionalKey(Schema.Boolean),
   /** microcode: `POST /api/voice/calls` answers a WebRTC offer with a voice call. */
   voiceCalls: Schema.optionalKey(Schema.Boolean),
+  /** microcode: honors `botNotifications` and answers the `bots.*` methods. */
+  botNotifications: Schema.optionalKey(Schema.Boolean),
   /** Server reads 16-bit PCM voice uploads; older servers read only Float32 and reject them. */
   voicePcm16: Schema.optionalKey(Schema.Boolean),
   /**

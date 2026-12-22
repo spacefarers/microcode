@@ -151,8 +151,10 @@ export function shouldAlertForActivity(input: {
   readonly updatedAt: string;
   readonly preferences: RelayAgentAwarenessPreferences | null;
   readonly nowMs: number;
+  readonly alert?: boolean | undefined; // microcode
 }): boolean {
   return (
+    input.alert !== false && // microcode
     input.preferences?.notificationsEnabled === true &&
     alertAllowedForPhase(input.preferences, input.phase) &&
     ((input.phase !== "completed" && input.phase !== "failed") ||

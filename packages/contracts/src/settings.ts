@@ -39,6 +39,7 @@ import {
   WorktreeSubmodules,
 } from "./environment.ts";
 import { KeybindingShortcut } from "./keybindings.ts";
+import { BotNotificationSettings, BotNotificationSettingsPatch } from "./botNotifications.ts"; // microcode
 import {
   CustomModelSetting,
   DEFAULT_TEXT_GENERATION_MODEL,
@@ -1594,6 +1595,7 @@ export const ServerSettings = Schema.Struct({
   botQuestionReminderMinutes: Schema.NullOr(BotQuestionReminderMinutes).pipe(
     Schema.withDecodingDefault(Effect.succeed(120)),
   ), // microcode
+  botNotifications: BotNotificationSettings.pipe(Schema.withDecodingDefault(Effect.succeed({}))), // microcode
   compactIdleThreads: LegacyCompactIdleThreads.pipe(
     Schema.withDecodingDefault(Effect.succeed(false)),
   ),
@@ -2391,6 +2393,7 @@ export const ServerSettingsPatch = Schema.Struct({
   simlockDeviceHostsEnabled: Schema.optionalKey(Schema.Boolean),
   sidebarAutoSettleAfterDays: Schema.optionalKey(Schema.NullOr(SidebarAutoSettleAfterDays)),
   botQuestionReminderMinutes: Schema.optionalKey(Schema.NullOr(BotQuestionReminderMinutes)), // microcode
+  botNotifications: Schema.optionalKey(BotNotificationSettingsPatch), // microcode
   compactIdleThreads: Schema.optionalKey(LegacyCompactIdleThreads),
   idleCompaction: Schema.optionalKey(IdleCompactionMode),
   sidebarAutoSettleKeepPullRequests: Schema.optionalKey(Schema.Boolean),

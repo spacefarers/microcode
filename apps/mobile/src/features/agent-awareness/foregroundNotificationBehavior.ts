@@ -1,5 +1,6 @@
 import type { Notification, NotificationBehavior } from "expo-notifications";
 
+import { botForegroundBehavior } from "../../fork/botNotifications"; // microcode
 import { extractAgentNotificationDeepLink } from "./notificationPayload";
 
 const SHOW: NotificationBehavior = {
@@ -21,7 +22,10 @@ export function foregroundNotificationBehavior(
   deepLinkOnScreen: string | null,
 ): NotificationBehavior {
   const target = extractAgentNotificationDeepLink({ notification });
-  if (target !== null && target === deepLinkOnScreen) {
+  const onScreen = target !== null && target === deepLinkOnScreen;
+  const bot = botForegroundBehavior(notification, onScreen); // microcode
+  if (bot !== null) return bot; // microcode
+  if (onScreen) {
     return SUPPRESS;
   }
   return SHOW;

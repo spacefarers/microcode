@@ -52,6 +52,15 @@ Deployment and Clerk configuration live in the [Connect setup runbook](../operat
   under a different key until unlinked, resolves endpoints only from its own managed allocations,
   and never follows redirects on health or mint requests.
 
+## Bot pushes <!-- microcode -->
+
+The environment decides when a bot may reach the person ([`botNotifyPolicy.ts`](../../apps/server/src/fork/botNotifyPolicy.ts)); the relay only delivers. Presence therefore lives in each environment, reported by every desktop connected to it: a computer that is not connected could not show the question either, so it does not count as the person being there. An environment on a sleeping machine cannot push.
+
+- Clients read a page from a stamp on the thread's group, but that stamp is a copy. Older clients drop fields they do not know when they rewrite a group, so the environment keeps its own record and restores it.
+- An answer from a notification goes back through the webhook forwarder, because a closed app has no session and iOS locks its keychain. The push carries a token for that one ask, the same in every repeat, since a phone may still show an earlier one. It passes through Apple, so it never answers approvals, and an answer to an older question is quoted as such: agents with full access act on a bare "Yes".
+- iOS shows no way to withdraw a notification from an app that was force-quit. Clearing one replaces it with a silent "Settled" under the same collapse id, which the app removes when iOS lets it run.
+- `page_user` is offered to a bot's own conversation alone. Every other thread's tool list stays as it was, because changing it breaks warm prompt caches.
+
 ## Link, allocation, and tunnel lifetimes
 
 - CLI authorization, desired exposure, and a running connector have separate lifetimes: linking can

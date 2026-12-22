@@ -351,6 +351,7 @@ it.layer(layerAdvertisedTools)("AgentContextBudget", (it) => {
           ["wake_me", { "anthropic/alwaysLoad": true }], // microcode
           ["request_secret", { "anthropic/alwaysLoad": true }],
           ["send_to_user", { "anthropic/alwaysLoad": true }],
+          ["page_user", { "anthropic/alwaysLoad": true }], // microcode: bots alone are offered it
         ]);
       }),
   );
@@ -372,7 +373,8 @@ it.layer(layerAdvertisedTools)("AgentContextBudget", (it) => {
                 const enabledWhen = Context.getOrUndefined(annotations, McpSchema.EnabledWhen);
                 return (
                   enabledWhen !== McpInvocationContext.hiddenFromThreads &&
-                  enabledWhen !== McpInvocationContext.linkedCallersOnly
+                  enabledWhen !== McpInvocationContext.linkedCallersOnly &&
+                  enabledWhen !== McpInvocationContext.botConversationsOnly // microcode
                 );
               })
               .map(({ tool }) => ({

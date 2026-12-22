@@ -57,6 +57,7 @@ import {
 import { installAgentThreadRowLayout } from "./features/threads/agentThreadRowLayout";
 import { RootStack, rootPathnameFromState, workspaceLocationFromState } from "./Stack";
 import { I18nProvider } from "./i18n/I18nProvider";
+import { BotNotificationText, installBotNotifications } from "./fork/botNotificationRuntime"; // microcode
 import { appAtomRegistry } from "./state/atom-registry";
 import {
   moveComposerDraftContent,
@@ -295,6 +296,7 @@ const appServiceDisposers = [
   installComposerAttachmentUploads(),
   startIncomingShareInbox(),
   installAgentNotificationNavigation(linkToAppPath),
+  installBotNotifications(), // microcode
   installAppShortcuts(linkToAppPath),
   installAppUpdateChecks(),
   installShowcaseCapture(rootPathnameFromState),
@@ -430,6 +432,7 @@ function AppContent() {
     <>
       {hasCloudPublicConfig() ? <ConnectLaunch /> : <SplashScreenCoordinator />}
       <QuickActionsLanguage />
+      <BotNotificationText /> {/* microcode */}
       <SubscriptionUsageCoordinator />
       <ConnectDeviceApprovalCoordinator />
       <GestureHandlerRootView

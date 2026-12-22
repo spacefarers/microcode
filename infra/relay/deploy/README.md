@@ -160,13 +160,45 @@ See `docs/operations/02_connect-setup.md` for the client-side Clerk settings.
 
 ### 6. Push notifications (APNs)
 
-1. Create an APNs auth key (.p8) in the Apple Developer portal.
-2. Copy it to `/etc/microcode-relay/` with owner `root:microcode-relay` and mode `0640`.
-3. Set `APNS_TEAM_ID`, `APNS_KEY_ID` and `APNS_PRIVATE_KEY_FILE` in `relay.env`.
+Bot notifications, thread alerts and Live Activities all need this key.
+
+1. In the Apple Developer portal, open Certificates, Identifiers & Profiles > Keys and create a key
+   with **Apple Push Notifications service (APNs)** enabled for both sandbox and production. Note
+   its key ID and your team ID. Apple lets you download the `.p8` file only once.
+2. Install it on the VM so that only root and the relay can read it:
+
+   ```sh
+   scp AuthKey_XXXXXXXXXX.p8 microcode-relay:
+   ssh -t microcode-relay
+   # The relay reads the key itself, unlike relay.env, so it must be able to open the folder.
+   sudo install -d -o root -g microcode-relay -m 0750 /etc/microcode-relay
+   sudo install -o root -g microcode-relay -m 0640 ~/AuthKey_XXXXXXXXXX.p8 /etc/microcode-relay/
+   shred -u ~/AuthKey_XXXXXXXXXX.p8
+   ```
+
+3. Run `sudoedit /etc/microcode-relay/relay.env` and set:
+
+   ```sh
+   APNS_ENABLED=true
+   APNS_TEAM_ID=XXXXXXXXXX
+   APNS_KEY_ID=XXXXXXXXXX
+   APNS_PRIVATE_KEY_FILE=/etc/microcode-relay/AuthKey_XXXXXXXXXX.p8
+   ```
+
+4. Restart and check that the startup line says `apns=production`, not `apns=disabled`:
+
+   ```sh
+   sudo systemctl restart microcode-relay
+   journalctl -u microcode-relay -n 50 | grep "Relay listening"
+   ```
+
+`APNS_ENABLED` defaults to `true`; `false` turns push off even when the key is set. With it on,
+setting only some of the other three stops the relay at startup.
 
 `APNS_BUNDLE_ID` defaults to `com.spacefarers.microcode`. `APNS_ENVIRONMENT` defaults to
 `production`; use `sandbox` for development builds (Xcode or an EAS development profile). Any
-other value stops the relay at startup.
+other value stops the relay at startup. A phone that reported its own bundle ID and environment
+when it registered gets pushes for those instead.
 
 When these settings are absent, the relay runs with push turned off. APNs needs HTTP/2, so the
 relay uses an HTTP/2 client for Apple's hosts only.

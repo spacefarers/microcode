@@ -2,6 +2,7 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 
 import { useAtomValue } from "@effect/atom-react";
 import { NotificationSettings } from "./NotificationSettings";
+import { BotNotificationsSection } from "../../fork/BotNotificationSettings"; // microcode
 import { SidebarNavigationSettings } from "./SidebarNavigationSettings";
 import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";
 import {
@@ -883,9 +884,10 @@ export function GeneralSettingsPanel() {
         <SettingsRow
           {...setting("in-app-notifications")}
           description={
+            // microcode: Settings → Threads says who may alert
             <T>
-              Show a toast when another thread finishes, fails, or needs input or approval while
-              this app has focus.
+              Show a toast when a bot needs you while this app has focus, and for other threads when
+              every thread may notify you.
             </T>
           }
           control={
@@ -2177,6 +2179,8 @@ export function ThreadsSettingsPanel() {
           }
         />
       </SettingsSection>
+
+      {hasServerTargets && !isProjectScope ? <BotNotificationsSection /> : null /* microcode */}
 
       {hasServerTargets ? (
         <SettingsSection id="auto-settle" title={gt`Auto-archive` /* microcode */}>

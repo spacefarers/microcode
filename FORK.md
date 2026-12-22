@@ -222,7 +222,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/web/src/{appearanceFonts,hooks/useTheme}.ts`                                            | M      | Microcode default theme and its fonts                                             |
 | `apps/web/src/components/settings/{ThemeSettings,ThemePreviewCircles,TypographySettings}.tsx` | M      | Settings show the Microcode default theme and fonts                               |
 | `apps/web/index.html`                                                                         | M      | Boot palette for the Microcode canvas                                             |
-| `apps/desktop/src/window/DesktopWindow.ts`                                                    | M      | Pre-paints the window with the theme canvas                                       |
+| `apps/desktop/src/window/DesktopWindow.ts`                                                    | M      | Pre-paints the window with the theme canvas; closing it on a Mac hides it         |
 | `apps/mobile-nitro/src/state/preferences.logic.ts`                                            | M      | Microcode default theme                                                           |
 | `apps/mobile/generated-uniwind-*`                                                             | M      | Generated from the theme registry (vp run generate)                               |
 | `apps/mobile/uniwind-types.d.ts`                                                              | M      | Uniwind's theme types list the Microcode themes (regenerated, fork/generated.txt) |
@@ -273,6 +273,16 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/web/src/components/clerk/T3ConnectAccountPages.tsx` | M      | Hides the T3 Chat account page                                                     |
 | `apps/web/src/components/cloud/TunnelUsage.tsx`           | M      | Tunnel limit alert names the relay operator, not paid plans                        |
 | `packages/client-runtime/src/relay/errorPresentation.ts`  | M      | Tunnel limit error drops the T3 Chat upgrade advice                                |
+| `infra/relay/src/agentActivity/ApnsClient.ts`             | M      | Extra APNs headers and priority 5 for bots' pushes                                 |
+| `infra/relay/src/agentActivity/ApnsDeliveries.ts`         | M      | Card alerts skip silenced threads; exports three helpers for bots' pushes          |
+| `infra/relay/src/agentActivity/FcmDeliveries.ts`          | M      | Android alerts skip silenced threads                                               |
+| `infra/relay/src/agentActivity/agentActivityAlerts.ts`    | M      | `alert: false` blocks an ordinary alert                                            |
+| `infra/relay/src/fork/botPushes.ts`                       | A      | Sends a bot's push straight to Apple, once per request and device                  |
+| `infra/relay/src/fork/silencedThreads.ts`                 | A      | Leaves threads published with `alert: false` out of card alerts                    |
+| `infra/relay/src/hooks/HookForwarder.ts`                  | M      | Never holds an answer from a notification for later                                |
+| `infra/relay/src/http/Api.ts`                             | M      | Exports two error helpers for bots' pushes                                         |
+| `infra/relay/src/runtime.ts`                              | M      | Serves the endpoint for bots' pushes                                               |
+| `infra/relay/stories/BotPush.story.ts`                    | A      | Stories for bots' pushes and silenced threads                                      |
 
 ### User docs
 
@@ -374,67 +384,85 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 
 ### Mobile
 
-| Path                                                                    | Change | Reason                                                                                 |
-| ----------------------------------------------------------------------- | ------ | -------------------------------------------------------------------------------------- |
-| `apps/mobile/src/features/voice-input/ComposerDictationControl.tsx`     | M      | Shows live dictation words above the composer                                          |
-| `apps/mobile/src/features/voice-input/VoiceInputProvider.tsx`           | M      | Records through the PCM stream when the cloud provider transcribes live                |
-| `apps/mobile/src/features/voice-input/environmentTranscriber.ts`        | M      | Optional live transcript before the upload                                             |
-| `apps/mobile/src/features/voice-input/lazyVoiceRecorder.ts`             | M      | Adds the `live` recorder kind                                                          |
-| `apps/mobile/src/features/voice-input/voiceDestination.ts`              | M      | Opens the live cloud stream for OpenAI dictation on iPhone                             |
-| `apps/mobile/src/fork/liveDictation.ts`                                 | A      | iPhone microphone stream for live cloud dictation, with a WAV fallback                 |
-| `apps/mobile/package.json`                                              | M      | react-native-webrtc for calls                                                          |
-| `apps/mobile/src/components/ui/AppSymbol.android.tsx`                   | M      | Phone and muted microphone symbols for calls                                           |
-| `apps/mobile/src/features/voice-input/GlobalVoiceInputControl.tsx`      | M      | Mounts the call bar above every screen                                                 |
-| `apps/mobile/src/fork/VoiceCall.tsx`                                    | A      | Call menu and call bar for iPhone                                                      |
-| `apps/mobile/src/fork/voiceCallSession.ts`                              | A      | iPhone calls over react-native-webrtc and the app audio session                        |
-| `apps/mobile/src/components/ui/ListSection.tsx`                         | M      | Console section header typography and hairline grouped cards                           |
-| `apps/mobile/src/components/ui/Chip.tsx`                                | M      | Hairline architectural filter chips under the Microcode Console theme                  |
-| `apps/mobile/src/features/threads/useSendMotion.tsx`                    | A      | Floats a sent message from the composer into the thread                                |
-| `apps/mobile/src/features/home/HomeScreen.tsx`                          | M      | Shows HomeBots above the thread list                                                   |
-| `apps/mobile/src/fork/HomeBots.tsx`                                     | A      | Lists bots and the threads they started, apart from the person's own                   |
-| `apps/mobile/src/fork/botThreads.ts`                                    | A      | Keeps bots' threads out of the main list                                               |
-| `apps/mobile/src/state/threads.ts`                                      | M      | Splits bots' threads from the main list                                                |
-| `apps/mobile/src/fork/useThreadWake.ts`                                 | A      | The line at the end of a thread that says what its sleeping agent waits for            |
-| `apps/mobile/src/features/settings/environment-maintenance.ts`          | M      | Finds the newest release on the fork's mirror; GitHub's pages need a login             |
-| `apps/mobile/src/features/threads/threadGroupActions.ts`                | M      | Changes threads' groups in place, for a bot's instructions and menu                    |
-| `apps/mobile/src/fork/BotInstructionsSheet.tsx`                         | A      | The Bot instructions sheet, and its item in the thread menu                            |
-| `apps/mobile/src/features/threads/thread-list-shelf-anchor.tsx`         | M      | Working lists first, so it is not one of the shelves at the bottom                     |
-| `apps/mobile/src/features/threads/thread-row-emphasis.ts`               | M      | Busy rows keep full strength                                                           |
-| `apps/mobile/src/features/threads/use-thread-list-shelf-preferences.ts` | M      | The Working section starts open                                                        |
-| `apps/mobile/src/features/threads/useThreadList.ts`                     | M      | Passes where the Working section ends                                                  |
-| `apps/mobile/src/fork/ThreadActivityRing.tsx`                           | A      | Moving ring for working and waiting threads, and the rule below Working                |
-| `apps/mobile/src/fork/botMenu.ts`                                       | A      | A bot's long-press menu with Move up and down, and Turn into bot on a group heading    |
-| `apps/mobile/src/fork/BotHighlight.tsx`                                 | A      | A bot's replies get a thin rule; a question it is waiting on stands out until answered |
+| Path                                                                         | Change | Reason                                                                                 |
+| ---------------------------------------------------------------------------- | ------ | -------------------------------------------------------------------------------------- |
+| `apps/mobile/src/features/voice-input/ComposerDictationControl.tsx`          | M      | Shows live dictation words above the composer                                          |
+| `apps/mobile/src/features/voice-input/VoiceInputProvider.tsx`                | M      | Records through the PCM stream when the cloud provider transcribes live                |
+| `apps/mobile/src/features/voice-input/environmentTranscriber.ts`             | M      | Optional live transcript before the upload                                             |
+| `apps/mobile/src/features/voice-input/lazyVoiceRecorder.ts`                  | M      | Adds the `live` recorder kind                                                          |
+| `apps/mobile/src/features/voice-input/voiceDestination.ts`                   | M      | Opens the live cloud stream for OpenAI dictation on iPhone                             |
+| `apps/mobile/src/fork/liveDictation.ts`                                      | A      | iPhone microphone stream for live cloud dictation, with a WAV fallback                 |
+| `apps/mobile/package.json`                                                   | M      | react-native-webrtc for calls                                                          |
+| `apps/mobile/src/components/ui/AppSymbol.android.tsx`                        | M      | Phone and muted microphone symbols for calls                                           |
+| `apps/mobile/src/features/voice-input/GlobalVoiceInputControl.tsx`           | M      | Mounts the call bar above every screen                                                 |
+| `apps/mobile/src/fork/VoiceCall.tsx`                                         | A      | Call menu and call bar for iPhone                                                      |
+| `apps/mobile/src/fork/voiceCallSession.ts`                                   | A      | iPhone calls over react-native-webrtc and the app audio session                        |
+| `apps/mobile/src/components/ui/ListSection.tsx`                              | M      | Console section header typography and hairline grouped cards                           |
+| `apps/mobile/src/components/ui/Chip.tsx`                                     | M      | Hairline architectural filter chips under the Microcode Console theme                  |
+| `apps/mobile/src/features/threads/useSendMotion.tsx`                         | A      | Floats a sent message from the composer into the thread                                |
+| `apps/mobile/src/features/home/HomeScreen.tsx`                               | M      | Shows HomeBots above the thread list                                                   |
+| `apps/mobile/src/fork/HomeBots.tsx`                                          | A      | Lists bots and the threads they started, apart from the person's own                   |
+| `apps/mobile/src/fork/botThreads.ts`                                         | A      | Keeps bots' threads out of the main list                                               |
+| `apps/mobile/src/state/threads.ts`                                           | M      | Splits bots' threads from the main list                                                |
+| `apps/mobile/src/fork/useThreadWake.ts`                                      | A      | The line at the end of a thread that says what its sleeping agent waits for            |
+| `apps/mobile/src/features/settings/environment-maintenance.ts`               | M      | Finds the newest release on the fork's mirror; GitHub's pages need a login             |
+| `apps/mobile/src/features/threads/threadGroupActions.ts`                     | M      | Changes threads' groups in place, for a bot's instructions and menu                    |
+| `apps/mobile/src/fork/BotInstructionsSheet.tsx`                              | A      | The Bot instructions sheet, and its item in the thread menu                            |
+| `apps/mobile/src/features/threads/thread-list-shelf-anchor.tsx`              | M      | Working lists first, so it is not one of the shelves at the bottom                     |
+| `apps/mobile/src/features/threads/thread-row-emphasis.ts`                    | M      | Busy rows keep full strength                                                           |
+| `apps/mobile/src/features/threads/use-thread-list-shelf-preferences.ts`      | M      | The Working section starts open                                                        |
+| `apps/mobile/src/features/threads/useThreadList.ts`                          | M      | Passes where the Working section ends                                                  |
+| `apps/mobile/src/fork/ThreadActivityRing.tsx`                                | A      | Moving ring for working and waiting threads, and the rule below Working                |
+| `apps/mobile/src/fork/botMenu.ts`                                            | A      | A bot's long-press menu with Move up and down, and Turn into bot on a group heading    |
+| `apps/mobile/src/fork/BotHighlight.tsx`                                      | A      | A bot's replies get a thin rule; a question it is waiting on stands out until answered |
+| `apps/mobile/modules/microcode-bot-notifications/**`                         | A      | Sends answers from a bot's notification without opening the app; clears settled ones   |
+| `apps/mobile/plugins/withoutIosPersonalTeamCapabilities.cjs`                 | M      | Strips the time-sensitive entitlement for personal teams                               |
+| `apps/mobile/src/features/agent-awareness/foregroundNotificationBehavior.ts` | M      | Bots' pushes follow their own rules while the app is open                              |
+| `apps/mobile/src/features/agent-awareness/notificationNavigation.ts`         | M      | Clears settled pushes; brings back the words of an unsent reply                        |
+| `apps/mobile/src/features/agent-awareness/notificationPayload.ts`            | M      | Only a tap opens the thread, not a button; a repeated push can be tapped again         |
+| `apps/mobile/src/features/settings/SettingsNotificationsRouteScreen.tsx`     | M      | Mounts the Bots section; clearer switch copy                                           |
+| `apps/mobile/src/fork/BotNotificationSettings.tsx`                           | A      | Bots section in Settings > Notifications: who may notify, how far, mute, hidden text   |
+| `apps/mobile/src/fork/botNotificationActions.ts`                             | A      | A bot's level and mute in its menu, and the permission request                         |
+| `apps/mobile/src/fork/botNotificationRuntime.ts`                             | A      | Clears settled notifications, restores unsent replies, registers the buttons           |
+| `apps/mobile/src/fork/botNotifications.ts`                                   | A      | What a bot's push carries, how it shows in the open app, and its buttons               |
 
 ### Server
 
-| Path                                                        | Change | Reason                                                                                          |
-| ----------------------------------------------------------- | ------ | ----------------------------------------------------------------------------------------------- |
-| `apps/server/src/environment/ServerEnvironment.ts`          | M      | Advertises `cloudVoiceStreaming`                                                                |
-| `apps/server/src/fork/LiveCloudSpeech.ts`                   | A      | Streams dictation to OpenAI while the person speaks; uploads the recording if that fails        |
-| `apps/server/src/fork/upsampleSpeech.ts`                    | A      | 16 kHz dictation audio to the 24 kHz OpenAI's live models read                                  |
-| `apps/server/src/speech/CloudSpeech.ts`                     | M      | Exposes the saved key and transcript finishing to the fork’s live services                      |
-| `apps/server/src/speech/stream.ts`                          | M      | The voice socket can stream to a cloud provider                                                 |
-| `apps/server/src/fork/LiveCalls.ts`                         | A      | Voice calls: GPT-Live sessions, the tools they use on threads, and spoken agent replies         |
-| `apps/server/src/fork/liveCallPrompt.ts`                    | A      | Voice and backend instructions and tool definitions for calls                                   |
-| `apps/server/src/speech/http.ts`                            | M      | `POST /api/voice/calls`                                                                         |
-| `apps/server/src/fork/botCommand.ts`                        | A      | `microcode bot add` and `remove`, for bridges and scripts                                       |
-| `apps/server/src/mcp/McpInvocationContext.ts`               | M      | Offers the thread group tool to the owner's CLI, which assigns bots with it                     |
-| `apps/server/src/mcp/spawnGroup.ts`                         | M      | What a bot launches joins the bot                                                               |
-| `apps/server/src/fork/threadWakes.ts`                       | A      | `wake_me`: agents choose their next wake; the server runs their checks without a model          |
-| `apps/server/src/mcp/toolkits/orchestrator/handlers.ts`     | M      | Handles `wake_me`; a bot cannot stop its own conversation                                       |
-| `apps/server/src/mcp/toolkits/orchestrator/tools.ts`        | M      | Declares `wake_me`; `schedule_task` is for set times                                            |
-| `apps/server/src/fork/bots.ts`                              | A      | Tells a bot's main thread it is a bot, wakes it with results and its open threads, saves notes  |
-| `apps/server/src/fork/codexBotContext.ts`                   | A      | A bot's instructions as Codex context entries under its size limit                              |
-| `apps/server/src/mcp/toolkits/project/handlers.ts`          | M      | A bot hears back from threads it launches without asking to; their brief carries its notes      |
-| `apps/server/src/orchestration-v2/Adapters/CodexAdapter.ts` | M      | Sends a bot its instructions                                                                    |
-| `apps/server/src/orchestration-v2/runtimeLayer.ts`          | M      | Adds bots to the runtime policy                                                                 |
-| `apps/server/src/auth/RpcAuthorization.ts`                  | M      | Read scope for `pullRequests.checkLogs`                                                         |
-| `apps/server/src/observability/RpcInstrumentation.ts`       | M      | Traces the check log and rerun RPCs as pull request calls                                       |
-| `apps/server/src/pullRequest/PullRequestService.ts`         | M      | Advertises check logs and reruns; passes the bypass-rules merge and its permission              |
-| `apps/server/src/fork/botNotes.ts`                          | A      | A bot's notes file: given to each thread it launches, filled from their final messages          |
-| `apps/server/src/fork/botQuestions.ts`                      | A      | Wakes a bot to ask again when its question to the person sat unanswered, with backoff and a cap |
-| `apps/server/src/fork/botThreadMoves.ts`                    | A      | One rule files a thread under a bot from any client or tool, and says which bot hears its runs  |
+| Path                                                        | Change | Reason                                                                                            |
+| ----------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------- |
+| `apps/server/src/environment/ServerEnvironment.ts`          | M      | Advertises `cloudVoiceStreaming`                                                                  |
+| `apps/server/src/fork/LiveCloudSpeech.ts`                   | A      | Streams dictation to OpenAI while the person speaks; uploads the recording if that fails          |
+| `apps/server/src/fork/upsampleSpeech.ts`                    | A      | 16 kHz dictation audio to the 24 kHz OpenAI's live models read                                    |
+| `apps/server/src/speech/CloudSpeech.ts`                     | M      | Exposes the saved key and transcript finishing to the fork’s live services                        |
+| `apps/server/src/speech/stream.ts`                          | M      | The voice socket can stream to a cloud provider                                                   |
+| `apps/server/src/fork/LiveCalls.ts`                         | A      | Voice calls: GPT-Live sessions, the tools they use on threads, and spoken agent replies           |
+| `apps/server/src/fork/liveCallPrompt.ts`                    | A      | Voice and backend instructions and tool definitions for calls                                     |
+| `apps/server/src/speech/http.ts`                            | M      | `POST /api/voice/calls`                                                                           |
+| `apps/server/src/fork/botCommand.ts`                        | A      | `microcode bot add` and `remove`, for bridges and scripts                                         |
+| `apps/server/src/mcp/McpInvocationContext.ts`               | M      | Offers the thread group tool to the owner's CLI, which assigns bots with it                       |
+| `apps/server/src/mcp/spawnGroup.ts`                         | M      | What a bot launches joins the bot                                                                 |
+| `apps/server/src/fork/threadWakes.ts`                       | A      | `wake_me`: agents choose their next wake; the server runs their checks without a model            |
+| `apps/server/src/mcp/toolkits/orchestrator/handlers.ts`     | M      | Handles `wake_me`; a bot cannot stop its own conversation                                         |
+| `apps/server/src/mcp/toolkits/orchestrator/tools.ts`        | M      | Declares `wake_me`; `schedule_task` is for set times                                              |
+| `apps/server/src/fork/bots.ts`                              | A      | Tells a bot's main thread it is a bot, wakes it with results and its open threads, saves notes    |
+| `apps/server/src/fork/codexBotContext.ts`                   | A      | A bot's instructions as Codex context entries under its size limit                                |
+| `apps/server/src/mcp/toolkits/project/handlers.ts`          | M      | A bot hears back from threads it launches without asking to; their brief carries its notes        |
+| `apps/server/src/orchestration-v2/Adapters/CodexAdapter.ts` | M      | Sends a bot its instructions                                                                      |
+| `apps/server/src/orchestration-v2/runtimeLayer.ts`          | M      | Adds bots to the runtime policy                                                                   |
+| `apps/server/src/auth/RpcAuthorization.ts`                  | M      | Read scope for `pullRequests.checkLogs`                                                           |
+| `apps/server/src/observability/RpcInstrumentation.ts`       | M      | Traces the check log and rerun RPCs as pull request calls                                         |
+| `apps/server/src/pullRequest/PullRequestService.ts`         | M      | Advertises check logs and reruns; passes the bypass-rules merge and its permission                |
+| `apps/server/src/fork/botNotes.ts`                          | A      | A bot's notes file: given to each thread it launches, filled from their final messages            |
+| `apps/server/src/fork/botQuestions.ts`                      | A      | Wakes a bot to ask again when its question to the person sat unanswered, with backoff and a cap   |
+| `apps/server/src/fork/botThreadMoves.ts`                    | A      | One rule files a thread under a bot from any client or tool, and says which bot hears its runs    |
+| `apps/server/src/fork/agentAlerts.ts`                       | A      | Which threads may alert the phone by themselves: none, unless every thread may notify             |
+| `apps/server/src/fork/botNotifications.ts`                  | A      | Reaches the person on their phone for a bot: presence, pushes, pages, answers from a notification |
+| `apps/server/src/fork/botNotifyPolicy.ts`                   | A      | Decides who gets told what, and when; no clock, database or network                               |
+| `apps/server/src/fork/pageUser.ts`                          | A      | `page_user`, offered to a bot's own conversation alone                                            |
+| `apps/server/src/mcp/McpToolAccess.ts`                      | M      | Accepts the bots-only condition on a tool that acts as its thread                                 |
+| `apps/server/src/orchestration-v2/ProjectionStore.ts`       | M      | The relay's thread rows say whether a thread is a bot's                                           |
+| `apps/server/src/relay/AgentAwarenessRelay.ts`              | M      | Publishes threads that may not alert with `alert: false`                                          |
+| `apps/server/src/scheduledTasks/webhookRoute.ts`            | M      | Takes answers from bots' notifications                                                            |
 
 ### Web
 
@@ -501,6 +529,16 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/web/src/components/sidebar/SidebarThreadUndoNotice.tsx`    | M      | The undo notice names threads moved between bots                                               |
 | `apps/web/src/fork/botThreadMoves.ts`                            | A      | Drops and menu moves of threads under, between and out of bots, with undo                      |
 | `apps/web/src/hooks/showThreadUndoNotice.ts`                     | M      | Undo for threads moved between bots                                                            |
+| `apps/web/src/appInit.tsx`                                       | M      | Starts page alerts and presence reports; ends voice when the window closes                     |
+| `apps/web/src/components/ThreadNotificationCoordinator.tsx`      | M      | Follows who may notify; alerts for a bot's question                                            |
+| `apps/web/src/components/settings/NotificationSettings.tsx`      | M      | Copy matches bots-only alerts                                                                  |
+| `apps/web/src/fork/BotNotificationSettings.tsx`                  | A      | Bot notifications section, and a bot's own level and mute                                      |
+| `apps/web/src/fork/BotPageDialog.tsx`                            | A      | A bot's page on the computer, safe against keys typed elsewhere                                |
+| `apps/web/src/fork/BotPageDialogHost.tsx`                        | A      | Queues open pages and sends their answers                                                      |
+| `apps/web/src/fork/botAlerts.ts`                                 | A      | Decides which threads may alert, and words a question alert                                    |
+| `apps/web/src/fork/botPages.ts`                                  | A      | Lists open pages, silences them, and shows the system notification                             |
+| `apps/web/src/fork/computerPresenceReporter.ts`                  | A      | Tells every connected server when the person last used this computer                           |
+| `apps/web/src/fork/endVoiceWhenWindowCloses.ts`                  | A      | A closed Mac window ends calls and dictation, though its page lives on                         |
 
 ### Shared packages
 
@@ -552,6 +590,10 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `packages/client-runtime/src/state/botOrder.ts`                          | A      | Where the person placed each bot, and the keys a move writes                                             |
 | `packages/client-runtime/src/state/botMark.ts`                           | A      | What a bot's row shows: blocking requests, its open question, its unread reply, then activity            |
 | `packages/shared/src/fork/botMoves.ts`                                   | A      | Which threads may move under which bot, for web and mobile                                               |
+| `packages/contracts/src/botNotifications.ts`                             | A      | Settings, page, presence and `page_user` schemas for bots' notifications                                 |
+| `packages/contracts/src/relay.ts`                                        | M      | Adds the endpoint for bots' pushes and `alert` on a published thread                                     |
+| `packages/contracts/src/relayBots.ts`                                    | A      | The relay's endpoint for bots' pushes                                                                    |
+| `packages/shared/src/fork/botPush.ts`                                    | A      | What server and phone agree on about a bot's push; levels and mutes                                      |
 
 ### Other
 
@@ -586,12 +628,17 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/desktop/src/preview/PasskeyBackend.ts`     | M      | Carries `topFrameOrigin` on passkey ceremony context for SSO iframe WebAuthn                |
 | `apps/desktop/src/preview/PasskeyBackendMac.ts`  | M      | Passes distinct `topFrameOrigin` to native macOS passkey ceremonies                         |
 | `apps/desktop/src/preview/Passkeys.ts`           | M      | Enables macOS passkey bridge in SSO subframes and OAuth popup windows                       |
+| `apps/desktop/src/fork/computerPresence.ts`      | A      | Samples when the person last used this computer, in any app                                 |
+| `apps/desktop/src/fork/hideOnClose.ts`           | A      | Closing the Mac window hides it, so presence and page alerts go on                          |
+| `apps/desktop/src/ipc/DesktopIpcHandlers.ts`     | M      | Installs the presence sampler                                                               |
+| `apps/desktop/src/fork/capturingTabs.ts`         | A      | Remembers which browser tabs may use the camera, microphone or screen                       |
 
 ### Docs
 
-| Path                                    | Change | Reason                                |
-| --------------------------------------- | ------ | ------------------------------------- |
-| `docs/internals/04_environment-auth.md` | M      | Why `wake_me` checks need full access |
+| Path                                    | Change | Reason                                                                        |
+| --------------------------------------- | ------ | ----------------------------------------------------------------------------- |
+| `docs/internals/04_environment-auth.md` | M      | Why `wake_me` checks need full access                                         |
+| `docs/internals/06_t3-connect.md`       | M      | Why bots' pushes are decided by the environment and answered through webhooks |
 
 ### Mobile (Nitro trial)
 
@@ -599,5 +646,11 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | -------------------------------------------------------------- | ------ | ---------------------------------------------------------- |
 | `apps/mobile-nitro/src/features/settings/environmentUpdate.ts` | M      | Nitro trial: finds the newest release on the fork's mirror |
 | `apps/mobile-nitro/src/features/home/HomeScreen.tsx`           | M      | Nitro trial: Working section lists first                   |
+
+### Build-time rebrand and checks
+
+| Path                         | Change | Reason                   |
+| ---------------------------- | ------ | ------------------------ |
+| `scripts/fork/page-sound.ts` | A      | Generates the page sound |
 
 <!-- ledger:end -->

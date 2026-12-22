@@ -260,6 +260,7 @@ import {
   PullRequestCheckRerun,
   PullRequestRerunChecksInput,
 } from "./pullRequestCheckActions.ts"; // microcode
+import { AcknowledgeBotPageInput, ComputerPresence } from "./botNotifications.ts"; // microcode
 import {
   PullRequestActionInput,
   PullRequestActivity,
@@ -706,6 +707,8 @@ export const WS_METHODS = {
   serverPrepareTriage: "server.prepareTriage",
   serverSignalProcess: "server.signalProcess",
   serverReportClientActivity: "server.reportClientActivity",
+  botsReportPresence: "bots.reportPresence", // microcode
+  botsAcknowledgePage: "bots.acknowledgePage", // microcode
   serverGetUsageSummary: "server.getUsageSummary",
   serverRefreshUsageRates: "server.refreshUsageRates",
 
@@ -1384,6 +1387,17 @@ const WsCloudInstallRelayClientRpc = Rpc.make(WS_METHODS.cloudInstallRelayClient
 
 const WsServerReportClientActivityRpc = Rpc.make(WS_METHODS.serverReportClientActivity, {
   payload: ClientActivityReportInput,
+  error: EnvironmentAuthorizationError,
+});
+
+// microcode: who is at a computer, and "Got it" on a bot's page
+const WsBotsReportPresenceRpc = Rpc.make(WS_METHODS.botsReportPresence, {
+  payload: ComputerPresence,
+  error: EnvironmentAuthorizationError,
+});
+
+const WsBotsAcknowledgePageRpc = Rpc.make(WS_METHODS.botsAcknowledgePage, {
+  payload: AcknowledgeBotPageInput,
   error: EnvironmentAuthorizationError,
 });
 
@@ -2939,6 +2953,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsPullRequestsCommentRpc,
   WsPullRequestsCheckLogsRpc, // microcode
   WsPullRequestsRerunChecksRpc, // microcode
+  WsBotsReportPresenceRpc, // microcode
+  WsBotsAcknowledgePageRpc, // microcode
   WsPullRequestsUpdateCommentRpc,
   WsPullRequestsSubmitReviewRpc,
   WsPullRequestsReplyToThreadRpc,

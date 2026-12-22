@@ -8,6 +8,10 @@
 #
 # Repository variables or secrets: T3CODE_RELAY_URL (else fork/deploy.env's relay),
 # T3CODE_CLERK_PUBLISHABLE_KEY, T3CODE_CLERK_JWT_TEMPLATE, T3CODE_CLERK_CLI_OAUTH_CLIENT_ID.
+#
+# Bots' pages get through Focus because the app id has Time Sensitive Notifications and its profile
+# includes it. For an app id without them, set repository variable MICROCODE_IOS_TIME_SENSITIVE to 0
+# or the archive cannot be signed.
 name: Fork iOS
 
 on:
@@ -77,6 +81,7 @@ jobs:
       EXPO_NO_GIT_STATUS: "1"
       NODE_OPTIONS: --max-old-space-size=8192
       MICROCODE_APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+      MICROCODE_IOS_TIME_SENSITIVE: ${{ vars.MICROCODE_IOS_TIME_SENSITIVE || '1' }}
       # App Store Connect needs a new CFBundleVersion for every upload, reruns included.
       T3CODE_IOS_BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
     steps:

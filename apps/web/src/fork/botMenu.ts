@@ -33,6 +33,7 @@ import { readThreadShells } from "../state/entities";
 import { readEnvironmentScope } from "../state/session";
 import { useUiStateStore } from "../uiStateStore";
 import { openBotInstructions } from "./BotInstructionsDialog";
+import { openBotNotifications } from "./BotNotificationSettings";
 
 type Thread = EnvironmentThreadShell;
 type Bot = ListedBot<Thread>;
@@ -93,6 +94,8 @@ export function useBotMenu() {
           return { label: m(msg("Rename…")), icon: "pencil" };
         case "instructions":
           return { label: m(msg("Bot instructions")), icon: "bot" };
+        case "notifications":
+          return { label: m(msg("Notifications…")), icon: "bell" };
         case "pin":
           return { label: m(msg("Pin to top")), icon: "pin" };
         case "unpin":
@@ -143,6 +146,9 @@ export function useBotMenu() {
         return;
       case "instructions":
         openBotInstructions(bot.main);
+        return;
+      case "notifications":
+        openBotNotifications(bot.main);
         return;
       case "pin":
         return fail(m(msg("Failed to pin bot")), () => pinThread(main));

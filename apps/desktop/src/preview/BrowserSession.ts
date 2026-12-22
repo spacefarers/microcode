@@ -16,6 +16,7 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as SynchronizedRef from "effect/SynchronizedRef";
 
+import { noteCapture } from "../fork/capturingTabs.ts"; // microcode
 import * as ElectronApp from "../electron/ElectronApp.ts";
 import * as ElectronDialog from "../electron/ElectronDialog.ts";
 import {
@@ -988,12 +989,12 @@ ${{ url: truncateForPrompt(url) }}`),
                   (details && "securityOrigin" in details ? details.securityOrigin : undefined) ??
                     details?.requestingUrl,
                   details && "mediaTypes" in details ? details.mediaTypes : undefined,
-                  callback,
+                  noteCapture(webContents, callback), // microcode
                 );
                 return;
               }
               if (permission === "display-capture") {
-                callback(true);
+                noteCapture(webContents, callback)(true); // microcode
                 return;
               }
               callback(ALLOWED_PREVIEW_PERMISSIONS.has(permission));

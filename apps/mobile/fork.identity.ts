@@ -43,6 +43,7 @@ export const MOBILE_FORK_ENV = {
   easProjectId: "MICROCODE_EAS_PROJECT_ID",
   clerkDomain: "MICROCODE_CLERK_DOMAIN",
   hostedAppUrl: "T3CODE_HOSTED_APP_URL",
+  iosTimeSensitive: "MICROCODE_IOS_TIME_SENSITIVE",
 } as const;
 
 export interface MobileForkIdentity {
@@ -55,6 +56,11 @@ export interface MobileForkIdentity {
   readonly clerkDomain: string | undefined;
   /** Hosted web app host whose /threads/ links open the app. */
   readonly hostedAppHost: string | undefined;
+  /**
+   * Lets a bot's page through Focus. The app id needs Apple's Time Sensitive Notifications
+   * capability and a new provisioning profile first, or the build cannot be signed.
+   */
+  readonly iosTimeSensitive: boolean;
 }
 
 export function resolveMobileForkIdentity(env: Env): MobileForkIdentity {
@@ -68,6 +74,7 @@ export function resolveMobileForkIdentity(env: Env): MobileForkIdentity {
     updatesUrl: easProjectId ? `https://u.expo.dev/${easProjectId}` : undefined,
     clerkDomain: read(MOBILE_FORK_ENV.clerkDomain),
     hostedAppHost: hostedAppUrl ? new URL(hostedAppUrl).host : undefined,
+    iosTimeSensitive: read(MOBILE_FORK_ENV.iosTimeSensitive) === "1",
   };
 }
 

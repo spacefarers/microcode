@@ -162,6 +162,9 @@ export const APPLE_SPEECH_AVAILABLE_CHANNEL = "desktop:apple-speech-available";
 export const APPLE_SPEECH_PREPARE_CHANNEL = "desktop:apple-speech-prepare";
 export const APPLE_SPEECH_TRANSCRIBE_CHANNEL = "desktop:apple-speech-transcribe";
 export const FN_DICTATION_KEY_CHANNEL = "desktop:fn-dictation-key"; // microcode
+export const HIDDEN_BY_CLOSE_CHANNEL = "desktop:hidden-by-close"; // microcode
+export const COMPUTER_PRESENCE_CHANNEL = "desktop:computer-presence"; // microcode
+export const GET_COMPUTER_PRESENCE_CHANNEL = "desktop:get-computer-presence"; // microcode
 
 export const PREVIEW_RECORDING_INPUT_CHANNEL = "desktop:preview-recording-input";
 

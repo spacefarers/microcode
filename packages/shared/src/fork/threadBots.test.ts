@@ -70,7 +70,7 @@ it("lists pinned bots first and archived bots last, and offers each action's rev
   ]);
   expect(bots.map(({ group }) => group.name)).toEqual(["Slack", "Zeta", "Alerts", "Archived"]);
   expect(botMenu(bots[2]!, 2)).toEqual([
-    ["rename", "instructions", "pin"],
+    ["rename", "instructions", "notifications", "pin"],
     ["archive-finished", "archive"],
     ["to-group", "delete"],
   ]);

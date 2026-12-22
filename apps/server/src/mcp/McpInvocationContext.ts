@@ -175,6 +175,8 @@ export interface McpInvocationScope {
   readonly workflows?: boolean;
   /** True while Labs → Thread groups is on here; `/mcp` reads it per request. Unset is off. */
   readonly threadGroups?: boolean;
+  /** microcode: true for a bot's own conversation; `/mcp` reads it per request. Unset is false. */
+  readonly botConversation?: boolean;
   /**
    * The origin this `/mcp` request reached, e.g. a T3 Connect tunnel. Hosted clients cannot
    * see the URL they were configured with, so links they must fetch carry it. Unset in-process.
@@ -272,6 +274,13 @@ export const hiddenWhileThreadGroupsOff = (): boolean => {
   // microcode: the CLI and other clients the owner signed in assign bots with this tool
   const ownerClient = scope?.client !== undefined && scope.client.linked !== true;
   return scope?.threadGroups === true || (ownerClient && scope.thread === undefined);
+};
+
+/** microcode: `McpSchema.EnabledWhen` for a bot's own tools. Discovery only: the handler refuses too. */
+export const botConversationsOnly = (): boolean => {
+  const fiber = Fiber.getCurrent();
+  const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
+  return scope?.botConversation === true;
 };
 
 /** `McpSchema.EnabledWhen` for agent feedback tools, for every client including `t3 feedback`. */

@@ -1,5 +1,5 @@
 import type { AnyRouter } from "@tanstack/react-router";
-import { EnvironmentId } from "@t3tools/contracts";
+import { DEFAULT_SERVER_SETTINGS, EnvironmentId } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import { Atom, AtomRegistry } from "effect/reactivity";
@@ -67,6 +67,16 @@ vi.mock(import("../state/threads"), async (original) => {
     },
   };
 });
+vi.mock(import("../state/server"), async (original) => {
+  const actual = await original();
+  return {
+    ...actual,
+    serverEnvironment: {
+      ...actual.serverEnvironment,
+      settingsValueAtom: (() => settingsAtom) as never,
+    },
+  };
+});
 vi.mock(import("../state/projects"), async (original) => {
   const actual = await original();
   return {
@@ -105,6 +115,14 @@ import { startThreadNotifications } from "./ThreadNotificationCoordinator";
 let registry: AtomRegistry.AtomRegistry;
 const shellAtom = Atom.family((_id: string) => Atom.make<unknown>(null));
 const environmentIdsAtom = Atom.make<ReadonlyArray<string>>([]);
+const settingsAtom = Atom.make(DEFAULT_SERVER_SETTINGS).pipe(Atom.keepAlive);
+const setBotNotifications = (
+  change: Partial<(typeof DEFAULT_SERVER_SETTINGS)["botNotifications"]>,
+) =>
+  registry.set(settingsAtom, {
+    ...DEFAULT_SERVER_SETTINGS,
+    botNotifications: { ...DEFAULT_SERVER_SETTINGS.botNotifications, ...change },
+  });
 const noRequestsAtom = Atom.make<ReadonlyMap<string, "approval" | "user_input">>(new Map());
 const noDelegatedAtom = Atom.make<ReadonlySet<string>>(new Set<string>());
 const projectsAtom = Atom.make(
@@ -232,6 +250,7 @@ function setup() {
   stack.defer(() => useUiStateStore.setState({ sidebarProjectScopeKeys: [] }));
   registry.set(environmentIdsAtom, ["one", "two"]);
   registry.set(noRequestsAtom, new Map());
+  setBotNotifications({ pushFrom: "all" });
   state.shells.set("one", shell());
   state.shells.set("two", shell());
   focused = false;
@@ -531,4 +550,49 @@ it("notifies like the sidebar when the filtered project has not loaded", async (
   );
   await vi.waitFor(() => expect(TestNotification.sent).toHaveLength(1));
   expect(TestNotification.sent.map(({ title }) => title)).toEqual(["Thread completed"]);
+});
+
+it("by default alerts only for a bot that needs the person, once for a page and its question", async () => {
+  await using app = setup();
+  setBotNotifications({});
+  const asked = (minute: number) => `2026-09-13T07:0${minute}:00.000Z`;
+  const bot = (id: string, group: object = {}, change: Partial<typeof thread> = {}) => ({
+    ...toV2ThreadShell({ ...thread, id, ...change }),
+    group: { id: `bot-${id}`, name: id, bot: true, ...group },
+  });
+  const show = (...threads: object[]) =>
+    state.shells.set("one", { status: "live", snapshot: Option.some({ threads }) });
+  const finished = {
+    latestTurn: { turnId: "turn", state: "completed", completedAt: asked(1) },
+  };
+  const ordinary = (change = {}) => toV2ThreadShell({ ...thread, id: "ordinary", ...change });
+  const page = {
+    at: asked(1),
+    question: "Stop the deploy?",
+    why: "Errors rise",
+    ifNoAnswer: "I stop it",
+    answerBy: asked(9),
+  };
+  show(ordinary(), bot("asks"), bot("reports"), bot("pages"), bot("muted"), bot("launched"));
+  app.start();
+  const titles = () => TestNotification.sent.map(({ title }) => title);
+
+  setBotNotifications({ bots: { "bot-muted": { level: "nothing" } } });
+  show(
+    ordinary({ hasPendingApprovals: true }),
+    bot("asks", { askedAt: asked(1) }, finished),
+    bot("reports", {}, finished),
+    bot("pages", { askedAt: asked(2), page }, finished),
+    bot("muted", { askedAt: asked(1) }, finished),
+    bot("launched", { launched: true }, { hasPendingApprovals: true }),
+  );
+  await vi.waitFor(() => expect(titles()).toEqual(["asks has a question"]));
+
+  show(ordinary(finished), bot("asks", { askedAt: asked(1) }, finished), bot("reports"));
+  show(
+    ordinary(finished),
+    bot("asks", { askedAt: asked(1) }, finished),
+    bot("reports", {}, { hasPendingApprovals: true }),
+  );
+  await vi.waitFor(() => expect(titles()).toEqual(["asks has a question", "Approval needed"]));
 });

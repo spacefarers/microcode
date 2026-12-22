@@ -555,6 +555,35 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/threads",
     searchTerms: [msg("usage quota rate limit reset recover continue")],
   },
+  // microcode
+  {
+    id: "bot-notifications-from",
+    title: msg("Who may notify you"),
+    to: "/settings/threads",
+    searchTerms: [msg("bot notification push alert phone threads")],
+    scope: "environment-defaults",
+  },
+  {
+    id: "bot-notifications-level",
+    title: msg("How bots reach you"),
+    to: "/settings/threads",
+    searchTerms: [msg("bot notification push page urgent phone level")],
+    scope: "environment-defaults",
+  },
+  {
+    id: "bot-notifications-mute",
+    title: msg("Mute all bots"),
+    to: "/settings/threads",
+    searchTerms: [msg("bot notification silence quiet do not disturb push page")],
+    scope: "environment-defaults",
+  },
+  {
+    id: "bot-notifications-hide-details",
+    title: msg("Hide details in pushes"),
+    to: "/settings/threads",
+    searchTerms: [msg("bot notification privacy lock screen push text")],
+    scope: "environment-defaults",
+  },
   {
     id: "working-shelf",
     title: msg("Working section"),

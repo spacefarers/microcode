@@ -1,3 +1,7 @@
+import * as NodeFS from "node:fs";
+import * as NodePath from "node:path";
+
+import { PAGE_SOUND } from "@t3tools/shared/fork/botPush";
 import {
   APP_ID,
   APP_ID_DEV,
@@ -9,6 +13,9 @@ import {
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
 import { MOBILE_FORK_ENV } from "./fork.identity.ts";
+
+// An array path, so the dots stay part of the entitlement's name.
+const TIME_SENSITIVE = ["com.apple.developer.usernotifications.time-sensitive"];
 
 // Keep config parsing independent of local env files and build credentials.
 // microcode: pass through only the variant and the fork's identity keys.
@@ -67,6 +74,16 @@ it.each([
   expect(config.extra?.observability?.tracesUrl).toBeNull();
   expect(config.extra?.eas?.observe?.endpointUrl).toBe("https://observe.invalid");
   expect(JSON.stringify(config)).not.toMatch(/T3 Code|t3\.codes|t3tools|pingdotgg/u);
+  // The archive cannot be signed with this before Apple grants it to the app id.
+  expect(config.ios?.entitlements).not.toHaveProperty(TIME_SENSITIVE);
+});
+
+it("ships the sound that a bot's page names", async () => {
+  const config = await loadConfig("production");
+  const notifications = config.plugins?.find((plugin) => plugin[0] === "expo-notifications");
+  const [sound] = (notifications as [string, { sounds: string[] }])[1].sounds;
+  expect(NodePath.basename(sound!)).toBe(PAGE_SOUND);
+  expect(NodeFS.existsSync(NodePath.join(import.meta.dirname, sound!))).toBe(true);
 });
 
 it("opts into the fork's own Apple team, EAS project, Clerk domain and hosted app from env", async () => {
@@ -76,8 +93,10 @@ it("opts into the fork's own Apple team, EAS project, Clerk domain and hosted ap
     [MOBILE_FORK_ENV.easProjectId]: "00000000-0000-4000-8000-000000000000",
     [MOBILE_FORK_ENV.clerkDomain]: "clerk.example.com",
     [MOBILE_FORK_ENV.hostedAppUrl]: "https://app.example.com",
+    [MOBILE_FORK_ENV.iosTimeSensitive]: "1",
   });
   expect(config.ios?.appleTeamId).toBe("ABCDE12345");
+  expect(config.ios?.entitlements).toHaveProperty(TIME_SENSITIVE, true);
   expect(config.owner).toBe("microcode-owner");
   expect(config.extra?.eas?.projectId).toBe("00000000-0000-4000-8000-000000000000");
   expect(config.updates).toMatchObject({

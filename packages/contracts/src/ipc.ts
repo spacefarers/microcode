@@ -4,6 +4,7 @@ import type { PreviewCaptureFailureEncoded } from "./previewCapture.ts";
 
 import { SnapShotSource } from "./chatAttachment.ts";
 import { EnvironmentId, PortSchema, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import type { ComputerPresence } from "./botNotifications.ts"; // microcode
 import { BrowserProfileId } from "./browserProfile.ts";
 import type {
   BrowserImportResult,
@@ -1184,6 +1185,9 @@ export interface DesktopFnDictationKeyEvent {
   readonly windowName?: string | undefined;
 }
 
+/** microcode: this computer's part of a presence report; the app adds who it is. */
+export type DesktopComputerPresence = Omit<ComputerPresence, "clientId">;
+
 export interface DesktopBridge {
   isCustomFrontend?: () => boolean;
   restoreBundledFrontend?: () => Promise<void>;
@@ -1203,6 +1207,8 @@ export interface DesktopBridge {
   setNotificationBadge: (badge: { count: number; image: string | null }) => Promise<void>;
   onNotificationBadgeClear: (listener: () => void) => () => void;
   onSystemResume: (listener: () => void) => () => void;
+  /** microcode: the person closed the window, which stays loaded behind the Dock icon. */
+  onHiddenByClose?: (listener: () => void) => () => void;
   onTrackpadScrollBegin: (listener: () => void) => () => void;
   onTrackpadScrollEnd: (listener: () => void) => () => void;
   /**
@@ -1356,6 +1362,12 @@ export interface DesktopBridge {
   };
   /** microcode: macOS Fn (Globe) key events while a Microcode window is focused. */
   onFnDictationKey?: (listener: (event: DesktopFnDictationKeyEvent) => void) => () => void;
+  /** microcode: when the person last used this computer, in any app. Absent in older builds. */
+  computerPresence?: {
+    read: () => Promise<DesktopComputerPresence>;
+    /** Runs when the server should hear it: on lock, sleep, return, and now and then while in use. */
+    subscribe: (listener: (presence: DesktopComputerPresence) => void) => () => void;
+  };
 }
 
 /** Renderer callback invoked by Electron with a fresh user gesture before display-media capture. */

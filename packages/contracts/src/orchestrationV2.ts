@@ -93,6 +93,7 @@ import {
 import { ProviderDriverKind, ProviderInstanceId } from "./providerInstance.ts";
 import { OrchestrationProjectShell } from "./orchestrationProject.ts";
 import { PROJECT_TRACKED_FOLDERS_MAX, ProjectIconOverride } from "./project.ts";
+import { BotPage } from "./botNotifications.ts"; // microcode
 import {
   TurnTokenUsage,
   ToolActivitySurface,
@@ -599,6 +600,8 @@ export const ThreadGroup = Schema.Struct({
   askedAt: Schema.optional(Schema.String),
   /** microcode: when this thread, which the bot did not start, was moved under it. */
   adoptedAt: Schema.optional(Schema.String),
+  /** microcode: the bot's open urgent ask, on its main thread only. */
+  page: Schema.optional(BotPage),
 });
 export type ThreadGroup = typeof ThreadGroup.Type;
 

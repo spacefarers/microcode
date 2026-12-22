@@ -42,7 +42,8 @@ interface ApnsLiveActivityRequest {
 
 interface ApnsPushNotificationRequest {
   readonly token: string;
-  readonly priority: "10";
+  readonly priority: "5" | "10"; // microcode: silent pushes require 5
+  readonly headers?: Readonly<Record<string, string>>; // microcode
   readonly payload: unknown;
 }
 
@@ -372,6 +373,7 @@ const make = Effect.gen(function* () {
           "apns-priority": input.request.priority,
           "apns-push-type": "alert",
           "apns-topic": input.credentials.bundleId,
+          ...input.request.headers, // microcode
         }),
         HttpClientRequest.bodyJson(input.request.payload),
         Effect.flatMap(httpClient.execute),

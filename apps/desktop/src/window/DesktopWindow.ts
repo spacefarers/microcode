@@ -59,6 +59,7 @@ import { copyContextMenuImage } from "./ContextMenuImage.ts";
 import { installMainWindowRemoteRequestHeaderPolicy } from "./RemoteRequestHeaders.ts";
 import { resolveSpellCheckerLanguages } from "./SpellCheckerLanguages.ts";
 import { holdBackgroundThrottlingOff } from "./backgroundThrottling.ts";
+import { hideInsteadOfClosing } from "../fork/hideOnClose.ts"; // microcode
 import { createMacFnDictationController } from "../fork/MacFnKeyWatcher.ts"; // microcode
 import { openViewSourceWindow, saveWebContentsPage } from "../fork/chromeParityPopups.ts"; // microcode
 import { openInExternalBrowser } from "../fork/externalBrowser.ts"; // microcode
@@ -1191,8 +1192,16 @@ export const make = Effect.gen(function* () {
     window.on("move", scheduleBoundsPersist);
     window.on("maximize", scheduleBoundsPersist);
     window.on("unmaximize", scheduleBoundsPersist);
-    window.on("close", () => {
+    window.on("close", (event) => {
       runFork(flushBoundsPersist);
+      // microcode: Cmd-W keeps the page running behind the Dock icon
+      if (
+        environment.platform === "darwin" &&
+        !pendingMainReveals.has(window) &&
+        !Effect.runSyncWith(context)(Ref.get(desktopState.quitting))
+      ) {
+        hideInsteadOfClosing(window, event);
+      }
     });
 
     if (environment.platform === "darwin") {

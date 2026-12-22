@@ -16,12 +16,19 @@ import {
 import { useNavigation } from "@react-navigation/native";
 import { type M, part, plural, useGT, useMessages } from "gt-react-native";
 
+import { useAtomValue } from "@effect/atom-react";
 import { useThreadListActions } from "../features/home/useThreadListActions";
 import { changeThreadGroups } from "../features/threads/threadGroupActions";
 import { appAtomRegistry } from "../state/atom-registry";
 import { readEnvironmentScope } from "../state/session";
+import { environmentServerConfigsAtom } from "../state/server";
 import { environmentThreadShells, threadEnvironment } from "../state/threads";
 import { useAtomCommand } from "../state/use-atom-command";
+import {
+  botNotificationSubmenu,
+  runBotNotificationAction,
+  supportsBotNotifications,
+} from "./botNotificationActions";
 
 type Thread = EnvironmentThreadShell;
 type Bot = ListedBot<Thread>;
@@ -49,12 +56,14 @@ export function useBotMenu() {
   const navigation = useNavigation();
   const actions = useThreadListActions();
   const visit = useAtomCommand(threadEnvironment.visit, { reportFailure: false });
+  const serverConfigs = useAtomValue(environmentServerConfigsAtom);
   const markUnread = useAtomCommand(threadEnvironment.markUnread, { reportFailure: false });
   const reorderActive = useAtomCommand(threadEnvironment.reorderActive);
 
   /** `bots` is the list the bot is in, for its Move up and Move down. */
   const menu = (bot: Bot, bots: readonly Bot[]): MenuAction[] => {
     const finished = finishedOf(bot).length;
+    const serverConfig = serverConfigs.get(bot.main.environmentId);
     const disabled = !readEnvironmentScope(bot.main.environmentId, AuthOrchestrationOperateScope);
     const item = (id: BotMenuAction): MenuAction => {
       const base = (title: string, image: string, destructive = false): MenuAction => ({
@@ -72,6 +81,20 @@ export function useBotMenu() {
           return base(gt`Rename…`, "pencil");
         case "instructions":
           return base(gt`Bot instructions`, "text.alignleft");
+        case "notifications":
+          return {
+            id,
+            title: gt`Notifications`,
+            image: "bell",
+            subactions: serverConfig
+              ? botNotificationSubmenu(
+                  bot.main.environmentId,
+                  serverConfig.settings.botNotifications,
+                  bot.group.id,
+                  m,
+                )
+              : [],
+          };
         case "pin":
           return base(gt`Pin to top`, "pin");
         case "unpin":
@@ -117,7 +140,9 @@ export function useBotMenu() {
         id: `section:${index}`,
         title: "",
         displayInline: true,
-        subactions: section.map(item),
+        subactions: section
+          .filter((id) => id !== "notifications" || supportsBotNotifications(serverConfig))
+          .map(item),
       }),
     );
     // Moves sit with the first section's pin, which also places the bot.
@@ -128,6 +153,7 @@ export function useBotMenu() {
   };
 
   const run = (bot: Bot, action: string, bots: readonly Bot[]) => {
+    if (runBotNotificationAction(bot.main.environmentId, bot.group.id, action)) return;
     if (action in MOVES) {
       const writes = planBotMove(bots, bot.group.id, MOVES[action as keyof typeof MOVES]) ?? [];
       void (async () => {

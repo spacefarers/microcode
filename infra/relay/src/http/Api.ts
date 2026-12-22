@@ -1729,7 +1729,8 @@ class ClerkTokenVerificationFailed extends Schema.TaggedError<ClerkTokenVerifica
 const isHttpUnauthorized = Schema.is(HttpApiError.Unauthorized);
 const isDpopProofRejected = Schema.is(DpopProofs.DpopProofRejected);
 
-const currentTraceId = Effect.currentParentSpan.pipe(
+// microcode: exported for fork/botPushes.ts
+export const currentTraceId = Effect.currentParentSpan.pipe(
   Effect.map((span) => span.traceId),
   Effect.orElseSucceed(() => "unavailable"),
 );
@@ -1800,7 +1801,8 @@ function relayInternalErrorResponse(reason: RelayInternalError["reason"]) {
   );
 }
 
-function mapRelayCommonApiErrors(authReason: RelayAuthInvalidReason) {
+// microcode: exported for fork/botPushes.ts
+export function mapRelayCommonApiErrors(authReason: RelayAuthInvalidReason) {
   const mapError = Effect.fnUntraced(function* <E>(error: E) {
     const traceId = yield* currentTraceId;
     if (isDpopProofRejected(error)) {

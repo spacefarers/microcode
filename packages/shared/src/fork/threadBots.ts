@@ -1,4 +1,4 @@
-import { BOT_INSTRUCTIONS_MAX_LENGTH, type ThreadGroup } from "@t3tools/contracts";
+import { BOT_INSTRUCTIONS_MAX_LENGTH, type BotPage, type ThreadGroup } from "@t3tools/contracts";
 
 const ID_MAX_LENGTH = 64;
 const NAME_MAX_LENGTH = 80;
@@ -62,6 +62,7 @@ export const launchedByBot = ({
   instructions: _,
   askedAt: __,
   adoptedAt: ___,
+  page: ____,
   ...bot
 }: ThreadGroup): ThreadGroup => ({
   ...bot,
@@ -69,12 +70,20 @@ export const launchedByBot = ({
 });
 
 /** What a bot's group holds beyond a plain group's. */
-export const botDetails = ({ bot, instructions, launched, askedAt, adoptedAt }: ThreadGroup) => ({
+export const botDetails = ({
+  bot,
+  instructions,
+  launched,
+  askedAt,
+  adoptedAt,
+  page,
+}: ThreadGroup) => ({
   ...(bot ? { bot } : {}),
   ...(instructions ? { instructions } : {}),
   ...(launched ? { launched } : {}),
   ...(askedAt ? { askedAt } : {}),
   ...(adoptedAt ? { adoptedAt } : {}),
+  ...(page ? { page } : {}),
 });
 
 /**
@@ -90,6 +99,29 @@ export function openBotQuestion(main: {
   const answeredAt = main.latestUserAuthoredMessageAt;
   return answeredAt && Date.parse(answeredAt) >= Date.parse(askedAt) ? null : askedAt;
 }
+
+/**
+ * The bot's urgent ask while it still waits, or null. Anything the person wrote since answers it;
+ * silencing it does not.
+ */
+export function openBotPage(main: {
+  readonly group?: ThreadGroup | null | undefined;
+  readonly latestUserAuthoredMessageAt?: string | null | undefined;
+}): BotPage | null {
+  const page = main.group?.page;
+  if (!page) return null;
+  const answeredAt = main.latestUserAuthoredMessageAt;
+  return answeredAt && Date.parse(answeredAt) >= Date.parse(page.at) ? null : page;
+}
+
+/** Commands that only change a bot's page. They fail when a stamp changed since it was read. */
+export const BOT_PAGE_COMMAND = "server:bot-page:";
+
+/** Whether two versions of a group carry the same question and page, which the server stamps. */
+export const sameBotStamps = (
+  a: ThreadGroup | null | undefined,
+  b: ThreadGroup | null | undefined,
+) => a?.askedAt === b?.askedAt && JSON.stringify(a?.page) === JSON.stringify(b?.page);
 
 export type ListedBot<T> = {
   readonly group: ThreadGroup;
@@ -163,6 +195,7 @@ export function listBots<
 export type BotMenuAction =
   | "rename"
   | "instructions"
+  | "notifications"
   | "pin"
   | "unpin"
   | "mark-read"
@@ -187,6 +220,7 @@ export function botMenu(
     [
       "rename",
       "instructions",
+      "notifications",
       bot.main.pinnedAt ? "unpin" : "pin",
       ...(read === null ? [] : [read ? ("mark-unread" as const) : ("mark-read" as const)]),
     ],

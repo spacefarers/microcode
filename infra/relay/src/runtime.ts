@@ -32,6 +32,7 @@ import * as CloudMintSigner from "./auth/CloudMintSigner.ts";
 import * as DpopProofs from "./auth/DpopProofs.ts";
 import * as RelayTokens from "./auth/RelayTokens.ts";
 import * as RelayDb from "./db.ts";
+import * as BotPushes from "./fork/botPushes.ts"; // microcode
 import * as CloudflareApiPause from "./environments/CloudflareApiPause.ts";
 import * as EnvironmentConnector from "./environments/EnvironmentConnector.ts";
 import * as EnvironmentCredentials from "./environments/EnvironmentCredentials.ts";
@@ -144,6 +145,7 @@ export const layerRelayHttpApp = Layer.mergeAll(
   layerRelayApi,
   HookForwarder.layerApi.pipe(Layer.provide(HookForwarder.layer)),
   MobileTelemetry.layerApi,
+  BotPushes.layerApi, // microcode
   AccountDeletion.layerApi,
 ).pipe(
   Layer.provideMerge(RelayHttpApi.layerClientAuth),

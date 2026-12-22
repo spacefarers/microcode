@@ -2,7 +2,12 @@ import type { NotificationResponse } from "expo-notifications";
 import * as Notifications from "expo-notifications";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { BOT_ACTION, botPushCategory } from "@t3tools/shared/fork/botPush";
+import { mSource } from "gt-react-native";
+
+import { botNotificationCategories } from "../../fork/botNotifications";
 import { consumeAndroidLaunchIntent } from "../../native/androidLaunchIntent";
+import { foregroundNotificationBehavior } from "./foregroundNotificationBehavior";
 import { installAgentNotificationNavigation } from "./notificationNavigation";
 import { consumeLastAgentNotificationResponse } from "./notificationResponseConsumer";
 
@@ -14,6 +19,7 @@ import {
 const readyQueue = vi.hoisted(() => [] as Array<() => void>);
 
 vi.mock("expo-notifications", () => ({
+  DEFAULT_ACTION_IDENTIFIER: "default",
   setNotificationHandler: vi.fn(),
   addNotificationResponseReceivedListener: vi.fn(() => ({ remove: vi.fn() })),
   getLastNotificationResponseAsync: vi.fn(),
@@ -26,6 +32,9 @@ vi.mock("../../lib/rootNavigation", () => ({
 }));
 vi.mock("../../native/androidLaunchIntent", () => ({
   consumeAndroidLaunchIntent: vi.fn(),
+}));
+vi.mock("../../fork/botNotificationRuntime", () => ({
+  restoreUnsentReply: vi.fn(),
 }));
 vi.mock("./androidNotifications", () => ({ setAndroidThreadOnScreen: vi.fn() }));
 
@@ -116,6 +125,105 @@ describe("routeAgentNotificationResponseOnce", () => {
 
     routeAgentNotificationResponseOnce({ handledResponseIds, response, navigate });
     expect(navigate).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("bot notifications", () => {
+  const response = (input: { readonly action?: string; readonly date?: number }) => ({
+    actionIdentifier: input.action ?? "default",
+    notification: {
+      date: input.date ?? 1,
+      request: {
+        identifier: "question-1",
+        content: { data: { deepLink: "/threads/env/thread" } },
+      },
+    },
+  });
+
+  it("opens the thread for a tap but not for a reply, a choice or Got it", () => {
+    const navigate = vi.fn();
+    const route = (input: Parameters<typeof response>[0]) =>
+      routeAgentNotificationResponseOnce({
+        handledResponseIds: new Set(),
+        response: response(input),
+        navigate,
+      });
+    route({ action: BOT_ACTION.reply });
+    route({ action: `${BOT_ACTION.choice}1` });
+    route({ action: BOT_ACTION.seen });
+    expect(navigate).not.toHaveBeenCalled();
+    route({});
+    expect(navigate).toHaveBeenCalledExactlyOnceWith("/threads/env/thread");
+  });
+
+  it("opens the thread again when a later page replaced the one tapped before", () => {
+    const navigate = vi.fn();
+    const handledResponseIds = new Set<string>();
+    for (const date of [1, 1, 2])
+      routeAgentNotificationResponseOnce({
+        handledResponseIds,
+        response: response({ date }),
+        navigate,
+      });
+    expect(navigate).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ["page", false, { shows: true, sounds: true }],
+    ["ask", false, { shows: true, sounds: false }],
+    ["ask", true, { shows: false, sounds: false }],
+    // An unlocked phone left on the thread does not mean that somebody is looking.
+    ["page", true, { shows: true, sounds: true }],
+    ["answered", false, { shows: false, sounds: false }],
+    // Typed words that did not arrive show even in front of their own thread.
+    ["unsent", true, { shows: true, sounds: false }],
+  ])("presents %s in the open app, with its thread on screen: %s", (kind, onScreen, expected) => {
+    const notification = {
+      request: {
+        identifier: "question-1",
+        content: { data: { kind, environmentId: "env", threadId: "thread" } },
+      },
+    };
+    expect(
+      foregroundNotificationBehavior(
+        notification as never,
+        onScreen ? "/threads/env/thread" : null,
+      ),
+    ).toMatchObject({
+      shouldShowBanner: expected.shows,
+      shouldShowList: expected.shows,
+      shouldPlaySound: expected.sounds,
+    });
+  });
+
+  it("registers a category for every push, with at most the four buttons iOS shows", () => {
+    const categories = new Map(
+      botNotificationCategories(mSource).map((category) => [
+        category.identifier,
+        category.actions.map((action) => action.identifier),
+      ]),
+    );
+    const choice = (number: number) => `${BOT_ACTION.choice}${number}`;
+    expect(categories.size).toBe(6);
+    expect(categories.get(botPushCategory("ask", 0))).toEqual([BOT_ACTION.reply]);
+    expect(categories.get(botPushCategory("ask", 3))).toEqual([
+      choice(1),
+      choice(2),
+      choice(3),
+      BOT_ACTION.reply,
+    ]);
+    expect(categories.get(botPushCategory("page", 2))).toEqual([
+      choice(1),
+      choice(2),
+      BOT_ACTION.reply,
+      BOT_ACTION.seen,
+    ]);
+    expect(categories.get(botPushCategory("page", 3))).toEqual([
+      choice(1),
+      choice(2),
+      choice(3),
+      BOT_ACTION.seen,
+    ]);
   });
 });
 

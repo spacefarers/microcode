@@ -1,5 +1,6 @@
 import type {
   DesktopBridge,
+  DesktopComputerPresence, // microcode
   DesktopFnDictationKeyEvent, // microcode
   DesktopPreviewAnnotationVoiceEvent,
   DesktopPreviewFindResultEvent,
@@ -141,6 +142,12 @@ contextBridge.exposeInMainWorld("desktopBridge", {
     const handler = () => listener();
     ipcRenderer.on(IpcChannels.SYSTEM_RESUME_CHANNEL, handler);
     return () => ipcRenderer.removeListener(IpcChannels.SYSTEM_RESUME_CHANNEL, handler);
+  },
+  // microcode
+  onHiddenByClose: (listener) => {
+    const handler = () => listener();
+    ipcRenderer.on(IpcChannels.HIDDEN_BY_CLOSE_CHANNEL, handler);
+    return () => ipcRenderer.removeListener(IpcChannels.HIDDEN_BY_CLOSE_CHANNEL, handler);
   },
   onTrackpadScrollBegin: (listener) => {
     const handler = () => listener();
@@ -327,6 +334,22 @@ contextBridge.exposeInMainWorld("desktopBridge", {
         },
       }
     : {}),
+  // microcode: when the person last used this computer
+  computerPresence: {
+    read: () => ipcRenderer.invoke(IpcChannels.GET_COMPUTER_PRESENCE_CHANNEL, undefined),
+    subscribe: (listener: (presence: DesktopComputerPresence) => void) => {
+      const wrappedListener = (_event: Electron.IpcRendererEvent, payload: unknown) => {
+        if (typeof payload !== "object" || payload === null) return;
+        const { idleSeconds, locked } = payload as { idleSeconds?: unknown; locked?: unknown };
+        if (typeof idleSeconds !== "number" || typeof locked !== "boolean") return;
+        listener({ idleSeconds, locked });
+      };
+      ipcRenderer.on(IpcChannels.COMPUTER_PRESENCE_CHANNEL, wrappedListener);
+      return () => {
+        ipcRenderer.removeListener(IpcChannels.COMPUTER_PRESENCE_CHANNEL, wrappedListener);
+      };
+    },
+  },
   openSystemSettings: (pane: string) =>
     ipcRenderer.invoke(IpcChannels.OPEN_SYSTEM_SETTINGS_CHANNEL, pane),
   probeRemoteEditors: () => ipcRenderer.invoke(IpcChannels.PROBE_REMOTE_EDITORS_CHANNEL, undefined),

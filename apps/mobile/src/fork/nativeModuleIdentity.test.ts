@@ -3,6 +3,7 @@
 import * as NodeFS from "node:fs";
 import * as NodeURL from "node:url";
 
+import { BOT_ACTION } from "@t3tools/shared/fork/botPush";
 import { PRODUCT_NAME, PUBLIC_APP_ORIGIN } from "@t3tools/shared/productIdentity";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -27,6 +28,12 @@ describe("native module identity", () => {
     const source = read(COMPOSER_ANDROID);
     expect(source).toContain(`ClipData.newPlainText("${PRODUCT_NAME}", text)`);
     expect(source.match(new RegExp(`^\\s*"${PRODUCT_NAME}",`, "gm"))).toHaveLength(2);
+  });
+
+  it("answers the notification buttons that the app registers", () => {
+    const source = read("microcode-bot-notifications/ios/BotReplyDelegate.swift");
+    for (const [name, id] of Object.entries(BOT_ACTION))
+      expect(source).toContain(`static let ${name} = "${id}"`);
   });
 
   it("recognizes pasted thread links on the hosted app origin", () => {

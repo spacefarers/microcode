@@ -1659,6 +1659,7 @@ export type AgentAwarenessThread = ProjectThreadAwarenessV2Input["thread"] &
     | "activeRunId"
     | "latestRunId"
     | "hasActionableProposedPlan"
+    | "group" // microcode
   >;
 
 type ShellThreadRow = {
@@ -13567,6 +13568,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
               latestRunId: state.latestRunId,
               hasActionableProposedPlan: state.hasActionableProposedPlan,
               title: state.thread.title,
+              ...(state.thread.group ? { group: state.thread.group } : {}), // microcode
               lineage: state.thread.lineage,
               ...(state.thread.delegatedFrom == null
                 ? {}

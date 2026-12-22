@@ -305,6 +305,7 @@ export const make = Effect.gen(function* () {
       cloudVoiceTranscription: true,
       cloudVoiceStreaming: true, // microcode
       voiceCalls: true, // microcode
+      botNotifications: true, // microcode
       voicePcm16: true,
       ...(serverSelfUpdate === null ? {} : { serverSelfUpdate }),
       ...(serverInstallation === null ? {} : { serverInstallation }),

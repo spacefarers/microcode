@@ -45,6 +45,7 @@ import * as LiveActivities from "./LiveActivities.ts";
 import * as RelayConfiguration from "../Config.ts";
 import * as ApnsDeliveryQueue from "./ApnsDeliveryQueue.ts";
 import { withSpanAttributes } from "../observability.ts";
+import { alertableRows } from "../fork/silencedThreads.ts"; // microcode
 
 import {
   alertForAttentionTransition,
@@ -143,7 +144,8 @@ function parseAggregate(value: string | null): RelayAgentActivityAggregateState 
   return Option.getOrNull(decodeRelayAgentActivityAggregateStateJson(value));
 }
 
-function parsePreferences(value: string): RelayAgentAwarenessPreferences | null {
+// microcode: exported for fork/botPushes.ts
+export function parsePreferences(value: string): RelayAgentAwarenessPreferences | null {
   return Option.getOrNull(decodeRelayAgentAwarenessPreferencesJson(value));
 }
 
@@ -307,7 +309,8 @@ function deliveryEvent(kind: LiveActivityDeliveryKind): Apns.ApnsLiveActivityEve
   }
 }
 
-function isPermanentApnsTokenFailure(result: Apns.ApnsDeliveryResult): boolean {
+// microcode: exported for fork/botPushes.ts
+export function isPermanentApnsTokenFailure(result: Apns.ApnsDeliveryResult): boolean {
   return (
     !result.ok &&
     (result.status === 410 ||
@@ -398,7 +401,8 @@ interface LiveActivityDeliveryTarget {
 }
 
 // Bundle ids and APS environments vary by build; route per device to avoid DeviceTokenNotForTopic/BadDeviceToken.
-function credentialsForTarget(
+// microcode: exported for fork/botPushes.ts
+export function credentialsForTarget(
   credentials: RelayConfiguration.ApnsCredentials,
   target: LiveActivityDeliveryTarget,
 ): RelayConfiguration.ApnsCredentials {
@@ -691,17 +695,27 @@ const make = Effect.gen(function* () {
     if (alert) {
       const preferences = parsePreferences(currentTarget.preferences_json);
       const previousAggregate = parseAggregate(currentTarget.last_aggregate_json);
+      // microcode: a thread published with `alert: false` updates the card without ringing.
+      const nextAggregate =
+        aggregate &&
+        (yield* activityRows.listForUser({ userId: input.target.user_id }).pipe(
+          Effect.map((states) => ({
+            ...aggregate,
+            activities: alertableRows(aggregate.activities, states),
+          })),
+          Effect.orElseSucceed(() => null),
+        ));
       alert =
-        !preferences?.notificationsEnabled || !aggregate
+        !preferences?.notificationsEnabled || !nextAggregate // microcode
           ? null
           : (alertForAttentionTransition({
               previousAggregate,
-              nextAggregate: aggregate,
+              nextAggregate, // microcode
               preferences,
             }) ??
             alertForNewlyTerminal({
               previousAggregate,
-              nextAggregate: aggregate,
+              nextAggregate, // microcode
               preferences,
               nowMs: now.epochMilliseconds,
               includeUnobserved: true,

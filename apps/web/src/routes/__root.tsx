@@ -23,6 +23,8 @@ import { CustomSnoozeDialogHost, UseInAnotherAppDialogHost } from "../components
 import { AddProjectToMachineDialogHost } from "../components/AddProjectToMachineDialog";
 import { ThreadHandoffDialogHost } from "../components/chat/ThreadHandoffDialog";
 import { BotInstructionsDialogHost } from "../fork/BotInstructionsDialog"; // microcode
+import { BotNotificationsDialogHost } from "../fork/BotNotificationSettings"; // microcode
+import { BotPageDialogHost } from "../fork/BotPageDialogHost"; // microcode
 import { ThreadGroupDialogHost } from "../components/ThreadGroupDialog";
 import { ThreadPopoutHost } from "../components/ThreadPopoutHost";
 import { GuestShareDialogHost } from "../components/chat/GuestShareControls";
@@ -217,6 +219,8 @@ function RootRouteBranch() {
       <CustomSnoozeDialogHost />
       <ThreadGroupDialogHost />
       <BotInstructionsDialogHost /> {/* microcode */}
+      <BotNotificationsDialogHost /> {/* microcode */}
+      <BotPageDialogHost /> {/* microcode */}
       <GuestShareDialogHost />
       <ThreadHandoffDialogHost />
       <ThreadWorkspaceDialogHost />
