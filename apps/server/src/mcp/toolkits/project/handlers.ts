@@ -57,6 +57,7 @@ import * as OrchestrationMcp from "../../OrchestratorMcpService.ts";
 import { firstLineTitle } from "../../firstLineTitle.ts";
 import * as PeerForwarding from "../../../peer/PeerForwarding.ts";
 import { isBotMain } from "../../../fork/bots.ts"; // microcode
+import { botNotesBrief } from "../../../fork/botNotes.ts"; // microcode
 import * as SpawnGroup from "../../spawnGroup.ts";
 import {
   launchCommandId,
@@ -635,6 +636,15 @@ const launchesThread = McpToolAccess.startsThreads(
           )?.supportedRuntimeModes,
         });
       }
+      // microcode: a bot's threads start from its notes
+      const bot =
+        caller === undefined || replaying
+          ? null
+          : yield* SpawnGroup.botLaunching(context.threads, caller.id);
+      const brief =
+        bot === null || !input.message?.trim()
+          ? undefined
+          : yield* botNotesBrief(bot).pipe(Effect.orElseSucceed(() => undefined));
       const result = yield* ThreadMessageIntake.launchThread({
         commandId,
         threadId,
@@ -660,7 +670,7 @@ const launchesThread = McpToolAccess.startsThreads(
                 ...(caller === undefined && scope.client?.senderThread !== undefined
                   ? { linkedSender: scope.client.senderThread }
                   : {}),
-                text: input.message ?? "",
+                text: brief === undefined ? (input.message ?? "") : `${input.message}\n\n${brief}`, // microcode
                 attachments,
                 ...(input.outputSchema === undefined ? {} : { outputSchema: input.outputSchema }),
               },

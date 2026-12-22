@@ -423,14 +423,15 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/server/src/fork/threadWakes.ts`                       | A      | `wake_me`: agents choose their next wake; the server runs their checks without a model         |
 | `apps/server/src/mcp/toolkits/orchestrator/handlers.ts`     | M      | Handles `wake_me`                                                                              |
 | `apps/server/src/mcp/toolkits/orchestrator/tools.ts`        | M      | Declares `wake_me`; `schedule_task` is for set times                                           |
-| `apps/server/src/fork/bots.ts`                              | A      | Tells a bot's main thread that it is a bot, and wakes it when a thread it started ends or asks |
+| `apps/server/src/fork/bots.ts`                              | A      | Tells a bot's main thread it is a bot, wakes it with results and its open threads, saves notes |
 | `apps/server/src/fork/codexBotContext.ts`                   | A      | A bot's instructions as Codex context entries under its size limit                             |
-| `apps/server/src/mcp/toolkits/project/handlers.ts`          | M      | A bot hears back from threads it launches without asking to                                    |
+| `apps/server/src/mcp/toolkits/project/handlers.ts`          | M      | A bot hears back from threads it launches without asking to; their brief carries its notes     |
 | `apps/server/src/orchestration-v2/Adapters/CodexAdapter.ts` | M      | Sends a bot its instructions                                                                   |
 | `apps/server/src/orchestration-v2/runtimeLayer.ts`          | M      | Adds bots to the runtime policy                                                                |
 | `apps/server/src/auth/RpcAuthorization.ts`                  | M      | Read scope for `pullRequests.checkLogs`                                                        |
 | `apps/server/src/observability/RpcInstrumentation.ts`       | M      | Traces the check log and rerun RPCs as pull request calls                                      |
 | `apps/server/src/pullRequest/PullRequestService.ts`         | M      | Advertises check logs and reruns; passes the bypass-rules merge and its permission             |
+| `apps/server/src/fork/botNotes.ts`                          | A      | A bot's notes file: given to each thread it launches, filled from their final messages         |
 
 ### Web
 
@@ -542,9 +543,11 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 
 ### Other
 
-| Path        | Change | Reason                             |
-| ----------- | ------ | ---------------------------------- |
-| `AGENTS.md` | M      | Microcode commits directly to main |
+| Path                                   | Change | Reason                                                                         |
+| -------------------------------------- | ------ | ------------------------------------------------------------------------------ |
+| `AGENTS.md`                            | M      | Microcode commits directly to main                                             |
+| `evals/mcp-tool-use/cases/bots.ndjson` | A      | Cases for bots: follow-ups reuse a thread, briefs hand over what the bot knows |
+| `evals/mcp-tool-use/run.ts`            | M      | Cases can run as a bot's main thread                                           |
 
 ### Desktop
 

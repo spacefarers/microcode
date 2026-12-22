@@ -567,10 +567,15 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
       const slack = botGroup("Slack helper")!;
       const bot = { ...slack, instructions: "Answer Slack." };
       yield* setGroup(parent, bot);
-      assert.deepEqual(yield* groupOf(yield* launch(agent(false), "Bot worker")), {
-        ...slack,
-        launched: true,
-      });
+      const worker = yield* launch(agent(false), "Bot worker", { message: "Fix the retry." });
+      assert.deepEqual(yield* groupOf(worker), { ...slack, launched: true });
+      const [brief] = (yield* (yield* ThreadManagement.ThreadManagementService).getThreadProjection(
+        worker,
+      )).messages;
+      assert.match(
+        brief!.text,
+        /^Fix the retry\.\n\n<bot_notes>\n[^]*Bot notes:[^]*<\/bot_notes>$/,
+      );
       assert.deepEqual(yield* groupOf(parent), bot);
       yield* setGroup(parent, null);
 

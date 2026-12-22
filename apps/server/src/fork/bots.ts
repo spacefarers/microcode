@@ -20,6 +20,7 @@ import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import { runOutcome } from "../orchestration-v2/RestartBackgroundNote.ts";
 import * as RuntimePolicy from "../orchestration-v2/RuntimePolicy.ts";
 import { forkParked } from "../serverActivation.ts";
+import { recordBotNotes } from "./botNotes.ts";
 import { threadWakeId } from "./threadWakes.ts";
 
 const ENDED: ReadonlySet<OrchestrationV2Run["status"]> = new Set([
@@ -29,6 +30,7 @@ const ENDED: ReadonlySet<OrchestrationV2Run["status"]> = new Set([
   "cancelled",
 ]);
 const RESULT_MAX_CHARS = 4_000;
+const OPEN_THREADS_LISTED = 12;
 /** A server that stopped between a run's end and its report sends the report when it is back. */
 const MISSED_REPORT_HOURS = 24;
 
@@ -145,6 +147,27 @@ const makeReports = Effect.gen(function* () {
     return { direct, bots };
   });
 
+  /** The bot's other open threads, so it can send follow-ups to the one that knows the area. */
+  const openThreads = Effect.fnUntraced(function* (groupId: string, except: ThreadId) {
+    const { threads } = yield* projections.getShellSnapshot({ location: "active", groupId });
+    const open = threads
+      .filter(
+        (member) =>
+          member.id !== except &&
+          member.group?.launched === true &&
+          member.settledAt === null &&
+          member.archivedAt === null,
+      )
+      .sort((a, b) => DateTime.toEpochMillis(b.createdAt) - DateTime.toEpochMillis(a.createdAt))
+      .slice(0, OPEN_THREADS_LISTED);
+    if (open.length === 0) return "";
+    const lines = open.map(
+      (member) =>
+        `- ${formatThreadLink({ environmentId, threadId: member.id }, member.title)}: ${member.status}`,
+    );
+    return `\n\nYour other open threads, newest first. Send follow-ups in an area to its thread:\n${lines.join("\n")}`;
+  });
+
   const tell = (
     bot: ThreadId,
     about: ThreadId,
@@ -193,13 +216,22 @@ const makeReports = Effect.gen(function* () {
         messageRunIds: [run.id],
       });
       const outcome = runOutcome(run);
-      const text = reportText(
-        thread,
-        formatThreadLink({ environmentId, threadId }, thread.title),
-        outcome,
-        messages.at(-1)?.text.trim() ?? "",
-        asleep,
-      );
+      const answer = messages.at(-1)?.text.trim() ?? "";
+      if (isBotGroup(thread.group))
+        yield* recordBotNotes(thread.group, answer, thread.title).pipe(
+          Effect.catchCause((cause) => Effect.logWarning("Could not save a bot's notes", cause)),
+        );
+      const open = isBotGroup(thread.group)
+        ? yield* openThreads(thread.group.id, threadId).pipe(Effect.orElseSucceed(() => ""))
+        : "";
+      const text =
+        reportText(
+          thread,
+          formatThreadLink({ environmentId, threadId }, thread.title),
+          outcome,
+          answer,
+          asleep,
+        ) + open;
       for (const bot of bots)
         yield* tell(
           bot,
