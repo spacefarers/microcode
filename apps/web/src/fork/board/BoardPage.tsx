@@ -280,20 +280,23 @@ function AnswerBody(props: {
           ))}
         </div>
       ) : null}
-      <div className="flex flex-wrap items-center gap-1.5">
-        {keyed(answer.suggestions).map(({ key: index, item: suggestion }) => (
-          <Button
-            key={index}
-            size="compact"
-            variant="outline"
-            onClick={(event) =>
-              props.onFollowUp(suggestion, event.currentTarget.closest("[data-board-item]")!)
-            }
-          >
-            {suggestion}
-          </Button>
-        ))}
-        <span className="flex-1" />
+      {answer.suggestions.length > 0 ? (
+        <div className="flex flex-col items-start gap-1">
+          {keyed(answer.suggestions).map(({ key, item: suggestion }) => (
+            <button
+              key={key}
+              type="button"
+              className="cursor-pointer rounded-md border border-border px-2 py-1 text-start text-xs hover:bg-accent"
+              onClick={(event) =>
+                props.onFollowUp(suggestion, event.currentTarget.closest("[data-board-item]")!)
+              }
+            >
+              {suggestion}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      <div className="flex items-center justify-end gap-1.5">
         {comment.topicId === null ? null : comment.savedAt ? (
           <span className="font-mono text-2xs text-muted-foreground">{gt`Saved`}</span>
         ) : (
@@ -546,6 +549,34 @@ export function BoardPage() {
   };
   const zoomNow = () => view.current.zoom;
 
+  /** Moves a new item down past the cards it would cover, so nothing lands on top of another. */
+  const freeSpot = (frame: BoardFrame): BoardFrame => {
+    const root = viewport.current;
+    if (!root) return frame;
+    const taken = [...root.querySelectorAll("[data-board-item]")].map((element) => {
+      const rect = element.getBoundingClientRect();
+      const start = toCanvas(rect.left, rect.top);
+      const end = toCanvas(rect.right, rect.bottom);
+      return { left: start.x, top: start.y, right: end.x, bottom: end.y };
+    });
+    let y = frame.y;
+    for (let moved = true; moved;) {
+      moved = false;
+      for (const box of taken) {
+        const overlaps =
+          frame.x < box.right &&
+          frame.x + frame.w > box.left &&
+          y < box.bottom &&
+          y + 120 > box.top;
+        if (overlaps) {
+          y = box.bottom + GAP;
+          moved = true;
+        }
+      }
+    }
+    return { ...frame, y };
+  };
+
   /** Opens the composer for what was hit: beside its card, or at the point on empty canvas. */
   const startComment = (hit: Element | null, clientX: number, clientY: number) => {
     const root = viewport.current;
@@ -593,7 +624,7 @@ export function BoardPage() {
       environmentId: bot.main.environmentId,
       threadId: bot.main.id,
       messageId,
-      frame,
+      frame: freeSpot(frame),
     });
     return true;
   };
@@ -684,7 +715,7 @@ export function BoardPage() {
     const at = rect
       ? toCanvas(rect.left + rect.width / 2 - TOPIC_WIDTH / 2, rect.top + 80)
       : { x: 0, y: 0 };
-    store.addTopic(title, owner, { ...at, w: TOPIC_WIDTH });
+    store.addTopic(title, owner, freeSpot({ ...at, w: TOPIC_WIDTH }));
     setAdding(false);
   };
 

@@ -13,20 +13,29 @@ cd "$repo"
 
 [[ "$(uname -s)" == "Darwin" ]] || { echo "Run this on the Mac." >&2; exit 1; }
 
-if [[ -n "$(git status --porcelain)" ]]; then
+if [[ -n "$(git status --porcelain --untracked-files=no)" ]]; then
   echo "This checkout has local changes; it should only be used for test builds." >&2
   exit 1
 fi
 git fetch --quiet origin
 git merge --ff-only --quiet '@{u}'
+# The build regenerates some tracked files; the checkout was clean, so put them back however it ends.
+trap 'git checkout -- .' EXIT
 
-vp i
+# The build needs the repo's Node and a Rust toolchain; rustup may not have put cargo on PATH.
+node_version="$(node -p 'require("./package.json").engines.node' 2>/dev/null || true)"
+if ! command -v cargo >/dev/null; then
+  for bin in "$HOME"/.rustup/toolchains/stable-*/bin; do [[ -d "$bin" ]] && PATH="$bin:$PATH"; done
+fi
+run() { if [[ -n "$node_version" ]]; then vp env exec --node "$node_version" "$@"; else "$@"; fi; }
+
+run vp i
 
 arch="$(uname -m)"
 [[ "$arch" == "x86_64" ]] && arch="x64"
-out="$repo/.test-app/$variant"
+out="${TMPDIR:-/tmp}/microcode-test-app/$variant"
 rm -rf "$out"
-MICROCODE_VARIANT="$variant" node scripts/build-desktop-artifact.ts \
+MICROCODE_VARIANT="$variant" run node scripts/build-desktop-artifact.ts \
   --platform mac --target zip --arch "$arch" --output-dir "$out"
 
 zip="$(find "$out" -maxdepth 1 -name '*.zip' | head -n 1)"
