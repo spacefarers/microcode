@@ -17,8 +17,12 @@ if [[ -n "$(git status --porcelain --untracked-files=no)" ]]; then
   echo "This checkout has local changes; it should only be used for test builds." >&2
   exit 1
 fi
-git fetch --quiet origin
-git merge --ff-only --quiet '@{u}'
+# Update first, then run the updated copy of this script: bash keeps reading the file it started.
+if [[ -z "${DEPLOY_TEST_APP_UPDATED:-}" ]]; then
+  git fetch --quiet origin
+  git merge --ff-only --quiet '@{u}'
+  DEPLOY_TEST_APP_UPDATED=1 exec "$repo/fork/deploy-test-app.sh" "$@"
+fi
 # The build regenerates some tracked files; the checkout was clean, so put them back however it ends.
 trap 'git checkout -- .' EXIT
 
