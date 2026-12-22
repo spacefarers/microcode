@@ -29,8 +29,8 @@ import { buildThreadRouteParams } from "../../threadRoutes";
 import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { useUiStateStore } from "../../uiStateStore";
 import { BotMark, useBotMark } from "../SidebarBots";
-import { MessageBox, Pin, type PinActions, PinMarker, PinThread } from "./BoardPins";
-import { latestReply, quoteOf } from "./boardThread";
+import { Pin, type PinActions, PinView } from "./BoardPins";
+import { latestReply } from "./boardThread";
 
 type Bot = ListedBot<EnvironmentThreadShell>;
 const Frame = Schema.Struct({
@@ -55,7 +55,6 @@ const COLUMNS = 4;
 const ZOOM = { min: 0.3, max: 2 };
 const SHOWN_THREADS = 3;
 const CARD_ATTR = "data-board-card";
-const BLOCK_ATTR = "data-board-block";
 const NEEDS = new Set<string>(["input", "action", "approval", "request"]);
 
 const needsYou = (mark: BotMarkState | null) =>
@@ -128,7 +127,7 @@ export function BoardPage() {
   const threads = useAtomValue(environmentThreadShells.navigationThreadShellsAtom);
   const visited = useUiStateStore((state) => state.threadLastVisitedAtById);
   const [layout, setLayout] = useLocalStorage(
-    "microcode:board-layout:v1",
+    "microcode:board-layout:v2",
     { frames: {}, pins: [] },
     Layout,
   );
@@ -235,47 +234,37 @@ export function BoardPage() {
     setJump(jump + 1);
   };
 
-  /** A new pin where the pointer is, or on the focused block: on a card's block, the card, or the canvas. */
+  /** A new pin where the pointer is, on the card under it or on the canvas. */
   const dropPin = () => {
     const box = root.current;
-    if (!box) return;
+    const at = pointer.current;
+    const target = document.elementFromPoint(at.x, at.y);
+    if (!box || !target || !box.contains(target)) return;
     const { zoom } = live.current;
-    const focused = document.activeElement?.closest(`[${BLOCK_ATTR}]`);
-    const focusedRect = focused?.getBoundingClientRect();
-    const at = focusedRect
-      ? { x: focusedRect.right - 12, y: focusedRect.top + 12 }
-      : pointer.current;
-    const target = focused ?? document.elementFromPoint(at.x, at.y);
-    if (!target || !box.contains(target)) return;
     const card = target.closest(`[${CARD_ATTR}]`);
-    const block = target.closest(`[${BLOCK_ATTR}]`);
-    const base = { id: randomUUID(), messageIds: [], seen: 0, bx: 0, by: 0 };
+    const base = { id: randomUUID(), messageIds: [], seen: 0 };
     let pin: Pin;
     if (card) {
-      const cardRect = card.getBoundingClientRect();
-      const blockRect = block?.getBoundingClientRect();
+      const rect = card.getBoundingClientRect();
+      const text = target.closest("p, li, tr, pre, h1, h2, h3, h4, h5, h6")?.textContent ?? "";
       pin = {
         ...base,
         bot: card.getAttribute(CARD_ATTR)!,
         card: true,
-        block: block?.getAttribute(BLOCK_ATTR) ?? null,
-        x: (at.x - cardRect.left) / zoom,
-        y: (at.y - cardRect.top) / zoom,
-        ...(blockRect && {
-          bx: (at.x - blockRect.left) / zoom,
-          by: (at.y - blockRect.top) / zoom,
-        }),
+        quote: text.replace(/\s+/g, " ").trim().slice(0, 280) || null,
+        x: (at.x - rect.left) / zoom,
+        y: (at.y - rect.top) / zoom,
       };
     } else {
       const rect = box.getBoundingClientRect();
       const x = (at.x - rect.left - live.current.x) / zoom;
       const y = (at.y - rect.top - live.current.y) / zoom;
-      // On open canvas, the comment goes to the nearest card's bot; its bubble says which.
+      // On open canvas, the comment goes to the nearest card's bot; its popover says which.
       const nearest = cards
         .map((entry) => ({ key: entry.key, d: distance(frames.get(entry.key)!, x, y) }))
-        .toSorted((a, b) => a.d - b.d)[0];
+        .toSorted((first, second) => first.d - second.d)[0];
       if (!nearest) return;
-      pin = { ...base, bot: nearest.key, card: false, block: null, x, y };
+      pin = { ...base, bot: nearest.key, card: false, quote: null, x, y };
     }
     setDraft(pin);
     setOpen(pin.id);
@@ -388,24 +377,15 @@ export function BoardPage() {
               .map((pin) => {
                 const { bot } = byKey.get(pin.bot)!;
                 return (
-                  <div key={pin.id}>
-                    <PinMarker
-                      pin={pin}
-                      thread={bot.main}
-                      actions={actions}
-                      style={{ left: pin.x, top: pin.y }}
-                    />
-                    {open === pin.id ? (
-                      <PinThread
-                        pin={pin}
-                        thread={bot.main}
-                        botName={bot.group.name}
-                        actions={actions}
-                        className="absolute w-80"
-                        style={{ left: pin.x + 18, top: pin.y - 12 }}
-                      />
-                    ) : null}
-                  </div>
+                  <PinView
+                    key={pin.id}
+                    pin={pin}
+                    thread={bot.main}
+                    botName={bot.group.name}
+                    actions={actions}
+                    left={pin.x}
+                    top={pin.y}
+                  />
                 );
               })}
           </div>
@@ -438,7 +418,6 @@ function BotCard(props: {
   pins: readonly Pin[];
   actions: PinActions;
 }) {
-  const gt = useGT();
   const messages = useMessages();
   const card = useRef<HTMLElement>(null);
   const { bot, frame, actions } = props;
@@ -447,42 +426,27 @@ function BotCard(props: {
   const reply = projection
     ? latestReply(projection, new Set(props.pins.flatMap((pin) => pin.messageIds)))
     : null;
-  const quotes = new Set(reply?.blocks.map((block) => quoteOf(block.source)));
-  const saved = (id: string) => props.pins.find((pin) => pin.id === id);
-  const botPins = (reply?.botPins ?? []).flatMap(({ messageId, block }): Pin[] => {
+  const botPins = (reply?.botPins ?? []).flatMap((messageId): Pin[] => {
     const id = `bot:${messageId}`;
-    const pin = saved(id) ?? {
+    const pin = props.pins.find((saved) => saved.id === id) ?? {
       id,
       bot: props.cardKey,
       card: true,
-      block,
+      quote: null,
       x: 0,
       y: 0,
-      bx: 0,
-      by: 0,
       messageIds: [],
       seen: 0,
       from: messageId,
     };
     return pin.resolved ? [] : [pin];
   });
-  const onCard = [...props.pins.filter((pin) => pin.card && !pin.from), ...botPins];
-  const loose = onCard.filter((pin) => pin.block === null || !quotes.has(pin.block));
+  const userPins = props.pins.filter((pin) => pin.card && !pin.from);
   const markdown = {
     cwd: readProject(scopeProjectRef(main.environmentId, main.projectId))?.workspaceRoot,
     environmentId: main.environmentId,
     threadRef: scopeThreadRef(main.environmentId, main.id),
   };
-  const thread = (pin: Pin) =>
-    actions.open === pin.id ? (
-      <PinThread
-        pin={pin}
-        thread={main}
-        botName={bot.group.name}
-        actions={actions}
-        stale={pin.block !== null && !quotes.has(pin.block)}
-      />
-    ) : null;
 
   // Moves and resizes paint straight to the card and are saved when the pointer lifts.
   const reshape = (event: PointerEvent, change: (dx: number, dy: number) => Frame) => {
@@ -511,6 +475,7 @@ function BotCard(props: {
       className={cn(
         "absolute flex flex-col rounded-xl border bg-card shadow-sm",
         needsYou(props.mark) && "border-2 border-primary",
+        [...userPins, ...botPins].some((pin) => pin.id === actions.open) && "z-20",
       )}
       style={{ left: frame.x, top: frame.y, width: frame.w, height: frame.h }}
     >
@@ -533,56 +498,25 @@ function BotCard(props: {
         </span>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3.5 pb-2 text-sm">
-        {projection === undefined ? <Spinner className="my-3 size-4" /> : null}
-        {loose.map(thread)}
-        {reply?.blocks.map((block) => {
-          const quote = quoteOf(block.source);
-          const here = onCard.filter((pin) => pin.block === quote);
-          return (
-            <div key={`${reply.messageId}:${block.key}`}>
-              <div
-                {...{ [BLOCK_ATTR]: quote }}
-                tabIndex={0}
-                className="relative -mx-1.5 rounded-md px-1.5 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60"
-              >
-                <ChatMarkdown text={block.source} {...markdown} />
-                {here.map((pin) => (
-                  <PinMarker
-                    key={pin.id}
-                    pin={pin}
-                    thread={main}
-                    actions={actions}
-                    // A bot's pin has no point of its own; it sits at the block's corner.
-                    style={
-                      pin.from
-                        ? {
-                            left: "100%",
-                            top: 12 + 26 * here.filter((other) => other.from).indexOf(pin),
-                          }
-                        : { left: pin.bx, top: pin.by }
-                    }
-                  />
-                ))}
-              </div>
-              {here.map(thread)}
-            </div>
-          );
-        })}
-        {needsYou(props.mark) ? (
-          <MessageBox thread={main} placeholder={gt`Reply to ${{ bot: bot.group.name }}…`} />
+        {reply ? (
+          <ChatMarkdown text={reply.text} {...markdown} />
+        ) : projection === undefined ? (
+          <Spinner className="my-3 size-4" />
         ) : null}
       </div>
       {bot.others.length > 0 ? (
         <BotThreads threads={bot.others} onOpen={actions.openThread} />
       ) : null}
-      {loose.map((pin) => (
-        <PinMarker
+      {[...userPins, ...botPins].map((pin) => (
+        <PinView
           key={pin.id}
           pin={pin}
           thread={main}
+          botName={bot.group.name}
           actions={actions}
-          stale={pin.block !== null}
-          style={{ left: pin.x, top: pin.y }}
+          // A bot's pin has no point of its own; its pins line up down the card's edge.
+          left={pin.from ? "100%" : pin.x}
+          top={pin.from ? 48 + 28 * botPins.indexOf(pin) : pin.y}
         />
       ))}
       <div
