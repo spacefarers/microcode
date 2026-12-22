@@ -57,32 +57,34 @@ function BotThreadRow(props: {
       className="min-h-11 min-w-0 flex-1 flex-row items-center gap-2.5 px-4 py-2.5"
       style={({ pressed }) => ({
         opacity: pressed ? 0.6 : props.dimmed ? 0.6 : 1,
-        paddingStart: props.nested ? 40 : 16,
+        paddingStart: props.nested ? 28 : 16,
       })}
       onPress={props.onPress}
       onTouchStart={props.onTouchStart}
     >
-      {props.nested ? null : (
-        <SymbolView
-          name="robot"
-          size={16}
-          tintColorClassName="accent-icon-muted"
-          type="monochrome"
-        />
-      )}
+      {/* Status takes the icon's place, as on web; a quiet bot shows its robot. */}
+      <View className="size-4 items-center justify-center">
+        {label ? (
+          <ThreadRowStatus
+            environmentId={thread.environmentId}
+            selected={false}
+            value={{ kind: "run", label, timerStartedAt: null }}
+          />
+        ) : props.nested ? null : (
+          <SymbolView
+            name="robot"
+            size={16}
+            tintColorClassName="accent-icon-muted"
+            type="monochrome"
+          />
+        )}
+      </View>
       <Text
         className={cn("min-w-0 flex-1 text-foreground", emphasis && "font-t3-bold")}
         numberOfLines={1}
       >
         {props.title}
       </Text>
-      {label ? (
-        <ThreadRowStatus
-          environmentId={thread.environmentId}
-          selected={false}
-          value={{ kind: "run", label, timerStartedAt: null }}
-        />
-      ) : null}
     </Pressable>
   );
 }
