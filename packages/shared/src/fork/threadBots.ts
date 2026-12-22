@@ -50,6 +50,14 @@ export function botGroup(name: string, icon?: ThreadGroup["icon"]): ThreadGroup 
 export const BOARD_BOT = botGroup("Board bot")!;
 export const isBoardBot = (group: ThreadGroup) => group.id === BOARD_BOT.id;
 
+/** Whether a thread in this group is a bot's own, with a card on the Board and the tool for it. */
+export const keepsBoardCard = (group: ThreadGroup | null | undefined) =>
+  isBotGroup(group) && group.launched !== true && !isBoardBot(group);
+
+/** The group as other agents see it. The Board bot's role is for it alone: others that read it act on it. */
+export const listedGroup = (group: ThreadGroup): ThreadGroup =>
+  isBoardBot(group) ? withBotInstructions(group, "") : group;
+
 /** A thread the Board bot launches is a bot of its own from the start, for the topic it is named. */
 export function topicBot(title: string) {
   const group = botGroup(title);

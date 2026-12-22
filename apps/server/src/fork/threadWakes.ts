@@ -25,6 +25,8 @@ import type * as ProcessRunner from "../processRunner.ts";
 import * as DueHint from "../scheduling/DueHint.ts";
 import { makeRunThreadCommand } from "./threadCommand.ts";
 
+type ThreadCommandServices = Parameters<typeof makeRunThreadCommand>[0];
+
 const MINUTE_MS = 60_000;
 const DEFAULT_CHECK_DEADLINE_MINUTES = 24 * 60;
 const MAX_BACKOFF_MINUTES = 60;
@@ -84,11 +86,8 @@ export const makeThreadWakes = <E>(services: {
   readonly sql: SqlClient.SqlClient;
   readonly scope: Scope.Scope;
   readonly processRunner: Option.Option<ProcessRunner.ProcessRunner["Service"]>;
-  readonly getThread: (threadId: ThreadId) => Effect.Effect<{
-    readonly projectId: string;
-    readonly worktreePath: string | null;
-    readonly runtimeMode: string;
-  } | null>;
+  readonly getThread: ThreadCommandServices["getThread"];
+  readonly maxRuntimeMode: ThreadCommandServices["maxRuntimeMode"];
   readonly notifyChanged: Effect.Effect<void>;
   readonly fail: (message: string, cause?: unknown) => E;
 }) => {

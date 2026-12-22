@@ -150,6 +150,7 @@ import * as PreviewBrowser from "./preview/PreviewBrowser.ts";
 import * as ProcessRunner from "./processRunner.ts";
 import * as GitManager from "./git/GitManager.ts";
 import * as EnvironmentTheme from "./environmentTheme.ts";
+import * as AgentSourceControlEnvironment from "./sourceControl/AgentSourceControlEnvironment.ts"; // microcode
 import * as BoardWidgets from "./fork/boardWidgets.ts"; // microcode
 import * as HomeWidgets from "./homeWidgets.ts";
 import * as Keybindings from "./keybindings.ts";
@@ -802,6 +803,9 @@ const layerServerRestart = Layer.effect(
 
 // microcode
 const layerBoardWidgets = BoardWidgets.layer.pipe(
+  Layer.provide(
+    AgentSourceControlEnvironment.layer.pipe(Layer.provide(layerRepositoryIdentityResolver)),
+  ),
   Layer.provide(ProjectionStoreV2.layer),
   Layer.provide(ProcessRunner.layer),
 );

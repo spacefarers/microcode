@@ -81,7 +81,7 @@ export const BoardWidgetInput = Schema.Struct({
   script: Schema.optional(
     Schema.String.check(Schema.isMaxLength(limits.scriptChars)).annotate({
       description:
-        "Shell command that prints JSON. The server reruns it without a model. An empty string drops it.",
+        "Shell command that prints JSON. When it cannot get the data, let it exit non-zero: the widget then says so. Never print a stand-in such as 0. An empty string drops it.",
     }),
   ),
   everySeconds: Schema.optional(

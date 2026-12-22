@@ -7,7 +7,7 @@ import {
   type ThreadId,
 } from "@t3tools/contracts";
 import { botHighlight } from "@t3tools/shared/fork/botHighlight";
-import { botMain, isBoardBot, isBotGroup } from "@t3tools/shared/fork/threadBots";
+import { botMain, isBotGroup, keepsBoardCard } from "@t3tools/shared/fork/threadBots";
 import { formatThreadLink } from "@t3tools/shared/threadLinks";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -75,7 +75,7 @@ export const hasBoardCard = (
 ) =>
   projections.getThreadShell(threadId).pipe(
     Effect.flatMap((thread) =>
-      thread === null || !isBotGroup(thread.group) || isBoardBot(thread.group)
+      thread === null || !keepsBoardCard(thread.group)
         ? Effect.succeed(false)
         : isBotMain(projections, thread),
     ),
@@ -107,7 +107,7 @@ export const layerRuntimePolicy = Layer.effect(
           bot: {
             name,
             ...(instructions ? { instructions } : {}),
-            ...(isBoardBot(group) ? {} : { card: true }),
+            ...(keepsBoardCard(group) ? { card: true } : {}),
           },
         };
       }),

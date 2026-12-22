@@ -71,9 +71,11 @@ const redactAll = (text: string, patterns: ReadonlyArray<RegExp>) => {
   return result + text.slice(at);
 };
 
+// A user name in an SSH address is no secret.
+const SECRET_URL = new RegExp(String.raw`(?!ssh://[^\s/@:]+@)${CREDENTIAL_URL.source}`, "giu");
+
 /** microcode: only what is shaped like a credential, for text that is meant to be read. */
-export const redactCredentials = (text: string) =>
-  redactAll(text, [TOKEN_PREFIX, JWT, CREDENTIAL_URL]);
+export const redactCredentials = (text: string) => redactAll(text, [TOKEN_PREFIX, JWT, SECRET_URL]);
 
 /**
  * Removes anything shaped like a secret, email address, or URL with credentials,

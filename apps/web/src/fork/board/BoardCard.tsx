@@ -289,7 +289,7 @@ export function BoardCard(props: {
         )}
       >
         {widgets.map((widget) => (
-          <WidgetView key={widget.key} widget={widget} main={main} onOverflow={widen} />
+          <WidgetView key={widgetPageId(widget)} widget={widget} main={main} onOverflow={widen} />
         ))}
         <CardVisual
           main={main}

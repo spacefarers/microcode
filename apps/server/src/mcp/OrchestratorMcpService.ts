@@ -147,6 +147,7 @@ import {
   requireThreadScope,
   threadLinkFor,
 } from "./McpInvocationContext.ts";
+import { listedGroup } from "@t3tools/shared/fork/threadBots"; // microcode
 import * as SpawnGroup from "./spawnGroup.ts";
 import * as Metrics from "../observability/Metrics.ts";
 import * as HistoryReads from "../diagnostics/HistoryReads.ts";
@@ -1146,7 +1147,7 @@ function listItemFromShell(
     ...threadSettlement(shell),
     ...threadSnooze(shell, nowMs),
     pinned: shell.pinnedAt != null,
-    ...(scope.threadGroups === true && shell.group ? { group: shell.group } : {}),
+    ...(scope.threadGroups === true && shell.group ? { group: listedGroup(shell.group) } : {}), // microcode
     ...threadBackgroundWork(shell),
     waitingForInput: shell.pendingRuntimeRequest !== null,
     parentThreadId: shell.lineage.parentThreadId,
@@ -1250,7 +1251,7 @@ function threadDetail(
     ...threadSettlement(projection.thread),
     ...threadSnooze(shell, nowMs),
     ...(shell.pinnedAt != null ? { pinned: true } : {}),
-    ...(scope.threadGroups === true && shell.group ? { group: shell.group } : {}),
+    ...(scope.threadGroups === true && shell.group ? { group: listedGroup(shell.group) } : {}), // microcode
     ...(backgroundWork.blockedOnThreadWait ? { blockedOnThreadWait: true } : {}),
     ...(pendingBackgroundTasks.length === 0 ? {} : { pendingBackgroundTasks }),
     createdAt: DateTime.formatIso(projection.thread.createdAt),

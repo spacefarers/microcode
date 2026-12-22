@@ -118,6 +118,10 @@ function keptPins(pins: readonly Pin[]) {
 /** Sizes cards had, so the Board opens again laid out as it was. */
 const knownSizes = new Map<string, Size>();
 
+/** Cards sit where their frames say; a stable order in the page keeps live visuals from reloading. */
+const inStableOrder = <T extends { readonly key: string }>(cards: readonly T[]) =>
+  cards.toSorted((a, b) => (a.key < b.key ? -1 : 1));
+
 /** Whether this device kept a view of the Board, so this is not its first open. */
 function hasSavedView() {
   try {
@@ -885,7 +889,7 @@ export function BoardPage() {
                 }
               }}
             >
-              {cards.map(({ mark, ...card }) => (
+              {inStableOrder(cards).map(({ mark, ...card }) => (
                 <BoardCard
                   key={card.key}
                   card={card}

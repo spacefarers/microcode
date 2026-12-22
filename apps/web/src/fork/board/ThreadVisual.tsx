@@ -5,6 +5,10 @@ import {
   boardFrameUrl,
   readBoardFrameMessage,
 } from "@t3tools/shared/fork/boardFrame";
+import {
+  HTML_RENDER_MAX_FIT_HEIGHT,
+  readHtmlRenderContentHeight,
+} from "@t3tools/shared/htmlRender";
 import { htmlRenderFromToolItem } from "@t3tools/shared/toolOutput";
 import * as DateTime from "effect/DateTime";
 import { createContext, useContext, useEffect, useEffectEvent, useRef } from "react";
@@ -44,11 +48,14 @@ export const BoardInput = createContext<
 export function useBoardFrame(
   frame: React.RefObject<HTMLIFrameElement | null>,
   onOverflow?: (pixels: number) => void,
+  onHeight?: (height: number) => void,
 ) {
   const input = useContext(BoardInput);
   const receive = useEffectEvent((event: MessageEvent) => {
     const element = frame.current;
     if (!element || event.source !== element.contentWindow) return;
+    const height = readHtmlRenderContentHeight(event.data);
+    if (height !== undefined) return onHeight?.(Math.min(height, HTML_RENDER_MAX_FIT_HEIGHT));
     const message = readBoardFrameMessage(event.data);
     if (message === null) return;
     if (message.type === "width") {

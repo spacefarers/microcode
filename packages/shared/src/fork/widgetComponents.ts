@@ -22,7 +22,7 @@ export const WIDGET_TONES = {
 export const WIDGET_COMPONENTS: readonly WidgetComponent[] = [
   {
     tag: "w-number",
-    use: `<w-number label="" value="" unit="">`,
+    use: `<w-number label="" value="" unit=""></w-number>`,
     css: `w-number{display:block}w-number [data-w=label]{color:var(--muted-foreground);font-size:12px}w-number [data-w=value]{font-size:28px;line-height:1.2;font-weight:600;font-variant-numeric:tabular-nums}w-number [data-w=unit]{color:var(--muted-foreground);font-size:14px;font-weight:400;margin-inline-start:4px}`,
     draw: String.raw`
       ui.part(el, "div", "label").textContent = ui.text(props.label ?? "");
@@ -32,7 +32,7 @@ export const WIDGET_COMPONENTS: readonly WidgetComponent[] = [
   },
   {
     tag: "w-progress",
-    use: `<w-progress label="" value="" max="100" tone="">`,
+    use: `<w-progress label="" value="" max="100" tone=""></w-progress>`,
     css: `w-progress{display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:12px}w-progress [data-w=label]{color:var(--muted-foreground)}w-progress [data-w=share]{font-variant-numeric:tabular-nums}w-progress [data-w=track]{grid-column:1/-1;height:6px;border-radius:3px;background:var(--muted);overflow:hidden}w-progress [data-w=bar]{height:100%;border-radius:3px;transition:width .4s}`,
     draw: String.raw`
       const share = Math.min(1, Math.max(0, Number(props.value) / Number(props.max ?? 100))) || 0;
@@ -44,11 +44,11 @@ export const WIDGET_COMPONENTS: readonly WidgetComponent[] = [
   },
   {
     tag: "w-chart",
-    use: `<w-chart label="" values="{{numbers}}" type="line|bar">`,
+    use: `<w-chart label="" values="{{numbers}}" type="line|bar"></w-chart>`,
     css: `w-chart{display:block;font-size:12px}w-chart [data-w=label]{color:var(--muted-foreground);margin-bottom:4px}w-chart svg{display:block;width:100%;height:72px;overflow:visible}w-chart [data-w=range]{display:flex;justify-content:space-between;color:var(--muted-foreground);font-variant-numeric:tabular-nums}`,
     draw: String.raw`
       const values = (Array.isArray(props.values) ? props.values : String(props.values ?? "").split(","))
-        .map(Number).filter(Number.isFinite);
+        .filter((value) => value != null && String(value).trim() !== "").map(Number).filter(Number.isFinite);
       ui.part(el, "div", "label").textContent = ui.text(props.label ?? "");
       const svg = ui.part(el, "svg", "plot");
       svg.setAttribute("viewBox", "0 0 100 40");
@@ -73,8 +73,8 @@ export const WIDGET_COMPONENTS: readonly WidgetComponent[] = [
   },
   {
     tag: "w-table",
-    use: `<w-table rows="{{objects}}" columns="key,key">`,
-    css: `w-table{display:block}w-table table{width:100%;border-collapse:collapse;font-size:13px}w-table th{color:var(--muted-foreground);font-weight:400;font-size:12px;text-align:start}w-table :is(th,td){padding:4px 12px 4px 0;border-bottom:1px solid var(--border);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}`,
+    use: `<w-table rows="{{objects}}" columns="key,key"></w-table> (a row's url links it)`,
+    css: `w-table{display:block}w-table table{width:100%;border-collapse:collapse;font-size:13px}w-table th{color:var(--muted-foreground);font-weight:400;font-size:12px;text-align:start}w-table :is(th,td){padding:4px 12px 4px 0;border-bottom:1px solid var(--border);font-variant-numeric:tabular-nums}w-table a{color:inherit}`,
     draw: String.raw`
       const rows = Array.isArray(props.rows) ? props.rows : [];
       const columns = props.columns ? String(props.columns).split(",").map((name) => name.trim())
@@ -83,21 +83,22 @@ export const WIDGET_COMPONENTS: readonly WidgetComponent[] = [
       const head = ui.part(ui.part(table, "thead", "head"), "tr", "names");
       ui.rows(head, "th", columns.length).forEach((cell, i) => { cell.textContent = columns[i]; });
       ui.rows(ui.part(table, "tbody", "body"), "tr", rows.length).forEach((line, r) => {
-        ui.rows(line, "td", columns.length).forEach((cell, i) => { cell.textContent = ui.text(rows[r]?.[columns[i]]); });
+        ui.rows(line, "td", columns.length).forEach((cell, i) => {
+          const value = ui.text(rows[r]?.[columns[i]]);
+          if (i === 0) ui.link(ui.part(cell, "a", "link"), value, rows[r]?.url); else cell.textContent = value;
+        });
       });`,
   },
   {
     tag: "w-status",
-    use: `<w-status label="" tone="" detail="" url="">, or items="{{array of those}}"`,
+    use: `<w-status label="" tone="" detail="" url=""></w-status>, or items="{{array of those}}"`,
     css: `w-status{display:grid;gap:6px;font-size:13px}w-status [data-w=item]{display:flex;align-items:baseline;gap:8px}w-status [data-w=dot]{flex:none;width:8px;height:8px;border-radius:50%}w-status [data-w=label]{flex:1;overflow-wrap:anywhere;color:inherit;text-decoration:none}w-status a[href]:hover{text-decoration:underline}w-status [data-w=detail]{color:var(--muted-foreground);font-size:12px;text-align:end}`,
     draw: String.raw`
       const items = Array.isArray(props.items) ? props.items : [props.items ?? props];
       ui.rows(el, "div", items.length, "item").forEach((line, i) => {
         const item = items[i] ?? {};
         ui.part(line, "span", "dot").style.background = ui.tone(item.tone, "--muted-foreground");
-        const label = ui.part(line, "a", "label");
-        label.textContent = ui.text(item.label);
-        if (/^https?:/.test(item.url ?? "")) label.href = item.url; else label.removeAttribute("href");
+        ui.link(ui.part(line, "a", "label"), ui.text(item.label), item.url);
         ui.part(line, "span", "detail").textContent = item.detail == null ? "" : ui.text(item.detail);
       });`,
   },

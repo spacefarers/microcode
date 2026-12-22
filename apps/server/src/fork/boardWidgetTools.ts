@@ -22,7 +22,7 @@ const BoardWidgetTool = Tool.make("board_widget", {
     "Put a live widget on your card on the Board, or change one: fields you leave out stay.",
     "`view` is HTML. `script` is a shell command the server reruns while the user has the Board open, with no model turn; it prints JSON, such as `gh run list --json ...` or `curl ... | jq ...`.",
     "`{{path}}` in the view's text or attributes becomes that value, and `<script>onData(data => ...)</script>` draws anything else; the page updates in place.",
-    `Ready-made: ${WIDGET_COMPONENT_GUIDE}. Example: \`<w-number label="Open PRs" value="{{open}}">\`.`,
+    `Ready-made: ${WIDGET_COMPONENT_GUIDE}. Example: \`<w-number label="Open PRs" value="{{open}}"></w-number>\`.`,
     "Colors are theme variables such as --foreground, --muted, --border, --primary, --chart-1; leave the page background alone.",
     "The page has no network: everything it shows comes from the script. Have the script read credentials where they are stored, and never print them.",
     `The script runs once now, needs a thread with full access, and gets ${limits.timeoutSeconds} seconds and ${limits.outputBytes / 1000} KB.`,

@@ -1,4 +1,9 @@
-import type { ThreadId } from "@t3tools/contracts";
+import type {
+  OrchestrationV2LinkOrigin,
+  ProviderInteractionMode,
+  RuntimeMode,
+  ThreadId,
+} from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Duration from "effect/Duration";
@@ -8,6 +13,7 @@ import * as Result from "effect/Result";
 import type * as SqlClient from "effect/sql/SqlClient";
 
 import type * as ProcessRunner from "../processRunner.ts";
+import { projectCommandsForAgent } from "../workspace/TaskFolders.ts";
 
 export interface CommandFailure {
   /** `refused` when the thread may not run commands this way, else the run itself went wrong. */
@@ -26,8 +32,14 @@ export const makeRunThreadCommand = (services: {
   readonly getThread: (threadId: ThreadId) => Effect.Effect<{
     readonly projectId: string;
     readonly worktreePath: string | null;
-    readonly runtimeMode: string;
+    readonly runtimeMode: RuntimeMode;
+    readonly interactionMode: ProviderInteractionMode;
+    readonly linkOrigin?: OrchestrationV2LinkOrigin | undefined;
   } | null>;
+  /** The administrator's limit; a thread recorded above it runs nothing. */
+  readonly maxRuntimeMode: RuntimeMode | undefined;
+  /** What the agent's own shell gets for its checkout, such as the chosen GitHub account. */
+  readonly environmentOf?: (cwd: string) => Effect.Effect<Record<string, string>>;
 }) =>
   Effect.fn("ThreadCommand.run")(function* (
     threadId: ThreadId,
@@ -38,7 +50,9 @@ export const makeRunThreadCommand = (services: {
     if (Option.isNone(services.processRunner)) return failed("Commands cannot run on this server.");
     const thread = yield* services.getThread(threadId);
     if (thread === null) return failed("The thread is gone.");
-    if (thread.runtimeMode !== "full-access") {
+    if (
+      projectCommandsForAgent(thread.linkOrigin, thread, services.maxRuntimeMode) !== "permitted"
+    ) {
       return Result.fail<CommandFailure>({
         kind: "refused",
         message: "It needs a thread with full access.",
@@ -53,12 +67,14 @@ export const makeRunThreadCommand = (services: {
     );
     const cwd = thread.worktreePath ?? project?.workspace_root;
     if (cwd === undefined) return failed("Could not find the project folder.");
+    const env = yield* services.environmentOf?.(cwd) ?? Effect.succeed({});
     const ran = yield* services.processRunner.value
       .run({
         command: (yield* HostProcess.isWindows) ? "cmd.exe" : "/bin/sh",
         args: [command],
         shell: true,
         cwd,
+        ...(Object.keys(env).length === 0 ? {} : { env }),
         timeout: Duration.seconds(limits.timeoutSeconds),
         timeoutBehavior: "timedOutResult",
         maxOutputBytes: limits.outputBytes,

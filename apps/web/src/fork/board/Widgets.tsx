@@ -58,7 +58,7 @@ export const widgetPageId = ({ threadId, key, view }: BoardWidget) => `${threadI
 
 /** Pages report their height as they load; the last one keeps a card from jumping when it returns. */
 const heights = new Map<string, number>();
-const FIRST_HEIGHT = 80;
+const FIRST_HEIGHT = 60;
 
 /** One widget: the bot's page, fed its data, and an honest line about how current that is. */
 export function WidgetView(props: {
@@ -69,17 +69,23 @@ export function WidgetView(props: {
   const { widget, main } = props;
   const id = `${widget.threadId}:${widget.key}`;
   const frame = useRef<HTMLIFrameElement>(null);
-  const loads = useRef(0);
   const [height, setHeight] = useState(() => heights.get(id) ?? FIRST_HEIGHT);
-  const [left, setLeft] = useState(false);
   const page = widgetPage(widget.view);
-  useBoardFrame(frame, (pixels) => props.onOverflow(pixels, widgetPageId(widget)));
-  const send = () => {
-    if (loads.current === 1)
-      frame.current?.contentWindow?.postMessage(widgetDataMessage(widget.data), "*");
-  };
+  useBoardFrame(
+    frame,
+    (pixels) => props.onOverflow(pixels, widgetPageId(widget)),
+    (next) => {
+      heights.set(id, next);
+      setHeight(next);
+    },
+  );
+  // Only the widget can be in the frame: the page around it lets it go nowhere else.
+  const send = (data: unknown) =>
+    frame.current?.contentWindow?.postMessage(widgetDataMessage(data), "*");
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- hands new data to the sandboxed page, which updates in place
-  useEffect(send, [widget.data]);
+  useEffect(() => {
+    frame.current?.contentWindow?.postMessage(widgetDataMessage(widget.data), "*");
+  }, [widget.data]);
   return (
     <div className="group/widget" {...partProps(`widget:${widget.key}`)}>
       <div
@@ -87,33 +93,18 @@ export function WidgetView(props: {
         className={cn("relative -mx-2", widget.error !== null && "opacity-60")}
         style={{ height }}
       >
-        {left ? (
-          <p className="px-2 py-3 text-muted-foreground text-xs">
-            <T>This widget tried to leave its page, so it was stopped.</T>
-          </p>
-        ) : (
-          <HtmlRenderDocument
-            key={widget.view}
-            src=""
-            srcDoc={page}
-            title={widget.key}
-            threadRef={undefined}
-            frameRef={frame}
-            className="block size-full"
-            containScroll
-            eager
-            onContentHeight={(next) => {
-              heights.set(id, next);
-              setHeight(next);
-            }}
-            onPageLoad={() => {
-              // It loads once. A second load is some other page, which must not get the data.
-              loads.current++;
-              if (loads.current > 1) setLeft(true);
-              else send();
-            }}
-          />
-        )}
+        <HtmlRenderDocument
+          key={widget.view}
+          src=""
+          srcDoc={page}
+          title={widget.key}
+          threadRef={undefined}
+          frameRef={frame}
+          className="block size-full"
+          containScroll
+          eager
+          onPageLoad={() => send(widget.data)}
+        />
       </div>
       <WidgetLine widget={widget} main={main} />
     </div>
@@ -193,7 +184,7 @@ function WidgetLine(props: { widget: BoardWidget; main: EnvironmentThreadShell }
                     onClick={() =>
                       void sendComment(
                         { environmentId, projectId: main.projectId, thread: threadId },
-                        `Your widget "${key}" fails. Please fix it.\n\n${error}`,
+                        `Your widget "${key}" is failing. Fix the cause. If its data is really gone, say so and ask me; don't show a made-up value instead.\n\n${error}`,
                       )
                     }
                   >
@@ -202,9 +193,11 @@ function WidgetLine(props: { widget: BoardWidget; main: EnvironmentThreadShell }
                 ) : null}
                 {script === null ? null : (
                   <>
-                    <Button size="xs" variant="outline" onClick={() => act("refresh")}>
-                      <T>Run now</T>
-                    </Button>
+                    {paused ? null : (
+                      <Button size="xs" variant="outline" onClick={() => act("refresh")}>
+                        <T>Run now</T>
+                      </Button>
+                    )}
                     <Button
                       size="xs"
                       variant="outline"

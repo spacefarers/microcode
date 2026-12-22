@@ -26,6 +26,7 @@ import * as DeviceService from "../device/DeviceService.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as EnvironmentThemeService from "../environmentTheme.ts";
 import * as BoardWidgets from "../fork/boardWidgets.ts"; // microcode
+import * as AgentSourceControlEnvironment from "../sourceControl/AgentSourceControlEnvironment.ts"; // microcode
 import * as HomeWidgets from "../homeWidgets.ts";
 import * as GitManager from "../git/GitManager.ts";
 import * as GitWorkflowService from "../git/GitWorkflowService.ts";
@@ -205,6 +206,7 @@ const layerIdentityAndStores = Layer.mergeAll(
   EnvironmentThemeService.layer,
   HomeWidgets.layer,
   BoardWidgets.layer.pipe(
+    Layer.provide(AgentSourceControlEnvironment.layerNone),
     Layer.provide(ProjectionStoreV2.layer),
     Layer.provide(ProcessRunner.layer),
   ), // microcode
