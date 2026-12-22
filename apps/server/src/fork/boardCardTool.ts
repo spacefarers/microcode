@@ -1,5 +1,6 @@
 import {
   BOARD_CARD_WIDTH,
+  BOARD_PIECE_DEFAULT_NAME,
   BOARD_PIECE_LIMITS,
   BoardCardInput,
   BoardCardResult,
@@ -111,16 +112,15 @@ const failure = (message: string) =>
 const toFailure = Effect.mapError((error: BoardPieceError) => failure(error.message));
 
 export const layer = McpToolAccess.toLayer(BoardCardToolkit, {
-  board_card: McpToolAccess.actsAsCaller(({ name, remove, ...input }) =>
+  board_card: McpToolAccess.actsAsCaller(({ name: given, remove, ...input }) =>
     Effect.gen(function* () {
+      const reads = !remove && Object.values(input).every((value) => value === undefined);
       const scope = yield* McpInvocationContext.McpInvocationContext;
       const { thread } = yield* McpInvocationContext.requireThreadScope(scope, "board_card");
       if (scope.boardCard !== true) return yield* failure("Only a bot has a card on the Board.");
       const card = yield* BoardPieces.BoardPieceService;
       const { threadId } = thread;
-      const reads = !remove && Object.values(input).every((value) => value === undefined);
-      if (name === undefined) {
-        if (!reads) return yield* failure("Pass the piece's `name`.");
+      if (given === undefined && reads) {
         const all = yield* card.list(threadId).pipe(toFailure);
         const lines = yield* card.lines(threadId).pipe(toFailure);
         return {
@@ -130,6 +130,7 @@ export const layer = McpToolAccess.toLayer(BoardCardToolkit, {
             : { lines: Object.fromEntries(lines.map(({ key, value }) => [key, value])) }),
         };
       }
+      const name = given ?? BOARD_PIECE_DEFAULT_NAME;
       if (reads) {
         const all = yield* card.list(threadId).pipe(toFailure);
         const piece = all.find((candidate) => candidate.name === name);

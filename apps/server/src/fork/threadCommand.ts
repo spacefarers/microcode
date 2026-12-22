@@ -10,11 +10,15 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
+import * as Schema from "effect/Schema";
 import type * as SqlClient from "effect/sql/SqlClient";
 
 import type * as ProcessRunner from "../processRunner.ts";
 import type { AgentShellEnvironment } from "./agentShellEnvironment.ts";
 import { projectCommandsForAgent } from "../workspace/TaskFolders.ts";
+
+const encodeText = Schema.encodeSync(Schema.fromJsonString(Schema.String));
+const jsonSpelling = (text: string) => encodeText(text).slice(1, -1);
 
 export interface CommandOutput {
   /** What it printed, as it is: escapes may still hide a secret until it is parsed. */
@@ -84,9 +88,13 @@ export const makeRunThreadCommand = (services: {
     );
     if (Result.isFailure(resolved)) return failed(resolved.failure);
     const { env, secrets } = resolved.success;
-    // Exact values, since a password looks like nothing in particular.
+    // Exact values, since a password looks like nothing in particular, as they are and as JSON
+    // spells them. The longest goes first, or a shorter one inside it would leave its ends.
+    const spellings = [
+      ...new Set(secrets.flatMap((secret) => [secret.trim(), jsonSpelling(secret.trim())])),
+    ].toSorted((a, b) => b.length - a.length);
     const clean = (text: string) =>
-      secrets.reduce((kept, secret) => kept.replaceAll(secret, "[redacted]"), text);
+      spellings.reduce((kept, spelling) => kept.replaceAll(spelling, "[redacted]"), text);
     const ran = yield* services.processRunner.value
       .run({
         command: (yield* HostProcess.isWindows) ? "cmd.exe" : "/bin/sh",

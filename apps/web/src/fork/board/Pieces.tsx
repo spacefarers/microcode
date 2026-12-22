@@ -62,12 +62,11 @@ const heights = new Map<string, number>();
 const FIRST_HEIGHT = 60;
 
 /**
- * What the code keeps, and passing it on: at most one save at a time, and only the last of a burst.
- * Until the server's answer comes round, the page's own newer value stands against the ones it has
- * moved past, so a slow or hidden window never puts an older one back.
+ * Passes on what the code saves, one save at a time and only the last of a burst. The server counts
+ * a piece's saves, so what it holds is known to be newer than the page's own once it has them all.
  */
-function usePieceState(
-  { threadId, name, state }: BoardPiece,
+function useSaves(
+  { threadId, name, saves }: BoardPiece,
   environmentId: EnvironmentId,
   onSave: (saved: boolean) => void,
 ) {
@@ -77,35 +76,39 @@ function usePieceState(
   });
   const next = useRef<{ state: unknown } | null>(null);
   const saving = useRef(false);
-  const [own, setOwn] = useState<{ state: unknown; past: ReadonlySet<string> } | null>(null);
-  const known = JSON.stringify(state);
-  // Caught up: from here on the server's word counts again.
-  if (own !== null && known === JSON.stringify(own.state)) setOwn(null);
+  /** The page's saves so far. */
+  const heard = useRef(0);
+  /** The count the server gave its last save; null while one is under way. */
+  const [reached, setReached] = useState<number | null>(0);
   const flush = async () => {
     if (saving.current) return;
     saving.current = true;
+    let last = 0;
     while (next.current !== null) {
       const value = next.current;
       next.current = null;
-      const saved = await save({ environmentId, input: { threadId, name, state: value.state } });
-      onSave(AsyncResult.isSuccess(saved));
+      const result = await save({ environmentId, input: { threadId, name, state: value.state } });
+      if (AsyncResult.isSuccess(result)) last = result.value;
+      onSave(AsyncResult.isSuccess(result));
       await new Promise((resolve) => setTimeout(resolve, BOARD_PIECE_LIMITS.saveEveryMs));
     }
     saving.current = false;
+    setReached(last);
   };
   return {
-    state: own?.past.has(known) ? own.state : state,
-    keep: (value: unknown) => {
+    /** Whether what the server holds is newer than anything the page saved. */
+    settled: reached !== null && saves >= reached,
+    saving,
+    heard,
+    keep: (value: unknown, count: number) => {
+      heard.current = count;
       next.current = { state: value };
-      setOwn((before) => ({
-        state: value,
-        past: new Set([
-          ...(before?.past ?? []),
-          ...(before ? [JSON.stringify(before.state)] : []),
-          known,
-        ]),
-      }));
+      setReached(null);
       void flush();
+    },
+    /** A page that loads again starts counting again. */
+    restart: () => {
+      heard.current = 0;
     },
   };
 }
@@ -117,14 +120,16 @@ export function PieceView(props: {
   onOverflow: (pixels: number, page: string) => void;
 }) {
   const { piece, main } = props;
-  const { results } = piece;
+  const { results, state } = piece;
   const id = `${piece.threadId}:${piece.name}`;
   const frame = useRef<HTMLIFrameElement>(null);
   const [height, setHeight] = useState(() => heights.get(id) ?? FIRST_HEIGHT);
   const [follow] = useState(htmlRenderHeightFollower);
   const [mistake, setMistake] = useState<string | null>(null);
   const [unsaved, setUnsaved] = useState(false);
-  const { state, keep } = usePieceState(piece, main.environmentId, (saved) => setUnsaved(!saved));
+  const { settled, saving, heard, keep, restart } = useSaves(piece, main.environmentId, (kept) =>
+    setUnsaved(!kept),
+  );
   useBoardFrame(frame, {
     overflow: (pixels) => props.onOverflow(pixels, piecePageId(piece)),
     height: (reported, now) => {
@@ -136,14 +141,21 @@ export function PieceView(props: {
       setHeight(next);
     },
     piece: (message) =>
-      message.type === "save" ? keep(message.state) : setMistake(message.message),
+      message.type === "save" ? keep(message.state, message.count) : setMistake(message.message),
   });
   // Only the piece can be in the frame: the page around it lets it go nowhere else.
-  const tell = () => frame.current?.contentWindow?.postMessage(pieceNews({ results, state }), "*");
+  const tell = () =>
+    frame.current?.contentWindow?.postMessage(
+      pieceNews(results, settled && !saving.current ? { state, count: heard.current } : null),
+      "*",
+    );
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- hands new results to the sandboxed page, which updates in place
   useEffect(() => {
-    frame.current?.contentWindow?.postMessage(pieceNews({ results, state }), "*");
-  }, [results, state]);
+    frame.current?.contentWindow?.postMessage(
+      pieceNews(results, settled && !saving.current ? { state, count: heard.current } : null),
+      "*",
+    );
+  }, [results, state, settled, saving, heard]);
   const failing = Object.values(results).some(({ error }) => error !== null);
   return (
     <div className="group/piece" {...pieceProps(piece.name)}>
@@ -161,7 +173,10 @@ export function PieceView(props: {
           className="block size-full"
           containScroll
           eager
-          onPageLoad={tell}
+          onPageLoad={() => {
+            restart();
+            tell();
+          }}
         />
       </div>
       <PieceLine piece={piece} main={main} mistake={mistake} unsaved={unsaved} />

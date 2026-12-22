@@ -113,9 +113,9 @@ const LIBRARY = String.raw`(() => {
     else if (blockedURI === "eval") fail("The page cannot turn text into code.");
   });
   /** A mistake in one drawing must not stop the others. */
-  const attempt = (draw, ...given) => {
-    try { draw(...given); } catch (error) { return fail(error?.message ?? error, draw); }
-    if (wrong.delete(draw)) tell();
+  const attempt = (entry, ...given) => {
+    try { entry.draw(...given); } catch (error) { return fail(error?.message ?? error, entry); }
+    if (wrong.delete(entry)) tell();
   };
 
   const SVG = new Set(["svg", "polyline", "rect"]);
@@ -169,13 +169,16 @@ const LIBRARY = String.raw`(() => {
 
   let results = {};
   let state = null;
+  /** Its own saves so far; news older than the last of them is not news. */
+  let saves = 0;
   let ready = false;
   const live = [];
   const states = [];
-  const show = ({ name, draw }) => {
+  const show = (entry) => {
+    const { name } = entry;
     const result = results[name];
     if (result === undefined) return fail('There is no command "' + name + '" for board.live.');
-    if (result.data !== null) attempt(draw, result.data, { at: result.checkedAt === null ? null : new Date(result.checkedAt), error: result.error });
+    if (result.data !== null) attempt(entry, result.data, { at: result.checkedAt === null ? null : new Date(result.checkedAt), error: result.error });
   };
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const lastOf = (given) => given.findLast((value) => typeof value === "function") ?? (() => {});
@@ -186,14 +189,15 @@ const LIBRARY = String.raw`(() => {
       if (ready) show(entry);
     },
     state: (draw) => {
-      states.push(draw);
-      if (ready) attempt(draw, state ?? undefined);
+      const entry = { draw };
+      states.push(entry);
+      if (ready) attempt(entry, state ?? undefined);
     },
     save: (value) => {
       if (same(state, value ?? null)) return;
       state = value ?? null;
-      send("${SAVE}", { state });
-      for (const draw of states) attempt(draw, state ?? undefined);
+      send("${SAVE}", { state, count: ++saves });
+      for (const entry of states) attempt(entry, state ?? undefined);
     },
   };
   /** The helper each element was last drawn by. */
@@ -215,14 +219,16 @@ const LIBRARY = String.raw`(() => {
   Object.defineProperty(window, "board", { value: Object.freeze(board) });
 
   const hear = (news) => {
-    const before = results;
     const first = !ready;
+    const saved = news.saved?.count === saves ? news.saved : null;
+    // What was saved comes first: code may add the new result to it and save both.
+    if (first && !saved) return;
+    const before = results;
     ready = true;
     results = news.results;
-    // What was saved comes first: code may add the new result to it and save both.
-    if (first || !same(state, news.state)) {
-      state = news.state;
-      for (const draw of states) attempt(draw, state ?? undefined);
+    if (saved && (first || !same(state, saved.state))) {
+      state = saved.state;
+      for (const entry of states) attempt(entry, state ?? undefined);
     }
     for (const entry of live) if (first || !same(before[entry.name], results[entry.name])) show(entry);
   };
@@ -253,12 +259,20 @@ export function piecePage(code: string) {
   return `<!doctype html><html><head>${policy(WRAPPER_POLICY)}<style>html,body,iframe{margin:0;width:100%;height:100%;overflow:hidden}iframe{display:block;border:0}</style><script>${WRAPPER_SCRIPT}</script></head><body><iframe sandbox="allow-scripts" srcdoc="${attribute(page)}"></iframe></body></html>`;
 }
 
-export const pieceNews = ({ results, state }: Pick<BoardPiece, "results" | "state">) =>
-  ({ jsonrpc: "2.0", method: NEWS, params: { results, state } }) as const;
+/**
+ * What the page is told. `saved` is what the server holds once it has the page's first `count`
+ * saves, or null while one is on its way.
+ */
+export const pieceNews = (
+  results: BoardPiece["results"],
+  saved: { readonly state: unknown; readonly count: number } | null,
+) => ({ jsonrpc: "2.0", method: NEWS, params: { results, saved } }) as const;
 
 /** The piece on its own with its results already in, for the bot to look at. Mistakes go to the console. */
 export function pieceLookPage(piece: Pick<BoardPiece, "code" | "results" | "state">) {
-  const news = JSON.stringify(pieceNews(piece)).replaceAll("<", "\\u003c");
+  const news = JSON.stringify(
+    pieceNews(piece.results, { state: piece.state, count: 0 }),
+  ).replaceAll("<", "\\u003c");
   return guarded(
     documentOf(
       piece.code,
@@ -268,14 +282,27 @@ export function pieceLookPage(piece: Pick<BoardPiece, "code" | "results" | "stat
 }
 
 export type PieceMessage =
-  | { readonly type: "save"; readonly state: unknown }
+  /** `count` is how many saves this page made, this one included. */
+  | { readonly type: "save"; readonly state: unknown; readonly count: number }
   /** What is wrong with the page now, or null once nothing is. */
   | { readonly type: "error"; readonly message: string | null };
 
 /** Reads a message from the page, which its own code can forge. */
 export function readPieceMessage(data: unknown): PieceMessage | null {
   if (!Predicate.isObject(data) || !Predicate.isObject(data.params)) return null;
-  if (data.method === SAVE) return { type: "save", state: data.params.state ?? null };
+  if (data.method === SAVE) {
+    const { state, count } = data.params;
+    try {
+      // Messages can carry what JSON cannot, and everything after this expects JSON.
+      const plain: unknown = JSON.parse(JSON.stringify(state ?? null));
+      return { type: "save", state: plain, count: typeof count === "number" ? count : 0 };
+    } catch {
+      return {
+        type: "error",
+        message: "board.save takes plain data: text, numbers, lists, objects.",
+      };
+    }
+  }
   if (data.method === ERROR) {
     const { message } = data.params;
     return {

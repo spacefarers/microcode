@@ -89,6 +89,7 @@ import * as EnvironmentHandlers from "./toolkits/environment/handlers.ts";
 import { ThemeToolkit } from "./toolkits/theme/tools.ts";
 import * as ThemeHandlers from "./toolkits/theme/handlers.ts";
 import { hasBoardCard } from "../fork/bots.ts"; // microcode
+import { announceCardTool } from "../fork/cardToolNotice.ts"; // microcode
 import * as BoardPieces from "../fork/boardPieces.ts"; // microcode
 import * as BoardCardTool from "../fork/boardCardTool.ts"; // microcode
 import { HomeWidgetToolkit } from "./toolkits/homeWidgets/tools.ts";
@@ -2039,6 +2040,14 @@ export const layerToolSearch = Layer.mergeAll(
   servedToolkitRegistration(ToolSearchToolkit, ToolSearchHandlers.layer),
   Layer.effectDiscard(registerToolCall()),
   layerDeferredListing,
+  // microcode
+  Layer.effectDiscard(
+    McpServer.McpServer.pipe(
+      Effect.flatMap((server) =>
+        announceCardTool(server.notifications["notifications/tools/list_changed"]({})),
+      ),
+    ),
+  ),
 ).pipe(Layer.provide(layerToolExposure));
 
 /**

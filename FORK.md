@@ -444,6 +444,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/server/src/fork/boardCardTool.ts`                     | A      | `board_card`, offered only to bots: the code on their card                                      |
 | `apps/server/src/fork/boardPieces.ts`                       | A      | Code on Board cards: runs its commands while a Board is open; one file per bot                  |
 | `apps/server/src/fork/pieceCode.ts`                         | A      | Small edits to a piece's code, and mistakes found before the person sees them                   |
+| `apps/server/src/fork/cardToolNotice.ts`                    | A      | Has sessions list their tools again when a thread becomes or stops being a bot                  |
 
 ### Web
 

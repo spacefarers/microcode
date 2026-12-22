@@ -2747,7 +2747,8 @@ const WsBoardPiecesSubscribeRpc = Rpc.make(WS_METHODS.boardPiecesSubscribe, {
 // microcode
 const WsBoardPiecesSaveRpc = Rpc.make(WS_METHODS.boardPiecesSave, {
   payload: BoardPieceSaveInput,
-  success: Schema.Void,
+  /** The piece's `saves` with this one in. */
+  success: Schema.Int,
   error: Schema.Union([BoardPieceError, EnvironmentAuthorizationError]),
 });
 

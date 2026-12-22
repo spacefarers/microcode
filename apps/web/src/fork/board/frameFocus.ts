@@ -1,5 +1,7 @@
 import { useEffect } from "react";
 
+import { ownsInput } from "./BoardCard";
+
 /** Nobody types a word and presses inside a page this soon after. */
 const TYPING_MS = 1000;
 /** Past this, the browser no longer counts the person's last input here as recent. */
@@ -23,8 +25,9 @@ export function useFrameFocus(board: React.RefObject<HTMLElement | null>) {
     };
     const used = (event: Event) => {
       usedAt = performance.now();
-      // Tab moves into a page on purpose.
-      if (event instanceof KeyboardEvent) typedAt = event.key === "Tab" ? -Infinity : usedAt;
+      // Not a shortcut, nor the key held to open a link elsewhere: only text on its way into a box.
+      if (event instanceof KeyboardEvent && event.key.length === 1)
+        if (!event.metaKey && !event.ctrlKey && ownsInput(event.target, "")) typedAt = usedAt;
     };
     const left = () => {
       const frame = document.activeElement;

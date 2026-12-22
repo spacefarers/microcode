@@ -35,6 +35,10 @@ it("takes credentials out of data wherever they hide, and leaves the JSON whole"
   expect(readOutput({ text: JSON.stringify({ password }), clean })).toEqual(
     Result.succeed({ password: "[redacted]" }),
   );
+  const pin = (text: string) => text.replaceAll("48213377", "[redacted]");
+  expect(readOutput({ text: '{"pin":48213377,"n":5}', clean: pin })).toEqual(
+    Result.succeed({ pin: "[redacted]", n: 5 }),
+  );
 });
 
 it("reads what a command printed, and takes nothing for nothing", () => {

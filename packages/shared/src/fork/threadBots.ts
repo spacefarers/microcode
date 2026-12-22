@@ -48,7 +48,7 @@ export function botGroup(name: string, icon?: ThreadGroup["icon"]): ThreadGroup 
 
 /** The Board's own bot. One name is one bot everywhere, so its group's id is what tells it apart. */
 export const BOARD_BOT = botGroup("Board bot")!;
-export const isBoardBot = (group: ThreadGroup) => group.id === BOARD_BOT.id;
+export const isBoardBot = (group: ThreadGroup | null | undefined) => group?.id === BOARD_BOT.id;
 
 /** Whether a thread in this group is a bot's own, with a card on the Board and the tool for it. */
 export const keepsBoardCard = (group: ThreadGroup | null | undefined) =>

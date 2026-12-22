@@ -75,6 +75,10 @@ export function cleanJson(
   const walk = (at: unknown, depth: number): unknown => {
     if (depth > DEEPEST) throw new RangeError(TOO_DEEP);
     if (typeof at === "string") return clean(at);
+    if (typeof at === "number") {
+      const cleaned = clean(String(at));
+      return cleaned === String(at) ? at : cleaned;
+    }
     if (Array.isArray(at)) return at.map((entry) => walk(entry, depth + 1));
     if (!Predicate.isObject(at)) return at;
     return Object.fromEntries(
@@ -123,7 +127,7 @@ export class BoardPieceService extends Context.Service<
     ) => Effect.Effect<BoardPiece, BoardPieceError>;
     readonly control: (input: BoardPieceControlInput) => Effect.Effect<void, BoardPieceError>;
     /** Keeps what a piece's code asked to, for every device that shows it. */
-    readonly save: (input: BoardPieceSaveInput) => Effect.Effect<void, BoardPieceError>;
+    readonly save: (input: BoardPieceSaveInput) => Effect.Effect<number, BoardPieceError>;
     /** Everything, then what changes. Holding it open is what keeps commands running. */
     readonly subscribe: () => Stream.Stream<BoardPiecesUpdate, BoardPieceError>;
   }
@@ -526,8 +530,10 @@ const make = Effect.gen(function* () {
           }),
         ),
         state: current?.state ?? null,
+        saves: current?.saves ?? 0,
         paused: current?.paused ?? false,
         createdAt: current?.createdAt ?? now,
+        writtenAt: now,
       };
       return outcome.saved;
     });
@@ -567,9 +573,14 @@ const make = Effect.gen(function* () {
     const kept = cleaned.success;
     if (Buffer.byteLength(encodeJson(kept)) > LIMITS.stateBytes)
       return yield* fail(`A piece can save at most ${LIMITS.stateBytes} bytes.`);
-    yield* change(target, (current) =>
-      current === undefined || same(current.state, kept) ? undefined : { ...current, state: kept },
-    );
+    let saves = 0;
+    yield* change(target, (current) => {
+      if (current === undefined) return undefined;
+      const changed = !same(current.state, kept);
+      saves = current.saves + (changed ? 1 : 0);
+      return changed ? { ...current, state: kept, saves } : undefined;
+    });
+    return saves;
   });
 
   return BoardPieceService.of({ list, lines, write, control, save: saveState, subscribe });

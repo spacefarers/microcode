@@ -14,7 +14,12 @@ import { INDEFINITE_SNOOZE_UNTIL } from "@t3tools/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { botDetails, isBotGroup } from "@t3tools/shared/fork/threadBots"; // microcode
+import {
+  botDetails,
+  isBoardBot,
+  isBotGroup,
+  keepsBoardCard,
+} from "@t3tools/shared/fork/threadBots"; // microcode
 import { modelSelectionCommandType } from "@t3tools/shared/model";
 import { topOfPinnedRunOrderKey } from "@t3tools/shared/pinOrderKey";
 
@@ -556,6 +561,19 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
       if (!isBotGroup(input.group ?? projection.thread.group)) yield* threadGroupsOn; // microcode
       const common = { commandId: yield* newCommandId(), threadId: projection.thread.id };
       const current = projection.thread.group ?? null;
+      // microcode: what the Board bot launches is a bot already, and changes its details in place
+      const scope = yield* McpInvocationContext.McpInvocationContext;
+      const caller = scope.thread && (yield* readThread(scope.thread.threadId));
+      const own =
+        current !== null && keepsBoardCard(current) && isBoardBot(caller?.projection.thread.group)
+          ? current
+          : null;
+      if (own !== null && input.action === "ungroup") {
+        return yield* new OrchestratorMcpFailure({
+          code: "invalid_request",
+          message: `"${own.name}" is a bot of its own with a card on the Board. To change its name, icon or instructions, use group. To retire it, archive its thread.`,
+        });
+      }
       if (input.action === "group" && !input.group) {
         return yield* new OrchestratorMcpFailure({
           code: "invalid_request",
@@ -563,7 +581,12 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
         });
       }
       // Repeating a call, or renaming the thread's own group, is safe. Moving is the user's call.
-      if (input.action === "group" && current !== null && current.id !== input.group?.id) {
+      if (
+        input.action === "group" &&
+        current !== null &&
+        current.id !== input.group?.id &&
+        own === null // microcode
+      ) {
         return yield* new OrchestratorMcpFailure({
           code: "invalid_request",
           message: `Thread is already in the group "${current.name}" (${current.id}). Use ungroup first to move it.`,
@@ -579,7 +602,12 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
             ? {
                 ...common,
                 type: "thread.group.set",
-                group: { ...kept, ...input.group, ...(icon ? { icon } : {}) },
+                group: {
+                  ...kept,
+                  ...input.group,
+                  ...(icon ? { icon } : {}),
+                  ...(own === null ? {} : { id: own.id, bot: true }), // microcode
+                },
                 expectedGroup: current,
               }
             : { ...common, type: "thread.group.set", group: null },

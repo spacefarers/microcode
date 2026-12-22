@@ -17,8 +17,7 @@ export function piecesUpdate(
     if (
       known === undefined ||
       known.createdAt !== piece.createdAt ||
-      known.code !== piece.code ||
-      !sameJson(known.commands, piece.commands)
+      known.writtenAt !== piece.writtenAt
     ) {
       added.push(piece);
       continue;
@@ -28,7 +27,7 @@ export function piecesUpdate(
     );
     const news = {
       ...(results.length === 0 ? {} : { results: Object.fromEntries(results) }),
-      ...(sameJson(piece.state, known.state) ? {} : { state: { value: piece.state } }),
+      ...(piece.saves === known.saves ? {} : { saved: { state: piece.state, saves: piece.saves } }),
       ...(piece.paused === known.paused ? {} : { paused: piece.paused }),
     };
     if (Object.keys(news).length > 0)
@@ -48,14 +47,14 @@ export function applyBoardPieces(
   const next = new Map(update.whole ? [] : pieces);
   for (const gone of update.removed) next.delete(boardPieceId(gone));
   for (const piece of update.added) next.set(boardPieceId(piece), piece);
-  for (const { threadId, name, results, state, paused } of update.changed) {
+  for (const { threadId, name, results, saved, paused } of update.changed) {
     const id = boardPieceId({ threadId, name });
     const known = next.get(id);
     if (known === undefined) continue;
     next.set(id, {
       ...known,
       ...(results === undefined ? {} : { results: { ...known.results, ...results } }),
-      ...(state === undefined ? {} : { state: state.value }),
+      ...saved,
       ...(paused === undefined ? {} : { paused }),
     });
   }

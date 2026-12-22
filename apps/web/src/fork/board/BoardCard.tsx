@@ -122,7 +122,7 @@ export function BoardCard(props: {
   // A bot that writes its card gets that; one that does not shows its latest answer.
   const pieces = useBotPieces(main);
   // A page rendered in a thread stands in until the bot writes code after it.
-  const codeSince = Math.max(0, ...pieces.map(({ createdAt }) => Date.parse(createdAt)));
+  const codeSince = Math.max(0, ...pieces.map(({ writtenAt }) => Date.parse(writtenAt)));
   const found = rendered && rendered.at > codeSince ? rendered : null;
   const lines = projection
     ? cardLines(projection.messages, new Set(pieces.map(({ name }) => name)))

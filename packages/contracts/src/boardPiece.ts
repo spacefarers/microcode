@@ -2,6 +2,9 @@ import * as Schema from "effect/Schema";
 
 import { IsoDateTime, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
 
+/** The piece a bot means when it names none. */
+export const BOARD_PIECE_DEFAULT_NAME = "main";
+
 /** How wide a card is until its content needs more, in CSS pixels. */
 export const BOARD_CARD_WIDTH = 380;
 
@@ -64,8 +67,12 @@ export const BoardPiece = Schema.Struct({
   results: Schema.Record(Schema.String, BoardCommandResult),
   /** What the code keeps with `board.save`; null until it has. */
   state: Schema.Unknown,
+  /** How many times `state` changed, so a page knows whether it is newer than its own. */
+  saves: Schema.Int,
   paused: Schema.Boolean,
   createdAt: IsoDateTime,
+  /** When the bot last changed the code or its commands. */
+  writtenAt: IsoDateTime,
 });
 export type BoardPiece = typeof BoardPiece.Type;
 
@@ -81,8 +88,7 @@ export const BoardPiecesUpdate = Schema.Struct({
       ...Target,
       /** Only the results that changed. */
       results: Schema.optional(BoardPiece.fields.results),
-      /** Boxed, so a state of null is still news. */
-      state: Schema.optional(Schema.Struct({ value: Schema.Unknown })),
+      saved: Schema.optional(Schema.Struct({ state: Schema.Unknown, saves: Schema.Int })),
       paused: Schema.optional(Schema.Boolean),
     }),
   ),
@@ -103,7 +109,9 @@ const limits = BOARD_PIECE_LIMITS;
 
 export const BoardCardInput = Schema.Struct({
   name: Schema.optional(
-    Name.annotate({ description: "The piece. A new name adds one; a known one changes it." }),
+    Name.annotate({
+      description: `The piece: a new name adds one, a known one changes it. Default ${BOARD_PIECE_DEFAULT_NAME}.`,
+    }),
   ),
   code: Schema.optional(
     Schema.String.check(Schema.isMaxLength(limits.codeChars)).annotate({

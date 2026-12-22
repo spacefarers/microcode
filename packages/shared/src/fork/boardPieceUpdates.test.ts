@@ -15,8 +15,10 @@ const piece = (name: string, over: Partial<BoardPiece> = {}): BoardPiece => ({
   ],
   results: { a: result(1), b: result(1) },
   state: { open: true },
+  saves: 1,
   paused: false,
   createdAt: AT,
+  writtenAt: AT,
   ...over,
 });
 const mapOf = (...pieces: BoardPiece[]) =>
@@ -24,17 +26,22 @@ const mapOf = (...pieces: BoardPiece[]) =>
 
 it("sends a client only what it lacks, and it ends up with the same pieces", () => {
   const before = mapOf(piece("same"), piece("ran"), piece("edited"), piece("gone"));
-  const edited = piece("edited", { code: "<b></b>", commands: [], results: {} });
+  const edited = piece("edited", {
+    code: "<b></b>",
+    commands: [],
+    results: {},
+    writtenAt: "2026-01-01T00:01:00.000Z",
+  });
   const after = mapOf(
     piece("same"),
-    piece("ran", { results: { a: result(1), b: result(2) }, state: null }),
+    piece("ran", { results: { a: result(1), b: result(2) }, state: null, saves: 2 }),
     edited,
     piece("new"),
   );
   const update = piecesUpdate(before, after);
   expect(update.added.map(({ name }) => name)).toEqual(["edited", "new"]);
   expect(update.changed).toEqual([
-    { threadId: "bot", name: "ran", results: { b: result(2) }, state: { value: null } },
+    { threadId: "bot", name: "ran", results: { b: result(2) }, saved: { state: null, saves: 2 } },
   ]);
   expect(applyBoardPieces(before, { whole: false, ...update })).toEqual(after);
   // After a reconnect, what the first update leaves out is gone.
