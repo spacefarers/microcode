@@ -597,6 +597,8 @@ export const ThreadGroup = Schema.Struct({
   launched: Schema.optional(Schema.Literal(true)),
   /** microcode: when the bot's last reply asked the person something, on its main thread only. */
   askedAt: Schema.optional(Schema.String),
+  /** microcode: when this thread, which the bot did not start, was moved under it. */
+  adoptedAt: Schema.optional(Schema.String),
 });
 export type ThreadGroup = typeof ThreadGroup.Type;
 

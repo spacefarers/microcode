@@ -61,6 +61,7 @@ export function botMain<T extends Grouped & { readonly createdAt: string }>(
 export const launchedByBot = ({
   instructions: _,
   askedAt: __,
+  adoptedAt: ___,
   ...bot
 }: ThreadGroup): ThreadGroup => ({
   ...bot,
@@ -68,11 +69,12 @@ export const launchedByBot = ({
 });
 
 /** What a bot's group holds beyond a plain group's. */
-export const botDetails = ({ bot, instructions, launched, askedAt }: ThreadGroup) => ({
+export const botDetails = ({ bot, instructions, launched, askedAt, adoptedAt }: ThreadGroup) => ({
   ...(bot ? { bot } : {}),
   ...(instructions ? { instructions } : {}),
   ...(launched ? { launched } : {}),
   ...(askedAt ? { askedAt } : {}),
+  ...(adoptedAt ? { adoptedAt } : {}),
 });
 
 /**

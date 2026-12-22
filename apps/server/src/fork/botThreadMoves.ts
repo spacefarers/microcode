@@ -1,5 +1,6 @@
 import {
   OrchestratorMcpFailure,
+  type OrchestrationV2Run,
   type OrchestrationV2ThreadShell,
   type ThreadGroup,
   type ThreadId,
@@ -13,7 +14,7 @@ import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import { unavailable } from "../mcp/threadAccess.ts";
 import type * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 
-type Shell = Pick<OrchestrationV2ThreadShell, "id" | "group" | "createdAt">;
+type Shell = Pick<OrchestrationV2ThreadShell, "id" | "group" | "createdAt" | "archivedAt">;
 type Shells<E> = {
   readonly getThreadShell: (threadId: ThreadId) => Effect.Effect<Shell | null, E>;
   readonly getShellSnapshot: (options: {
@@ -35,28 +36,91 @@ const isOwnConversation = Effect.fnUntraced(function* <E>(
   return botMain(byAge(threads))?.id === thread.id;
 });
 
+/** Threads taken out of a bot by this server, newest last. Bounded: only runs then under way need it. */
+const releases = new Map<ThreadId, { readonly groupId: string; readonly at: number }>();
+const RELEASES_KEPT = 1_000;
+
 /**
  * The one rule for filing a thread under a bot, from a drag, a bot's tool or the CLI: it joins as
- * a thread the bot launched, so it never becomes the bot's conversation, and a bot's conversation
- * joins no other bot. Undefined when `group` names no bot or the thread is already in it.
+ * a thread the bot launched, stamped `adoptedAt` unless it is the bot's launch, and a bot's
+ * conversation joins no other bot.
+ * `moved` runs once the change is stored. Undefined when the change involves no bot.
  */
 export const fileUnderBot = Effect.fn("Bots.fileUnderBot")(function* <E>(
   shells: Shells<E>,
   threadId: ThreadId,
   group: ThreadGroup | null,
 ) {
-  if (group === null) return undefined;
   const thread = yield* shells.getThreadShell(threadId);
-  if (thread === null || thread.group?.id === group.id) return undefined;
-  const { threads } = yield* shells.getShellSnapshot({ location: "active", groupId: group.id });
+  if (thread === null || thread.group?.id === group?.id) return undefined;
+  const left = isBotGroup(thread.group) ? thread.group.id : undefined;
+  const release = (at: number) => () => {
+    releases.delete(threadId);
+    if (left !== undefined) releases.set(threadId, { groupId: left, at });
+    if (releases.size > RELEASES_KEPT) releases.delete(releases.keys().next().value!);
+  };
+  const { threads } =
+    group === null
+      ? { threads: [] }
+      : yield* shells.getShellSnapshot({ location: "active", groupId: group.id });
   const members = threads.filter((member) => member.id !== threadId && isBotGroup(member.group));
-  if (members.length === 0 && !isBotGroup(group)) return undefined;
+  const current = yield* DateTime.now;
+  const now = DateTime.toEpochMillis(current);
+  if (group === null || (members.length === 0 && !isBotGroup(group)))
+    return left === undefined ? undefined : { group, moved: release(now) };
   if (yield* isOwnConversation(shells, thread))
     return {
       refused: `That thread is the bot "${thread.group!.name}"'s own conversation, so it cannot join another bot.`,
     } as const;
   const main = botMain(byAge(members));
-  return { group: main?.group ? launchedByBot(main.group) : group, joinsKnownBot: !!main } as const;
+  // A bot's launch joins a new thread as already launched; only a move is stamped.
+  const launch = thread.group == null && group.launched === true;
+  const joined = main?.group ? launchedByBot(main.group) : group;
+  return {
+    group: main?.group && !launch ? { ...joined, adoptedAt: DateTime.formatIso(current) } : joined,
+    joinsKnownBot: !!main,
+    moved: () => releases.delete(threadId),
+  } as const;
+});
+
+/**
+ * Who hears how a thread's run ended or that it asks something: the bots that asked for the run,
+ * cut to the bot the thread is under, which also hears a run that was under way when the thread
+ * moved to it (`handedOver`). A bot the thread was taken out of hears no more of work asked before.
+ */
+export const reportRecipients = Effect.fn("Bots.reportRecipients")(function* <E>(
+  shells: Shells<E>,
+  thread: Pick<Shell, "id" | "group">,
+  run: Pick<OrchestrationV2Run, "requestedAt" | "completedAt">,
+  asked: ReadonlyArray<ThreadId>,
+) {
+  const groupOf = (id: ThreadId) =>
+    shells.getThreadShell(id).pipe(Effect.map((shell) => shell?.group?.id));
+  const requested = DateTime.toEpochMillis(run.requestedAt);
+  const group = thread.group;
+  if (!isBotGroup(group) || group.launched !== true) {
+    const released = releases.get(thread.id);
+    if (released === undefined || requested >= released.at)
+      return { bots: [...asked], handedOver: false };
+    const kept: ThreadId[] = [];
+    for (const id of asked) if ((yield* groupOf(id)) !== released.groupId) kept.push(id);
+    return { bots: kept, handedOver: false };
+  }
+  const kept: ThreadId[] = [];
+  for (const id of asked) if ((yield* groupOf(id)) === group.id) kept.push(id);
+  const adoptedAt = group.adoptedAt === undefined ? Number.NaN : Date.parse(group.adoptedAt);
+  const ended = run.completedAt === null ? Infinity : DateTime.toEpochMillis(run.completedAt);
+  if (!(requested < adoptedAt && ended >= adoptedAt)) return { bots: kept, handedOver: false };
+  const { threads } = yield* shells.getShellSnapshot({ location: "active", groupId: group.id });
+  const owner = botMain(byAge(threads));
+  if (
+    owner === undefined ||
+    owner.group?.launched === true ||
+    owner.archivedAt !== null ||
+    kept.includes(owner.id)
+  )
+    return { bots: kept, handedOver: false };
+  return { bots: [...kept, owner.id], handedOver: true };
 });
 
 const refuse = (message: string) =>
@@ -86,9 +150,10 @@ export const agentGroupMove = Effect.fn("Bots.agentGroupMove")(function* (
   const filed = yield* fileUnderBot(threads, thread.id, group).pipe(Effect.mapError(unavailable));
   if (filed === undefined) return undefined;
   if ("refused" in filed) return yield* refuse(filed.refused);
-  return !filed.joinsKnownBot && scope.client?.linked === true
-    ? launchedByBot(filed.group)
-    : filed.group;
+  if (filed.joinsKnownBot === undefined || filed.group === null) return undefined;
+  // The orchestrator files a thread under a bot it knows; the group is passed on for it to read.
+  if (filed.joinsKnownBot) return group;
+  return scope.client?.linked === true ? launchedByBot(filed.group) : filed.group;
 });
 
 /** What a bot may not do to its own conversation; the user does these from its menu. */

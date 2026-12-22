@@ -23,6 +23,7 @@ import { runOutcome } from "../orchestration-v2/RestartBackgroundNote.ts";
 import * as RuntimePolicy from "../orchestration-v2/RuntimePolicy.ts";
 import { forkParked } from "../serverActivation.ts";
 import { recordBotNotes } from "./botNotes.ts";
+import { reportRecipients } from "./botThreadMoves.ts";
 import { QUESTION_REMINDER_PREFIX, startQuestionReminders } from "./botQuestions.ts";
 import { threadWakeId } from "./threadWakes.ts";
 
@@ -96,6 +97,10 @@ export const layerRuntimePolicy = Layer.effect(
 
 type Paused = "asleep" | "background";
 
+/** Leads a report about work the bot did not ask for, from a thread moved under it mid-turn. */
+const MOVED_NOTE =
+  "You did not start this thread: it was moved under you while it was working, so this is about work you did not ask for.\n\n";
+
 const PAUSED_NOTE: Record<Paused, string> = {
   asleep: "it set a wake and is waiting for something",
   background: "work it started in the background is still running, and it set no wake",
@@ -166,8 +171,16 @@ const makeReports = Effect.gen(function* () {
     threadId: ThreadId,
     run: OrchestrationV2Run,
     depth = 0,
-  ): Effect.fn.Return<{ direct: boolean; bots: ThreadId[]; compaction: boolean }, ReadError> {
-    const none = { direct: false, bots: [] as ThreadId[], compaction: false };
+  ): Effect.fn.Return<
+    { direct: boolean; bots: ThreadId[]; compaction: boolean; requestedAt: DateTime.Utc },
+    ReadError
+  > {
+    const none = {
+      direct: false,
+      bots: [] as ThreadId[],
+      compaction: false,
+      requestedAt: run.requestedAt,
+    };
     if (depth > CHAIN_MAX) return none;
     const askersOf = Effect.fnUntraced(function* (runId: OrchestrationV2Run["id"]) {
       const { messages } = yield* projections.getThreadRecords(threadId, ["messages"], {
@@ -214,6 +227,8 @@ const makeReports = Effect.gen(function* () {
     // Idle compaction is not work, and the run it follows has already reported.
     if (asked.compaction) return { ...none, compaction: true };
     const direct = asked.asked;
+    // When the work was asked for: a continuation after a restart carries on the request before it.
+    let requestedAt = run.requestedAt;
     if (!direct) {
       const { runs } = yield* projections.getThreadRecords(threadId, ["runs"]);
       const earlier = runs
@@ -221,7 +236,9 @@ const makeReports = Effect.gen(function* () {
         .sort((a, b) => b.ordinal - a.ordinal);
       for (const candidate of earlier) {
         asked = yield* askersOf(candidate.id);
-        if (asked.asked) break;
+        if (!asked.asked) continue;
+        requestedAt = candidate.requestedAt;
+        break;
       }
     }
     const bots: ThreadId[] = [];
@@ -231,7 +248,7 @@ const makeReports = Effect.gen(function* () {
       if (asker !== null && asker.archivedAt === null && (yield* isBotMain(projections, asker)))
         bots.push(id);
     }
-    return { direct, bots, compaction: false };
+    return { direct, bots, compaction: false, requestedAt };
   });
 
   /** The bot's other open threads, so it can send follow-ups to the one that knows the area. */
@@ -253,18 +270,6 @@ const makeReports = Effect.gen(function* () {
         `- ${formatThreadLink({ environmentId, threadId: member.id }, member.title)}: ${member.status}`,
     );
     return `\n\nYour other open threads, newest first. Send follow-ups in an area to its thread:\n${lines.join("\n")}`;
-  });
-
-  /** A thread a bot launched or took over reports to that bot alone, not one it was taken from. */
-  const owning = Effect.fnUntraced(function* (
-    thread: Pick<OrchestrationV2ThreadShell, "group">,
-    bots: ReadonlyArray<ThreadId>,
-  ) {
-    if (!isBotGroup(thread.group) || thread.group.launched !== true) return bots;
-    const kept: ThreadId[] = [];
-    for (const id of bots)
-      if ((yield* projections.getThreadShell(id))?.group?.id === thread.group.id) kept.push(id);
-    return kept;
   });
 
   const tell = (
@@ -297,14 +302,18 @@ const makeReports = Effect.gen(function* () {
     function* (threadId: ThreadId, run: OrchestrationV2Run) {
       // A delegated task reports to its parent by itself.
       if (!ENDED.has(run.status) || run.delegatedTaskId !== undefined) return;
-      const { direct, bots: asked } = yield* askingBots(threadId, run);
-      if (asked.length === 0) return;
-      // Its own subagents or a restart start another run here, and that one reports.
-      if (yield* engine.restartContinuationPending(run)) return;
+      const { direct, bots: asked, requestedAt } = yield* askingBots(threadId, run);
       const thread = yield* projections.getThreadShell(threadId);
       if (thread === null) return;
-      const bots = yield* owning(thread, asked);
+      const { bots, handedOver } = yield* reportRecipients(
+        projections,
+        thread,
+        { requestedAt, completedAt: run.completedAt },
+        asked,
+      );
       if (bots.length === 0) return;
+      // Its own subagents or a restart start another run here, and that one reports.
+      if (yield* engine.restartContinuationPending(run)) return;
       let paused: Paused | null = null;
       if (yield* engine.delegatedTaskResultPending(threadId)) {
         const background =
@@ -343,13 +352,15 @@ const makeReports = Effect.gen(function* () {
         ? yield* openThreads(thread.group.id, threadId).pipe(Effect.orElseSucceed(() => ""))
         : "";
       const text =
+        (handedOver ? MOVED_NOTE : "") +
         reportText(
           thread,
           formatThreadLink({ environmentId, threadId }, thread.title),
           outcome,
           answer,
           paused,
-        ) + open;
+        ) +
+        open;
       for (const bot of bots)
         yield* tell(
           bot,
@@ -380,21 +391,28 @@ const makeReports = Effect.gen(function* () {
       });
       const run = runs.at(-1);
       if (run === undefined || run.delegatedTaskId !== undefined) return;
-      const { bots: asked } = yield* askingBots(threadId, run);
-      if (asked.length === 0) return;
-      const request = yield* projections.getRuntimeRequest(threadId, requestId);
+      const { bots: asked, requestedAt } = yield* askingBots(threadId, run);
       const thread = yield* projections.getThreadShell(threadId);
-      if (request?.status !== "pending" || thread === null) return;
-      const bots = yield* owning(thread, asked);
+      if (thread === null) return;
+      const { bots, handedOver } = yield* reportRecipients(
+        projections,
+        thread,
+        { requestedAt, completedAt: run.completedAt },
+        asked,
+      );
+      if (bots.length === 0) return;
+      const request = yield* projections.getRuntimeRequest(threadId, requestId);
+      if (request?.status !== "pending") return;
       const link = formatThreadLink({ environmentId, threadId }, thread.title);
       for (const bot of bots)
         yield* tell(
           bot,
           threadId,
           `${threadId}:${requestId}`,
-          request.kind === "user_input"
-            ? `${link} asked a question and waits for the answer. Read it with t3_pending_request action read, threadId ${threadId}, requestId ${requestId}. Answer with action respond when the user's request already settles it; otherwise ask the user first.`
-            : `${link} is stuck until the user approves something there. You cannot approve it: tell the user, with the link.`,
+          (handedOver ? MOVED_NOTE : "") +
+            (request.kind === "user_input"
+              ? `${link} asked a question and waits for the answer. Read it with t3_pending_request action read, threadId ${threadId}, requestId ${requestId}. Answer with action respond when the user's request already settles it; otherwise ask the user first.`
+              : `${link} is stuck until the user approves something there. You cannot approve it: tell the user, with the link.`),
           "updated",
           `${thread.title}: needs an answer`,
         );

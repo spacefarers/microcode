@@ -59,6 +59,7 @@ import * as McpHttpServer from "./McpHttpServer.ts";
 import * as McpInvocationContext from "./McpInvocationContext.ts";
 import { botGroup } from "@t3tools/shared/fork/threadBots"; // microcode
 import * as SpawnGroup from "./spawnGroup.ts";
+import { reportRecipients } from "../fork/botThreadMoves.ts"; // microcode
 
 // A linked environment's session drives this one's real orchestrator through
 // its real T3 tools. What the link starts carries its origin, and the link
@@ -577,20 +578,71 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
       // A bot takes a loose thread, or another bot's, in one call, as one it launched.
       const adopt = { threadId: ungrouped, action: "group", group: { id: slack.id, name: "x" } };
       yield* call(agent(true), "t3_thread_group", adopt);
-      assert.deepEqual(yield* groupOf(ungrouped), { ...slack, launched: true });
+      const moveTime = DateTime.formatIso(yield* DateTime.now);
+      const adopted = { ...slack, launched: true, adoptedAt: moveTime } as const;
+      assert.deepEqual(yield* groupOf(ungrouped), adopted);
       yield* setGroup(ungrouped, { ...botGroup("Docs writer")!, launched: true });
       assert.equal((yield* call(agent(true), "t3_thread_group", adopt)).isError, false);
-      assert.deepEqual(yield* groupOf(ungrouped), { ...slack, launched: true });
+      assert.deepEqual(yield* groupOf(ungrouped), adopted);
       yield* setGroup(ungrouped, null);
       // A drag in the sidebar follows the same rule, and a bot's conversation joins no other bot.
       yield* setGroup(ungrouped, bot);
-      assert.deepEqual(yield* groupOf(ungrouped), { ...slack, launched: true });
+      assert.deepEqual(yield* groupOf(ungrouped), adopted);
       yield* setGroup(ungrouped, null);
       const intoOther = yield* setGroup(parent, botGroup("Docs writer")!).pipe(Effect.flip);
       assert.include(
         String("cause" in intoOther ? intoOther.cause : intoOther),
         "own conversation",
       );
+      // Who hears how a moved thread's run ends. A run under way when it moves reports to its new bot,
+      // an idle move wakes nobody, a bot it leaves hears no more, and the user's own turn wakes
+      // nobody, as in a thread the bot launched.
+      const now = DateTime.toEpochMillis(yield* DateTime.now);
+      const [before, after] = [now - 60_000, now + 60_000];
+      const heard = (
+        threadId: ThreadId,
+        requested: number,
+        ended: number | null,
+        asked: ThreadId[],
+      ) =>
+        Effect.gen(function* () {
+          const run = {
+            requestedAt: DateTime.makeUnsafe(requested),
+            completedAt: ended === null ? null : DateTime.makeUnsafe(ended),
+          };
+          const shell = (yield* projections.getThreadShell(threadId))!;
+          return yield* reportRecipients(projections, shell, run, asked);
+        });
+      const nobody = { bots: [], handedOver: false };
+      yield* setGroup(ungrouped, bot);
+      assert.deepEqual(yield* heard(ungrouped, before, null, []), {
+        bots: [parent],
+        handedOver: true,
+      });
+      assert.deepEqual(yield* heard(ungrouped, before, before + 1, []), nobody);
+      assert.deepEqual(yield* heard(ungrouped, after, null, []), nobody);
+      assert.deepEqual(yield* heard(ungrouped, after, null, [parent]), {
+        bots: [parent],
+        handedOver: false,
+      });
+      // Moved out mid-run: the bot that asked hears nothing of that run, but of a later ask again.
+      yield* setGroup(ungrouped, null);
+      assert.deepEqual(yield* heard(ungrouped, before, null, [parent]), nobody);
+      assert.deepEqual(yield* heard(ungrouped, after, null, [parent]), {
+        bots: [parent],
+        handedOver: false,
+      });
+      // Bot to bot mid-run: the new bot hears it, not the one that asked.
+      const docs = botGroup("Docs writer")!;
+      yield* setGroup(worker, docs);
+      yield* setGroup(ungrouped, bot);
+      yield* setGroup(ungrouped, docs);
+      assert.deepEqual(yield* heard(ungrouped, before, null, [parent]), {
+        bots: [worker],
+        handedOver: true,
+      });
+      yield* setGroup(ungrouped, null);
+      yield* setGroup(worker, null);
       // Its own conversation is not moved, archived or stopped by its agent.
       for (const [name, args] of [
         ["t3_thread_group", { action: "ungroup" }],

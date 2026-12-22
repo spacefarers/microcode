@@ -18871,6 +18871,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           events,
           effects,
         );
+        filed?.moved();
         break;
       }
       case "thread.metadata.update": {

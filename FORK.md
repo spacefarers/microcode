@@ -336,7 +336,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/server/src/{peer/handoff/ThreadHandoff,scheduledTasks/ScheduledTaskService,storageCleanup,ws}.ts`                                                                      | M      | User-facing messages say archive where they said settle                                                                                          |
 | `apps/server/stories/ThreadLifecycle.story.ts`                                                                                                                               | M      | Story expects the archive wording of settle blockers                                                                                             |
 | `packages/provider-core/src/server/orchestrationInstructions.ts`                                                                                                             | M      | Agents learn that users' Archive is the settle action                                                                                            |
-| `packages/contracts/src/orchestratorMcp.ts`                                                                                                                                  | M      | Tool schemas describe settled as Archived and the old archived flag as legacy; groups omit the bot question stamp                                |
+| `packages/contracts/src/orchestratorMcp.ts`                                                                                                                                  | M      | Tool schemas describe settled as Archived and the old archived flag as legacy; groups omit the bot's stamps                                      |
 | `evals/mcp-tool-use/cases/{orchestration,projects}.ndjson`                                                                                                                   | M      | Cases for archiving a thread (settle) and a project control case                                                                                 |
 | `packages/client-runtime/src/state/{threadListLayout,threadOrder,threadSelection}.ts`                                                                                        | M      | Drag labels read Archive; swipe and bulk actions never fall back to the old thread Archive                                                       |
 | `packages/shared/src/projectScriptsCopy.ts`                                                                                                                                  | M      | Script labels say "on archive"                                                                                                                   |
@@ -434,7 +434,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/server/src/pullRequest/PullRequestService.ts`         | M      | Advertises check logs and reruns; passes the bypass-rules merge and its permission              |
 | `apps/server/src/fork/botNotes.ts`                          | A      | A bot's notes file: given to each thread it launches, filled from their final messages          |
 | `apps/server/src/fork/botQuestions.ts`                      | A      | Wakes a bot to ask again when its question to the person sat unanswered, with backoff and a cap |
-| `apps/server/src/fork/botThreadMoves.ts`                    | A      | One rule files a thread under a bot from any client or tool; a bot cannot move or stop its own  |
+| `apps/server/src/fork/botThreadMoves.ts`                    | A      | One rule files a thread under a bot from any client or tool, and says which bot hears its runs  |
 
 ### Web
 
@@ -501,52 +501,52 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 
 ### Shared packages
 
-| Path                                                                     | Change | Reason                                                                                         |
-| ------------------------------------------------------------------------ | ------ | ---------------------------------------------------------------------------------------------- |
-| `packages/client-runtime/src/voice-input/controller.ts`                  | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands |
-| `packages/client-runtime/src/voice-input/index.ts`                       | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands |
-| `packages/client-runtime/src/voice-input/preview.ts`                     | A      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands |
-| `packages/client-runtime/src/voice-input/stream.ts`                      | M      | Names the cloud provider when opening the voice socket                                         |
-| `packages/contracts/src/environment.ts`                                  | M      | `cloudVoiceStreaming` capability                                                               |
-| `packages/contracts/src/speech.ts`                                       | M      | Cloud providers that stream, and `cloudProvider` on the voice socket                           |
-| `packages/client-runtime/README.md`                                      | M      | Lists `voice-call`                                                                             |
-| `packages/client-runtime/package.json`                                   | M      | Exports `voice-call` and `state/bot-mark`                                                      |
-| `packages/client-runtime/src/voice-call/controller.ts`                   | A      | Shared call controller                                                                         |
-| `packages/client-runtime/src/voice-call/index.ts`                        | A      | Shared call controller                                                                         |
-| `packages/client-runtime/src/voice-input/environment.ts`                 | M      | Request that answers a call offer                                                              |
-| `packages/contracts/src/ipc.ts`                                          | M      | macOS Fn dictation IPC event and Chrome parity browser IPC contracts                           |
-| `packages/client-runtime/src/sendMotion.ts`                              | A      | Shared timing of the sent-message motion                                                       |
-| `packages/client-runtime/src/state/threadGroups.ts`                      | M      | Group pickers leave out bots                                                                   |
-| `packages/client-runtime/src/state/threadShell.ts`                       | M      | Bots stay grouped while Thread groups is off                                                   |
-| `packages/contracts/src/orchestrationV2.ts`                              | M      | `bot` flag on a thread group, and when a bot's last reply asked the person                     |
-| `packages/shared/src/fork/threadBots.ts`                                 | A      | What a bot is, and how lists arrange bots                                                      |
-| `packages/contracts/src/index.ts`                                        | M      | Exports threadWake.ts                                                                          |
-| `packages/contracts/src/scheduledTask.ts`                                | M      | A stored one-time task can carry an agent's wake                                               |
-| `packages/contracts/src/threadWake.ts`                                   | A      | What an agent's wake holds, and the `wake_me` input and result                                 |
-| `packages/shared/src/fork/threadWake.ts`                                 | A      | Which wake a thread shows, for web and mobile                                                  |
-| `packages/shared/src/t3McpToolPresentation.ts`                           | M      | Names `wake_me` in the work log                                                                |
-| `packages/provider-core/src/server/wakeInstructions.ts`                  | A      | Tells every agent to wait and watch with `wake_me`                                             |
-| `packages/provider-core/package.json`                                    | M      | Exports botInstructions.ts                                                                     |
-| `packages/provider-core/src/server/ProviderAdapter.ts`                   | M      | The runtime policy says when a thread is a bot's main one                                      |
-| `packages/provider-core/src/server/botInstructions.ts`                   | A      | What every bot is told: delegate, and keep its own thread small                                |
-| `packages/provider-pi/src/server/adapter.ts`                             | M      | Hands Pi a bot's instructions when it starts                                                   |
-| `packages/provider-pi/src/server/mcpExtensionSource.ts`                  | M      | Adds a bot's instructions to Pi's system prompt                                                |
-| `packages/client-runtime/src/state/threadStatus.ts`                      | M      | Busy rows no longer step back                                                                  |
-| `packages/client-runtime/src/state/pullRequestRouting.ts`                | M      | Routes the check log and rerun RPCs                                                            |
-| `packages/client-runtime/src/state/pullRequests.ts`                      | M      | Check log and rerun commands                                                                   |
-| `packages/contracts/src/clientRpcPermissions.ts`                         | M      | Rerunning checks needs source control write                                                    |
-| `packages/contracts/src/pullRequest.ts`                                  | M      | Check workflow and timing, bypass-rules merge, check log and rerun capabilities                |
-| `packages/contracts/src/pullRequestCheckActions.ts`                      | A      | Check log and rerun RPC payloads                                                               |
-| `packages/contracts/src/rpc.ts`                                          | M      | `pullRequests.checkLogs` and `pullRequests.rerunChecks`                                        |
-| `packages/source-control-core/src/server/PullRequestProvider.ts`         | M      | Bypass-rules merge input and detail flag                                                       |
-| `packages/source-control-github/src/server/GitHubPullRequestApi.ts`      | M      | An admin merge skips the queue and auto-merge, like `gh pr merge --admin`                      |
-| `packages/source-control-github/src/server/GitHubPullRequestProvider.ts` | M      | Passes the bypass-rules merge through                                                          |
-| `packages/source-control-github/src/server/gitHubPullRequestJson.ts`     | M      | Check workflow, timing and run title; viewerCanMergeAsAdmin                                    |
-| `packages/source-control-github/src/server/pullRequestReads.graphql`     | M      | Reads check run titles and viewerCanMergeAsAdmin                                               |
-| `packages/source-control-github/src/server/pullRequestReads.graphql.ts`  | M      | Regenerated from pullRequestReads.graphql                                                      |
-| `packages/client-runtime/src/threadGroupEditor.ts`                       | M      | Editing a bot's group keeps it a bot, with its instructions                                    |
-| `packages/shared/src/fork/botHighlight.ts`                               | A      | Reads a bot reply's Result: or Question: label, for web and mobile                             |
-| `packages/client-runtime/src/state/botMark.ts`                           | A      | What a bot's row shows: blocking requests, its open question, its unread reply, then activity  |
+| Path                                                                     | Change | Reason                                                                                                   |
+| ------------------------------------------------------------------------ | ------ | -------------------------------------------------------------------------------------------------------- |
+| `packages/client-runtime/src/voice-input/controller.ts`                  | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands           |
+| `packages/client-runtime/src/voice-input/index.ts`                       | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands           |
+| `packages/client-runtime/src/voice-input/preview.ts`                     | A      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands           |
+| `packages/client-runtime/src/voice-input/stream.ts`                      | M      | Names the cloud provider when opening the voice socket                                                   |
+| `packages/contracts/src/environment.ts`                                  | M      | `cloudVoiceStreaming` capability                                                                         |
+| `packages/contracts/src/speech.ts`                                       | M      | Cloud providers that stream, and `cloudProvider` on the voice socket                                     |
+| `packages/client-runtime/README.md`                                      | M      | Lists `voice-call`                                                                                       |
+| `packages/client-runtime/package.json`                                   | M      | Exports `voice-call` and `state/bot-mark`                                                                |
+| `packages/client-runtime/src/voice-call/controller.ts`                   | A      | Shared call controller                                                                                   |
+| `packages/client-runtime/src/voice-call/index.ts`                        | A      | Shared call controller                                                                                   |
+| `packages/client-runtime/src/voice-input/environment.ts`                 | M      | Request that answers a call offer                                                                        |
+| `packages/contracts/src/ipc.ts`                                          | M      | macOS Fn dictation IPC event and Chrome parity browser IPC contracts                                     |
+| `packages/client-runtime/src/sendMotion.ts`                              | A      | Shared timing of the sent-message motion                                                                 |
+| `packages/client-runtime/src/state/threadGroups.ts`                      | M      | Group pickers leave out bots                                                                             |
+| `packages/client-runtime/src/state/threadShell.ts`                       | M      | Bots stay grouped while Thread groups is off                                                             |
+| `packages/contracts/src/orchestrationV2.ts`                              | M      | `bot` flag on a thread group, when a bot's last reply asked the person, and when a thread moved under it |
+| `packages/shared/src/fork/threadBots.ts`                                 | A      | What a bot is, and how lists arrange bots                                                                |
+| `packages/contracts/src/index.ts`                                        | M      | Exports threadWake.ts                                                                                    |
+| `packages/contracts/src/scheduledTask.ts`                                | M      | A stored one-time task can carry an agent's wake                                                         |
+| `packages/contracts/src/threadWake.ts`                                   | A      | What an agent's wake holds, and the `wake_me` input and result                                           |
+| `packages/shared/src/fork/threadWake.ts`                                 | A      | Which wake a thread shows, for web and mobile                                                            |
+| `packages/shared/src/t3McpToolPresentation.ts`                           | M      | Names `wake_me` in the work log                                                                          |
+| `packages/provider-core/src/server/wakeInstructions.ts`                  | A      | Tells every agent to wait and watch with `wake_me`                                                       |
+| `packages/provider-core/package.json`                                    | M      | Exports botInstructions.ts                                                                               |
+| `packages/provider-core/src/server/ProviderAdapter.ts`                   | M      | The runtime policy says when a thread is a bot's main one                                                |
+| `packages/provider-core/src/server/botInstructions.ts`                   | A      | What every bot is told: delegate, and keep its own thread small                                          |
+| `packages/provider-pi/src/server/adapter.ts`                             | M      | Hands Pi a bot's instructions when it starts                                                             |
+| `packages/provider-pi/src/server/mcpExtensionSource.ts`                  | M      | Adds a bot's instructions to Pi's system prompt                                                          |
+| `packages/client-runtime/src/state/threadStatus.ts`                      | M      | Busy rows no longer step back                                                                            |
+| `packages/client-runtime/src/state/pullRequestRouting.ts`                | M      | Routes the check log and rerun RPCs                                                                      |
+| `packages/client-runtime/src/state/pullRequests.ts`                      | M      | Check log and rerun commands                                                                             |
+| `packages/contracts/src/clientRpcPermissions.ts`                         | M      | Rerunning checks needs source control write                                                              |
+| `packages/contracts/src/pullRequest.ts`                                  | M      | Check workflow and timing, bypass-rules merge, check log and rerun capabilities                          |
+| `packages/contracts/src/pullRequestCheckActions.ts`                      | A      | Check log and rerun RPC payloads                                                                         |
+| `packages/contracts/src/rpc.ts`                                          | M      | `pullRequests.checkLogs` and `pullRequests.rerunChecks`                                                  |
+| `packages/source-control-core/src/server/PullRequestProvider.ts`         | M      | Bypass-rules merge input and detail flag                                                                 |
+| `packages/source-control-github/src/server/GitHubPullRequestApi.ts`      | M      | An admin merge skips the queue and auto-merge, like `gh pr merge --admin`                                |
+| `packages/source-control-github/src/server/GitHubPullRequestProvider.ts` | M      | Passes the bypass-rules merge through                                                                    |
+| `packages/source-control-github/src/server/gitHubPullRequestJson.ts`     | M      | Check workflow, timing and run title; viewerCanMergeAsAdmin                                              |
+| `packages/source-control-github/src/server/pullRequestReads.graphql`     | M      | Reads check run titles and viewerCanMergeAsAdmin                                                         |
+| `packages/source-control-github/src/server/pullRequestReads.graphql.ts`  | M      | Regenerated from pullRequestReads.graphql                                                                |
+| `packages/client-runtime/src/threadGroupEditor.ts`                       | M      | Editing a bot's group keeps it a bot, with its instructions                                              |
+| `packages/shared/src/fork/botHighlight.ts`                               | A      | Reads a bot reply's Result: or Question: label, for web and mobile                                       |
+| `packages/client-runtime/src/state/botMark.ts`                           | A      | What a bot's row shows: blocking requests, its open question, its unread reply, then activity            |
 
 ### Other
 
