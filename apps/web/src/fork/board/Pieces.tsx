@@ -61,27 +61,51 @@ export const piecePageId = ({ threadId, name, code }: BoardPiece) => `${threadId
 const heights = new Map<string, number>();
 const FIRST_HEIGHT = 60;
 
-/** Passes on what the code saves, at most one value at a time and only the last of a burst. */
-function useSaveState({ threadId, name }: BoardPiece, environmentId: EnvironmentId) {
-  const save = useAtomCommand(serverEnvironment.saveBoardPiece, { label: "save a card's state" });
+/**
+ * What the code keeps, and passing it on: at most one save at a time, and only the last of a burst.
+ * Until the server's answer comes round, the page's own newer value stands against the ones it has
+ * moved past, so a slow or hidden window never puts an older one back.
+ */
+function usePieceState(
+  { threadId, name, state }: BoardPiece,
+  environmentId: EnvironmentId,
+  onSave: (saved: boolean) => void,
+) {
+  const save = useAtomCommand(serverEnvironment.saveBoardPiece, {
+    label: "save a card's state",
+    reportFailure: false,
+  });
   const next = useRef<{ state: unknown } | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [saving, setSaving] = useState(false);
+  const saving = useRef(false);
+  const [own, setOwn] = useState<{ state: unknown; past: ReadonlySet<string> } | null>(null);
+  const known = JSON.stringify(state);
+  // Caught up: from here on the server's word counts again.
+  if (own !== null && known === JSON.stringify(own.state)) setOwn(null);
   const flush = async () => {
-    const value = next.current;
-    timer.current = null;
-    if (value === null) return setSaving(false);
-    next.current = null;
-    await save({ environmentId, input: { threadId, name, state: value.state } });
-    timer.current = setTimeout(() => void flush(), BOARD_PIECE_LIMITS.saveEveryMs);
+    if (saving.current) return;
+    saving.current = true;
+    while (next.current !== null) {
+      const value = next.current;
+      next.current = null;
+      const saved = await save({ environmentId, input: { threadId, name, state: value.state } });
+      onSave(AsyncResult.isSuccess(saved));
+      await new Promise((resolve) => setTimeout(resolve, BOARD_PIECE_LIMITS.saveEveryMs));
+    }
+    saving.current = false;
   };
   return {
-    /** While true the page is ahead of the server, whose older state must not reach it. */
-    saving,
-    keep: (state: unknown) => {
-      next.current = { state };
-      setSaving(true);
-      if (timer.current === null) timer.current = setTimeout(() => void flush(), 0);
+    state: own?.past.has(known) ? own.state : state,
+    keep: (value: unknown) => {
+      next.current = { state: value };
+      setOwn((before) => ({
+        state: value,
+        past: new Set([
+          ...(before?.past ?? []),
+          ...(before ? [JSON.stringify(before.state)] : []),
+          known,
+        ]),
+      }));
+      void flush();
     },
   };
 }
@@ -93,13 +117,14 @@ export function PieceView(props: {
   onOverflow: (pixels: number, page: string) => void;
 }) {
   const { piece, main } = props;
-  const { results, state } = piece;
+  const { results } = piece;
   const id = `${piece.threadId}:${piece.name}`;
   const frame = useRef<HTMLIFrameElement>(null);
   const [height, setHeight] = useState(() => heights.get(id) ?? FIRST_HEIGHT);
   const [follow] = useState(htmlRenderHeightFollower);
   const [mistake, setMistake] = useState<string | null>(null);
-  const { saving, keep } = useSaveState(piece, main.environmentId);
+  const [unsaved, setUnsaved] = useState(false);
+  const { state, keep } = usePieceState(piece, main.environmentId, (saved) => setUnsaved(!saved));
   useBoardFrame(frame, {
     overflow: (pixels) => props.onOverflow(pixels, piecePageId(piece)),
     height: (reported, now) => {
@@ -117,8 +142,8 @@ export function PieceView(props: {
   const tell = () => frame.current?.contentWindow?.postMessage(pieceNews({ results, state }), "*");
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- hands new results to the sandboxed page, which updates in place
   useEffect(() => {
-    if (!saving) frame.current?.contentWindow?.postMessage(pieceNews({ results, state }), "*");
-  }, [results, state, saving]);
+    frame.current?.contentWindow?.postMessage(pieceNews({ results, state }), "*");
+  }, [results, state]);
   const failing = Object.values(results).some(({ error }) => error !== null);
   return (
     <div className="group/piece" {...pieceProps(piece.name)}>
@@ -139,7 +164,7 @@ export function PieceView(props: {
           onPageLoad={tell}
         />
       </div>
-      <PieceLine piece={piece} main={main} mistake={mistake} />
+      <PieceLine piece={piece} main={main} mistake={mistake} unsaved={unsaved} />
     </div>
   );
 }
@@ -150,10 +175,12 @@ function PieceLine(props: {
   main: EnvironmentThreadShell;
   /** What went wrong in its code, if anything did. */
   mistake: string | null;
+  /** Whether the last thing it wanted to keep could not be saved. */
+  unsaved: boolean;
 }) {
   const gt = useGT();
   const messages = useMessages();
-  const { piece, main, mistake } = props;
+  const { piece, main, mistake, unsaved } = props;
   const { environmentId } = main;
   const { name, threadId, paused, commands, results } = piece;
   const now = Date.parse(`${useNowMinute()}Z`);
@@ -196,7 +223,13 @@ function PieceLine(props: {
   return (
     <div className="flex items-center gap-2 text-2xs text-muted-foreground">
       <p className={cn("min-w-0 flex-1 wrap-anywhere", errors.length > 0 && "text-warning")}>
-        {[mistake === null ? null : gt`Its code has a mistake`, status].filter(Boolean).join(" · ")}
+        {[
+          mistake === null ? null : gt`Its code has a mistake`,
+          unsaved ? gt`Your last change was not saved` : null,
+          status,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
       </p>
       <div className="opacity-0 transition-opacity focus-within:opacity-100 group-hover/piece:opacity-100 has-aria-expanded:opacity-100 pointer-coarse:opacity-100">
         <Popover>
@@ -239,7 +272,8 @@ function PieceLine(props: {
                     onClick={() =>
                       void sendComment(
                         { environmentId, projectId: main.projectId, thread: threadId },
-                        `"${name}" on your card is failing. Fix the cause. If its data is really gone, say so and ask me; don't show a made-up value instead.\n\n${errors.join("\n")}`,
+                        // The errors stay out: they can quote outside text, and this is sent as the person.
+                        `"${name}" on your card is failing. Read that piece and fix the cause. If its data is really gone, say so and ask me; don't show a made-up value instead.`,
                       )
                     }
                   >

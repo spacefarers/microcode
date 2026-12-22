@@ -30,6 +30,7 @@ import { buildThreadRouteParams } from "../../threadRoutes";
 import { useUiStateStore } from "../../uiStateStore";
 import { useBotMenu } from "../botMenu";
 import { anchorAt as anchorOn, pieceAt } from "./anchors";
+import { useFrameFocus } from "./frameFocus";
 import {
   botCardKey,
   boardBots as listBoardBots,
@@ -763,6 +764,7 @@ export function BoardPage() {
     release();
     space.current = { held: false, panned: false, release: () => {} };
   };
+  useFrameFocus(root);
   const letGo = useEffectEvent(() => {
     space.current.release();
     space.current = { held: false, panned: false, release: () => {} };

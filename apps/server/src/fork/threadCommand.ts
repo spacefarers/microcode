@@ -16,6 +16,13 @@ import type * as ProcessRunner from "../processRunner.ts";
 import type { AgentShellEnvironment } from "./agentShellEnvironment.ts";
 import { projectCommandsForAgent } from "../workspace/TaskFolders.ts";
 
+export interface CommandOutput {
+  /** What it printed, as it is: escapes may still hide a secret until it is parsed. */
+  readonly text: string;
+  /** Takes the secrets the command was given out of any text made from it. */
+  readonly clean: (text: string) => string;
+}
+
 export interface CommandFailure {
   /** `refused` when the thread may not run commands this way, else the run itself went wrong. */
   readonly kind: "refused" | "failed";
@@ -104,5 +111,5 @@ export const makeRunThreadCommand = (services: {
     if (stdoutTruncated) {
       return failed(`It printed over ${limits.outputBytes} bytes. Print only what matters.`);
     }
-    return Result.succeed(clean(stdout.trim()));
+    return Result.succeed<CommandOutput>({ text: stdout.trim(), clean });
   });

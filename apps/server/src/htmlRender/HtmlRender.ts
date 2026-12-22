@@ -250,6 +250,8 @@ export class HtmlRender extends Context.Service<
         readonly width?: number | undefined;
         readonly appearance?: ThemeAppearance | undefined;
         readonly localImages: boolean;
+        /** microcode: the page's own policy loads nothing, so paths and units in it are only text. */
+        readonly sealed?: boolean | undefined;
       },
     ) => Effect.Effect<
       HtmlPreview,
@@ -760,6 +762,7 @@ const make = Effect.gen(function* () {
       readonly width?: number | undefined;
       readonly appearance?: ThemeAppearance | undefined;
       readonly localImages: boolean;
+      readonly sealed?: boolean | undefined; // microcode
     },
   ) {
     const width = Math.min(
@@ -770,8 +773,11 @@ const make = Effect.gen(function* () {
       input.threadId === undefined ? undefined : threadViewers.previewTheme(input.threadId);
     const appearance = input.appearance ?? viewerTheme?.appearance ?? "dark";
     const source = yield* readSource(input);
-    yield* rejectViewportHeight(source);
-    const inlined = yield* inline(source, input.localImages);
+    // microcode
+    if (!input.sealed) yield* rejectViewportHeight(source);
+    const inlined = input.sealed
+      ? { html: injectHtmlRenderBootstrap(source), missing: [] }
+      : yield* inline(source, input.localImages);
     const executable = yield* previewBrowser.executable;
     const baseTheme = htmlRenderTheme(
       appearance === "light" ? T3_CODE_LIGHT_THEME_COLORS : T3_CODE_DARK_THEME_COLORS,

@@ -70,9 +70,16 @@ export function useBoardFrame(
       if (!message.down || document.activeElement === element) input?.(message);
       return;
     }
+    // The page can say anything, so the pointer counts only while it is there, and only inside.
+    if (message.type !== "wheel" && !element.matches(":hover")) return;
     const box = element.getBoundingClientRect();
     const scale = box.width / element.offsetWidth;
-    input?.({ ...message, x: box.left + message.x * scale, y: box.top + message.y * scale });
+    const inside = (at: number, size: number) => Math.min(size, Math.max(0, at)) * scale;
+    input?.({
+      ...message,
+      x: box.left + inside(message.x, element.offsetWidth),
+      y: box.top + inside(message.y, element.offsetHeight),
+    });
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- listens for what the sandboxed page passes on
   useEffect(() => {

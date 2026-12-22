@@ -85,7 +85,7 @@ function shown(piece: BoardPiece, whole: boolean): BoardCardResult["pieces"][num
   };
 }
 
-/** How the piece looks with its data, since the bot cannot see the Board. Without a browser, nothing. */
+/** How the piece looks with its data, since the bot cannot see the Board, or why it cannot be shown. */
 const look = Effect.fn("BoardCardTool.look")(
   function* (piece: BoardPiece) {
     const htmlRender = yield* HtmlRender.HtmlRender;
@@ -94,6 +94,7 @@ const look = Effect.fn("BoardCardTool.look")(
       threadId: piece.threadId,
       width: BOARD_CARD_WIDTH,
       localImages: false,
+      sealed: true,
     });
     const mistakes = consoleMessages.filter(({ level }) => level === "error");
     return {
@@ -102,9 +103,7 @@ const look = Effect.fn("BoardCardTool.look")(
     };
   },
   Effect.timeout(LOOK_TIMEOUT),
-  Effect.catch((cause) =>
-    Effect.logInfo("A piece of a card could not be pictured", { cause }).pipe(Effect.as({})),
-  ),
+  Effect.catch((cause) => Effect.succeed({ unseen: `No picture: ${cause.message}` })),
 );
 
 const failure = (message: string) =>

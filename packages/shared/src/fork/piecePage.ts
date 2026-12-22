@@ -73,6 +73,15 @@ const GUARD = `(() => {
   }
   // Markup in pieces could spell a tag no check saw whole.
   for (const name of ["write", "writeln", "open"]) fix(Document.prototype, name, () => {});
+  // Focus moves when the person presses here, never because a script says so.
+  const { get: isActive } = Object.getOwnPropertyDescriptor(window.UserActivation?.prototype ?? {}, "isActive") ?? {};
+  const { userActivation } = navigator;
+  for (const [target, name] of [[HTMLElement.prototype, "focus"], [SVGElement.prototype, "focus"], [window, "focus"], [HTMLDialogElement.prototype, "showModal"]]) {
+    const move = target[name];
+    fix(target, name, function (...given) {
+      if (!isActive || apply(isActive, userActivation, [])) return apply(move, this, given);
+    });
+  }
   // The page has no address, so only full links lead anywhere; the rest stay in it.
   addEventListener("click", (event) => {
     const href = event.composedPath().find((node) => node.matches?.("a[href]"))?.getAttribute("href");
@@ -86,10 +95,16 @@ const GUARD = `(() => {
 /** The `board` library. */
 const LIBRARY = String.raw`(() => {
   const send = (method, params) => window.parent.postMessage({ jsonrpc: "2.0", method, params }, "*");
-  let told = "";
-  const fail = (message) => {
-    const text = String(message).slice(0, ${ERROR_CHARS});
-    if (text !== told) send("${ERROR}", { message: (told = text) });
+  /** What is wrong now, by what it is wrong with; a drawing that works again clears its own. */
+  const wrong = new Map();
+  let told = null;
+  const tell = () => {
+    const message = wrong.values().next().value ?? null;
+    if (message !== told) send("${ERROR}", { message: (told = message) });
+  };
+  const fail = (message, about = fail) => {
+    wrong.set(about, String(message).slice(0, ${ERROR_CHARS}));
+    tell();
   };
   addEventListener("error", (event) => fail(event.message || event.error));
   addEventListener("unhandledrejection", (event) => fail(event.reason?.message ?? event.reason));
@@ -98,7 +113,10 @@ const LIBRARY = String.raw`(() => {
     else if (blockedURI === "eval") fail("The page cannot turn text into code.");
   });
   /** A mistake in one drawing must not stop the others. */
-  const attempt = (draw, ...given) => { try { draw(...given); } catch (error) { fail(error?.message ?? error); } };
+  const attempt = (draw, ...given) => {
+    try { draw(...given); } catch (error) { return fail(error?.message ?? error, draw); }
+    if (wrong.delete(draw)) tell();
+  };
 
   const SVG = new Set(["svg", "polyline", "rect"]);
   // A moment, shown in the reader's own time.
@@ -178,10 +196,19 @@ const LIBRARY = String.raw`(() => {
       for (const draw of states) attempt(draw, state ?? undefined);
     },
   };
+  /** The helper each element was last drawn by. */
+  const drawn = new WeakMap();
   for (const [name, draw] of Object.entries(helpers))
     board[name] = (target, props) => {
       const el = elementFor(target);
-      el.classList.add("b-" + name);
+      const last = drawn.get(el);
+      if (last !== name) {
+        // A placeholder, or what another helper drew there, makes way.
+        el.replaceChildren();
+        if (last) el.classList.remove("b-" + last);
+        el.classList.add("b-" + name);
+        drawn.set(el, name);
+      }
       draw(el, props ?? {}, ui);
       return el;
     };
@@ -192,10 +219,12 @@ const LIBRARY = String.raw`(() => {
     const first = !ready;
     ready = true;
     results = news.results;
+    // What was saved comes first: code may add the new result to it and save both.
+    if (first || !same(state, news.state)) {
+      state = news.state;
+      for (const draw of states) attempt(draw, state ?? undefined);
+    }
     for (const entry of live) if (first || !same(before[entry.name], results[entry.name])) show(entry);
-    if (!first && same(state, news.state)) return;
-    state = news.state;
-    for (const draw of states) attempt(draw, state ?? undefined);
   };
   let waiting = null;
   addEventListener("message", (event) => {
@@ -233,20 +262,26 @@ export function pieceLookPage(piece: Pick<BoardPiece, "code" | "results" | "stat
   return guarded(
     documentOf(
       piece.code,
-      `<script>addEventListener("message",({data})=>data?.method==="${ERROR}"&&console.error(data.params.message));postMessage(${news},"*")</script>`,
+      `<script>addEventListener("message",({data})=>data?.method==="${ERROR}"&&data.params.message&&console.error(data.params.message));postMessage(${news},"*")</script>`,
     ),
   );
 }
 
 export type PieceMessage =
   | { readonly type: "save"; readonly state: unknown }
-  | { readonly type: "error"; readonly message: string };
+  /** What is wrong with the page now, or null once nothing is. */
+  | { readonly type: "error"; readonly message: string | null };
 
 /** Reads a message from the page, which its own code can forge. */
 export function readPieceMessage(data: unknown): PieceMessage | null {
   if (!Predicate.isObject(data) || !Predicate.isObject(data.params)) return null;
   if (data.method === SAVE) return { type: "save", state: data.params.state ?? null };
-  if (data.method === ERROR && typeof data.params.message === "string")
-    return { type: "error", message: data.params.message.slice(0, ERROR_CHARS) };
+  if (data.method === ERROR) {
+    const { message } = data.params;
+    return {
+      type: "error",
+      message: typeof message === "string" ? message.slice(0, ERROR_CHARS) : null,
+    };
+  }
   return null;
 }

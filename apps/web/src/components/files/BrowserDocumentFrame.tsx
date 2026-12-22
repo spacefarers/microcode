@@ -499,7 +499,9 @@ export function HtmlRenderDocument(props: {
       return;
     }
     const imageRequest = readHtmlRenderImageRequest(event.data);
-    if (imageRequest !== undefined) {
+    // microcode: a page given as text has no network, and the app must not load for it either
+    const loads = imageRequest?.images.some(({ src }) => !src.startsWith("data:"));
+    if (imageRequest !== undefined && !(props.srcDoc !== undefined && loads)) {
       setExpandedImage({ images: [...imageRequest.images], index: imageRequest.index });
     }
   });

@@ -2,7 +2,7 @@ import { expect, it } from "vite-plus/test";
 
 import * as Result from "effect/Result";
 
-import { nextRunDelaySeconds, readOutput, redactJson } from "./boardPieces.ts";
+import { cleanJson, nextRunDelaySeconds, readOutput } from "./boardPieces.ts";
 import { codeProblem, editCode } from "./pieceCode.ts";
 
 it("backs off a failing script, but never runs a slow one sooner than asked", () => {
@@ -15,25 +15,35 @@ it("backs off a failing script, but never runs a slow one sooner than asked", ()
 it("takes credentials out of data wherever they hide, and leaves the JSON whole", () => {
   const token = `ghp_${"a1B2".repeat(9)}`;
   expect(
-    redactJson({
+    cleanJson({
       log: `env:\n${token}`,
       remote: "ssh://git@github.com/o/r.git",
       db: ["postgres://user:pw@host/db"],
       ahead: 3,
     }),
-  ).toEqual({
-    log: "env:\n[redacted]",
-    remote: "ssh://git@github.com/o/r.git",
-    db: ["[redacted]"],
-    ahead: 3,
-  });
+  ).toEqual(
+    Result.succeed({
+      log: "env:\n[redacted]",
+      remote: "ssh://git@github.com/o/r.git",
+      db: ["[redacted]"],
+      ahead: 3,
+    }),
+  );
+  // JSON spells some characters of a password another way.
+  const password = 'Tr0ub"4dor&3x';
+  const clean = (text: string) => text.replaceAll(password, "[redacted]");
+  expect(readOutput({ text: JSON.stringify({ password }), clean })).toEqual(
+    Result.succeed({ password: "[redacted]" }),
+  );
 });
 
 it("reads what a command printed, and takes nothing for nothing", () => {
-  expect(readOutput('[{"n":1}]')).toEqual([{ n: 1 }]);
-  expect(readOutput("up 3 days")).toBe("up 3 days");
-  expect(readOutput("[]")).toEqual([]);
-  expect(["", "{}", "null"].map(readOutput)).toEqual([null, null, null]);
+  const read = (text: string) => readOutput({ text, clean: (part) => part });
+  expect(read('[{"n":1}]')).toEqual(Result.succeed([{ n: 1 }]));
+  expect(read("up 3 days")).toEqual(Result.succeed("up 3 days"));
+  expect(read("[]")).toEqual(Result.succeed([]));
+  for (const nothing of ["", "{}", "null", "[".repeat(5000) + "]".repeat(5000)])
+    expect(Result.isFailure(read(nothing))).toBe(true);
 });
 
 it("edits code only where the change is plain", () => {

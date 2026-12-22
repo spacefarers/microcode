@@ -42,7 +42,7 @@ import * as AgentSourceControlEnvironment from "../sourceControl/AgentSourceCont
 import { makeAgentShellEnvironment } from "./agentShellEnvironment.ts";
 import { hasBoardCard } from "./bots.ts";
 import { codeProblem, editCode, namesCommand } from "./pieceCode.ts";
-import { makeRunThreadCommand } from "./threadCommand.ts";
+import { type CommandOutput, makeRunThreadCommand } from "./threadCommand.ts";
 
 const LIMITS = BOARD_PIECE_LIMITS;
 const TICK = "1 second";
@@ -63,28 +63,41 @@ const encodeFile = Schema.encodeSync(
 const encodeJson = Schema.encodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
 const parseJson = Schema.decodeUnknownResult(Schema.fromJsonString(Schema.Unknown));
 
-/** The same JSON with anything shaped like a credential taken out of its text. */
-export function redactJson(value: unknown): unknown {
-  if (typeof value === "string") return redactCredentials(value);
-  if (Array.isArray(value)) return value.map(redactJson);
-  if (!Predicate.isObject(value)) return value;
-  return Object.fromEntries(
-    Object.entries(value).map(([key, entry]) => [redactCredentials(key), redactJson(entry)]),
-  );
+/** No data worth drawing nests this deep, and what does could exhaust the stack. */
+const DEEPEST = 100;
+const TOO_DEEP = "It is nested too deeply.";
+
+/** The same JSON with its texts cleaned, or why it cannot be used. */
+export function cleanJson(
+  value: unknown,
+  clean: (text: string) => string = redactCredentials,
+): Result.Result<unknown, string> {
+  const walk = (at: unknown, depth: number): unknown => {
+    if (depth > DEEPEST) throw new RangeError(TOO_DEEP);
+    if (typeof at === "string") return clean(at);
+    if (Array.isArray(at)) return at.map((entry) => walk(entry, depth + 1));
+    if (!Predicate.isObject(at)) return at;
+    return Object.fromEntries(
+      Object.entries(at).map(([key, entry]) => [clean(key), walk(entry, depth + 1)]),
+    );
+  };
+  return Result.try({ try: () => walk(value, 0), catch: () => TOO_DEEP });
 }
 
 /**
- * What a command printed: JSON when it is, else its text. Null when it says it got nothing, which
- * an empty list does not: that can be the answer.
+ * What a command printed: JSON when it is, else its text. Nothing counts as a failure; an empty
+ * list does not, since that can be the answer.
  */
-export function readOutput(printed: string): unknown {
-  const parsed = parseJson(printed);
-  const value = Result.isSuccess(parsed) ? parsed.success : printed;
+export function readOutput({ text, clean }: CommandOutput): Result.Result<unknown, string> {
+  const parsed = parseJson(text);
+  const value = Result.isSuccess(parsed) ? parsed.success : text;
   const blank =
     value === "" ||
+    value === null ||
     (Predicate.isObject(value) && !Array.isArray(value) && Object.keys(value).length === 0);
+  if (blank) return Result.fail(`It printed ${text || "nothing"}, so there is no data to show.`);
   // Parsed first: escapes in the text could hide a credential, and a cut could break the JSON.
-  return blank ? null : redactJson(value);
+  return cleanJson(value, (part) => redactCredentials(clean(part)));
 }
 
 /** The wait before the next run: as asked while it works, longer each time it fails in a row. */
@@ -142,7 +155,8 @@ const make = Effect.gen(function* () {
   const changes = yield* PubSub.sliding<void>(1);
   const writes = yield* Semaphore.make(1);
   const shellEnvironment = makeAgentShellEnvironment({
-    settings: settings.getSettings,
+    settings,
+    path,
     forges: yield* AgentSourceControlEnvironment.AgentSourceControlEnvironment,
     secrets: yield* SecretResolver.SecretResolver,
   });
@@ -254,12 +268,10 @@ const make = Effect.gen(function* () {
   const runOnce = (threadId: ThreadId, run: string) =>
     runCommand(threadId, run, LIMITS).pipe(
       Effect.map((ran): Result.Result<unknown, string> => {
-        if (Result.isFailure(ran))
-          return Result.fail(redactCredentials(ran.failure.message).slice(0, ERROR_CHARS));
-        const data = readOutput(ran.success);
-        return data === null
-          ? Result.fail(`It printed ${ran.success || "nothing"}, so there is no data to show.`)
-          : Result.succeed(data);
+        const read = Result.isFailure(ran)
+          ? Result.fail(redactCredentials(ran.failure.message))
+          : readOutput(ran.success);
+        return Result.mapError(read, (message) => message.slice(0, ERROR_CHARS));
       }),
     );
 
@@ -302,7 +314,7 @@ const make = Effect.gen(function* () {
       thread.settledOverride === "settled" ||
       !(yield* hasBoardCard(projections, piece.threadId))
     )
-      return yield* later(runId, command.everySeconds, 0);
+      return yield* later(runId, Math.min(command.everySeconds, LIMITS.defaultSeconds), 0);
     const ran = yield* runOnce(piece.threadId, command.run);
     const now = DateTime.formatIso(yield* DateTime.now);
     /** The piece now, unless an edit or removal while it ran made this result old news. */
@@ -550,9 +562,11 @@ const make = Effect.gen(function* () {
     ...target
   }) {
     if (!(yield* load).has(idOf(target))) return yield* fail(`There is no piece "${target.name}".`);
-    if (Buffer.byteLength(encodeJson(state ?? null)) > LIMITS.stateBytes)
+    const cleaned = cleanJson(state ?? null);
+    if (Result.isFailure(cleaned)) return yield* fail(cleaned.failure);
+    const kept = cleaned.success;
+    if (Buffer.byteLength(encodeJson(kept)) > LIMITS.stateBytes)
       return yield* fail(`A piece can save at most ${LIMITS.stateBytes} bytes.`);
-    const kept = redactJson(state ?? null);
     yield* change(target, (current) =>
       current === undefined || same(current.state, kept) ? undefined : { ...current, state: kept },
     );

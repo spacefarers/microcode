@@ -101,11 +101,13 @@ export const makeThreadWakes = <E>(services: {
   const runCheck = (threadId: ThreadId, command: string) =>
     runCommand(threadId, command, CHECK_LIMITS).pipe(
       Effect.map((ran) =>
-        Result.mapError(ran, ({ kind, message }) =>
-          kind === "refused"
-            ? "Checks need a thread with full access. Use `inMinutes` or `at` instead."
-            : message,
-        ),
+        Result.mapBoth(ran, {
+          onFailure: ({ kind, message }) =>
+            kind === "refused"
+              ? "Checks need a thread with full access. Use `inMinutes` or `at` instead."
+              : message,
+          onSuccess: ({ text, clean }) => clean(text),
+        }),
       ),
     );
 

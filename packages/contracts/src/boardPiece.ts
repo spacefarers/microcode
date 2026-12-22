@@ -164,6 +164,8 @@ export const BoardCardResult = Schema.Struct({
   lines: Schema.optional(Schema.Record(Schema.String, Schema.String)),
   /** What its page complained of when it was drawn with its data. */
   mistakes: Schema.optional(Schema.Array(Schema.String)),
+  /** Why there is no picture, so its absence does not read as approval. */
+  unseen: Schema.optional(Schema.String),
   /** The one piece asked about, as it looks now. */
   screenshot: Schema.optional(
     Schema.Struct({

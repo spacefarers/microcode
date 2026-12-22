@@ -47,11 +47,12 @@ export const PIECE_HELPERS: readonly PieceHelper[] = [
   {
     name: "chart",
     use: 'board.chart(el, { label, values, type: "line" or "bar" })',
-    css: `.b-chart{font-size:12px}.b-chart [data-b=label]{color:var(--muted-foreground);margin-bottom:4px}.b-chart svg{display:block;width:100%;height:72px;overflow:visible}.b-chart [data-b=range]{display:flex;justify-content:space-between;color:var(--muted-foreground);font-variant-numeric:tabular-nums}`,
+    css: `.b-chart{font-size:12px}.b-chart [data-b=head]{display:flex;justify-content:space-between;gap:12px;color:var(--muted-foreground);margin-bottom:4px}.b-chart svg{display:block;width:100%;height:72px;overflow:visible}.b-chart [data-b=range]{font-variant-numeric:tabular-nums}`,
     draw: String.raw`
       const values = (Array.isArray(props.values) ? props.values : []).map((point) => point?.value ?? point)
         .filter((value) => value != null && String(value).trim() !== "").map(Number).filter(Number.isFinite);
-      ui.part(el, "div", "label").textContent = ui.text(props.label ?? "");
+      const head = ui.part(el, "div", "head");
+      ui.part(head, "span", "label").textContent = ui.text(props.label ?? "");
       const svg = ui.part(el, "svg", "plot");
       svg.setAttribute("viewBox", "0 0 100 40");
       svg.setAttribute("preserveAspectRatio", "none");
@@ -69,9 +70,8 @@ export const PIECE_HELPERS: readonly PieceHelper[] = [
         points: values.map((value, i) => (values.length > 1 ? (i / (values.length - 1)) * 100 : 50) + "," + y(value)).join(" "),
         fill: "none", stroke: "var(--primary)", "stroke-width": 1.75, "vector-effect": "non-scaling-stroke", "stroke-linejoin": "round",
       });
-      const range = ui.part(el, "div", "range");
-      ui.part(range, "span", "low").textContent = values.length ? ui.text(low) : "–";
-      ui.part(range, "span", "high").textContent = values.length ? ui.text(high) : "";`,
+      ui.part(head, "span", "range").textContent = !values.length ? "–"
+        : low === high ? ui.text(low) : ui.text(low) + " – " + ui.text(high);`,
   },
   {
     name: "table",
