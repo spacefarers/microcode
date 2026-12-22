@@ -1,6 +1,7 @@
-# microcode: monthly upstream sync. Merges an upstream ref into a michael/sync-upstream-YYYYMMDD
-# branch with fork/sync-upstream.sh and opens a pull request. When conflicts remain it pushes
-# nothing and opens (or updates) an issue listing them; resolve those locally with the same script.
+# microcode: manual upstream sync; the weekly sync is a Microcode scheduled task. Merges an
+# upstream ref into a michael/sync-upstream-YYYYMMDD branch with fork/sync-upstream.sh and opens
+# a pull request. When conflicts remain it pushes nothing and opens (or updates) an issue listing
+# them; resolve those locally with the same script.
 #
 # FORK_SYNC_TOKEN (optional secret): a fine-grained token with Contents, Pull requests, Issues and
 # Workflows read/write on this repository. Without it the run uses GITHUB_TOKEN, which GitHub
@@ -9,9 +10,6 @@
 name: Fork sync upstream
 
 on:
-  schedule:
-    # 1st of each month at 16:17 UTC (08:17 PST / 09:17 PDT).
-    - cron: "17 16 1 * *"
   workflow_dispatch:
     inputs:
       ref:
@@ -108,7 +106,7 @@ jobs:
         run: |
           title="Upstream sync ${SYNC_REF} needs manual resolution"
           {
-            echo "The scheduled upstream sync stopped with conflicts it could not resolve, so nothing was pushed."
+            echo "The upstream sync stopped with conflicts it could not resolve, so nothing was pushed."
             echo
             echo "Target: \`${TARGET}\` ([run](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}))"
             echo

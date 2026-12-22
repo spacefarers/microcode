@@ -1,6 +1,6 @@
 # Fork rules
 
-This repository is Microcode, a private fork of [T3 Code](https://github.com/pingdotgg/t3code) that merges upstream about once a month. These rules apply on top of AGENTS.md. Product-facing docs are in [MICROCODE.md](./MICROCODE.md).
+This repository is Microcode, a private fork of [T3 Code](https://github.com/pingdotgg/t3code) that merges upstream weekly (a Microcode scheduled task runs the sync). These rules apply on top of AGENTS.md. Product-facing docs are in [MICROCODE.md](./MICROCODE.md).
 
 ## Rules
 
@@ -49,7 +49,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `README.md`                             | M      | Describes the fork and links upstream's README                                                   |
 | `CLAUDE.md`                             | M      | Adds `@FORK.md` so agents load the fork rules                                                    |
 | `fork/**`                               | A      | Fork maintenance: sync, checks, ledger, release and deploy helpers                               |
-| `.github/workflows/fork-*.yml`          | A      | Fork CI, monthly upstream sync, release, TestFlight iPhone builds and iOS screenshots            |
+| `.github/workflows/fork-*.yml`          | A      | Fork CI, manual upstream sync, release, TestFlight iPhone builds and iOS screenshots             |
 | `.github/workflows/*.yml`               | D      | Upstream automation: needs upstream secrets and Blacksmith runners, and its crons would run here |
 | `knip.jsonc`                            | M      | Entry points: fork scripts and the Node relay, and upstream scripts only deleted workflows ran   |
 | `package.json`                          | M      | `fork:*` scripts                                                                                 |
