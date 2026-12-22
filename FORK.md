@@ -499,10 +499,11 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/web/src/fork/BotHighlight.tsx`                             | A      | A bot's replies get a thin rule; a question it is waiting on stands out until answered         |
 | `apps/web/src/fork/board/BoardPage.tsx`                          | A      | Board: cards for bots and the Board bot's threads on a canvas; Space drops a comment           |
 | `apps/web/src/fork/board/BoardPins.tsx`                          | A      | Board: comment pins and their replies, read from the thread they went to                       |
-| `apps/web/src/fork/board/boardThread.ts`                         | A      | Board: a card's latest answer, bot pins and pin replies, from thread state                     |
+| `apps/web/src/fork/board/boardThread.ts`                         | A      | Board: card answers and parts, the Board bot's layout, pin replies and routed answers          |
 | `apps/web/src/routeTree.gen.ts`                                  | M      | Generated route tree; adds the /board route                                                    |
 | `apps/web/src/routes/_chat.board.tsx`                            | A      | The /board route                                                                               |
-| `apps/web/src/fork/board/boardBot.ts`                            | A      | Board: the hidden Board bot that answers or routes comments; started by the first one          |
+| `apps/web/src/fork/board/boardBot.ts`                            | A      | Board: the hidden Board bot that answers, routes, makes bots and arranges the Board            |
+| `apps/web/src/fork/board/CardParts.tsx`                          | A      | Board: the parts a bot writes for its card: text, progress bars, small charts                  |
 
 ### Shared packages
 

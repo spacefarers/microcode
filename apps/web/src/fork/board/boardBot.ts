@@ -3,6 +3,7 @@ import type { EnvironmentId, ProjectId, ThreadGroup, ThreadId } from "@t3tools/c
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { botGroup, listBots, withBotInstructions } from "@t3tools/shared/fork/threadBots";
 
+import { useSetThreadGroups } from "../../components/ThreadGroupDialog";
 import { readEnvironmentSettings } from "../../hooks/useSettings";
 import { newMessageId, newThreadId } from "../../lib/utils";
 import { resolveProjectDefaultProviderModelSelection } from "../../providerInstances";
@@ -17,13 +18,20 @@ import { DEFAULT_INTERACTION_MODE } from "../../types";
  * line also marks the group as the Board's, which keeps it out of the bot list without a new field.
  */
 const MARK = "You are the Board bot.";
+const CARD_RULES = `Your card on the Board shows parts you write. End a reply with a fenced code block tagged board, one part per line as "key: value". A later block updates the keys it names and keeps the rest, so never repeat the whole card. Keep a few stable keys: status, progress, the main numbers. Values: short text, "n%" or "n/m" for a progress bar, or 3 or more comma-separated numbers for a small chart. Write a block only when something on the card changes.`;
 const INSTRUCTIONS = `${MARK} Every message is a comment the person left on the Microcode Board, a canvas of live cards for their bots and threads. It opens with quoted lines saying where it was left: which card or thread row (with thread ids) and the text under the pointer.
 
-For each comment, either:
-- answer it yourself when you can from what you can read, or
-- route it: send it to the bot or thread it is about with t3_thread_send (use the ids in the quote), or launch a new thread for new work. Pass the comment and its context along in full.
+Handle each comment one way:
+1. A quick question you can answer from what you can read: answer it yourself.
+2. A follow-up on work a bot already owns (the card it was left on, or a bot in t3_thread_list whose name fits): send it to that bot's main thread with t3_thread_send, with the comment and its context in full.
+3. New work no bot owns: make a bot for it. Launch a thread with t3_thread_launch whose message is the bot's role, its first task, and the card rules below. Then make that thread a bot with t3_thread_group, action "group", group {id: "bot-" and a short lowercase slug, name: a short title, icon: {kind: "lucide", name, color}, bot: true, instructions: its role, then the card rules}. If the thread is already in a group, ungroup it first, then group it.
 
-Then reply in one or two short lines: your answer, or where the request went. The reply shows under the comment on the Board. Do not do routed work yourself.`;
+Card rules, to copy word for word:
+"${CARD_RULES}"
+
+Keep the Board tidy. When a thread's work is finished and its result reported, archive it with t3_thread_organize (action "archive"); archived threads leave the Board. To arrange cards, put a fenced code block tagged board-layout in your reply: one line per group of cards that belong together, card names comma-separated, most important group first. Your latest block replaces earlier ones; cards the person moved stay where they put them.
+
+Then reply in one or two short lines: your answer, or where the request went, with its thread link. Do not do routed work yourself.`;
 
 export const isBoardBot = (group: ThreadGroup) => group.instructions?.startsWith(MARK) === true;
 
@@ -60,6 +68,7 @@ export interface CommentHome {
  */
 export function useSendComment() {
   const startTurn = useOrchestrationCommand(threadEnvironment.startTurn);
+  const setGroups = useSetThreadGroups();
   return async (home: CommentHome, text: string) => {
     const { environmentId, projectId } = home;
     const message = { messageId: newMessageId(), role: "user" as const, text, attachments: [] };
@@ -68,6 +77,10 @@ export function useSendComment() {
       ? shells.find((shell) => shell.environmentId === environmentId && shell.id === home.thread)
       : boardBotIn(shells, environmentId)?.main;
     if (target) {
+      // A Board bot made by an older Board learns the current role before its next comment.
+      const group = target.group;
+      if (!home.thread && group && group.instructions !== INSTRUCTIONS)
+        await setGroups([{ thread: target, group: withBotInstructions(group, INSTRUCTIONS) }]);
       const result = await startTurn({
         environmentId,
         input: {

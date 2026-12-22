@@ -34,7 +34,8 @@ import { useUiStateStore } from "../../uiStateStore";
 import { BotMark, useBotMark } from "../SidebarBots";
 import { boardBots as listBoardBots, isBoardBot } from "./boardBot";
 import { Pin, type PinActions, PinView } from "./BoardPins";
-import { latestReply } from "./boardThread";
+import { boardLayout, cardParts, latestReply } from "./boardThread";
+import { CardParts } from "./CardParts";
 
 /** A card: a bot with the threads it runs, or a thread the Board bot started. */
 interface Card {
@@ -57,6 +58,10 @@ type View = typeof View.Type;
 const Layout = Schema.Struct({
   frames: Schema.Record(Schema.String, Frame),
   pins: Schema.Array(Pin),
+  /** Cards the person moved, which the Board bot's arrangements leave where they are. */
+  moved: Schema.optional(Schema.Array(Schema.String)),
+  /** The Board bot's arrangement already applied here. */
+  arranged: Schema.optional(Schema.String),
 });
 
 const CARD = { w: 380, h: 440 };
@@ -92,18 +97,33 @@ const dotsOf = (view: View) => ({
   backgroundPosition: `${view.x}px ${view.y}px`,
 });
 
-/** Saved frames, and the first free grid cell for each bot that has none, so none overlap. */
-function placeCards(keys: readonly string[], saved: Readonly<Record<string, Frame>>) {
+/**
+ * Saved frames, and the first free grid cell for each card that has none, so none overlap. Each
+ * group starts on a new row, so cards that belong together sit together.
+ */
+function placeCards(
+  groups: readonly (readonly string[])[],
+  saved: Readonly<Record<string, Frame>>,
+) {
+  const keys = groups.flat();
   const frames = new Map(keys.flatMap((key) => (saved[key] ? [[key, saved[key]] as const] : [])));
-  for (const key of keys) {
-    for (let cell = 0; !frames.has(key); cell++) {
-      const spot = {
-        x: (cell % COLUMNS) * (CARD.w + GAP),
-        y: Math.floor(cell / COLUMNS) * (CARD.h + GAP),
-        ...CARD,
-      };
-      if (![...frames.values()].some((frame) => overlaps(frame, spot))) frames.set(key, spot);
+  let row = 0;
+  for (const group of groups) {
+    let last = row * COLUMNS - 1;
+    for (const key of group) {
+      for (let cell = row * COLUMNS; !frames.has(key); cell++) {
+        const spot = {
+          x: (cell % COLUMNS) * (CARD.w + GAP),
+          y: Math.floor(cell / COLUMNS) * (CARD.h + GAP),
+          ...CARD,
+        };
+        if (![...frames.values()].some((frame) => overlaps(frame, spot))) {
+          frames.set(key, spot);
+          last = Math.max(last, cell);
+        }
+      }
     }
+    row = Math.max(row, Math.floor(last / COLUMNS) + 1);
   }
   return frames;
 }
@@ -190,14 +210,51 @@ export function BoardPage() {
     ),
   }));
   const byKey = new Map(cards.map((card) => [card.key, card]));
-  const frames = placeCards(
-    cards.map((card) => card.key),
-    layout.frames,
+  const frames = placeCards([cards.map((card) => card.key)], layout.frames);
+  const boardMain = boardBots[0]?.main;
+  const boardProjection = Option.getOrUndefined(
+    useEnvironmentThread(boardMain?.environmentId ?? null, boardMain?.id ?? null).data,
   );
+  const arrangement = boardProjection ? boardLayout(boardProjection) : null;
+  const pendingArrangement = arrangement !== null && arrangement.id !== layout.arranged;
+  const arrangeOnOpen = useRef(true);
   const pins = [...layout.pins, ...(draft ? [draft] : [])].filter(
     (pin) => !pin.resolved && (pin.card === null || byKey.has(pin.card)),
   );
   const waiting = cards.filter(({ mark }) => needsYou(mark));
+
+  /** Lays out the cards the person has not moved as the Board bot's latest arrangement groups them. */
+  const arrange = () => {
+    if (!arrangement) return;
+    const moved = new Set(layout.moved ?? []);
+    const named = arrangement.groups
+      .map((names) =>
+        names.flatMap((name) => {
+          const card = cards.find(
+            (entry) => entry.name.toLowerCase() === name.toLowerCase() || entry.main.id === name,
+          );
+          return card ? [card.key] : [];
+        }),
+      )
+      .filter((group) => group.length > 0);
+    const placed = new Set(named.flat());
+    const next = placeCards(
+      [...named, cards.flatMap(({ key }) => (placed.has(key) ? [] : [key]))],
+      Object.fromEntries(Object.entries(layout.frames).filter(([key]) => moved.has(key))),
+    );
+    setLayout((current) => ({
+      ...current,
+      frames: Object.fromEntries(next),
+      arranged: arrangement.id,
+    }));
+  };
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a new arrangement from the Board bot lands once, as the Board opens, so cards never move while the person watches
+  useEffect(() => {
+    if (!arrangeOnOpen.current || boardMain === undefined) return;
+    if (boardProjection === undefined) return;
+    arrangeOnOpen.current = false;
+    if (pendingArrangement) arrange();
+  });
 
   const openThread = (thread: { environmentId: EnvironmentId; id: ThreadId }) =>
     void navigate({
@@ -431,6 +488,7 @@ export function BoardPage() {
                   setLayout((current) => ({
                     ...current,
                     frames: { ...Object.fromEntries(frames), [card.key]: frame },
+                    moved: [...new Set([...(current.moved ?? []), card.key])],
                   }))
                 }
                 zoom={() => live.current.zoom}
@@ -451,6 +509,16 @@ export function BoardPage() {
                 · ⌘/Ctrl-scroll to zoom
               </T>
             </p>
+            {pendingArrangement ? (
+              <Button
+                size="sm"
+                variant="outline"
+                className="pointer-events-auto ms-auto"
+                onClick={arrange}
+              >
+                {gt`Arrange as the Board bot suggests`}
+              </Button>
+            ) : null}
             {waiting.length > 0 ? (
               <Button size="sm" className="pointer-events-auto" onClick={jumpToWaiting}>
                 {gt`${{ count: waiting.length }} need you`}
@@ -480,6 +548,8 @@ function BoardCard(props: {
   const reply = projection
     ? latestReply(projection, new Set(props.pins.flatMap((pin) => pin.messageIds)))
     : null;
+  // A bot that writes card parts gets them as its card; one that does not shows its latest answer.
+  const parts = projection ? cardParts(projection) : [];
   const botPins = (reply?.botPins ?? []).flatMap((messageId): Pin[] => {
     const id = `bot:${messageId}`;
     const pin = props.pins.find((saved) => saved.id === id) ?? {
@@ -554,7 +624,9 @@ function BoardCard(props: {
         </span>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3.5 pb-2 text-sm">
-        {reply ? (
+        {parts.length > 0 ? (
+          <CardParts parts={parts} markdown={markdown} />
+        ) : reply ? (
           <ChatMarkdown text={reply.text} {...markdown} />
         ) : projection === undefined ? (
           <Spinner className="my-3 size-4" />

@@ -1,6 +1,7 @@
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
+import type * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { useState } from "react";
@@ -12,7 +13,7 @@ import { cn } from "../../lib/utils";
 import { readProject } from "../../state/entities";
 import { useEnvironmentThread } from "../../state/threads";
 import { type CommentHome, useSendComment } from "./boardBot";
-import { pinExchanges, withQuote } from "./boardThread";
+import { answerSince, linkedThreads, pinExchanges, withQuote } from "./boardThread";
 
 /**
  * A comment dropped with Space: on a card it keeps its offset as the card moves, on the canvas it
@@ -111,7 +112,19 @@ export function PinView(props: {
                 </p>
               ) : null}
               {exchange.reply !== null ? (
-                <ChatMarkdown text={exchange.reply} isStreaming={!exchange.done} {...markdown} />
+                <>
+                  <ChatMarkdown text={exchange.reply} isStreaming={!exchange.done} {...markdown} />
+                  {exchange.done
+                    ? linkedThreads(exchange.reply).map((routed) => (
+                        <RoutedAnswer
+                          key={`${routed.environmentId}:${routed.id}`}
+                          environmentId={EnvironmentId.make(routed.environmentId)}
+                          threadId={ThreadId.make(routed.id)}
+                          since={exchange.sentAt}
+                        />
+                      ))
+                    : null}
+                </>
               ) : exchange.done ? (
                 <p className="text-muted-foreground text-xs">
                   <T>Ended without a reply.</T>
@@ -153,6 +166,36 @@ export function PinView(props: {
         </div>
       ) : null}
     </>
+  );
+}
+
+/** Closes the loop: the answer of a thread the request went to, once it has one. */
+function RoutedAnswer(props: {
+  environmentId: EnvironmentId;
+  threadId: ThreadId;
+  since: DateTime.Utc;
+}) {
+  const { environmentId, threadId } = props;
+  const projection = Option.getOrUndefined(useEnvironmentThread(environmentId, threadId).data);
+  if (!projection) return null;
+  const answer = answerSince(projection, props.since);
+  return (
+    <div className="mt-1.5 border-s-2 border-info/60 ps-2">
+      <p className="mb-0.5 truncate text-muted-foreground text-xs">{projection.thread.title}</p>
+      {answer !== null ? (
+        <ChatMarkdown
+          text={answer}
+          cwd={undefined}
+          environmentId={environmentId}
+          threadRef={scopeThreadRef(environmentId, threadId)}
+        />
+      ) : (
+        <p className="flex items-center gap-1.5 text-muted-foreground text-xs">
+          <Spinner className="size-3" />
+          <T>Working on it…</T>
+        </p>
+      )}
+    </div>
   );
 }
 
