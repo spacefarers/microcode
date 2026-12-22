@@ -10721,6 +10721,16 @@
   "9f6da3c4955bdd3a": "Inte påbörjad",
   "8e87a705b94895b2": "Pågår",
   "923f23c203c37117": "Uppgifter",
+  "a31fcd30ec8bdd88": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " misslyckad kontroll"],
+        "other": [["count"], " misslyckade kontroller"]
+      }
+    ]
+  ],
   "5f7f8574b44545a1": ["Trådar startade av ", ["bot"]],
   "a99248abe1c60a04": "Botar",
   "4cfac1a091aae90a": "Allt klart",
@@ -13749,6 +13759,7 @@
   "5a5b5cef22274c05": "Konvertera till utkast",
   "591d0c71e4717e80": "Bekräfta merge?",
   "4da923a8a4e1a3ee": "Merga nu",
+  "239fa792ecfdb811": "Slå ihop och kringgå regler…",
   "d795226536612d09": "Bekräfta automatisk merge?",
   "407cf5c07f44ac11": "Aktivera automatisk merge",
   "b820d1850204d197": "Bekräfta stängning?",
@@ -15561,6 +15572,59 @@
       }
     ]
   ],
+  "a7e7ca9389dc33d0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " väntande kontroll"],
+        "other": [["count"], " väntande kontroller"]
+      }
+    ]
+  ],
+  "3811549361ed48bb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " pågående kontroll"],
+        "other": [["count"], " pågående kontroller"]
+      }
+    ]
+  ],
+  "ea8ac168b699f08a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " överhoppad kontroll"],
+        "other": [["count"], " överhoppade kontroller"]
+      }
+    ]
+  ],
+  "3d8434c533998763": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " neutral kontroll"],
+        "other": [["count"], " neutrala kontroller"]
+      }
+    ]
+  ],
+  "45cf4c8491c8c934": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " lyckad kontroll"],
+        "other": [["count"], " lyckade kontroller"]
+      }
+    ]
+  ],
+  "3611d4928bb0e151": "Det gick inte att läsa kontrollens logg",
+  "91a313494edb2137": ["Det gick inte att köra om ", ["name"]],
+  "6fa529504b4e4233": ["Kör om ", ["name"]],
   "3067f0998a85baff": ["Öppna profilen för ", ["login"]],
   "e8f34134e0717d84": "Öppna profil",
   "536afa69113b3cdc": "PR:er som väntar på min granskning",
@@ -18843,6 +18907,12 @@
   "077f9ec884e17e9e": "Slå på mikrofonen",
   "7777229329a92acb": "Stäng av mikrofonen",
   "cc542f625db37f50": "Avsluta samtal",
+  "ee14f73415247fcc": "Slå ihop utan att vänta på att kraven uppfylls?",
+  "b919057b2006e814": [
+    "Det här slår ihop nu (",
+    ["method"],
+    ") och kringgår grenreglerna, så obligatoriska kontroller och granskningar hoppas över."
+  ],
   "c5da1f708037dc57": "Det gick inte att ändra väckningen",
   "58e13ddce38fce98": [
     [
@@ -20450,6 +20520,29 @@
   "797a847b60405422": "Lägg till ett modell-API för att skriva trådtitlar, commit-meddelanden och annan kort text utan att starta en kodagent.",
   "6cd8b646b9e46f4f": "Av · ",
   "9f06f839d33cb550": ["Fler åtgärder för ", ["name"]],
+  "ef4f8b78d9af196c": "Ingen logg tillgänglig.",
+  "a3ea3c9e752690de": [
+    "Tog ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "cd0ec25d3f02c2bf": "Förväntad",
+  "d25bb6870d32fe56": [
+    "Startade",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "e5a6b313e6d4f4c5": "Obligatorisk",
+  "61e1f62a3bf8ac7f": "Visa detaljer",
+  "3a7a505e7bb890be": "Visa logg",
+  "64579675536418bf": "Dölj logg",
+  "c6f9ccfa9792e8c1": "Kör om",
+  "9ed792fb64e9cf0b": "Läser in logg…",
   "0faf99576edf98ea": "Lägg till en textgenerator",
   "cb48e98d00817f82": "Skriver trådtitlar, commit-meddelanden och annan kort text utan att starta en kodagent. Din API-nyckel lagras i den här miljön.",
   "cb36fd455e309749": "Tjänst",

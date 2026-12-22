@@ -10602,6 +10602,16 @@
   "9f6da3c4955bdd3a": "Pending",
   "8e87a705b94895b2": "Running",
   "923f23c203c37117": "Tasks",
+  "a31fcd30ec8bdd88": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " failing check"],
+        "other": [["count"], " failing checks"]
+      }
+    ]
+  ],
   "5f7f8574b44545a1": ["Threads started by ", ["bot"]],
   "a99248abe1c60a04": "Bots",
   "4cfac1a091aae90a": "All done",
@@ -13609,6 +13619,7 @@
   "5a5b5cef22274c05": "Convert to draft",
   "591d0c71e4717e80": "Confirm merge?",
   "4da923a8a4e1a3ee": "Merge now",
+  "239fa792ecfdb811": "Merge, bypassing rules…",
   "d795226536612d09": "Confirm auto-merge?",
   "407cf5c07f44ac11": "Enable auto-merge",
   "b820d1850204d197": "Confirm close?",
@@ -15440,6 +15451,59 @@
       }
     ]
   ],
+  "a7e7ca9389dc33d0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " pending check"],
+        "other": [["count"], " pending checks"]
+      }
+    ]
+  ],
+  "3811549361ed48bb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " in progress check"],
+        "other": [["count"], " in progress checks"]
+      }
+    ]
+  ],
+  "ea8ac168b699f08a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " skipped check"],
+        "other": [["count"], " skipped checks"]
+      }
+    ]
+  ],
+  "3d8434c533998763": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " neutral check"],
+        "other": [["count"], " neutral checks"]
+      }
+    ]
+  ],
+  "45cf4c8491c8c934": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " successful check"],
+        "other": [["count"], " successful checks"]
+      }
+    ]
+  ],
+  "3611d4928bb0e151": "Could not read the check's log",
+  "91a313494edb2137": ["Could not re-run ", ["name"]],
+  "6fa529504b4e4233": ["Re-running ", ["name"]],
   "3067f0998a85baff": ["Open ", ["login"], "'s profile"],
   "e8f34134e0717d84": "Open profile",
   "536afa69113b3cdc": "PRs Requesting My Review",
@@ -18733,6 +18797,12 @@
   "077f9ec884e17e9e": "Unmute microphone",
   "7777229329a92acb": "Mute microphone",
   "cc542f625db37f50": "End call",
+  "ee14f73415247fcc": "Merge without waiting for requirements?",
+  "b919057b2006e814": [
+    "This merges now (",
+    ["method"],
+    ") and bypasses branch rules, so required checks and reviews are skipped."
+  ],
   "c5da1f708037dc57": "Could not update the wake",
   "58e13ddce38fce98": [
     [
@@ -20333,6 +20403,29 @@
   "797a847b60405422": "Add a model API to write thread titles, commit messages, and other short text without starting a coding agent.",
   "6cd8b646b9e46f4f": "Off · ",
   "9f06f839d33cb550": ["More actions for ", ["name"]],
+  "ef4f8b78d9af196c": "No log available.",
+  "a3ea3c9e752690de": [
+    "Took ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "cd0ec25d3f02c2bf": "Expected",
+  "d25bb6870d32fe56": [
+    "Started",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "e5a6b313e6d4f4c5": "Required",
+  "61e1f62a3bf8ac7f": "View details",
+  "3a7a505e7bb890be": "Show log",
+  "64579675536418bf": "Hide log",
+  "c6f9ccfa9792e8c1": "Re-run",
+  "9ed792fb64e9cf0b": "Loading log…",
   "0faf99576edf98ea": "Add a text generator",
   "cb48e98d00817f82": "Writes thread titles, commit messages, and other short text without starting a coding agent. Your API key is stored on this environment.",
   "cb36fd455e309749": "Service",

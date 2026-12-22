@@ -659,7 +659,12 @@ function withRateLimitBackoff(
 
   const wrapped = {
     kind: api.kind,
-    capabilities: api.capabilities,
+    // microcode: clients offer check logs and reruns wherever the provider has them
+    capabilities: {
+      ...api.capabilities,
+      ...(api.getCheckLogs === undefined ? {} : { checkLogs: true }),
+      ...(api.rerunChecks === undefined ? {} : { rerunChecks: true }),
+    },
     ...(api.mergeMessageRewrite === undefined
       ? {}
       : { mergeMessageRewrite: api.mergeMessageRewrite }),
@@ -2461,6 +2466,7 @@ const make = Effect.gen(function* () {
             ...(changeRequest.visibility === undefined
               ? {}
               : { visibility: changeRequest.visibility }),
+            ...(changeRequest.viewerCanBypassRules === true ? { viewerCanBypassRules: true } : {}), // microcode
           })),
         ),
       ),
@@ -2775,6 +2781,11 @@ const make = Effect.gen(function* () {
                     ...(input.updateMethod === undefined
                       ? {}
                       : { updateMethod: input.updateMethod }),
+                    ...(input.bypassRules === true &&
+                    input.action === "merge" &&
+                    input.stackNumber === undefined
+                      ? { bypassRules: true }
+                      : {}), // microcode
                   })
                   .pipe(
                     Effect.ensuring(

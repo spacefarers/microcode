@@ -11786,6 +11786,18 @@
   "9f6da3c4955bdd3a": "Nie rozpoczęto",
   "8e87a705b94895b2": "W toku",
   "923f23c203c37117": "Zadania",
+  "a31fcd30ec8bdd88": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " nieudane sprawdzenie"],
+        "few": [["count"], " nieudane sprawdzenia"],
+        "many": [["count"], " nieudanych sprawdzeń"],
+        "other": [["count"], " nieudanego sprawdzenia"]
+      }
+    ]
+  ],
   "5f7f8574b44545a1": ["Wątki uruchomione przez ", ["bot"]],
   "a99248abe1c60a04": "Boty",
   "4cfac1a091aae90a": "Wszystko gotowe",
@@ -14967,6 +14979,7 @@
   "5a5b5cef22274c05": "Przekształć w wersję roboczą",
   "591d0c71e4717e80": "Potwierdzić scalenie?",
   "4da923a8a4e1a3ee": "Scal teraz",
+  "239fa792ecfdb811": "Scal z pominięciem reguł…",
   "d795226536612d09": "Potwierdzić automatyczne scalanie?",
   "407cf5c07f44ac11": "Włącz automatyczne scalanie",
   "b820d1850204d197": "Potwierdzić zamknięcie?",
@@ -16991,6 +17004,69 @@
       }
     ]
   ],
+  "a7e7ca9389dc33d0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " oczekujące sprawdzenie"],
+        "few": [["count"], " oczekujące sprawdzenia"],
+        "many": [["count"], " oczekujących sprawdzeń"],
+        "other": [["count"], " oczekującego sprawdzenia"]
+      }
+    ]
+  ],
+  "3811549361ed48bb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " trwające sprawdzenie"],
+        "few": [["count"], " trwające sprawdzenia"],
+        "many": [["count"], " trwających sprawdzeń"],
+        "other": [["count"], " trwającego sprawdzenia"]
+      }
+    ]
+  ],
+  "ea8ac168b699f08a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " pominięte sprawdzenie"],
+        "few": [["count"], " pominięte sprawdzenia"],
+        "many": [["count"], " pominiętych sprawdzeń"],
+        "other": [["count"], " pominiętego sprawdzenia"]
+      }
+    ]
+  ],
+  "3d8434c533998763": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " neutralne sprawdzenie"],
+        "few": [["count"], " neutralne sprawdzenia"],
+        "many": [["count"], " neutralnych sprawdzeń"],
+        "other": [["count"], " neutralnego sprawdzenia"]
+      }
+    ]
+  ],
+  "45cf4c8491c8c934": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " udane sprawdzenie"],
+        "few": [["count"], " udane sprawdzenia"],
+        "many": [["count"], " udanych sprawdzeń"],
+        "other": [["count"], " udanego sprawdzenia"]
+      }
+    ]
+  ],
+  "3611d4928bb0e151": "Nie udało się odczytać logu sprawdzenia",
+  "91a313494edb2137": ["Nie udało się ponownie uruchomić ", ["name"]],
+  "6fa529504b4e4233": ["Ponowne uruchamianie ", ["name"]],
   "3067f0998a85baff": ["Otwórz profil użytkownika ", ["login"]],
   "e8f34134e0717d84": "Otwórz profil",
   "536afa69113b3cdc": "Pull requesty oczekujące na mój przegląd",
@@ -20426,6 +20502,12 @@
   "077f9ec884e17e9e": "Włącz mikrofon",
   "7777229329a92acb": "Wycisz mikrofon",
   "cc542f625db37f50": "Zakończ rozmowę",
+  "ee14f73415247fcc": "Scalić bez czekania na spełnienie wymagań?",
+  "b919057b2006e814": [
+    "To scala od razu (",
+    ["method"],
+    ") i pomija reguły gałęzi, więc wymagane sprawdzenia i recenzje zostaną pominięte."
+  ],
   "c5da1f708037dc57": "Nie udało się zmienić wybudzenia",
   "58e13ddce38fce98": [
     [
@@ -22072,6 +22154,29 @@
   "797a847b60405422": "Dodaj API modelu, aby pisać tytuły wątków, komunikaty commitów i inne krótkie teksty bez uruchamiania agenta kodującego.",
   "6cd8b646b9e46f4f": "Wył. · ",
   "9f06f839d33cb550": ["Więcej akcji dla ", ["name"]],
+  "ef4f8b78d9af196c": "Brak dostępnego logu.",
+  "a3ea3c9e752690de": [
+    "Trwało ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "cd0ec25d3f02c2bf": "Oczekiwane",
+  "d25bb6870d32fe56": [
+    "Rozpoczęto",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "e5a6b313e6d4f4c5": "Wymagane",
+  "61e1f62a3bf8ac7f": "Pokaż szczegóły",
+  "3a7a505e7bb890be": "Pokaż log",
+  "64579675536418bf": "Ukryj log",
+  "c6f9ccfa9792e8c1": "Uruchom ponownie",
+  "9ed792fb64e9cf0b": "Ładowanie logu…",
   "0faf99576edf98ea": "Dodaj generator tekstu",
   "cb48e98d00817f82": "Pisze tytuły wątków, komunikaty commitów i inne krótkie teksty bez uruchamiania agenta kodującego. Twój klucz API jest przechowywany w tym środowisku.",
   "cb36fd455e309749": "Usługa",

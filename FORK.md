@@ -427,91 +427,111 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/server/src/mcp/toolkits/project/handlers.ts`          | M      | A bot hears back from threads it launches without asking to                                    |
 | `apps/server/src/orchestration-v2/Adapters/CodexAdapter.ts` | M      | Sends a bot its instructions                                                                   |
 | `apps/server/src/orchestration-v2/runtimeLayer.ts`          | M      | Adds bots to the runtime policy                                                                |
+| `apps/server/src/auth/RpcAuthorization.ts`                  | M      | Read scope for `pullRequests.checkLogs`                                                        |
+| `apps/server/src/observability/RpcInstrumentation.ts`       | M      | Traces the check log and rerun RPCs as pull request calls                                      |
+| `apps/server/src/pullRequest/PullRequestService.ts`         | M      | Advertises check logs and reruns; passes the bypass-rules merge and its permission             |
 
 ### Web
 
-| Path                                                      | Change | Reason                                                                                         |
-| --------------------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------- |
-| `apps/web/src/components/Sidebar.logic.ts`                | M      | New thread reuses the current or last-used project instead of opening the picker               |
-| `apps/web/src/shortcuts/chatRouteCommands.ts`             | M      | New thread reuses the current or last-used project instead of opening the picker               |
-| `apps/web/src/components/ComposerPromptEditorTiptap.tsx`  | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands |
-| `apps/web/src/components/chat/ChatComposer.tsx`           | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands |
-| `apps/web/src/components/settings/VoiceSettingsPanel.tsx` | M      | Streaming switch for OpenAI, and the live words switch (upstream branch)                       |
-| `apps/web/src/index.css`                                  | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands |
-| `apps/web/src/speech/browserVoiceInput.ts`                | M      | Streams OpenAI dictation; reports the locale for live words (upstream branch)                  |
-| `apps/web/src/speech/useEnvironmentSpeechInput.ts`        | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands |
-| `apps/web/src/speech/voiceInputSession.ts`                | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands |
-| `apps/web/src/speech/voiceLivePreview.ts`                 | A      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands |
-| `apps/web/src/fork/VoiceCall.tsx`                         | A      | Call menu and call bar for web and desktop                                                     |
-| `apps/web/src/fork/voiceCallSession.ts`                   | A      | Web and desktop calls over browser WebRTC                                                      |
-| `apps/web/src/components/chat/ChatHeader.tsx`             | M      | Starts a voice call from the header of a thread or draft                                       |
-| `apps/web/src/components/AppRouteModal.tsx`               | M      | Keeps voice controls usable inside Settings and Usage                                          |
-| `apps/web/src/routes/_chat.tsx`                           | M      | Mounts the call bar above every view                                                           |
-| `apps/web/src/fork/fnDictation.ts`                        | A      | macOS focused Fn (Globe) dictation shortcut handler and chord guard                            |
-| `apps/web/src/speech/useDictationShortcut.ts`             | M      | Connects macOS focused Fn dictation events and shortcut label                                  |
-| `apps/web/src/components/preview/PreviewChromeRow.tsx`    | M      | Omnibox autocomplete dropdown and leading/trailing address bar slots                           |
-| `apps/web/src/components/preview/PreviewMoreMenu.tsx`     | M      | Adds Print, Save page, View source, and Bookmarks & History menu items                         |
-| `apps/web/src/components/preview/PreviewView.tsx`         | M      | Wires Site Info, Bookmarks, Downloads, global history, and Chrome parity menu actions          |
-| `apps/web/src/fork/BrowserDownloadsPopover.tsx`           | A      | Live browser downloads progress, cancel, open, and reveal-in-folder popover                    |
-| `apps/web/src/fork/BrowserLibraryPopover.tsx`             | A      | Address bar bookmark star and searchable Bookmarks & Global History popover                    |
-| `apps/web/src/fork/BrowserSiteInfoPopover.tsx`            | A      | Address bar TLS/security indicator and per-origin site permissions / external-app manager      |
-| `apps/web/src/fork/browserBookmarksStore.ts`              | A      | Persistent bookmarks, 2,000-entry global history, and Omnibox suggestion ranker                |
-| `apps/web/src/components/chat/ComposerSurface.tsx`        | M      | Start point of the sent-message motion                                                         |
-| `apps/web/src/components/chat/TimelineUserMessageRow.tsx` | M      | End point of the sent-message motion                                                           |
-| `apps/web/src/components/chat/sendFlight.ts`              | A      | Moves sent text from the composer into its bubble                                              |
-| `apps/web/src/components/chat/useComposerSend.ts`         | M      | Starts the sent-message motion                                                                 |
-| `apps/web/src/speech/browserPcmCapture.ts`                | M      | Records from the microphone warmCapture.ts opened                                              |
-| `apps/web/src/themePalette.ts`                            | M      | Colors for the sent-message motion                                                             |
-| `apps/web/src/components/CommandPaletteThreadActions.tsx` | M      | Icon for the bot action                                                                        |
-| `apps/web/src/contextMenuFallback.ts`                     | M      | Icon for the bot action                                                                        |
-| `apps/web/src/fork/SidebarBots.tsx`                       | A      | Lists bots and the threads they started above the user's own threads                           |
-| `apps/web/src/components/chat/ThreadNow.tsx`              | M      | Exports its line for the wake line                                                             |
-| `apps/web/src/fork/useThreadWake.tsx`                     | A      | The line at the end of a thread that says what its sleeping agent waits for                    |
-| `apps/web/src/fork/warmCapture.ts`                        | A      | Opens the microphone and audio engine on the Fn press, and closes them if it was a shortcut    |
-| `apps/web/src/components/chat/ThreadAutomationsPanel.tsx` | M      | Leaves out wakes, which the end of the thread shows                                            |
-| `apps/web/src/components/sidebar/useUpdateEverything.ts`  | M      | A web page served by an outdated server also looks up the newest release                       |
-| `apps/web/src/fork/middleClickDictation.ts`               | A      | The middle mouse button works like Fn for dictation                                            |
-| `apps/web/src/fork/BotInstructionsDialog.tsx`             | A      | The Bot instructions dialog                                                                    |
-| `apps/web/src/routes/__root.tsx`                          | M      | Mounts the Bot instructions dialog                                                             |
-| `apps/web/src/components/Sidebar.drag.ts`                 | M      | Drags account for the Working section at the top                                               |
-| `apps/web/src/components/sidebar/SidebarListMarkers.tsx`  | M      | Rule between Working and the threads below it                                                  |
-| `apps/web/src/fork/ThreadActivityRing.tsx`                | A      | Moving ring for working and waiting threads                                                    |
-| `apps/web/src/fork/threadActivityRing.css`                | A      | Stepped keyframes for ThreadActivityRing.tsx                                                   |
-| `apps/web/src/components/ThreadGroupDialog.tsx`           | M      | Renaming a bot keeps it a bot, with its instructions                                           |
+| Path                                                             | Change | Reason                                                                                         |
+| ---------------------------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------- |
+| `apps/web/src/components/Sidebar.logic.ts`                       | M      | New thread reuses the current or last-used project instead of opening the picker               |
+| `apps/web/src/shortcuts/chatRouteCommands.ts`                    | M      | New thread reuses the current or last-used project instead of opening the picker               |
+| `apps/web/src/components/ComposerPromptEditorTiptap.tsx`         | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands |
+| `apps/web/src/components/chat/ChatComposer.tsx`                  | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands |
+| `apps/web/src/components/settings/VoiceSettingsPanel.tsx`        | M      | Streaming switch for OpenAI, and the live words switch (upstream branch)                       |
+| `apps/web/src/index.css`                                         | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands |
+| `apps/web/src/speech/browserVoiceInput.ts`                       | M      | Streams OpenAI dictation; reports the locale for live words (upstream branch)                  |
+| `apps/web/src/speech/useEnvironmentSpeechInput.ts`               | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands |
+| `apps/web/src/speech/voiceInputSession.ts`                       | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands |
+| `apps/web/src/speech/voiceLivePreview.ts`                        | A      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands |
+| `apps/web/src/fork/VoiceCall.tsx`                                | A      | Call menu and call bar for web and desktop                                                     |
+| `apps/web/src/fork/voiceCallSession.ts`                          | A      | Web and desktop calls over browser WebRTC                                                      |
+| `apps/web/src/components/chat/ChatHeader.tsx`                    | M      | Starts a voice call from the header of a thread or draft                                       |
+| `apps/web/src/components/AppRouteModal.tsx`                      | M      | Keeps voice controls usable inside Settings and Usage                                          |
+| `apps/web/src/routes/_chat.tsx`                                  | M      | Mounts the call bar above every view                                                           |
+| `apps/web/src/fork/fnDictation.ts`                               | A      | macOS focused Fn (Globe) dictation shortcut handler and chord guard                            |
+| `apps/web/src/speech/useDictationShortcut.ts`                    | M      | Connects macOS focused Fn dictation events and shortcut label                                  |
+| `apps/web/src/components/preview/PreviewChromeRow.tsx`           | M      | Omnibox autocomplete dropdown and leading/trailing address bar slots                           |
+| `apps/web/src/components/preview/PreviewMoreMenu.tsx`            | M      | Adds Print, Save page, View source, and Bookmarks & History menu items                         |
+| `apps/web/src/components/preview/PreviewView.tsx`                | M      | Wires Site Info, Bookmarks, Downloads, global history, and Chrome parity menu actions          |
+| `apps/web/src/fork/BrowserDownloadsPopover.tsx`                  | A      | Live browser downloads progress, cancel, open, and reveal-in-folder popover                    |
+| `apps/web/src/fork/BrowserLibraryPopover.tsx`                    | A      | Address bar bookmark star and searchable Bookmarks & Global History popover                    |
+| `apps/web/src/fork/BrowserSiteInfoPopover.tsx`                   | A      | Address bar TLS/security indicator and per-origin site permissions / external-app manager      |
+| `apps/web/src/fork/browserBookmarksStore.ts`                     | A      | Persistent bookmarks, 2,000-entry global history, and Omnibox suggestion ranker                |
+| `apps/web/src/components/chat/ComposerSurface.tsx`               | M      | Start point of the sent-message motion                                                         |
+| `apps/web/src/components/chat/TimelineUserMessageRow.tsx`        | M      | End point of the sent-message motion                                                           |
+| `apps/web/src/components/chat/sendFlight.ts`                     | A      | Moves sent text from the composer into its bubble                                              |
+| `apps/web/src/components/chat/useComposerSend.ts`                | M      | Starts the sent-message motion                                                                 |
+| `apps/web/src/speech/browserPcmCapture.ts`                       | M      | Records from the microphone warmCapture.ts opened                                              |
+| `apps/web/src/themePalette.ts`                                   | M      | Colors for the sent-message motion                                                             |
+| `apps/web/src/components/CommandPaletteThreadActions.tsx`        | M      | Icon for the bot action                                                                        |
+| `apps/web/src/contextMenuFallback.ts`                            | M      | Icon for the bot action                                                                        |
+| `apps/web/src/fork/SidebarBots.tsx`                              | A      | Lists bots and the threads they started above the user's own threads                           |
+| `apps/web/src/components/chat/ThreadNow.tsx`                     | M      | Exports its line for the wake line                                                             |
+| `apps/web/src/fork/useThreadWake.tsx`                            | A      | The line at the end of a thread that says what its sleeping agent waits for                    |
+| `apps/web/src/fork/warmCapture.ts`                               | A      | Opens the microphone and audio engine on the Fn press, and closes them if it was a shortcut    |
+| `apps/web/src/components/chat/ThreadAutomationsPanel.tsx`        | M      | Leaves out wakes, which the end of the thread shows                                            |
+| `apps/web/src/components/sidebar/useUpdateEverything.ts`         | M      | A web page served by an outdated server also looks up the newest release                       |
+| `apps/web/src/fork/middleClickDictation.ts`                      | A      | The middle mouse button works like Fn for dictation                                            |
+| `apps/web/src/fork/BotInstructionsDialog.tsx`                    | A      | The Bot instructions dialog                                                                    |
+| `apps/web/src/routes/__root.tsx`                                 | M      | Mounts the Bot instructions dialog                                                             |
+| `apps/web/src/components/Sidebar.drag.ts`                        | M      | Drags account for the Working section at the top                                               |
+| `apps/web/src/components/sidebar/SidebarListMarkers.tsx`         | M      | Rule between Working and the threads below it                                                  |
+| `apps/web/src/fork/ThreadActivityRing.tsx`                       | A      | Moving ring for working and waiting threads                                                    |
+| `apps/web/src/fork/threadActivityRing.css`                       | A      | Stepped keyframes for ThreadActivityRing.tsx                                                   |
+| `apps/web/src/components/ThreadGroupDialog.tsx`                  | M      | Renaming a bot keeps it a bot, with its instructions                                           |
+| `apps/web/src/components/pullRequest/PullRequestActionsMenu.tsx` | M      | "Merge, bypassing rules…" item                                                                 |
+| `apps/web/src/components/pullRequest/PullRequestDetailPanel.tsx` | M      | Offers and sends the bypass-rules merge                                                        |
+| `apps/web/src/components/pullRequest/PullRequestSummaryTab.tsx`  | M      | Checks section uses PullRequestChecksList                                                      |
+| `apps/web/src/fork/PullRequestChecksList.tsx`                    | A      | GitHub-style checks: counted, grouped by state, timing, required, log and re-run               |
+| `apps/web/src/fork/pullRequestBypassMerge.ts`                    | A      | When to offer an admin merge past branch rules, and its confirmation                           |
 
 ### Shared packages
 
-| Path                                                     | Change | Reason                                                                                         |
-| -------------------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------- |
-| `packages/client-runtime/src/voice-input/controller.ts`  | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands |
-| `packages/client-runtime/src/voice-input/index.ts`       | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands |
-| `packages/client-runtime/src/voice-input/preview.ts`     | A      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands |
-| `packages/client-runtime/src/voice-input/stream.ts`      | M      | Names the cloud provider when opening the voice socket                                         |
-| `packages/contracts/src/environment.ts`                  | M      | `cloudVoiceStreaming` capability                                                               |
-| `packages/contracts/src/speech.ts`                       | M      | Cloud providers that stream, and `cloudProvider` on the voice socket                           |
-| `packages/client-runtime/README.md`                      | M      | Lists `voice-call`                                                                             |
-| `packages/client-runtime/package.json`                   | M      | Exports `voice-call`                                                                           |
-| `packages/client-runtime/src/voice-call/controller.ts`   | A      | Shared call controller                                                                         |
-| `packages/client-runtime/src/voice-call/index.ts`        | A      | Shared call controller                                                                         |
-| `packages/client-runtime/src/voice-input/environment.ts` | M      | Request that answers a call offer                                                              |
-| `packages/contracts/src/ipc.ts`                          | M      | macOS Fn dictation IPC event and Chrome parity browser IPC contracts                           |
-| `packages/client-runtime/src/sendMotion.ts`              | A      | Shared timing of the sent-message motion                                                       |
-| `packages/client-runtime/src/state/threadGroups.ts`      | M      | Group pickers leave out bots                                                                   |
-| `packages/client-runtime/src/state/threadShell.ts`       | M      | Bots stay grouped while Thread groups is off                                                   |
-| `packages/contracts/src/orchestrationV2.ts`              | M      | `bot` flag on a thread group                                                                   |
-| `packages/shared/src/fork/threadBots.ts`                 | A      | What a bot is, and how lists arrange bots                                                      |
-| `packages/contracts/src/index.ts`                        | M      | Exports threadWake.ts                                                                          |
-| `packages/contracts/src/scheduledTask.ts`                | M      | A stored one-time task can carry an agent's wake                                               |
-| `packages/contracts/src/threadWake.ts`                   | A      | What an agent's wake holds, and the `wake_me` input and result                                 |
-| `packages/shared/src/fork/threadWake.ts`                 | A      | Which wake a thread shows, for web and mobile                                                  |
-| `packages/shared/src/t3McpToolPresentation.ts`           | M      | Names `wake_me` in the work log                                                                |
-| `packages/provider-core/src/server/wakeInstructions.ts`  | A      | Tells every agent to wait and watch with `wake_me`                                             |
-| `packages/provider-core/package.json`                    | M      | Exports botInstructions.ts                                                                     |
-| `packages/provider-core/src/server/ProviderAdapter.ts`   | M      | The runtime policy says when a thread is a bot's main one                                      |
-| `packages/provider-core/src/server/botInstructions.ts`   | A      | What every bot is told: delegate, and keep its own thread small                                |
-| `packages/provider-pi/src/server/adapter.ts`             | M      | Hands Pi a bot's instructions when it starts                                                   |
-| `packages/provider-pi/src/server/mcpExtensionSource.ts`  | M      | Adds a bot's instructions to Pi's system prompt                                                |
-| `packages/client-runtime/src/state/threadStatus.ts`      | M      | Busy rows no longer step back                                                                  |
+| Path                                                                     | Change | Reason                                                                                         |
+| ------------------------------------------------------------------------ | ------ | ---------------------------------------------------------------------------------------------- |
+| `packages/client-runtime/src/voice-input/controller.ts`                  | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands |
+| `packages/client-runtime/src/voice-input/index.ts`                       | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands |
+| `packages/client-runtime/src/voice-input/preview.ts`                     | A      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands |
+| `packages/client-runtime/src/voice-input/stream.ts`                      | M      | Names the cloud provider when opening the voice socket                                         |
+| `packages/contracts/src/environment.ts`                                  | M      | `cloudVoiceStreaming` capability                                                               |
+| `packages/contracts/src/speech.ts`                                       | M      | Cloud providers that stream, and `cloudProvider` on the voice socket                           |
+| `packages/client-runtime/README.md`                                      | M      | Lists `voice-call`                                                                             |
+| `packages/client-runtime/package.json`                                   | M      | Exports `voice-call`                                                                           |
+| `packages/client-runtime/src/voice-call/controller.ts`                   | A      | Shared call controller                                                                         |
+| `packages/client-runtime/src/voice-call/index.ts`                        | A      | Shared call controller                                                                         |
+| `packages/client-runtime/src/voice-input/environment.ts`                 | M      | Request that answers a call offer                                                              |
+| `packages/contracts/src/ipc.ts`                                          | M      | macOS Fn dictation IPC event and Chrome parity browser IPC contracts                           |
+| `packages/client-runtime/src/sendMotion.ts`                              | A      | Shared timing of the sent-message motion                                                       |
+| `packages/client-runtime/src/state/threadGroups.ts`                      | M      | Group pickers leave out bots                                                                   |
+| `packages/client-runtime/src/state/threadShell.ts`                       | M      | Bots stay grouped while Thread groups is off                                                   |
+| `packages/contracts/src/orchestrationV2.ts`                              | M      | `bot` flag on a thread group                                                                   |
+| `packages/shared/src/fork/threadBots.ts`                                 | A      | What a bot is, and how lists arrange bots                                                      |
+| `packages/contracts/src/index.ts`                                        | M      | Exports threadWake.ts                                                                          |
+| `packages/contracts/src/scheduledTask.ts`                                | M      | A stored one-time task can carry an agent's wake                                               |
+| `packages/contracts/src/threadWake.ts`                                   | A      | What an agent's wake holds, and the `wake_me` input and result                                 |
+| `packages/shared/src/fork/threadWake.ts`                                 | A      | Which wake a thread shows, for web and mobile                                                  |
+| `packages/shared/src/t3McpToolPresentation.ts`                           | M      | Names `wake_me` in the work log                                                                |
+| `packages/provider-core/src/server/wakeInstructions.ts`                  | A      | Tells every agent to wait and watch with `wake_me`                                             |
+| `packages/provider-core/package.json`                                    | M      | Exports botInstructions.ts                                                                     |
+| `packages/provider-core/src/server/ProviderAdapter.ts`                   | M      | The runtime policy says when a thread is a bot's main one                                      |
+| `packages/provider-core/src/server/botInstructions.ts`                   | A      | What every bot is told: delegate, and keep its own thread small                                |
+| `packages/provider-pi/src/server/adapter.ts`                             | M      | Hands Pi a bot's instructions when it starts                                                   |
+| `packages/provider-pi/src/server/mcpExtensionSource.ts`                  | M      | Adds a bot's instructions to Pi's system prompt                                                |
+| `packages/client-runtime/src/state/threadStatus.ts`                      | M      | Busy rows no longer step back                                                                  |
+| `packages/client-runtime/src/state/pullRequestRouting.ts`                | M      | Routes the check log and rerun RPCs                                                            |
+| `packages/client-runtime/src/state/pullRequests.ts`                      | M      | Check log and rerun commands                                                                   |
+| `packages/contracts/src/clientRpcPermissions.ts`                         | M      | Rerunning checks needs source control write                                                    |
+| `packages/contracts/src/pullRequest.ts`                                  | M      | Check workflow and timing, bypass-rules merge, check log and rerun capabilities                |
+| `packages/contracts/src/pullRequestCheckActions.ts`                      | A      | Check log and rerun RPC payloads                                                               |
+| `packages/contracts/src/rpc.ts`                                          | M      | `pullRequests.checkLogs` and `pullRequests.rerunChecks`                                        |
+| `packages/source-control-core/src/server/PullRequestProvider.ts`         | M      | Bypass-rules merge input and detail flag                                                       |
+| `packages/source-control-github/src/server/GitHubPullRequestApi.ts`      | M      | An admin merge skips the queue and auto-merge, like `gh pr merge --admin`                      |
+| `packages/source-control-github/src/server/GitHubPullRequestProvider.ts` | M      | Passes the bypass-rules merge through                                                          |
+| `packages/source-control-github/src/server/gitHubPullRequestJson.ts`     | M      | Check workflow, timing and run title; viewerCanMergeAsAdmin                                    |
+| `packages/source-control-github/src/server/pullRequestReads.graphql`     | M      | Reads check run titles and viewerCanMergeAsAdmin                                               |
+| `packages/source-control-github/src/server/pullRequestReads.graphql.ts`  | M      | Regenerated from pullRequestReads.graphql                                                      |
 
 ### Other
 

@@ -2159,6 +2159,20 @@ export function createPullRequestEnvironmentAtoms<R, E>(
       scheduler: commandScheduler,
       concurrency: serialPerEnvironment,
     }),
+    // microcode: a check's log tail and reruns, from the pull request view
+    checkLogs: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:pull-requests:check-logs",
+      tag: WS_METHODS.pullRequestsCheckLogs,
+      execute: (input) => routedRequest(WS_METHODS.pullRequestsCheckLogs, input),
+      scheduler: commandScheduler,
+    }),
+    rerunChecks: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:pull-requests:rerun-checks",
+      tag: WS_METHODS.pullRequestsRerunChecks,
+      execute: (input) => routedRequest(WS_METHODS.pullRequestsRerunChecks, input),
+      scheduler: commandScheduler,
+      concurrency: serialPerEnvironment,
+    }),
     updateComment: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:pull-requests:update-comment",
       tag: WS_METHODS.pullRequestsUpdateComment,

@@ -567,6 +567,7 @@ const subjectScope = (subjectId: string, pullRequestId: string) => ({
 const checkRun = (fields: Record<string, unknown>) => ({
   __typename: "CheckRun",
   name: "",
+  title: null,
   status: "COMPLETED",
   conclusion: null,
   startedAt: null,

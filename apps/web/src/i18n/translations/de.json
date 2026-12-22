@@ -10887,6 +10887,16 @@
   "9f6da3c4955bdd3a": "Nicht begonnen",
   "8e87a705b94895b2": "Läuft",
   "923f23c203c37117": "Aufgaben",
+  "a31fcd30ec8bdd88": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fehlgeschlagener Check"],
+        "other": [["count"], " fehlgeschlagene Checks"]
+      }
+    ]
+  ],
   "5f7f8574b44545a1": ["Threads, gestartet von ", ["bot"]],
   "a99248abe1c60a04": "Bots",
   "4cfac1a091aae90a": "Alles erledigt",
@@ -13945,6 +13955,7 @@
   "5a5b5cef22274c05": "In Entwurf umwandeln",
   "591d0c71e4717e80": "Merge bestätigen?",
   "4da923a8a4e1a3ee": "Jetzt mergen",
+  "239fa792ecfdb811": "Mergen und Regeln umgehen…",
   "d795226536612d09": "Auto-Merge bestätigen?",
   "407cf5c07f44ac11": "Auto-Merge aktivieren",
   "b820d1850204d197": "Schließen bestätigen?",
@@ -15689,6 +15700,59 @@
       }
     ]
   ],
+  "a7e7ca9389dc33d0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " ausstehender Check"],
+        "other": [["count"], " ausstehende Checks"]
+      }
+    ]
+  ],
+  "3811549361ed48bb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " laufender Check"],
+        "other": [["count"], " laufende Checks"]
+      }
+    ]
+  ],
+  "ea8ac168b699f08a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " übersprungener Check"],
+        "other": [["count"], " übersprungene Checks"]
+      }
+    ]
+  ],
+  "3d8434c533998763": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " neutraler Check"],
+        "other": [["count"], " neutrale Checks"]
+      }
+    ]
+  ],
+  "45cf4c8491c8c934": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " erfolgreicher Check"],
+        "other": [["count"], " erfolgreiche Checks"]
+      }
+    ]
+  ],
+  "3611d4928bb0e151": "Das Log des Checks konnte nicht gelesen werden",
+  "91a313494edb2137": [["name"], " konnte nicht erneut gestartet werden"],
+  "6fa529504b4e4233": [["name"], " wird erneut ausgeführt"],
   "3067f0998a85baff": ["Profil von ", ["login"], " öffnen"],
   "e8f34134e0717d84": "Profil öffnen",
   "536afa69113b3cdc": "PRs mit Review-Anfrage an mich",
@@ -19014,6 +19078,12 @@
   "077f9ec884e17e9e": "Mikrofon einschalten",
   "7777229329a92acb": "Mikrofon stummschalten",
   "cc542f625db37f50": "Auflegen",
+  "ee14f73415247fcc": "Ohne Erfüllung der Anforderungen mergen?",
+  "b919057b2006e814": [
+    "Das mergt sofort (",
+    ["method"],
+    ") und umgeht die Branch-Regeln, sodass erforderliche Checks und Reviews übersprungen werden."
+  ],
   "c5da1f708037dc57": "Der Wecktermin konnte nicht geändert werden",
   "58e13ddce38fce98": [
     [
@@ -20624,6 +20694,29 @@
   "797a847b60405422": "Füge eine Modell-API hinzu, um Thread-Titel, Commit-Nachrichten und andere kurze Texte zu schreiben, ohne einen Coding-Agenten zu starten.",
   "6cd8b646b9e46f4f": "Aus · ",
   "9f06f839d33cb550": ["Weitere Aktionen für ", ["name"]],
+  "ef4f8b78d9af196c": "Kein Log verfügbar.",
+  "a3ea3c9e752690de": [
+    "Dauerte ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "cd0ec25d3f02c2bf": "Erwartet",
+  "d25bb6870d32fe56": [
+    "Gestartet",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "e5a6b313e6d4f4c5": "Erforderlich",
+  "61e1f62a3bf8ac7f": "Details anzeigen",
+  "3a7a505e7bb890be": "Log anzeigen",
+  "64579675536418bf": "Log ausblenden",
+  "c6f9ccfa9792e8c1": "Erneut ausführen",
+  "9ed792fb64e9cf0b": "Log wird geladen…",
   "0faf99576edf98ea": "Textgenerator hinzufügen",
   "cb48e98d00817f82": "Schreibt Thread-Titel, Commit-Nachrichten und andere kurze Texte, ohne einen Coding-Agenten zu starten. Dein API-Schlüssel wird in dieser Umgebung gespeichert.",
   "cb36fd455e309749": "Dienst",

@@ -166,6 +166,8 @@ const RPC_AGGREGATES = {
   [WS_METHODS.pullRequestsRunAction]: "pull-requests",
   [WS_METHODS.pullRequestsUpdate]: "pull-requests",
   [WS_METHODS.pullRequestsComment]: "pull-requests",
+  [WS_METHODS.pullRequestsCheckLogs]: "pull-requests", // microcode
+  [WS_METHODS.pullRequestsRerunChecks]: "pull-requests", // microcode
   [WS_METHODS.pullRequestsUpdateComment]: "pull-requests",
   [WS_METHODS.pullRequestsSubmitReview]: "pull-requests",
   [WS_METHODS.pullRequestsReplyToThread]: "pull-requests",

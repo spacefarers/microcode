@@ -807,6 +807,7 @@ export const make = Effect.gen(function* () {
           number: input.number,
           action: input.action,
           ...(input.removeAgentCreditsOnMerge === true ? { removeAgentCreditsOnMerge: true } : {}),
+          ...(input.bypassRules === true ? { bypassRules: true } : {}), // microcode
           ...(input.stackNumber === undefined ? {} : { stackNumber: input.stackNumber }),
           ...(input.expectedStackHeads === undefined
             ? {}

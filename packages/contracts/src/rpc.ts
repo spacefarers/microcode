@@ -255,6 +255,12 @@ import {
 } from "./guestShare.ts";
 import { PullRequestReviewGuideResult } from "./pullRequestReviewGuide.ts";
 import {
+  PullRequestCheckLog,
+  PullRequestCheckLogsInput,
+  PullRequestCheckRerun,
+  PullRequestRerunChecksInput,
+} from "./pullRequestCheckActions.ts"; // microcode
+import {
   PullRequestActionInput,
   PullRequestActivity,
   PullRequestArtifacts,
@@ -756,6 +762,8 @@ export const WS_METHODS = {
   pullRequestsRunAction: "pullRequests.runAction",
   pullRequestsUpdate: "pullRequests.update",
   pullRequestsComment: "pullRequests.comment",
+  pullRequestsCheckLogs: "pullRequests.checkLogs", // microcode
+  pullRequestsRerunChecks: "pullRequests.rerunChecks", // microcode
   pullRequestsUpdateComment: "pullRequests.updateComment",
   pullRequestsSubmitReview: "pullRequests.submitReview",
   pullRequestsReplyToThread: "pullRequests.replyToThread",
@@ -1522,6 +1530,19 @@ const WsPullRequestsUpdateRpc = Rpc.make(WS_METHODS.pullRequestsUpdate, {
 const WsPullRequestsCommentRpc = Rpc.make(WS_METHODS.pullRequestsComment, {
   payload: PullRequestCommentInput,
   success: Schema.Void,
+  error: PullRequestRpcError,
+});
+
+// microcode: check logs and reruns for the pull request view
+const WsPullRequestsCheckLogsRpc = Rpc.make(WS_METHODS.pullRequestsCheckLogs, {
+  payload: PullRequestCheckLogsInput,
+  success: Schema.Array(PullRequestCheckLog),
+  error: PullRequestRpcError,
+});
+
+const WsPullRequestsRerunChecksRpc = Rpc.make(WS_METHODS.pullRequestsRerunChecks, {
+  payload: PullRequestRerunChecksInput,
+  success: Schema.Array(PullRequestCheckRerun),
   error: PullRequestRpcError,
 });
 
@@ -2916,6 +2937,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsPullRequestsRunActionRpc,
   WsPullRequestsUpdateRpc,
   WsPullRequestsCommentRpc,
+  WsPullRequestsCheckLogsRpc, // microcode
+  WsPullRequestsRerunChecksRpc, // microcode
   WsPullRequestsUpdateCommentRpc,
   WsPullRequestsSubmitReviewRpc,
   WsPullRequestsReplyToThreadRpc,

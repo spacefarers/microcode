@@ -197,6 +197,7 @@ import { guideRunKey, useGuideRunStore } from "./guide/guideRunStore";
 import { useReviewGuideWriter } from "./guide/useReviewGuideWriter";
 
 import { changeRequestTermKind, type ChangeRequestTermKind } from "./changeRequestTerm";
+import { confirmBypassMerge, showsBypassMerge } from "~/fork/pullRequestBypassMerge"; // microcode
 
 const actionFailureLabels = (
   term: ChangeRequestTermKind,
@@ -1004,6 +1005,7 @@ export function PullRequestDetailPanel({
     action: PullRequestAction,
     method?: PullRequestMergeMethod,
     updateMethod?: PullRequestUpdateMethod,
+    bypassRules?: true, // microcode
   ) => {
     onActed?.(action, "sent");
     const result = await runAction({
@@ -1014,6 +1016,7 @@ export function PullRequestDetailPanel({
         ...mergeHeadPin(action, shownHeadSha),
         ...(method ? { mergeMethod: method } : {}),
         ...(updateMethod ? { updateMethod } : {}),
+        ...(bypassRules ? { bypassRules } : {}), // microcode
       },
     });
     setPendingAction(null);
@@ -1067,10 +1070,11 @@ export function PullRequestDetailPanel({
     action: PullRequestAction,
     method?: PullRequestMergeMethod,
     updateMethod?: PullRequestUpdateMethod,
+    bypassRules?: true, // microcode
   ) => {
     if (!canWriteSourceControl || pendingAction !== null) return false;
     setPendingAction(action);
-    return finishAction(action, method, updateMethod);
+    return finishAction(action, method, updateMethod, bypassRules);
   };
 
   const performCommentAction = async (body: string, action: "close" | "reopen") => {
@@ -1678,6 +1682,22 @@ export function PullRequestDetailPanel({
     !detail.isDraft &&
     !conflicting &&
     allowedMergeMethods.length > 0;
+  // microcode: an admin merge past branch rules, where GitHub allows the viewer one
+  const bypassMerge =
+    canWriteSourceControl &&
+    showsBypassMerge({
+      detail,
+      canMerge: !stackOwnsMerge && can("merge"),
+      mergesNormally: primaryAction === "merge",
+      conflicting,
+      hasMergeMethod: allowedMergeMethods.length > 0,
+    })
+      ? async () => {
+          if (await confirmBypassMerge(resolve, selectedMergeMethodLabel)) {
+            void perform("merge", selectedMergeMethod, undefined, true);
+          }
+        }
+      : undefined;
   const showsMergeMethods =
     !queue &&
     detail?.state === "open" &&
@@ -1958,6 +1978,7 @@ export function PullRequestDetailPanel({
                 perform={perform}
                 openOnHostText={openOnHostText}
                 copyReference={copyReference}
+                onBypassMerge={bypassMerge && (() => void bypassMerge())} // microcode
               />
             </>
           ) : null}

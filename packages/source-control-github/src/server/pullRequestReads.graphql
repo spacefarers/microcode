@@ -34,6 +34,8 @@ fragment CheckContext on StatusCheckRollupContext {
   }
   ... on CheckRun {
     name
+    # microcode: the run's own summary line, shown beside it in the checks list
+    title
     status
     conclusion
     startedAt
@@ -140,6 +142,8 @@ fragment PullRequestCoreFields on PullRequest {
   viewerCanUpdate
   viewerDidAuthor
   viewerCanUpdateBranch
+  # microcode: github.com only, like isRequired; offers a merge past branch rules
+  viewerCanMergeAsAdmin @include(if: $required)
   reviewRequests(first: $requestedReviewers) {
     nodes {
       requestedReviewer {

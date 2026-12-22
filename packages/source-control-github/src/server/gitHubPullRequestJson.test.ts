@@ -324,6 +324,7 @@ describe("pull request detail decoding", () => {
       : {
           __typename: "CheckRun",
           name: "",
+          title: null,
           status: "COMPLETED",
           conclusion: null,
           startedAt: null,

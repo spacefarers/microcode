@@ -108,6 +108,7 @@ export function PullRequestActionsMenu({
   perform,
   openOnHostText,
   copyReference,
+  onBypassMerge, // microcode
 }: {
   environmentId: EnvironmentId;
   reference: PullRequestRef;
@@ -163,6 +164,8 @@ export function PullRequestActionsMenu({
   perform: PerformPullRequestAction;
   openOnHostText: string;
   copyReference: (value: string, failureTitle: string) => void;
+  /** Merge past branch rules; set only where the host allows it (microcode). */
+  onBypassMerge?: (() => void) | undefined;
 }) {
   const gt = useGT();
   const openLink = useOpenLink(threadRef);
@@ -407,6 +410,14 @@ export function PullRequestActionsMenu({
                 {inlineConfirm.isArmed("merge") ? gt`Confirm merge?` : gt`Merge now`}
               </MenuItem>
             ) : null}
+            {
+              onBypassMerge ? (
+                <MenuItem disabled={actionPending} onClick={onBypassMerge}>
+                  <PullRequestGlyph.merged className="size-3.5" />
+                  {gt`Merge, bypassing rules…`}
+                </MenuItem>
+              ) : null /* microcode */
+            }
             {autoMergeArmed && can("disable-auto-merge") ? (
               <MenuItem disabled={actionPending} onClick={() => void perform("disable-auto-merge")}>
                 <PullRequestGlyph.merged className="size-3.5" />
@@ -434,7 +445,11 @@ export function PullRequestActionsMenu({
             ) : null}
             {showsMergeMethods ? (
               <>
-                {showsDraftToggle || showsMergeNow || showsAutoMerge ? <MenuSeparator /> : null}
+                {
+                  showsDraftToggle || showsMergeNow || showsAutoMerge || onBypassMerge ? (
+                    <MenuSeparator />
+                  ) : null /* microcode */
+                }
                 <MenuRadioGroup
                   value={selectedMergeMethod}
                   onValueChange={(method) => onSelectMergeMethod(method as PullRequestMergeMethod)}
@@ -457,7 +472,7 @@ export function PullRequestActionsMenu({
             ) : null}
             {pullRequestActionMenuHasGroup(
               showsDraftToggle,
-              showsAutoMerge || showsMergeNow,
+              showsAutoMerge || showsMergeNow || onBypassMerge !== undefined, // microcode
               showsMergeMethods,
             ) ? (
               <MenuSeparator />

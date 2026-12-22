@@ -10833,6 +10833,16 @@
   "9f6da3c4955bdd3a": "Non commencé",
   "8e87a705b94895b2": "En cours",
   "923f23c203c37117": "Tâches",
+  "a31fcd30ec8bdd88": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " check en échec"],
+        "other": [["count"], " checks en échec"]
+      }
+    ]
+  ],
   "5f7f8574b44545a1": ["Fils lancés par ", ["bot"]],
   "a99248abe1c60a04": "Bots",
   "4cfac1a091aae90a": "Tout est terminé",
@@ -13889,6 +13899,7 @@
   "5a5b5cef22274c05": "Convertir en brouillon",
   "591d0c71e4717e80": "Confirmer la fusion ?",
   "4da923a8a4e1a3ee": "Fusionner maintenant",
+  "239fa792ecfdb811": "Fusionner en contournant les règles…",
   "d795226536612d09": "Confirmer la fusion automatique ?",
   "407cf5c07f44ac11": "Activer la fusion automatique",
   "b820d1850204d197": "Confirmer la fermeture ?",
@@ -15703,6 +15714,59 @@
       }
     ]
   ],
+  "a7e7ca9389dc33d0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " check en attente"],
+        "other": [["count"], " checks en attente"]
+      }
+    ]
+  ],
+  "3811549361ed48bb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " check en cours"],
+        "other": [["count"], " checks en cours"]
+      }
+    ]
+  ],
+  "ea8ac168b699f08a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " check ignoré"],
+        "other": [["count"], " checks ignorés"]
+      }
+    ]
+  ],
+  "3d8434c533998763": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " check neutre"],
+        "other": [["count"], " checks neutres"]
+      }
+    ]
+  ],
+  "45cf4c8491c8c934": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " check réussi"],
+        "other": [["count"], " checks réussis"]
+      }
+    ]
+  ],
+  "3611d4928bb0e151": "Impossible de lire le journal du check",
+  "91a313494edb2137": ["Impossible de relancer ", ["name"]],
+  "6fa529504b4e4233": ["Relance de ", ["name"]],
   "3067f0998a85baff": ["Ouvrir le profil de ", ["login"]],
   "e8f34134e0717d84": "Ouvrir le profil",
   "536afa69113b3cdc": "PR qui demandent ma revue",
@@ -19061,6 +19125,12 @@
   "077f9ec884e17e9e": "Réactiver le micro",
   "7777229329a92acb": "Couper le micro",
   "cc542f625db37f50": "Raccrocher",
+  "ee14f73415247fcc": "Fusionner sans attendre que les exigences soient remplies ?",
+  "b919057b2006e814": [
+    "Cela fusionne maintenant (",
+    ["method"],
+    ") et contourne les règles de branche : les checks et revues requis sont ignorés."
+  ],
   "c5da1f708037dc57": "Impossible de modifier le réveil",
   "58e13ddce38fce98": [
     [
@@ -20668,6 +20738,29 @@
   "797a847b60405422": "Ajoutez une API de modèle pour rédiger les titres des fils, les messages de commit et d’autres textes courts sans démarrer d’agent de code.",
   "6cd8b646b9e46f4f": "Désactivé · ",
   "9f06f839d33cb550": ["Plus d’actions pour ", ["name"]],
+  "ef4f8b78d9af196c": "Aucun journal disponible.",
+  "a3ea3c9e752690de": [
+    "Durée : ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "cd0ec25d3f02c2bf": "Attendu",
+  "d25bb6870d32fe56": [
+    "Démarré",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "e5a6b313e6d4f4c5": "Requis",
+  "61e1f62a3bf8ac7f": "Voir les détails",
+  "3a7a505e7bb890be": "Afficher le journal",
+  "64579675536418bf": "Masquer le journal",
+  "c6f9ccfa9792e8c1": "Relancer",
+  "9ed792fb64e9cf0b": "Chargement du journal…",
   "0faf99576edf98ea": "Ajouter un générateur de texte",
   "cb48e98d00817f82": "Rédige les titres des fils, les messages de commit et d’autres textes courts sans démarrer d’agent de code. Votre clé d’API est stockée dans cet environnement.",
   "cb36fd455e309749": "Service",

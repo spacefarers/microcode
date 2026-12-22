@@ -155,6 +155,8 @@ interface CheckFields {
   readonly conclusion?: string | null | undefined;
   readonly state?: string | null | undefined;
   readonly description?: string | null | undefined;
+  readonly title?: string | null | undefined; // microcode: a check run's summary line
+  readonly createdAt?: string | null | undefined; // microcode: when a commit status was posted
   readonly detailsUrl?: string | null | undefined;
   readonly targetUrl?: string | null | undefined;
   /** Empty for app-owned runs; absent for commit statuses. */
@@ -676,6 +678,22 @@ function realTimestamp(value: string | null | undefined): string | null {
   return at === null || at === UNSET_TIMESTAMP ? null : at;
 }
 
+// microcode: workflow and timing for the pull request view's checks list
+function checkTiming(
+  raw: CheckFields,
+  status: PullRequestCheckStatus,
+): Pick<PullRequestCheck, "workflow" | "startedAt" | "completedAt"> {
+  const workflow = trimmed(raw.workflowName);
+  const expected = raw.state?.trim().toUpperCase() === "EXPECTED";
+  const startedAt = expected ? null : realTimestamp(raw.startedAt ?? raw.createdAt);
+  const completedAt = status === "pending" ? null : realTimestamp(raw.completedAt ?? raw.createdAt);
+  return {
+    ...(workflow === null ? {} : { workflow }),
+    ...(startedAt === null ? {} : { startedAt }),
+    ...(completedAt === null ? {} : { completedAt }),
+  };
+}
+
 function isNamelessCheck(raw: CheckFields): boolean {
   return trimmed(raw.name) === null && trimmed(raw.context) === null;
 }
@@ -721,9 +739,10 @@ function toCheckEntries(raw: ReadonlyArray<CheckFields> | null | undefined): Rea
         check: {
           name,
           status,
-          description: trimmed(check.description),
+          description: trimmed(check.description) ?? trimmed(check.title),
           url: trimmed(check.detailsUrl) ?? trimmed(check.targetUrl),
           ...(typeof check.isRequired === "boolean" ? { required: check.isRequired } : {}),
+          ...checkTiming(check, status), // microcode
         },
         workflowName: trimmed(check.workflowName),
         at:
@@ -1137,6 +1156,7 @@ export interface GitHubPullRequestCore extends GitHubPullRequestDetail {
   };
   readonly comparison: GitHubBaseComparison | null;
   readonly checksTruncated: boolean;
+  readonly viewerCanBypassRules?: boolean; // microcode
 }
 
 type CoreRequestedReviewer = NonNullable<
@@ -1256,6 +1276,9 @@ export function toPullRequestCore(result: PullRequestCore.Result): GitHubPullReq
             viewerCanUpdate: pr.viewerCanUpdateBranch,
           },
     checksTruncated: contexts?.pageInfo.hasNextPage === true,
+    ...(pr.state === "OPEN" && pr.viewerCanMergeAsAdmin === true
+      ? { viewerCanBypassRules: true }
+      : {}), // microcode
   };
 }
 

@@ -921,6 +921,7 @@ export class GitHubPullRequestApi extends Context.Service<
       readonly expectedStackHeads?: ReadonlyArray<PullRequestStackHead>;
       readonly expectedHeadSha?: string;
       readonly removeAgentCreditsOnMerge?: boolean;
+      readonly bypassRules?: boolean; // microcode
       readonly mergeMethod?: PullRequestMergeMethod;
       readonly updateMethod?: PullRequestUpdateMethod;
     }) => Effect.Effect<ProviderChangeRequestSummary | void, GitHubPullRequestApiError>;
@@ -3373,7 +3374,9 @@ export const make = Effect.gen(function* () {
             );
         }
         const ready = IMMEDIATELY_MERGEABLE.has(state.mergeStateStatus);
-        if (state.isMergeQueueEnabled && (ready || !repository.autoMergeAllowed)) {
+        // microcode: an admin merge goes straight in, as `gh pr merge --admin` does
+        const bypass = input.bypassRules === true && action === "merge";
+        if (!bypass && state.isMergeQueueEnabled && (ready || !repository.autoMergeAllowed)) {
           return yield* client
             .EnqueuePullRequest({
               input: {
@@ -3395,7 +3398,7 @@ export const make = Effect.gen(function* () {
         const method = yield* resolveGitHubMergeMethod(
           state.stack?.baseRefName ?? state.baseRefName,
           capabilities,
-          state.isMergeQueueEnabled ? undefined : input.mergeMethod,
+          state.isMergeQueueEnabled && !bypass ? undefined : input.mergeMethod, // microcode
         );
         let body: string | undefined;
         let expectedHead: string | undefined;
@@ -3425,7 +3428,8 @@ export const make = Effect.gen(function* () {
             }
           }
         }
-        const auto = state.isMergeQueueEnabled || (action === "enable-auto-merge" && !ready);
+        const auto =
+          !bypass && (state.isMergeQueueEnabled || (action === "enable-auto-merge" && !ready)); // microcode
         const merge = {
           pullRequestId: state.id,
           mergeMethod: GRAPHQL_MERGE_METHODS[method],

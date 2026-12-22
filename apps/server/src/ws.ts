@@ -4492,6 +4492,14 @@ const layerWsRpc = (
             withPullRequestViewer(input, pullRequests.update(input)),
           [WS_METHODS.pullRequestsComment]: (input) =>
             withPullRequestViewer(input, pullRequests.comment(input)),
+          // microcode: check logs and reruns for the pull request view
+          [WS_METHODS.pullRequestsCheckLogs]: (input) =>
+            withPullRequestViewer(
+              input,
+              pullRequests.checkLogs({ ...input, tailLines: input.tailLines ?? 200 }),
+            ),
+          [WS_METHODS.pullRequestsRerunChecks]: (input) =>
+            withPullRequestViewer(input, pullRequests.rerunChecks(input)),
           [WS_METHODS.pullRequestsUpdateComment]: (input) =>
             withPullRequestViewer(input, pullRequests.updateComment(input)),
           [WS_METHODS.pullRequestsSubmitReview]: (input) =>

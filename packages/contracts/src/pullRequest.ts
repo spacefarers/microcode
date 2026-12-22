@@ -117,6 +117,9 @@ export const PullRequestCheck = Schema.Struct({
   description: Schema.NullOr(Schema.String),
   url: Schema.NullOr(Schema.String),
   required: Schema.optional(Schema.Boolean),
+  workflow: Schema.optional(TrimmedNonEmptyString), // microcode: GitHub's "Workflow / job" prefix
+  startedAt: Schema.optional(IsoDateTime), // microcode: absent while queued or expected
+  completedAt: Schema.optional(IsoDateTime), // microcode
   /**
    * Not a check: it stands for ones the host could not list, such as workflow runs awaiting
    * approval when that read fails, so nothing waits on it or counts it as passing.
@@ -326,6 +329,8 @@ export const PullRequestCapabilities = Schema.Struct({
   checksAlwaysReport: Schema.optional(Schema.Boolean),
   /** The diff can read one file the paged diff withheld as too large (`PullRequestDiffInput.path`). */
   withheldFileDiff: Schema.optional(Schema.Boolean),
+  checkLogs: Schema.optional(Schema.Boolean), // microcode: pullRequests.checkLogs
+  rerunChecks: Schema.optional(Schema.Boolean), // microcode: pullRequests.rerunChecks
 });
 export type PullRequestCapabilities = typeof PullRequestCapabilities.Type;
 
@@ -753,6 +758,8 @@ export const PullRequestDetail = Schema.Struct({
   maintainerCanModify: Schema.optional(Schema.Boolean),
   /** Absent where the host has no private pull requests or names no visibility. */
   visibility: Schema.optional(PullRequestVisibility),
+  /** The viewer may merge now past branch rules, like `gh pr merge --admin`. */
+  viewerCanBypassRules: Schema.optional(Schema.Boolean), // microcode
 });
 export type PullRequestDetail = typeof PullRequestDetail.Type;
 
@@ -912,6 +919,8 @@ export const PullRequestActionInput = Schema.Struct({
   action: PullRequestAction,
   mergeMethod: Schema.optional(PullRequestMergeMethod),
   updateMethod: Schema.optional(PullRequestUpdateMethod),
+  /** Merge now past branch rules; only for a detail with `viewerCanBypassRules`. */
+  bypassRules: Schema.optional(Schema.Literal(true)), // microcode
   /** Opt-in, because older clients decode the action's success as void and reject a summary. */
   replyWithSummary: Schema.optional(Schema.Literal(true)),
 });

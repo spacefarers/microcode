@@ -274,6 +274,7 @@ export interface ProviderChangeRequestStat {
 
 export interface ProviderChangeRequestDetail extends ProviderChangeRequest {
   readonly maintainerCanModify?: boolean;
+  readonly viewerCanBypassRules?: boolean; // microcode
   readonly headSha?: string | null;
   readonly body: string;
   readonly changedFiles: number;
@@ -634,6 +635,8 @@ export interface PullRequestProviderApi {
       /** Hosts that can pin a merge to a head commit do; the caller has already checked it. */
       readonly expectedHeadSha?: string;
       readonly removeAgentCreditsOnMerge?: boolean;
+      /** Merge now past branch rules (an admin merge), skipping any queue or auto-merge. */
+      readonly bypassRules?: boolean; // microcode
       readonly mergeMethod?: PullRequestMergeMethod;
       readonly updateMethod?: PullRequestUpdateMethod;
     },

@@ -10756,6 +10756,16 @@
   "9f6da3c4955bdd3a": "Sin empezar",
   "8e87a705b94895b2": "En curso",
   "923f23c203c37117": "Tareas",
+  "a31fcd30ec8bdd88": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " comprobación fallida"],
+        "other": [["count"], " comprobaciones fallidas"]
+      }
+    ]
+  ],
   "5f7f8574b44545a1": ["Hilos iniciados por ", ["bot"]],
   "a99248abe1c60a04": "Bots",
   "4cfac1a091aae90a": "Todo listo",
@@ -13813,6 +13823,7 @@
   "5a5b5cef22274c05": "Convertir en borrador",
   "591d0c71e4717e80": "¿Confirmar la fusión?",
   "4da923a8a4e1a3ee": "Fusionar ahora",
+  "239fa792ecfdb811": "Fusionar omitiendo las reglas…",
   "d795226536612d09": "¿Confirmar la fusión automática?",
   "407cf5c07f44ac11": "Activar la fusión automática",
   "b820d1850204d197": "¿Confirmar el cierre?",
@@ -15625,6 +15636,59 @@
       }
     ]
   ],
+  "a7e7ca9389dc33d0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " comprobación pendiente"],
+        "other": [["count"], " comprobaciones pendientes"]
+      }
+    ]
+  ],
+  "3811549361ed48bb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " comprobación en curso"],
+        "other": [["count"], " comprobaciones en curso"]
+      }
+    ]
+  ],
+  "ea8ac168b699f08a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " comprobación omitida"],
+        "other": [["count"], " comprobaciones omitidas"]
+      }
+    ]
+  ],
+  "3d8434c533998763": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " comprobación neutral"],
+        "other": [["count"], " comprobaciones neutrales"]
+      }
+    ]
+  ],
+  "45cf4c8491c8c934": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " comprobación correcta"],
+        "other": [["count"], " comprobaciones correctas"]
+      }
+    ]
+  ],
+  "3611d4928bb0e151": "No se pudo leer el registro de la comprobación",
+  "91a313494edb2137": ["No se pudo volver a ejecutar ", ["name"]],
+  "6fa529504b4e4233": ["Volviendo a ejecutar ", ["name"]],
   "3067f0998a85baff": ["Abrir el perfil de ", ["login"]],
   "e8f34134e0717d84": "Abrir perfil",
   "536afa69113b3cdc": "PR que solicitan mi revisión",
@@ -18952,6 +19016,12 @@
   "077f9ec884e17e9e": "Activar micrófono",
   "7777229329a92acb": "Silenciar micrófono",
   "cc542f625db37f50": "Colgar",
+  "ee14f73415247fcc": "¿Fusionar sin esperar a que se cumplan los requisitos?",
+  "b919057b2006e814": [
+    "Esto fusiona ahora (",
+    ["method"],
+    ") y omite las reglas de la rama, así que se saltan las comprobaciones y revisiones obligatorias."
+  ],
   "c5da1f708037dc57": "No se pudo cambiar la activación",
   "58e13ddce38fce98": [
     [
@@ -20556,6 +20626,29 @@
   "797a847b60405422": "Añade una API de modelos para escribir títulos de hilos, mensajes de commit y otros textos breves sin iniciar un agente de código.",
   "6cd8b646b9e46f4f": "Desactivado · ",
   "9f06f839d33cb550": ["Más acciones para ", ["name"]],
+  "ef4f8b78d9af196c": "No hay registro disponible.",
+  "a3ea3c9e752690de": [
+    "Tardó ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "cd0ec25d3f02c2bf": "Esperada",
+  "d25bb6870d32fe56": [
+    "Iniciada",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "e5a6b313e6d4f4c5": "Obligatoria",
+  "61e1f62a3bf8ac7f": "Ver detalles",
+  "3a7a505e7bb890be": "Mostrar registro",
+  "64579675536418bf": "Ocultar registro",
+  "c6f9ccfa9792e8c1": "Volver a ejecutar",
+  "9ed792fb64e9cf0b": "Cargando registro…",
   "0faf99576edf98ea": "Añadir un generador de texto",
   "cb48e98d00817f82": "Escribe títulos de hilos, mensajes de commit y otros textos breves sin iniciar un agente de código. Tu clave de API se guarda en este entorno.",
   "cb36fd455e309749": "Servicio",
