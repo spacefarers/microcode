@@ -8,14 +8,14 @@ import { type BotMarkState, resolveBotMark } from "@t3tools/client-runtime/state
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import type { ContextMenuSource, ScopedThreadRef, ThreadGroup } from "@t3tools/contracts";
 import type { MouseEvent as ReactMouseEvent } from "react";
-import { botGroup, isBotThread, listBots, type ListedBot } from "@t3tools/shared/fork/threadBots";
+import { botGroup, isBotThread, type ListedBot } from "@t3tools/shared/fork/threadBots";
 import { part, plural, useGT } from "gt-react";
 import { Link } from "@tanstack/react-router";
 import { ChevronRightIcon, LayoutDashboardIcon, PlusIcon } from "lucide-react";
 import * as Schema from "effect/Schema";
 
 import { openNewBot } from "./BotInstructionsDialog";
-import { boardBots, isBoardBot } from "./board/boardBot";
+import { boardBots, personBots } from "./board/boardBot";
 import { useBotMenu } from "./botMenu";
 import { ThreadGroupIcon } from "../components/ProjectFavicon";
 import { canShareWithGuestAtom } from "../components/chat/guestShareAvailability";
@@ -63,9 +63,8 @@ const keyOf = (thread: EnvironmentThreadShell) => scopedThreadKey(refOf(thread))
 export function useSidebarBots(shown: boolean, activeThreadRef: ScopedThreadRef | null) {
   const threads = useAtomValue(environmentThreadShells.navigationThreadShellsAtom);
   const [open, setOpen] = useLocalStorage(OPEN_KEY, true, Schema.Boolean);
-  const listed = shown ? listBots(threads) : [];
   // The Board bot works for the Board, so it lists under it rather than among the bots.
-  const bots = listed.filter((bot) => !isBoardBot(bot.group));
+  const bots = shown ? personBots(threads) : [];
   const activeKey = activeThreadRef ? scopedThreadKey(activeThreadRef) : null;
   // Archived bots stay listed to unarchive, but give their shortcuts to the bots in use.
   const reachable = open ? bots.filter((bot) => !bot.archived) : [];

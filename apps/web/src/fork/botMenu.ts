@@ -22,6 +22,7 @@ import {
   type ListedBot,
 } from "@t3tools/shared/fork/threadBots";
 import { hasUnseenCompletion } from "@t3tools/client-runtime/state/thread-status";
+import { useNavigate } from "@tanstack/react-router";
 import { msg, part, plural, useMessages } from "gt-react";
 
 import { openThreadGroupDialog, useSetThreadGroups } from "../components/ThreadGroupDialog";
@@ -33,9 +34,12 @@ import { readThreadShells } from "../state/entities";
 import { readEnvironmentScope } from "../state/session";
 import { useUiStateStore } from "../uiStateStore";
 import { openBotInstructions } from "./BotInstructionsDialog";
+import { botCardKey, isBoardBot } from "./board/boardBot";
 
 type Thread = EnvironmentThreadShell;
 type Bot = ListedBot<Thread>;
+/** The web menu adds the Board, which mobile does not have. */
+type Action = BotMenuAction | "locate";
 
 const refOf = (thread: Thread) => scopeThreadRef(thread.environmentId, thread.id);
 
@@ -69,6 +73,7 @@ export function useBotMenu() {
   } = useThreadActions();
   const markThreadVisited = useMarkThreadVisited();
   const setThreadGroups = useSetThreadGroups();
+  const navigate = useNavigate();
 
   const fail = async (title: string, run: () => Promise<AtomCommandResult<unknown, unknown>>) => {
     const result = await run();
@@ -84,11 +89,13 @@ export function useBotMenu() {
     }
   };
 
-  const items = (bot: Bot): ContextMenuItem<BotMenuAction>[] => {
+  const items = (bot: Bot, onBoard: boolean): ContextMenuItem<Action>[] => {
     const finished = finishedOf(bot).length;
     const canOperate = readEnvironmentScope(bot.main.environmentId, AuthOrchestrationOperateScope);
-    const item = (id: BotMenuAction): Omit<ContextMenuItem<BotMenuAction>, "id"> => {
+    const item = (id: Action): Omit<ContextMenuItem<Action>, "id"> => {
       switch (id) {
+        case "locate":
+          return { label: m(msg("Locate on canvas")), icon: "text-search" };
         case "rename":
           return { label: m(msg("Rename…")), icon: "pencil" };
         case "instructions":
@@ -124,20 +131,28 @@ export function useBotMenu() {
           return { label: m(msg("Delete bot…")), icon: "trash", destructive: true };
       }
     };
-    return botMenu(bot, finished, replyRead(bot.main)).flatMap((section, index) =>
+    // Every bot but the Board bot has a card while it is not archived.
+    const locate: Action[] = onBoard || bot.archived || isBoardBot(bot.group) ? [] : ["locate"];
+    const [first = [], ...rest] = botMenu(bot, finished, replyRead(bot.main));
+    return [[...locate, ...first], ...rest].flatMap((section, index) =>
       section.map((id, at) => ({
         id,
         ...item(id),
         ...(index > 0 && at === 0 ? { separatorBefore: true } : {}),
         // Read markers are the person's own, so read-only clients keep them.
-        ...(canOperate || id === "mark-read" || id === "mark-unread" ? {} : { disabled: true }),
+        ...(canOperate || id === "mark-read" || id === "mark-unread" || id === "locate"
+          ? {}
+          : { disabled: true }),
       })),
     );
   };
 
-  const run = async (bot: Bot, action: BotMenuAction) => {
+  const run = async (bot: Bot, action: Action) => {
     const main = refOf(bot.main);
     switch (action) {
+      case "locate":
+        void navigate({ to: "/board", search: { locate: botCardKey(bot) } });
+        return;
       case "rename":
         openThreadGroupDialog({ kind: "rename", group: bot.group, threads: membersOf(bot) });
         return;
@@ -199,11 +214,19 @@ export function useBotMenu() {
     }
   };
 
-  return (bot: Bot, position: { x: number; y: number }, source?: ContextMenuSource) => {
+  /** `onBoard`: opened from the bot's own card, where locating it is moot. */
+  return (
+    bot: Bot,
+    position: { x: number; y: number },
+    source?: ContextMenuSource,
+    onBoard = false,
+  ) => {
     void (async () => {
       const api = readLocalApi();
       if (!api) return;
-      const clicked = await settlePromise(() => api.contextMenu.show(items(bot), position, source));
+      const clicked = await settlePromise(() =>
+        api.contextMenu.show(items(bot, onBoard), position, source),
+      );
       if (clicked._tag === "Failure" || clicked.value === null) return;
       await run(bot, clicked.value);
     })();

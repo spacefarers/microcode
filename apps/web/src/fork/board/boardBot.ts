@@ -62,6 +62,17 @@ export function withCardRules(group: ThreadGroup) {
 
 export const isBoardBot = (group: ThreadGroup) => group.instructions?.startsWith(MARK) === true;
 
+/**
+ * The person's bots, the Board bot left out. The sidebar lists these and the Board gives each
+ * one card, so both read this one list and cannot drift apart.
+ */
+export const personBots = (threads: readonly EnvironmentThreadShell[]) =>
+  listBots(threads).filter((bot) => !isBoardBot(bot.group));
+
+/** Where a bot's card sits on the Board, and what Locate on canvas looks for. */
+export const botCardKey = (bot: { main: EnvironmentThreadShell; group: ThreadGroup }) =>
+  `${bot.main.environmentId}:${bot.group.id}`;
+
 /** Each machine's Board bot. Bots of one name merge across machines, so each is listed apart. */
 export function boardBots(threads: readonly EnvironmentThreadShell[]) {
   const ids = new Set(

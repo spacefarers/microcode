@@ -6,15 +6,16 @@ import {
 } from "@t3tools/client-runtime/environment";
 import { type BotMarkState, resolveBotMark } from "@t3tools/client-runtime/state/bot-mark";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import type { EnvironmentId, ThreadGroup, ThreadId } from "@t3tools/contracts";
-import { listBots } from "@t3tools/shared/fork/threadBots";
-import { useNavigate } from "@tanstack/react-router";
+import type { ContextMenuSource, EnvironmentId, ThreadGroup, ThreadId } from "@t3tools/contracts";
+import type { ListedBot } from "@t3tools/shared/fork/threadBots";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { useEffect, useEffectEvent, useRef, useState, type PointerEvent } from "react";
 
 import { isElectron } from "~/env";
+import { contextMenuSourceOf } from "../../contextMenuSource";
 import ChatMarkdown from "../../components/ChatMarkdown";
 import { resolveThreadLastVisitedAt } from "../../components/Sidebar.logic";
 import { Button } from "../../components/ui/button";
@@ -33,7 +34,14 @@ import { buildThreadRouteParams } from "../../threadRoutes";
 import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { useUiStateStore } from "../../uiStateStore";
 import { BotMark, useBotMark } from "../SidebarBots";
-import { boardBots as listBoardBots, isBoardBot, topicBot, withCardRules } from "./boardBot";
+import {
+  botCardKey,
+  boardBots as listBoardBots,
+  personBots,
+  topicBot,
+  withCardRules,
+} from "./boardBot";
+import { useBotMenu } from "../botMenu";
 import { useSetThreadGroups } from "../../components/ThreadGroupDialog";
 import { hasDraft, Pin, type PinActions, PinView } from "./BoardPins";
 import { answerSince, boardLayout, cardParts, latestReply, linkedThreads } from "./boardThread";
@@ -48,6 +56,8 @@ interface Card {
   readonly icon?: ThreadGroup["icon"] | undefined;
   readonly main: EnvironmentThreadShell;
   readonly others: readonly EnvironmentThreadShell[];
+  /** The bot it is, for its menu; none for a thread the Board bot started. */
+  readonly bot?: ListedBot<EnvironmentThreadShell> | undefined;
 }
 const Frame = Schema.Struct({
   x: Schema.Number,
@@ -75,6 +85,9 @@ const COLUMNS = 4;
 const ZOOM = { min: 0.3, max: 2 };
 const SHOWN_THREADS = 3;
 const CARD_ATTR = "data-board-card";
+const VIEW_KEY = "microcode:board-view:v1";
+const FLASH = ["ring-4", "ring-primary/50"];
+const FLASH_MS = 1600;
 const ROW_ATTR = "data-board-thread";
 const NEEDS = new Set<string>(["input", "action", "approval", "request"]);
 
@@ -137,6 +150,15 @@ function placeCards(
   return frames;
 }
 
+/** Whether this device kept a view of the Board, so this is not its first open. */
+function hasSavedView() {
+  try {
+    return window.localStorage.getItem(VIEW_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
 /** Follows one pointer drag; `onMove` gets the distance from where it started. */
 function dragFrom(
   event: PointerEvent,
@@ -172,11 +194,7 @@ export function BoardPage() {
     { frames: {}, pins: [] },
     Layout,
   );
-  const [view, setView] = useLocalStorage(
-    "microcode:board-view:v1",
-    { x: 24, y: 24, zoom: 1 },
-    View,
-  );
+  const [view, setView] = useLocalStorage(VIEW_KEY, { x: 24, y: 24, zoom: 1 }, View);
   const [draft, setDraft] = useState<Pin | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   /** Selected card keys and pin ids. */
@@ -185,6 +203,11 @@ export function BoardPage() {
   const { settleThread } = useThreadActions();
   const markThreadVisited = useMarkThreadVisited();
   const [jump, setJump] = useState(0);
+  const { locate } = useSearch({ from: "/_chat/board" });
+  /** No card is in view: the person panned or zoomed away from all of them. */
+  const [lost, setLost] = useState(false);
+  const savedView = useRef(hasSavedView());
+  const openBotMenu = useBotMenu();
   const root = useRef<HTMLDivElement>(null);
   const layer = useRef<HTMLDivElement>(null);
   const live = useRef(view);
@@ -201,7 +224,8 @@ export function BoardPage() {
   const visitedAt = (thread: EnvironmentThreadShell) =>
     resolveThreadLastVisitedAt(thread.lastVisitedAt, visited[keyOf(thread)]);
   const markOf = (thread: EnvironmentThreadShell) => resolveBotMark([thread], thread, visitedAt);
-  const bots = listBots(threads).filter((bot) => !bot.archived || unseen(bot.main));
+  // The sidebar's bots, each one card; an archived one stays until its last result is seen.
+  const bots = personBots(threads).filter((bot) => !bot.archived || unseen(bot.main));
   const boardBots = listBoardBots(threads).filter((bot) => !bot.archived);
   const startedBy = (bot: (typeof boardBots)[number]) =>
     threads.filter(
@@ -214,19 +238,14 @@ export function BoardPage() {
     );
   // The Board bot has no card of its own; each thread it starts gets one.
   const cards = [
-    ...bots.flatMap((bot): Card[] =>
-      isBoardBot(bot.group)
-        ? []
-        : [
-            {
-              key: `${bot.main.environmentId}:${bot.group.id}`,
-              name: bot.group.name,
-              icon: bot.group.icon,
-              main: bot.main,
-              others: bot.others,
-            },
-          ],
-    ),
+    ...bots.map((bot): Card => ({
+      key: botCardKey(bot),
+      name: bot.group.name,
+      icon: bot.group.icon,
+      main: bot.main,
+      others: bot.others,
+      bot,
+    })),
     ...boardBots.flatMap((bot) =>
       startedBy(bot).map((thread): Card => ({
         key: keyOf(thread),
@@ -403,6 +422,8 @@ export function BoardPage() {
 
   const show = (next: View) => {
     live.current = next;
+    const none = frames.size > 0 && !inView(next);
+    if (none !== lost) setLost(none);
     if (layer.current) layer.current.style.transform = transformOf(next);
     if (root.current) Object.assign(root.current.style, dotsOf(next));
   };
@@ -494,31 +515,28 @@ export function BoardPage() {
     }
     setSelected(new Set());
   };
-  const jumpToWaiting = () => {
-    const card = waiting[jump % waiting.length];
-    const frame = card && frames.get(card.key);
+  /** Whether any card shows in this view of the canvas. */
+  const inView = (at: View) => {
     const box = root.current;
-    if (!frame || !box) return;
-    const { zoom } = live.current;
-    const next = {
-      zoom,
-      x: box.clientWidth / 2 - (frame.x + frame.w / 2) * zoom,
-      y: box.clientHeight / 2 - (frame.y + frame.h / 2) * zoom,
-    };
-    show(next);
-    setView(next);
-    setJump(jump + 1);
+    return (
+      !box ||
+      [...frames.values()].some(
+        (f) =>
+          at.x + (f.x + f.w) * at.zoom > 0 &&
+          at.x + f.x * at.zoom < box.clientWidth &&
+          at.y + (f.y + f.h) * at.zoom > 0 &&
+          at.y + f.y * at.zoom < box.clientHeight,
+      )
+    );
   };
-
-  /** Fits every card in view, no larger than actual size. */
-  const fitAll = () => {
+  /** Fits these cards in view, no larger than actual size. */
+  const fitFrames = (fit: readonly Frame[]) => {
     const box = root.current;
-    const all = [...frames.values()];
-    if (!box || all.length === 0) return;
-    const left = Math.min(...all.map((f) => f.x));
-    const top = Math.min(...all.map((f) => f.y));
-    const width = Math.max(...all.map((f) => f.x + f.w)) - left + 2 * GAP;
-    const height = Math.max(...all.map((f) => f.y + f.h)) - top + 2 * GAP;
+    if (!box || fit.length === 0) return;
+    const left = Math.min(...fit.map((f) => f.x));
+    const top = Math.min(...fit.map((f) => f.y));
+    const width = Math.max(...fit.map((f) => f.x + f.w)) - left + 2 * GAP;
+    const height = Math.max(...fit.map((f) => f.y + f.h)) - top + 2 * GAP;
     const zoom = Math.max(
       ZOOM.min,
       Math.min(1, box.clientWidth / width, box.clientHeight / height),
@@ -531,21 +549,35 @@ export function BoardPage() {
     show(next);
     setView(next);
   };
+  const fitAll = () => fitFrames([...frames.values()]);
+  const jumpToWaiting = () => {
+    const card = waiting[jump % waiting.length];
+    const frame = card && frames.get(card.key);
+    if (!frame) return;
+    fitFrames([frame]);
+    setJump(jump + 1);
+  };
+
   const fitted = useRef(false);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a saved view can leave every card off-screen; it is measured against the canvas once cards exist
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the canvas is measured once cards exist: a first open, or a saved view with no card in it, shows them all
   useEffect(() => {
-    const box = root.current;
-    if (fitted.current || !box || frames.size === 0) return;
+    if (fitted.current || frames.size === 0 || locate) return;
     fitted.current = true;
-    const { x, y, zoom } = live.current;
-    const visible = [...frames.values()].some(
-      (f) =>
-        x + (f.x + f.w) * zoom > 0 &&
-        x + f.x * zoom < box.clientWidth &&
-        y + (f.y + f.h) * zoom > 0 &&
-        y + f.y * zoom < box.clientHeight,
-    );
-    if (!visible) fitAll();
+    if (!savedView.current || !inView(live.current)) fitAll();
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a bot's Locate on canvas arrives in the URL; it pans once its card exists, then leaves the URL so going back does not pan again
+  useEffect(() => {
+    if (!locate || frames.size === 0) return;
+    fitted.current = true;
+    const frame = frames.get(locate);
+    if (frame) {
+      fitFrames([frame]);
+      // A one-time cue that fades on its own through the card's shadow transition.
+      const element = root.current?.querySelector(`[${CARD_ATTR}="${CSS.escape(locate)}"]`);
+      element?.classList.add(...FLASH);
+      window.setTimeout(() => element?.classList.remove(...FLASH), FLASH_MS);
+    } else toastManager.add({ type: "info", title: gt`That bot has no card on the Board` });
+    void navigate({ to: "/board", search: {}, replace: true });
   });
 
   /** Where a comment at this point sits: on the card under it, quoting what it is on, or on the canvas. */
@@ -748,6 +780,7 @@ export function BoardPage() {
                 zoom={() => live.current.zoom}
                 pins={pins}
                 markOf={markOf}
+                onMenu={(bot, at, source) => openBotMenu(bot, at, source, true)}
                 saved={savedIds}
                 selected={selected}
                 actions={actions}
@@ -770,6 +803,16 @@ export function BoardPage() {
                 );
               })}
           </div>
+          {lost && cards.length > 0 ? (
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+              <div className="pointer-events-auto flex items-center gap-3 rounded-lg border bg-popover px-3.5 py-2.5 text-muted-foreground text-sm shadow-sm">
+                {gt`No cards in view`}
+                <Button size="sm" onClick={fitAll}>
+                  {gt`Fit all`}
+                </Button>
+              </div>
+            </div>
+          ) : null}
           <div className="pointer-events-none absolute inset-x-3 bottom-3 flex items-end justify-between gap-3 text-muted-foreground/80 text-xs">
             <p>
               <T>
@@ -794,7 +837,7 @@ export function BoardPage() {
                 className={cn("pointer-events-auto", !pendingArrangement && "ms-auto")}
                 onClick={fitAll}
               >
-                {gt`Show all`}
+                {gt`Fit all`}
               </Button>
             ) : null}
             {waiting.length > 0 ? (
@@ -822,6 +865,11 @@ function BoardCard(props: {
   selected: ReadonlySet<string>;
   actions: PinActions;
   markOf: (thread: EnvironmentThreadShell) => BotMarkState | null;
+  onMenu: (
+    bot: ListedBot<EnvironmentThreadShell>,
+    at: { x: number; y: number },
+    source: ContextMenuSource,
+  ) => void;
 }) {
   const messages = useMessages();
   const card = useRef<HTMLElement>(null);
@@ -897,6 +945,7 @@ function BoardCard(props: {
         "absolute flex flex-col rounded-xl border bg-card shadow-sm",
         needsYou(props.mark) && "border-2 border-primary",
         props.selected.has(model.key) && "ring-2 ring-primary ring-offset-2 ring-offset-background",
+        "transition-shadow duration-700",
         shown.some((pin) => pin.id === actions.open) && "z-20",
       )}
       style={{ left: frame.x, top: frame.y, width: frame.w, height: frame.h }}
@@ -906,6 +955,18 @@ function BoardCard(props: {
         onPointerDown={(event) =>
           reshape(event, (dx, dy) => ({ ...frame, x: frame.x + dx, y: frame.y + dy }))
         }
+        onDoubleClick={(event) => {
+          if (!ownsInput(event.target)) actions.openThread(main);
+        }}
+        onContextMenu={(event) => {
+          if (!model.bot) return;
+          event.preventDefault();
+          props.onMenu(
+            model.bot,
+            { x: event.clientX, y: event.clientY },
+            contextMenuSourceOf(event),
+          );
+        }}
       >
         <BotMark mark={props.mark} icon={model.icon} />
         <button
