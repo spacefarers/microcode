@@ -10740,6 +10740,16 @@
     ]
   ],
   "5f7f8574b44545a1": ["Trådar startade av ", ["bot"]],
+  "fd93d769259397ef": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 tråd som den startade",
+        "other": [["count"], " trådar som den startade"]
+      }
+    ]
+  ],
   "a99248abe1c60a04": "Botar",
   "4cfac1a091aae90a": "Allt klart",
   "89ff0ce41685e2e8": ["Fäll ihop uppgifter, ", ["done"], " av ", ["total"], " slutförda"],

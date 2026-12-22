@@ -861,6 +861,8 @@ export function ThreadTopStatusLabel(props: {
   topStatus: NonNullable<ReturnType<typeof resolveSidebarThreadStatus>["topStatus"]>;
   status: ThreadListStatus;
   thread: Pick<SidebarThreadSummary, "environmentId" | "latestRun" | "runtime">;
+  /** microcode: the icon alone; the word is in a tooltip and read aloud. */
+  iconOnly?: boolean;
 }) {
   const { topStatus, status, thread } = props;
   const durationStart =
@@ -869,19 +871,28 @@ export function ThreadTopStatusLabel(props: {
       : status === "waiting"
         ? (thread.latestRun?.completedAt ?? null)
         : null;
-  return (
-    <span className={cn("inline-flex items-center gap-1 font-medium", topStatus.className)}>
+  const content = (
+    <>
       <TopStatusIcon icon={topStatus.icon} />
       {/* Not a live region: a collapsed sidebar is inert, so
           BackgroundThreadAnnouncer and the open thread's
           timeline speak status changes instead. */}
-      {topStatus.label}
+      {props.iconOnly ? <span className="sr-only">{topStatus.label}</span> : topStatus.label}
       {durationStart !== null ? (
         <span aria-hidden>
           <WorkingDuration environmentId={thread.environmentId} startedAt={durationStart} />
         </span>
       ) : null}
-    </span>
+    </>
+  );
+  const className = cn("inline-flex items-center gap-1 font-medium", topStatus.className);
+  // microcode: the icon speaks for itself; its word shows on hover
+  return props.iconOnly ? (
+    <SharedTooltipTrigger render={<span className={className} />} label={topStatus.label}>
+      {content}
+    </SharedTooltipTrigger>
+  ) : (
+    <span className={className}>{content}</span>
   );
 }
 
@@ -1650,8 +1661,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const statusNode = pendingSync ? (
     <PendingSyncLabel />
   ) : topStatus ? (
-    <ThreadTopStatusLabel topStatus={topStatus} status={status} thread={thread} />
-  ) : null;
+    <ThreadTopStatusLabel topStatus={topStatus} status={status} thread={thread} iconOnly />
+  ) : null; // microcode: iconOnly
   const itemNode = (token: SidebarRowToken): ReactNode => {
     switch (token.id) {
       case "projectIcon":
@@ -2061,15 +2072,21 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                   ) : (inFolder || isWokeStatus) && topStatus ? (
                     // Folder rows have no status line, so the status takes the time slot.
                     // Outline rows keep the room for the title and show the icon alone.
-                    <span
-                      className={cn(
-                        "inline-flex items-center gap-1 text-xs font-medium",
-                        topStatus.className,
-                      )}
+                    <SharedTooltipTrigger
+                      render={
+                        <span
+                          className={cn(
+                            "inline-flex items-center gap-1 text-xs font-medium",
+                            topStatus.className,
+                          )}
+                        />
+                      }
+                      label={topStatus.label}
                     >
                       <TopStatusIcon icon={topStatus.icon} />
-                      {outline ? null : topStatus.label}
-                    </span>
+                      {/* microcode: the icon alone; the word in a tooltip and read aloud */}
+                      <span className="sr-only">{topStatus.label}</span>
+                    </SharedTooltipTrigger>
                   ) : outline ? null : (
                     <span className="text-xs">
                       <RelativeTimeLabel

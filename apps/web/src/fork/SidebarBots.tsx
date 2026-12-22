@@ -5,14 +5,14 @@ import {
   scopeThreadRef,
 } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import type { ContextMenuSource, ScopedThreadRef } from "@t3tools/contracts";
+import type { ContextMenuSource, ScopedThreadRef, ThreadGroup } from "@t3tools/contracts";
 import type { MouseEvent as ReactMouseEvent } from "react";
 import { botGroup, isBotThread, listBots, type ListedBot } from "@t3tools/shared/fork/threadBots";
-import { useGT } from "gt-react";
-import { BotIcon, ChevronRightIcon, PencilIcon, PlusIcon } from "lucide-react";
+import { part, plural, useGT } from "gt-react";
+import { ChevronRightIcon, PlusIcon } from "lucide-react";
 import * as Schema from "effect/Schema";
 
-import { openBotInstructions, openNewBot } from "./BotInstructionsDialog";
+import { openNewBot } from "./BotInstructionsDialog";
 import { useBotMenu } from "./botMenu";
 import { ThreadGroupIcon } from "../components/ProjectFavicon";
 import { canShareWithGuestAtom } from "../components/chat/guestShareAvailability";
@@ -20,6 +20,7 @@ import { contextMenuSourceOf, openContextMenuFromKeyboard } from "../contextMenu
 import { useThreadActionMenu } from "../hooks/useThreadActionMenu";
 import { readProject } from "../state/entities";
 import { CollapsibleSectionHeader } from "../components/ui/collapsible-section-header";
+import { SharedTooltipTrigger } from "../components/ui/shared-tooltip";
 import { resolveHeadingStatus } from "../components/sidebar/SidebarThreadGroup";
 import {
   JumpHintBadge,
@@ -76,16 +77,33 @@ export function useSidebarBots(shown: boolean, activeThreadRef: ScopedThreadRef 
   };
 }
 
-function BotStatus({ threads }: { threads: readonly EnvironmentThreadShell[] }) {
+/**
+ * The leading mark of a bot row: the most urgent status of its threads as an icon, with the word
+ * in a tooltip and read aloud. A quiet bot shows its own icon, or a faint dot that keeps names in line.
+ */
+function BotMark(props: {
+  threads: readonly EnvironmentThreadShell[];
+  icon?: ThreadGroup["icon"] | undefined;
+}) {
   const gt = useGT();
   const visited = useUiStateStore((state) => state.threadLastVisitedAtById);
-  const urgent = resolveHeadingStatus(threads, visited);
+  const urgent = resolveHeadingStatus(props.threads, visited);
   const shown = urgent && resolveThreadStatusPresentation(gt, { ...urgent, woke: false });
-  if (!shown) return null;
   return (
-    <span className={cn("flex shrink-0 items-center gap-1 text-xs", shown.className)}>
-      <TopStatusIcon icon={shown.icon} />
-      {shown.label}
+    <span className="flex size-4 shrink-0 items-center justify-center">
+      {shown ? (
+        <SharedTooltipTrigger
+          render={<span className={cn("inline-flex", shown.className)} />}
+          label={shown.label}
+        >
+          <TopStatusIcon icon={shown.icon} />
+          <span className="sr-only">{shown.label}</span>
+        </SharedTooltipTrigger>
+      ) : props.icon ? (
+        <ThreadGroupIcon icon={props.icon} className="size-4" />
+      ) : (
+        <span aria-hidden className="size-1.5 rounded-full bg-current opacity-25" />
+      )}
     </span>
   );
 }
@@ -108,13 +126,16 @@ function useThreadMenuHandlers(thread: EnvironmentThreadShell) {
   };
 }
 
-const rowClass = (active: boolean) =>
+const rowSurface = (active: boolean) =>
   cn(
-    "flex h-8 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md px-2 text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70",
+    "rounded-md text-sm",
     active
       ? "bg-sidebar-row-active text-sidebar-foreground"
       : "text-sidebar-foreground/80 hover:bg-sidebar-row-hover hover:text-sidebar-foreground",
   );
+
+const focusRing =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70";
 
 function BotThreadRow(props: {
   thread: EnvironmentThreadShell;
@@ -124,16 +145,22 @@ function BotThreadRow(props: {
   const { thread } = props;
   const menu = useThreadMenuHandlers(thread);
   return (
-    <li className="flex list-none">
+    <li className="list-none">
       <button
         type="button"
         aria-current={props.active ? "page" : undefined}
-        className={rowClass(props.active)}
+        className={cn(
+          rowSurface(props.active),
+          focusRing,
+          "flex h-8 w-full cursor-pointer items-center gap-2 px-2 text-left",
+        )}
         onClick={() => props.onOpen(refOf(thread))}
         {...menu}
       >
-        <span className="min-w-0 flex-1 truncate">{thread.title}</span>
-        <BotStatus threads={[thread]} />
+        <BotMark threads={[thread]} />
+        <span className="min-w-0 flex-1 truncate" dir="auto">
+          {thread.title}
+        </span>
       </button>
     </li>
   );
@@ -152,13 +179,24 @@ function BotRow(props: {
   const { bot, expanded, activeKey } = props;
   const isActive = (thread: EnvironmentThreadShell) => keyOf(thread) === activeKey;
   const listed = expanded ? [bot.main] : [bot.main, ...bot.others];
+  const count = bot.others.length;
   return (
     <li className="list-none">
-      <div className="group/bot flex items-center gap-0.5">
+      {/* One surface for the whole row, so hover and selection span the count too. */}
+      <div
+        className={cn(
+          rowSurface(isActive(bot.main)),
+          "group/bot flex h-8 items-center",
+          bot.archived && "opacity-60",
+        )}
+      >
         <button
           type="button"
           aria-current={isActive(bot.main) ? "page" : undefined}
-          className={cn(rowClass(isActive(bot.main)), bot.archived && "opacity-60")}
+          className={cn(
+            focusRing,
+            "flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md ps-2 pe-1 text-left",
+          )}
           onClick={() => props.onOpen(refOf(bot.main))}
           onContextMenu={(event) => {
             event.preventDefault();
@@ -166,44 +204,47 @@ function BotRow(props: {
           }}
           onKeyDown={openContextMenuFromKeyboard}
         >
-          {bot.group.icon ? (
-            <ThreadGroupIcon icon={bot.group.icon} className="size-4 shrink-0" />
-          ) : (
-            <BotIcon aria-hidden className="size-4 shrink-0 text-(--sidebar-icon-color)" />
-          )}
-          <span className="min-w-0 flex-1 truncate">{bot.group.name}</span>
-          {props.jumpLabel ? (
-            <JumpHintBadge label={props.jumpLabel} />
-          ) : (
-            <BotStatus threads={listed} />
-          )}
+          <BotMark threads={listed} icon={bot.group.icon} />
+          <span className="min-w-0 flex-1 truncate" dir="auto">
+            {bot.group.name}
+          </span>
+          {props.jumpLabel ? <JumpHintBadge label={props.jumpLabel} /> : null}
         </button>
-        <button
-          type="button"
-          aria-label={gt`Instructions for ${{ bot: bot.group.name }}`}
-          className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-sidebar-muted-foreground opacity-0 group-hover/bot:opacity-100 hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
-          onClick={() => openBotInstructions(bot.main)}
-        >
-          <PencilIcon aria-hidden className="size-3.5" />
-        </button>
-        {bot.others.length > 0 ? (
-          <button
-            type="button"
-            aria-expanded={expanded}
-            aria-label={gt`Threads started by ${{ bot: bot.group.name }}`}
-            className="flex h-8 shrink-0 cursor-pointer items-center gap-0.5 rounded-md px-1.5 text-xs tabular-nums text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
-            onClick={props.onToggle}
+        {count > 0 ? (
+          <SharedTooltipTrigger
+            render={
+              <button
+                type="button"
+                aria-expanded={expanded}
+                aria-label={gt`Threads started by ${{ bot: bot.group.name }}`}
+                className={cn(
+                  focusRing,
+                  "flex h-full shrink-0 cursor-pointer items-center gap-0.5 rounded-md ps-1 pe-2 text-xs tabular-nums text-sidebar-muted-foreground hover:text-sidebar-foreground",
+                )}
+                onClick={props.onToggle}
+              />
+            }
+            label={gt`${plural(
+              { count },
+              {
+                one: part`1 thread it started`,
+                other: part`${{ count }} threads it started`,
+              },
+            )}`}
           >
-            {bot.others.length}
             <ChevronRightIcon
               aria-hidden
-              className={cn("size-3 transition-transform", expanded && "rotate-90")}
+              className={cn(
+                "size-3 transition-transform",
+                expanded ? "rotate-90" : "opacity-0 group-hover/bot:opacity-100",
+              )}
             />
-          </button>
+            {count}
+          </SharedTooltipTrigger>
         ) : null}
       </div>
-      {expanded && bot.others.length > 0 ? (
-        <ul className="ms-4 border-s border-sidebar-border/50 ps-1">
+      {expanded && count > 0 ? (
+        <ul className="ms-4 mt-px flex flex-col gap-px border-s border-sidebar-border/50 ps-1">
           {bot.others.map((thread) => (
             <BotThreadRow
               key={keyOf(thread)}
@@ -230,27 +271,15 @@ export function SidebarBots(props: {
   const openBotMenu = useBotMenu();
   if (!shown) return null;
   return (
-    <section data-testid="sidebar-bots" className="shrink-0 pt-1">
-      <div className="group/bots flex items-center gap-0.5">
-        <CollapsibleSectionHeader
-          expanded={open}
-          onClick={() => setOpen(!open)}
-          accessory={
-            bots.length > 0 ? (
-              <span className="font-normal tabular-nums">{bots.length}</span>
-            ) : undefined
-          }
-        >
+    <section data-testid="sidebar-bots" className="shrink-0 pt-1 pb-2">
+      <div className="flex items-center gap-0.5">
+        <CollapsibleSectionHeader expanded={open} onClick={() => setOpen(!open)}>
           {gt({ context: "sidebar section: automations with their own threads" })`Bots`}
         </CollapsibleSectionHeader>
         <button
           type="button"
           aria-label={gt`New bot`}
-          // With no bots yet, the + is the section's only content, so it always shows.
-          className={cn(
-            "flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-sidebar-muted-foreground group-hover/bots:opacity-100 any-pointer-coarse:opacity-100 hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70",
-            bots.length > 0 && "opacity-0",
-          )}
+          className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-sidebar-muted-foreground/70 hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
           onClick={openNewBot}
         >
           <PlusIcon aria-hidden className="size-3.5" />

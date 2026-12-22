@@ -386,18 +386,19 @@ export function ThreadRowStatus(props: {
           weight="semibold"
         />
       )}
+      {/* microcode: the icon alone, with any elapsed time; the word is read aloud */}
       <Text
+        accessibilityLabel={label.label === null ? undefined : m(label.label)}
         className={cn(
           "text-xs font-t3-bold",
           selected ? selectedThreadRowColors.foregroundClassName : label.className,
         )}
       >
-        {label.label === null ? null : m(label.label)}
         {value.timerStartedAt === null ? null : (
           <ThreadListDuration
             environmentId={props.environmentId}
             startedAt={value.timerStartedAt}
-            leadingSpace={label.label !== null}
+            leadingSpace={false}
           />
         )}
       </Text>

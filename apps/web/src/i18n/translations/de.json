@@ -10906,6 +10906,16 @@
     ]
   ],
   "5f7f8574b44545a1": ["Threads, gestartet von ", ["bot"]],
+  "fd93d769259397ef": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 Thread, den er gestartet hat",
+        "other": [["count"], " Threads, die er gestartet hat"]
+      }
+    ]
+  ],
   "a99248abe1c60a04": "Bots",
   "4cfac1a091aae90a": "Alles erledigt",
   "89ff0ce41685e2e8": ["Aufgaben einklappen, ", ["done"], " von ", ["total"], " erledigt"],
