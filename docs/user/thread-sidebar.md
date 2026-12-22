@@ -59,6 +59,10 @@ To make a bot, open a thread's menu and choose **Turn into bot** (in the sidebar
 
 A bot keeps its main conversation small. It answers quick questions itself and hands everything else to a new thread, or to the thread that already does that work. When that thread finishes or asks something, the bot tells you. In the main conversation, its results show as **Result** cards and its questions for you as **Needs you** cards, while its notes about starting or messaging threads are dimmed. This works for threads on the bot's own machine; a thread it starts on a linked machine reports back only the first time it finishes.
 
+When a bot asks you something, the question shows as a **Needs you** card, even at the end of a longer message. If you don't answer, the bot asks again on its own after 2 hours, then after 4 and 8 more hours, and then stops. Any reply clears it, including "drop it". To change the first wait, set `botQuestionReminderMinutes` in the server's `settings.json` (5 to 10080 minutes), or set it to `null` to turn reminders off.
+
+When one bot hands your request to another, the result comes back the same way, so a request from a chat bridge gets its answer in the chat.
+
 Each bot keeps a notes file, `~/.microcode/userdata/bot-notes/<bot>.md`. Every thread the bot starts gets the notes in its first message and adds a few lines about what it learned when it finishes, so the next thread starts from them. Edit or empty the file whenever you like; the oldest lines drop as it grows. Notes cover threads on the bot's own machine.
 
 To tell a bot what it is for, choose **Bot instructions** in its main conversation's menu, or the pencil beside its name in the sidebar. The instructions apply from its next message. With Pi, they apply when its session next starts.
