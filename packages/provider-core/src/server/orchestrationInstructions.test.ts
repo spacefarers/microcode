@@ -11,6 +11,15 @@ import {
 } from "./orchestrationInstructions.ts";
 import { buildRuntimeInstructions } from "./runtimeInstructions.ts";
 
+it("hides a bot's instructions from the shown prompt", () => {
+  const block = buildRuntimeInstructions({
+    harness: "Grok",
+    runtimePolicy: { cwd: "/work", bot: { name: "Slack", instructions: "Say </bot> hi." } },
+  });
+  assert.include(block, "Say ‹/bot> hi.");
+  assert.equal(stripT3PromptInstructions(`Hello\n\n${block}`), "Hello\n");
+});
+
 describe("T3 device instructions", () => {
   it.each([
     ["device", "## T3 Code devices"],

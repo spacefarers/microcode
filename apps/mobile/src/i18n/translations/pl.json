@@ -11465,6 +11465,8 @@
   ],
   "fae7a198c6fa085d": ["Nie udało się wczytać tożsamości urządzenia mobilnego: ", ["cause"]],
   "4a7775ae5fe46d1b": ["Środowiska ", ["feature"], " są dostępne tylko w aplikacji desktopowej."],
+  "c481c54a8fbf7b1d": "Instrukcje bota",
+  "f0ef4dc5f545dbe1": "Do czego służy ten bot. Pracę przekazuje już własnym wątkom.",
   "1030bd90b7424d8e": "Boty",
   "5f7f8574b44545a1": ["Wątki uruchomione przez ", ["bot"]],
   "706bb5028cfc3e64": "Trwa rozmowa",

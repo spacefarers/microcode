@@ -10592,6 +10592,8 @@
   "8bac05ba4a2e72e0": ["Kunde inte migrera den lokala anslutningskatalogen: ", ["cause"]],
   "fae7a198c6fa085d": ["Kunde inte läsa in den mobila enhetsidentiteten: ", ["cause"]],
   "4a7775ae5fe46d1b": [["feature"], "-miljöer är bara tillgängliga i skrivbordsappen."],
+  "c481c54a8fbf7b1d": "Botinstruktioner",
+  "f0ef4dc5f545dbe1": "Vad boten är till för. Den lämnar redan över arbete till egna trådar.",
   "1030bd90b7424d8e": "Botar",
   "5f7f8574b44545a1": ["Trådar startade av ", ["bot"]],
   "706bb5028cfc3e64": "Ett samtal pågår",

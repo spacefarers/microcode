@@ -153,6 +153,7 @@ import {
   codexDecodedAudioBytes,
   isCodexAudio,
 } from "../../provider/CodexAudio.ts";
+import { codexBotContext } from "../../fork/codexBotContext.ts"; // microcode
 import { buildCodexAdditionalContext } from "../../provider/CodexDeveloperInstructions.ts";
 import {
   describeMcpElicitation,
@@ -1039,12 +1040,14 @@ export const buildCodexTurnStartParams = Effect.fn("CodexAdapter.buildCodexTurnS
       workspaceInstructions === ""
         ? undefined
         : { t3_code_workspace: { kind: "application" as const, value: workspaceInstructions } };
+    const botContext = codexBotContext(input.runtimePolicy.bot); // microcode
     const additionalContext =
       t3Context === undefined &&
       workspaceContext === undefined &&
+      botContext === undefined &&
       Object.keys(appContext).length === 0
         ? undefined
-        : { ...t3Context, ...workspaceContext, ...appContext };
+        : { ...t3Context, ...workspaceContext, ...botContext, ...appContext };
     return yield* decodeCodexTurnStartParams({
       threadId: input.nativeThreadId,
       input: input.codexInput,

@@ -10681,6 +10681,8 @@
     ["feature"],
     " solo están disponibles en la app de escritorio."
   ],
+  "c481c54a8fbf7b1d": "Instrucciones del bot",
+  "f0ef4dc5f545dbe1": "Para qué sirve este bot. Ya reparte el trabajo entre sus propios hilos.",
   "1030bd90b7424d8e": "Bots",
   "5f7f8574b44545a1": ["Hilos iniciados por ", ["bot"]],
   "706bb5028cfc3e64": "Hay una llamada en curso",

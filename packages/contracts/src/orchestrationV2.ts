@@ -579,6 +579,9 @@ export function missingWorkspacePath(message: string | null | undefined): string
     : cwd;
 }
 
+/** microcode */
+export const BOT_INSTRUCTIONS_MAX_LENGTH = 4_000;
+
 // A group is joined across environments by id. A name alone can collide on unrelated machines.
 export const ThreadGroup = Schema.Struct({
   id: TrimmedNonEmptyString.check(Schema.isMaxLength(64), Schema.isPattern(/^[a-zA-Z0-9_-]+$/)),
@@ -586,6 +589,12 @@ export const ThreadGroup = Schema.Struct({
   icon: Schema.optional(ProjectIconOverride),
   /** microcode: a bot's threads list under Bots, whether or not Thread groups is on. */
   bot: Schema.optional(Schema.Literal(true)),
+  /** microcode: what this bot is for, on its main thread only. */
+  instructions: Schema.optional(
+    TrimmedNonEmptyString.check(Schema.isMaxLength(BOT_INSTRUCTIONS_MAX_LENGTH)),
+  ),
+  /** microcode: the bot started this thread, so it is not the bot's main one. */
+  launched: Schema.optional(Schema.Literal(true)),
 });
 export type ThreadGroup = typeof ThreadGroup.Type;
 
@@ -603,6 +612,7 @@ export const sameThreadGroup = (
   a?.id === b?.id &&
   a?.name === b?.name &&
   a?.bot === b?.bot && // microcode
+  a?.instructions === b?.instructions && // microcode
   iconKey(a?.icon) === iconKey(b?.icon);
 
 export const OrchestrationV2AppThread = Schema.Struct({

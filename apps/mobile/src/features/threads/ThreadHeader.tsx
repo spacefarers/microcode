@@ -1,3 +1,4 @@
+import { useBotMenuItems } from "../../fork/BotInstructionsSheet"; // microcode
 import { useGT, useMessages } from "gt-react-native";
 import { useAtomValue } from "@effect/atom-react";
 import { useState } from "react";
@@ -76,7 +77,8 @@ export function ThreadHeader(props: {
   const menu = thread && threadTitleActions(thread, now);
   const snoozeKey = thread && menu?.snooze ? `${environmentId}:${thread.id}` : null;
   if (customFor !== null && customFor !== snoozeKey) setCustomFor(null);
-  const titleMenu: AppBarMenuItem[] = [...(props.leadingTitleMenuItems ?? [])]; // microcode
+  const botMenu = useBotMenuItems(thread); // microcode
+  const titleMenu: AppBarMenuItem[] = [...(props.leadingTitleMenuItems ?? []), ...botMenu]; // microcode
   if (thread && menu && serverConfig) {
     const pin = menu.pin;
     titleMenu.push({

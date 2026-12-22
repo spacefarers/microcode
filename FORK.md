@@ -396,25 +396,32 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/mobile/src/state/threads.ts`                                  | M      | Splits bots' threads from the main list                                     |
 | `apps/mobile/src/fork/useThreadWake.ts`                             | A      | The line at the end of a thread that says what its sleeping agent waits for |
 | `apps/mobile/src/features/settings/environment-maintenance.ts`      | M      | Finds the newest release on the fork's mirror; GitHub's pages need a login  |
+| `apps/mobile/src/features/threads/threadGroupActions.ts`            | M      | Changes one thread's group in place, for a bot's instructions               |
+| `apps/mobile/src/fork/BotInstructionsSheet.tsx`                     | A      | The Bot instructions sheet, and its item in the thread menu                 |
 
 ### Server
 
-| Path                                                    | Change | Reason                                                                                   |
-| ------------------------------------------------------- | ------ | ---------------------------------------------------------------------------------------- |
-| `apps/server/src/environment/ServerEnvironment.ts`      | M      | Advertises `cloudVoiceStreaming`                                                         |
-| `apps/server/src/fork/LiveCloudSpeech.ts`               | A      | Streams dictation to OpenAI while the person speaks; uploads the recording if that fails |
-| `apps/server/src/fork/upsampleSpeech.ts`                | A      | 16 kHz dictation audio to the 24 kHz OpenAI's live models read                           |
-| `apps/server/src/speech/CloudSpeech.ts`                 | M      | Exposes the saved key and transcript finishing to the fork’s live services               |
-| `apps/server/src/speech/stream.ts`                      | M      | The voice socket can stream to a cloud provider                                          |
-| `apps/server/src/fork/LiveCalls.ts`                     | A      | Voice calls: GPT-Live sessions, the tools they use on threads, and spoken agent replies  |
-| `apps/server/src/fork/liveCallPrompt.ts`                | A      | Voice and backend instructions and tool definitions for calls                            |
-| `apps/server/src/speech/http.ts`                        | M      | `POST /api/voice/calls`                                                                  |
-| `apps/server/src/fork/botCommand.ts`                    | A      | `microcode bot add` and `remove`, for bridges and scripts                                |
-| `apps/server/src/mcp/McpInvocationContext.ts`           | M      | Offers the thread group tool to the owner's CLI, which assigns bots with it              |
-| `apps/server/src/mcp/spawnGroup.ts`                     | M      | What a bot launches joins the bot                                                        |
-| `apps/server/src/fork/threadWakes.ts`                   | A      | `wake_me`: agents choose their next wake; the server runs their checks without a model   |
-| `apps/server/src/mcp/toolkits/orchestrator/handlers.ts` | M      | Handles `wake_me`                                                                        |
-| `apps/server/src/mcp/toolkits/orchestrator/tools.ts`    | M      | Declares `wake_me`; `schedule_task` is for set times                                     |
+| Path                                                        | Change | Reason                                                                                         |
+| ----------------------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------- |
+| `apps/server/src/environment/ServerEnvironment.ts`          | M      | Advertises `cloudVoiceStreaming`                                                               |
+| `apps/server/src/fork/LiveCloudSpeech.ts`                   | A      | Streams dictation to OpenAI while the person speaks; uploads the recording if that fails       |
+| `apps/server/src/fork/upsampleSpeech.ts`                    | A      | 16 kHz dictation audio to the 24 kHz OpenAI's live models read                                 |
+| `apps/server/src/speech/CloudSpeech.ts`                     | M      | Exposes the saved key and transcript finishing to the fork’s live services                     |
+| `apps/server/src/speech/stream.ts`                          | M      | The voice socket can stream to a cloud provider                                                |
+| `apps/server/src/fork/LiveCalls.ts`                         | A      | Voice calls: GPT-Live sessions, the tools they use on threads, and spoken agent replies        |
+| `apps/server/src/fork/liveCallPrompt.ts`                    | A      | Voice and backend instructions and tool definitions for calls                                  |
+| `apps/server/src/speech/http.ts`                            | M      | `POST /api/voice/calls`                                                                        |
+| `apps/server/src/fork/botCommand.ts`                        | A      | `microcode bot add` and `remove`, for bridges and scripts                                      |
+| `apps/server/src/mcp/McpInvocationContext.ts`               | M      | Offers the thread group tool to the owner's CLI, which assigns bots with it                    |
+| `apps/server/src/mcp/spawnGroup.ts`                         | M      | What a bot launches joins the bot                                                              |
+| `apps/server/src/fork/threadWakes.ts`                       | A      | `wake_me`: agents choose their next wake; the server runs their checks without a model         |
+| `apps/server/src/mcp/toolkits/orchestrator/handlers.ts`     | M      | Handles `wake_me`                                                                              |
+| `apps/server/src/mcp/toolkits/orchestrator/tools.ts`        | M      | Declares `wake_me`; `schedule_task` is for set times                                           |
+| `apps/server/src/fork/bots.ts`                              | A      | Tells a bot's main thread that it is a bot, and wakes it when a thread it started ends or asks |
+| `apps/server/src/fork/codexBotContext.ts`                   | A      | A bot's instructions as Codex context entries under its size limit                             |
+| `apps/server/src/mcp/toolkits/project/handlers.ts`          | M      | A bot hears back from threads it launches without asking to                                    |
+| `apps/server/src/orchestration-v2/Adapters/CodexAdapter.ts` | M      | Sends a bot its instructions                                                                   |
+| `apps/server/src/orchestration-v2/runtimeLayer.ts`          | M      | Adds bots to the runtime policy                                                                |
 
 ### Web
 
@@ -459,6 +466,8 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/web/src/components/chat/ThreadAutomationsPanel.tsx` | M      | Leaves out wakes, which the end of the thread shows                                            |
 | `apps/web/src/components/sidebar/useUpdateEverything.ts`  | M      | A web page served by an outdated server also looks up the newest release                       |
 | `apps/web/src/fork/middleClickDictation.ts`               | A      | The middle mouse button works like Fn for dictation                                            |
+| `apps/web/src/fork/BotInstructionsDialog.tsx`             | A      | The Bot instructions dialog                                                                    |
+| `apps/web/src/routes/__root.tsx`                          | M      | Mounts the Bot instructions dialog                                                             |
 
 ### Shared packages
 
@@ -487,6 +496,11 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `packages/shared/src/fork/threadWake.ts`                 | A      | Which wake a thread shows, for web and mobile                                                  |
 | `packages/shared/src/t3McpToolPresentation.ts`           | M      | Names `wake_me` in the work log                                                                |
 | `packages/provider-core/src/server/wakeInstructions.ts`  | A      | Tells every agent to wait and watch with `wake_me`                                             |
+| `packages/provider-core/package.json`                    | M      | Exports botInstructions.ts                                                                     |
+| `packages/provider-core/src/server/ProviderAdapter.ts`   | M      | The runtime policy says when a thread is a bot's main one                                      |
+| `packages/provider-core/src/server/botInstructions.ts`   | A      | What every bot is told: delegate, and keep its own thread small                                |
+| `packages/provider-pi/src/server/adapter.ts`             | M      | Hands Pi a bot's instructions when it starts                                                   |
+| `packages/provider-pi/src/server/mcpExtensionSource.ts`  | M      | Adds a bot's instructions to Pi's system prompt                                                |
 
 ### Other
 

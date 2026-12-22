@@ -4,9 +4,10 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/model
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { botGroup, isBotThread, listBots, type ListedBot } from "@t3tools/shared/fork/threadBots";
 import { useGT } from "gt-react";
-import { BotIcon, ChevronRightIcon } from "lucide-react";
+import { BotIcon, ChevronRightIcon, PencilIcon } from "lucide-react";
 import * as Schema from "effect/Schema";
 
+import { openBotInstructions } from "./BotInstructionsDialog";
 import { ThreadGroupIcon } from "../components/ProjectFavicon";
 import { CollapsibleSectionHeader } from "../components/ui/collapsible-section-header";
 import { resolveHeadingStatus } from "../components/sidebar/SidebarThreadGroup";
@@ -74,7 +75,7 @@ function BotRow(props: {
   const listed = expanded ? [bot.main] : [bot.main, ...bot.others];
   return (
     <li className="list-none">
-      <div className="flex items-center gap-0.5">
+      <div className="group/bot flex items-center gap-0.5">
         <button
           type="button"
           aria-current={isActive(bot.main) ? "page" : undefined}
@@ -88,6 +89,14 @@ function BotRow(props: {
           )}
           <span className="min-w-0 flex-1 truncate">{bot.group.name}</span>
           <BotStatus threads={listed} />
+        </button>
+        <button
+          type="button"
+          aria-label={gt`Instructions for ${{ bot: bot.group.name }}`}
+          className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-sidebar-muted-foreground opacity-0 group-hover/bot:opacity-100 hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
+          onClick={() => openBotInstructions(bot.main)}
+        >
+          <PencilIcon aria-hidden className="size-3.5" />
         </button>
         {bot.others.length > 0 ? (
           <button

@@ -1,6 +1,6 @@
 import { expect, it } from "vite-plus/test";
 
-import { botGroup, listBots } from "./threadBots.ts";
+import { botGroup, botMain, launchedByBot, listBots, withBotInstructions } from "./threadBots.ts";
 
 it("names one bot per name and lists its launched threads under the first", () => {
   expect(botGroup("Mini Michael (Slack)")).toEqual({
@@ -30,4 +30,15 @@ it("names one bot per name and lists its launched threads under the first", () =
     ["Alerts", "alerts", []],
     ["Slack", "main", ["newer"]],
   ]);
+});
+
+it("gives instructions to a bot's own conversation, never to a thread it launched", () => {
+  const bot = withBotInstructions(botGroup("Slack")!, "  Answer Slack. ");
+  expect(bot.instructions).toBe("Answer Slack.");
+  expect(withBotInstructions(bot, " ")).toEqual(botGroup("Slack"));
+  expect(launchedByBot(bot)).toEqual({ ...botGroup("Slack"), launched: true });
+
+  const main = { createdAt: "2026-01-02", group: bot };
+  const launched = { createdAt: "2026-01-01", group: launchedByBot(bot) };
+  expect(botMain([launched, main])).toBe(main);
 });

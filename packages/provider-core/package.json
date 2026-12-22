@@ -11,6 +11,10 @@
       "types": "./src/modelShortName.ts",
       "import": "./src/modelShortName.ts"
     },
+    "./server/botInstructions": {
+      "types": "./src/server/botInstructions.ts",
+      "import": "./src/server/botInstructions.ts"
+    },
     "./server/adapterDriver": {
       "types": "./src/server/adapterDriver.ts",
       "import": "./src/server/adapterDriver.ts"

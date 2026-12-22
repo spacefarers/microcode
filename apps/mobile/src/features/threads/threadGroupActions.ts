@@ -100,6 +100,12 @@ export function removeThreadFromGroup(input: Thread, m: M) {
   void setThreadGroups([{ thread, group: null }]);
 }
 
+/** microcode: changes one thread's group in place, for a bot's instructions. */
+export function changeThreadGroup(input: Thread, group: ThreadGroup, m: M) {
+  if (!canChange([input], m)) return;
+  void setThreadGroups([{ thread: input, group }]);
+}
+
 /** Asks for a name. Typing the name of a listed group joins it. */
 export function addThreadToNewGroup(input: Thread, m: M) {
   // Read before prompting so a move synced while the prompt is open is refused, not overwritten.

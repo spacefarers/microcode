@@ -11,6 +11,7 @@ import {
 } from "./chat/threadContextDrag";
 import { discardComposerDraft } from "../lib/discardComposerDraft";
 import { requestCustomSnooze } from "./customSnoozeDialogStore";
+import { isBotMainThread, openBotInstructions } from "../fork/BotInstructionsDialog"; // microcode
 import { botToggle, SidebarBots, threadsOutsideBots } from "../fork/SidebarBots"; // microcode
 import { isBotThread } from "@t3tools/shared/fork/threadBots"; // microcode
 import { useAtomValue } from "@effect/atom-react";
@@ -3414,6 +3415,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   readCanMoveThreads(threadRef.environmentId),
                 canTurnIntoProject: canTurnThreadIntoProject(threadRef),
                 isBot: isBotThread(thread), // microcode
+                isBotMain: isBotMainThread(thread), // microcode
                 canRename: !fromSearch,
                 // With Labs off, an open window still offers its way back.
                 canPopout: threadPopoutsSupported && (threadPopoutWindowsEnabled || wasPoppedOut),
@@ -3463,6 +3465,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             return;
           case "ungroup":
             void setThreadGroups(ungrouped([thread]));
+            return;
+          case "bot-instructions": // microcode
+            openBotInstructions(thread);
             return;
           case "bot": // microcode
             void setThreadGroups(botToggle(thread));

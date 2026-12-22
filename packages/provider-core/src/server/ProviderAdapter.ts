@@ -84,6 +84,10 @@ export const ProviderAdapterRuntimePolicy = Schema.Struct({
    * login Settings chose for its repository. Secret until the adapter hands them to a process.
    */
   environment: Schema.optional(Schema.Record(Schema.String, Schema.Redacted(Schema.String))),
+  /** microcode: set on a bot's main thread. `buildBotInstructions` turns it into text. */
+  bot: Schema.optional(
+    Schema.Struct({ name: Schema.String, instructions: Schema.optional(Schema.String) }),
+  ),
 });
 export type ProviderAdapterRuntimePolicy = typeof ProviderAdapterRuntimePolicy.Type;
 

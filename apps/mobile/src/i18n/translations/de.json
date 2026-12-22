@@ -10709,6 +10709,8 @@
   "8bac05ba4a2e72e0": ["Der lokale Verbindungskatalog konnte nicht migriert werden: ", ["cause"]],
   "fae7a198c6fa085d": ["Die Identität des Mobilgeräts konnte nicht geladen werden: ", ["cause"]],
   "4a7775ae5fe46d1b": [["feature"], "-Umgebungen sind nur in der Desktop-App verfügbar."],
+  "c481c54a8fbf7b1d": "Bot-Anweisungen",
+  "f0ef4dc5f545dbe1": "Wofür dieser Bot da ist. Er gibt Arbeit bereits an eigene Threads weiter.",
   "1030bd90b7424d8e": "Bots",
   "5f7f8574b44545a1": ["Threads, gestartet von ", ["bot"]],
   "706bb5028cfc3e64": "Ein Anruf läuft",

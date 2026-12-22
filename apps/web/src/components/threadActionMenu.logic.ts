@@ -10,6 +10,7 @@ export type ThreadActionMenuId =
   | "new-thread-on-branch"
   | "turn-into-project"
   | "bot" // microcode
+  | "bot-instructions" // microcode
   | "project-settings"
   | "pin"
   | "unpin"
@@ -143,6 +144,8 @@ export interface ThreadActionMenuState {
   readonly canTurnIntoProject?: boolean;
   /** microcode: whether the thread lists under a bot. */
   readonly isBot?: boolean;
+  /** microcode: the conversation a bot runs from, not a thread it started. */
+  readonly isBotMain?: boolean;
   /** Only for the open thread's menu: elsewhere these shortcuts would act on another thread. */
   readonly shortcutLabel?: (command: KeybindingCommand) => string | null;
 }
@@ -209,9 +212,21 @@ export function isThreadTriageAction(action: string): boolean {
 }
 
 // microcode
-function botMenuItems(state: { readonly isBot?: boolean }, resolve: MessageResolver) {
+function botMenuItems(
+  state: { readonly isBot?: boolean; readonly isBotMain?: boolean },
+  resolve: MessageResolver,
+) {
   if (state.isBot === undefined) return [];
   return [
+    ...(state.isBotMain
+      ? [
+          {
+            id: "bot-instructions" as const,
+            label: resolve(msg("Bot instructions")),
+            icon: "bot",
+          },
+        ]
+      : []),
     {
       id: "bot" as const,
       label: state.isBot ? resolve(msg("Move out of bot")) : resolve(msg("Turn into bot")),

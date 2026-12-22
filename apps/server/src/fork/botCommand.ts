@@ -31,6 +31,10 @@ const botAddCommand = Command.make("add", {
     Flag.withDescription("An emoji shown beside the name."),
     Flag.optional,
   ),
+  instructions: Flag.String("instructions").pipe(
+    Flag.withDescription("What the bot is for. Without it, a bot keeps what it has."),
+    Flag.optional,
+  ),
   json: jsonFlag,
 }).pipe(
   Command.withDescription(
@@ -38,13 +42,15 @@ const botAddCommand = Command.make("add", {
   ),
   Command.withHandler((flags) =>
     Effect.gen(function* () {
-      const group = botGroup(
+      const named = botGroup(
         flags.name,
         Option.getOrUndefined(
           Option.map(flags.emoji, (emoji) => ({ kind: "emoji" as const, emoji })),
         ),
       );
-      if (group === null) return yield* new ThreadUsageError({ detail: "The bot needs a name." });
+      if (named === null) return yield* new ThreadUsageError({ detail: "The bot needs a name." });
+      const instructions = Option.getOrUndefined(flags.instructions)?.trim();
+      const group = { ...named, ...(instructions ? { instructions } : {}) };
       yield* withThreadTools(flags, (tools) =>
         tools.call("t3_thread_group", { threadId: flags.thread, action: "group", group }, Changed),
       );

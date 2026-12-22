@@ -14,7 +14,7 @@ import { INDEFINITE_SNOOZE_UNTIL } from "@t3tools/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { isBotGroup } from "@t3tools/shared/fork/threadBots"; // microcode
+import { botDetails, isBotGroup } from "@t3tools/shared/fork/threadBots"; // microcode
 import { modelSelectionCommandType } from "@t3tools/shared/model";
 import { topOfPinnedRunOrderKey } from "@t3tools/shared/pinOrderKey";
 
@@ -571,13 +571,15 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
       }
       const icon =
         input.group?.icon ?? (current?.id === input.group?.id ? current?.icon : undefined);
+      // microcode: a caller that names a thread's own bot again leaves its instructions alone
+      const kept = current?.bot && current.id === input.group?.id ? botDetails(current) : {};
       const result = yield* threads
         .dispatch(
           input.action === "group" && input.group
             ? {
                 ...common,
                 type: "thread.group.set",
-                group: { ...input.group, ...(icon ? { icon } : {}) },
+                group: { ...kept, ...input.group, ...(icon ? { icon } : {}) },
                 expectedGroup: current,
               }
             : { ...common, type: "thread.group.set", group: null },

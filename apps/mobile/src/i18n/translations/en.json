@@ -10485,6 +10485,8 @@
   "8bac05ba4a2e72e0": ["Could not migrate the local connection catalog: ", ["cause"]],
   "fae7a198c6fa085d": ["Could not load the mobile device identity: ", ["cause"]],
   "4a7775ae5fe46d1b": [["feature"], " environments are only available in the desktop app."],
+  "c481c54a8fbf7b1d": "Bot instructions",
+  "f0ef4dc5f545dbe1": "What this bot is for. It already hands work to its own threads.",
   "1030bd90b7424d8e": "Bots",
   "5f7f8574b44545a1": ["Threads started by ", ["bot"]],
   "706bb5028cfc3e64": "A call is in progress",

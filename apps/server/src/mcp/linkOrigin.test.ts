@@ -564,9 +564,13 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
         });
 
       // microcode: a bot keeps what it launches, with Thread groups off too.
-      const bot = botGroup("Slack helper")!;
+      const slack = botGroup("Slack helper")!;
+      const bot = { ...slack, instructions: "Answer Slack." };
       yield* setGroup(parent, bot);
-      assert.deepEqual(yield* groupOf(yield* launch(agent(false), "Bot worker")), bot);
+      assert.deepEqual(yield* groupOf(yield* launch(agent(false), "Bot worker")), {
+        ...slack,
+        launched: true,
+      });
       assert.deepEqual(yield* groupOf(parent), bot);
       yield* setGroup(parent, null);
 
