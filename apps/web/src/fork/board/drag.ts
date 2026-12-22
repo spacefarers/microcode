@@ -1,7 +1,9 @@
 import type { PointerEvent as ReactPointerEvent } from "react";
 
+import type { View } from "./frames";
+
 /** Set on the Board while a press or Space is held, so live visuals let the pointer through. */
-export const HELD_ATTR = "data-board-held";
+const HELD_ATTR = "data-board-held";
 export const BOARD_ATTR = "data-board";
 
 /** Pixels a press may wander and still be a click. */
@@ -48,6 +50,8 @@ export function followPointer(
   const pointerId = "pointerId" in press ? press.pointerId : null;
   const release = holdBoard(element);
   let moved = false;
+  let last = { dx: 0, dy: 0 };
+  let over = false;
   const capture = () => {
     // Fails only when the pointer is already gone, and then no move follows either.
     if (pointerId !== null && element.isConnected) element.setPointerCapture(pointerId);
@@ -67,19 +71,46 @@ export function followPointer(
       moved = true;
       if (threshold > 0) capture();
     }
+    last = { dx, dy };
     onMove(dx, dy);
   };
+  // The canvas can move under a still pointer; what is dragged stays with the pointer.
+  const wheeled = () =>
+    requestAnimationFrame(() => {
+      if (moved && !over) onMove(last.dx, last.dy);
+    });
   const end = (last?: PointerEvent) => {
     if (last && pointerId !== null && last.pointerId !== pointerId) return;
+    over = true;
+    window.removeEventListener("wheel", wheeled, { capture: true });
     window.removeEventListener("pointermove", move);
     window.removeEventListener("pointerup", end);
     window.removeEventListener("pointercancel", end);
     release();
     onEnd(moved);
   };
+  window.addEventListener("wheel", wheeled, { capture: true, passive: true });
   window.addEventListener("pointermove", move);
   window.addEventListener("pointerup", end);
   window.addEventListener("pointercancel", end);
+}
+
+/** How far a drag has gone on the canvas, whatever the canvas itself did meanwhile. */
+export function canvasDrag(
+  press: { readonly currentTarget: Element; readonly clientX: number; readonly clientY: number },
+  view: () => View,
+) {
+  const box = press.currentTarget.closest(`[${BOARD_ATTR}]`)!.getBoundingClientRect();
+  const { clientX, clientY } = press;
+  const pointAt = (x: number, y: number) => {
+    const at = view();
+    return { x: (x - box.left - at.x) / at.zoom, y: (y - box.top - at.y) / at.zoom };
+  };
+  const from = pointAt(clientX, clientY);
+  return (dx: number, dy: number) => {
+    const to = pointAt(clientX + dx, clientY + dy);
+    return { x: to.x - from.x, y: to.y - from.y };
+  };
 }
 
 /** Whether something the person is working in under the wheel can still scroll that way. */

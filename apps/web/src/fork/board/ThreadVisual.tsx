@@ -59,7 +59,11 @@ export function RenderView(props: {
       props.onOverflow?.(message.width - element.clientWidth, attachmentId);
       return;
     }
-    if (message.type === "space") return input?.(message);
+    if (message.type === "space") {
+      // Its keys count only while the person is in the page; letting go always does.
+      if (!message.down || document.activeElement === element) input?.(message);
+      return;
+    }
     const box = element.getBoundingClientRect();
     const scale = box.width / element.offsetWidth;
     input?.({ ...message, x: box.left + message.x * scale, y: box.top + message.y * scale });

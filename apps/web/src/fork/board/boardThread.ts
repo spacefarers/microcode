@@ -3,6 +3,7 @@ import { botHighlight } from "@t3tools/shared/fork/botHighlight";
 import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
 import { compactDynamicToolOutput } from "@t3tools/shared/toolOutput";
 import * as DateTime from "effect/DateTime";
+import * as Predicate from "effect/Predicate";
 
 type Projection = OrchestrationV2ThreadProjection;
 type Message = Projection["messages"][number];
@@ -43,7 +44,7 @@ const blockLines = (text: string) =>
   );
 
 /** How many seconds a comment stays open while the person can see it, or null for as long as they like. */
-export function commentStays(text: string): number | null {
+function commentStays(text: string): number | null {
   const set = blockLines(text).findLast(({ key }) => key === COMMENT_STAYS_KEY)?.value;
   if (set === undefined) return COMMENT_STAYS_SECONDS;
   if (set.toLowerCase() === STAYS_FOREVER) return null;
@@ -117,9 +118,12 @@ function routedThreads(projection: Projection, run: { readonly id: string }, rep
     if (item.type !== "dynamic_tool" || item.runId !== run.id) return [];
     if (!HANDS_ON.has(resolveT3McpToolId(item.toolName) ?? "")) return [];
     const id = compactDynamicToolOutput(item.output)?.threadId;
-    return id ? [id] : [];
+    const { input } = item;
+    // Work can go to a linked machine; without one named it stays on this one.
+    const on = Predicate.isObject(input) ? input.environmentId : undefined;
+    return id ? [{ environmentId: typeof on === "string" ? on : null, id }] : [];
   });
-  return [...new Set(ids)].map((id) => ({ environmentId: null, id }));
+  return [...new Map(ids.map((routed) => [routed.id, routed])).values()];
 }
 
 /** A finished reply as it reads on the Board: no label or card parts, and whether it asks. */
@@ -155,10 +159,13 @@ const lastReplies = (projection: Projection) => {
   return byRun;
 };
 
+/** Replies a bot labelled for the person that its card keeps as comments, besides the newest. */
+const LABELED_KEPT = 5;
+
 /**
  * What a bot's card shows: its latest finished reply not answering one of `pinned`. A reply that
- * quotes it, `labeled` (Result:, Question:) on a card with parts, and an open question (`asking`,
- * the reply sent at `askedAt`) become pins on the card instead.
+ * quotes it, an open question (`asking`, the reply sent at `askedAt`) and, on a card with parts,
+ * `told` become pins on the card instead: the newest reply, labelled or not, and labelled ones.
  */
 export function latestReply(
   projection: Projection,
@@ -167,12 +174,15 @@ export function latestReply(
 ) {
   const replies = lastReplies(projection);
   let shown: { text: string; botPins: string[] } | null = null;
-  const labeled: string[] = [];
+  let told: string[] = [];
+  let newest: Message | null = null;
   let asking: string | null = null;
   for (const run of projection.runs.toSorted((a, b) => a.ordinal - b.ordinal)) {
     const reply = replies.get(run.id);
     if (!reply || run.completedAt === null || pinned.has(run.userMessageId)) continue;
-    if (botHighlight(reply.text) !== null) labeled.push(reply.id);
+    if (botHighlight(reply.text) !== null) told.push(reply.id);
+    // A reply that only updates the card says nothing to read.
+    if (asShown(reply.text).body !== "") newest = reply;
     if (askedAt !== null && DateTime.toEpochMillis(reply.createdAt) === Date.parse(askedAt))
       asking = reply.id;
     if (asShown(reply.text).question) continue;
@@ -184,13 +194,23 @@ export function latestReply(
         botPins: [],
       };
   }
+  told = told.slice(-LABELED_KEPT);
+  if (newest && !told.includes(newest.id)) told.push(newest.id);
   return {
     text: shown?.text ?? null,
     botPins: shown?.botPins ?? [],
-    labeled: labeled.slice(-5),
+    told,
     asking,
   };
 }
+
+/** Whether this message is the question the bot still waits on, asked at `askedAt`. */
+export const isAskedAt = (projection: Projection, messageId: string, askedAt: string | null) =>
+  askedAt !== null &&
+  projection.messages.some(
+    ({ id, createdAt }) =>
+      id === messageId && DateTime.toEpochMillis(createdAt) === Date.parse(askedAt),
+  );
 
 /** Whether the person has yet to read this message: they neither opened the thread nor wrote in it since. */
 export function isUnread(

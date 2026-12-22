@@ -435,6 +435,8 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/server/src/fork/botNotes.ts`                          | A      | A bot's notes file: given to each thread it launches, filled from their final messages          |
 | `apps/server/src/fork/botQuestions.ts`                      | A      | Wakes a bot to ask again when its question to the person sat unanswered, with backoff and a cap |
 | `apps/server/src/http.ts`                                   | M      | Serves a rendered page shown on the Board with the boardFrame.ts script                         |
+| `apps/server/src/assets/AssetAccess.ts`                     | M      | Reads rendered pages up to their own size limit for the Board                                   |
+| `apps/server/src/htmlRender/HtmlRender.ts`                  | M      | Exports the page size limit                                                                     |
 
 ### Web
 

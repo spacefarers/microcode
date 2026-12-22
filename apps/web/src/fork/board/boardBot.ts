@@ -99,6 +99,12 @@ export interface CommentHome {
   readonly thread: ThreadId | null;
 }
 
+/** A comment on its way: the message, and where its conversation now lives. */
+export interface SentComment extends CommentHome {
+  readonly thread: ThreadId;
+  readonly messageId: string;
+}
+
 /**
  * Sends a comment as its own turn, so that turn's reply answers it. With no thread yet it goes to
  * the environment's Board bot, which the first comment starts.
@@ -106,7 +112,7 @@ export interface CommentHome {
 export function useSendComment() {
   const startTurn = useOrchestrationCommand(threadEnvironment.startTurn);
   const setGroups = useSetThreadGroups();
-  return async (home: CommentHome, text: string) => {
+  return async (home: CommentHome, text: string): Promise<SentComment | null> => {
     const { environmentId, projectId } = home;
     const message = { messageId: newMessageId(), role: "user" as const, text, attachments: [] };
     const shells = readThreadShells();
@@ -128,8 +134,17 @@ export function useSendComment() {
           dispatchMode: "queue",
         },
       });
-      return result._tag === "Failure" ? null : { thread: target.id, messageId: message.messageId };
+      return result._tag === "Failure"
+        ? null
+        : {
+            environmentId,
+            projectId: target.projectId,
+            thread: target.id,
+            messageId: message.messageId,
+          };
     }
+    // Its thread is gone or its machine is away; the answer must not start another Board bot.
+    if (home.thread) return null;
     const settings = readEnvironmentSettings(environmentId);
     const defaults = resolveProjectSettings(settings, projectId).settings;
     const modelSelection =
@@ -170,6 +185,8 @@ export function useSendComment() {
         },
       },
     });
-    return result._tag === "Failure" ? null : { thread: threadId, messageId: message.messageId };
+    return result._tag === "Failure"
+      ? null
+      : { environmentId, projectId, thread: threadId, messageId: message.messageId };
   };
 }

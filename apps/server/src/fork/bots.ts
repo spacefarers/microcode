@@ -421,7 +421,7 @@ const makeMarkAsking = Effect.gen(function* () {
   const engine = yield* Orchestrator.OrchestratorV2;
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   return Effect.fn("Bots.markAsking")(
-    function* (threadId: ThreadId, run: OrchestrationV2Run) {
+    function* (threadId: ThreadId, run: Pick<OrchestrationV2Run, "id">) {
       const thread = yield* projections.getThreadShell(threadId);
       if (thread === null || !isBotGroup(thread.group)) return;
       if (!(yield* isBotMain(projections, thread))) return;
@@ -459,6 +459,7 @@ export const startReports = Effect.gen(function* () {
   const engine = yield* Orchestrator.OrchestratorV2;
   const { report, reportQuestion, reportMissed } = yield* makeReports;
   const markAsking = yield* makeMarkAsking;
+  const projections = yield* ProjectionStore.ProjectionStoreV2;
   yield* forkParked(
     // Not awaited: one slow read must not hold up the others.
     Stream.runForEach(engine.streamDomainEvents, (event) => {
@@ -472,6 +473,22 @@ export const startReports = Effect.gen(function* () {
             },
           ),
         );
+      // A thread made a bot after it asked, as the Board does, still waits on the person.
+      if (event.type === "thread.tags-updated") {
+        const { group } = event.payload;
+        if (!isBotGroup(group) || group.launched || group.askedAt) return Effect.void;
+        return Effect.forkChild(
+          projections.getThreadShell(event.threadId).pipe(
+            Effect.flatMap((thread) =>
+              // A run still going marks it when it ends.
+              thread?.latestRunId && thread.activeRunId === null
+                ? markAsking(event.threadId, { id: thread.latestRunId })
+                : Effect.void,
+            ),
+            Effect.ignore,
+          ),
+        );
+      }
       if (event.type === "runtime-request.updated" && event.payload.status === "pending")
         return Effect.forkChild(reportQuestion(event.threadId, event.payload.id));
       return Effect.void;

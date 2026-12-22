@@ -19,7 +19,7 @@ const COLUMN = 380;
 /** Columns the Board fills before it starts a new row: three wide cards side by side. */
 const COLUMNS = 6;
 /** The most columns one card takes, however wide its page is. */
-const CARD_COLUMNS = 4;
+export const CARD_COLUMNS = 4;
 /** Text and visuals taller than this times their width read better wider, up to two columns. */
 const TALL = 1.25;
 /** Below this share of `TALL`, a widened card goes back to one column. */
@@ -37,7 +37,8 @@ export const UNMEASURED_SIZE: Size = { w: COLUMN, h: UNMEASURED };
 
 /**
  * How many columns a card's content takes: one, two when it would be a tall strip, or as many as a
- * page with a width of its own needs. The gap between `TALL` and `SHORT` keeps it from flipping.
+ * page or table with a width of its own needs. Content that reflows can still ask for one width at
+ * the other, so the card never narrows while its content is the same.
  */
 export function cardColumns(current: number, content: Size, needed = 0) {
   const least = needed > 0 ? columnsOf(needed) : 1;

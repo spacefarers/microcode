@@ -17,7 +17,11 @@ import { SidebarInset } from "../../components/ui/sidebar";
 import { toastManager } from "../../components/ui/toast";
 import { WorkspacePageHeader } from "../../components/WorkspacePageHeader";
 import { useHandleNewThread } from "../../hooks/useHandleNewThread";
-import { useLocalStorage } from "../../hooks/useLocalStorage";
+import {
+  readLocalStorageValue,
+  useLocalStorage,
+  writeLocalStorageValue,
+} from "../../hooks/useLocalStorage";
 import { useMarkThreadVisited, useThreadActions } from "../../hooks/useThreadActions";
 import { randomUUID } from "../../lib/utils";
 import { workspaceAreaProps } from "../../lib/workspaceFocus";
@@ -34,7 +38,7 @@ import {
   withCardRules,
 } from "./boardBot";
 import { BoardCard, type Card, CARD_ATTR, ownsInput, ROW_ATTR } from "./BoardCard";
-import { hasDraft, Pin, type PinActions, PinView } from "./BoardPins";
+import { hasDraft, Pin, type PinActions, type PinBot, PinView, type ShownPin } from "./BoardPins";
 import { boardLayout } from "./boardThread";
 import { BOARD_ATTR, CLICK_SLOP, followPointer, holdBoard, scrollsInside } from "./drag";
 import {
@@ -70,6 +74,7 @@ const Layout = Schema.Struct({
 
 const LAYOUT_KEY = "microcode:board-layout:v3";
 const VIEW_KEY = "microcode:board-view:v1";
+const FIRST_VIEW: View = { x: GAP, y: GAP, zoom: 1 };
 /** Comments this device remembers, resolved ones included. */
 const PINS_KEPT = 500;
 /** The Board's own buttons, which lie over the canvas and take their presses. */
@@ -78,6 +83,8 @@ const FLASH = ["ring-4", "ring-primary/50"];
 const FLASH_MS = 1600;
 /** How long a fit keeps following cards that are still being measured, unless the person takes over. */
 const AIM_MS = 5000;
+/** How long sizes hold still before cards the person never moved keep their places. */
+const SETTLE_MS = 3000;
 /** Wheel distance that zooms by a factor of e. */
 const ZOOM_WHEEL = 300;
 const VIEW_SAVE_MS = 300;
@@ -103,6 +110,15 @@ const dotsOf = (view: View) => ({
   backgroundPosition: `${view.x}px ${view.y}px`,
 });
 
+/** The comments to keep: all that still show, and the latest resolved ones. */
+function keptPins(pins: readonly Pin[]) {
+  let extra = pins.length - PINS_KEPT;
+  return extra <= 0 ? pins : pins.filter((pin) => !pin.resolved || extra-- <= 0);
+}
+
+/** Sizes cards had, so the Board opens again laid out as it was. */
+const knownSizes = new Map<string, Size>();
+
 /** Whether this device kept a view of the Board, so this is not its first open. */
 function hasSavedView() {
   try {
@@ -124,11 +140,16 @@ export function BoardPage() {
   const { defaultProjectRef } = useHandleNewThread();
   const visited = useUiStateStore((state) => state.threadLastVisitedAtById);
   const [layout, setLayout] = useLocalStorage(LAYOUT_KEY, { frames: {}, pins: [] }, Layout);
-  const [view, setView] = useLocalStorage(VIEW_KEY, { x: 24, y: 24, zoom: 1 }, View);
+  // Each window keeps its own view; the last one saved is where the next opens.
+  const [view, setShownView] = useState(() => readLocalStorageValue(VIEW_KEY, FIRST_VIEW, View));
+  const setView = (next: View) => {
+    setShownView(next);
+    writeLocalStorageValue(VIEW_KEY, next, FIRST_VIEW, View);
+  };
   const [draft, setDraft] = useState<Pin | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   /** Each card's measured size, which its content decides. */
-  const [sizes, setSizes] = useState<ReadonlyMap<string, Size>>(new Map());
+  const [sizes, setSizes] = useState<ReadonlyMap<string, Size>>(() => new Map(knownSizes));
   /** Selected card keys and pin ids. */
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const marquee = useRef<HTMLDivElement>(null);
@@ -148,6 +169,9 @@ export function BoardPage() {
   /** What the view is fitted to while cards are still being measured: one card, or all of them. */
   const aim = useRef<{ card: string | null; until: number } | null>(null);
   const wheelSave = useRef(0);
+  const shownPins = useRef(new Map<string, ShownPin>());
+  /** When a card last changed size. */
+  const sizedAt = useRef(0);
 
   // Archiving tidies the Board, but never before the person has seen what the work came to.
   const unseen = (thread: EnvironmentThreadShell) => {
@@ -219,7 +243,7 @@ export function BoardPage() {
         if (!group || thread.settledOverride === "settled" || adopted.current.has(keyOf(thread)))
           return [];
         adopted.current.add(keyOf(thread));
-        return [{ thread, group, from: keyOf(thread), to: `${thread.environmentId}:${group.id}` }];
+        return [{ thread, group, from: keyOf(thread), to: botCardKey({ main: thread, group }) }];
       }),
     );
     const refreshed = bots.flatMap((bot) => {
@@ -227,7 +251,8 @@ export function BoardPage() {
       const key = `${bot.main.environmentId}:${group?.instructions}`;
       if (!group || adopted.current.has(key)) return [];
       adopted.current.add(key);
-      return [bot.main, ...bot.others].map((thread) => ({ thread, group }));
+      // Only the bot's own thread: the threads it launched carry a group that says so.
+      return [{ thread: bot.main, group }];
     });
     if (refreshed.length > 0) void setGroups(refreshed);
     if (changes.length === 0) return;
@@ -248,7 +273,13 @@ export function BoardPage() {
   const pins = [...layout.pins, ...(draft ? [draft] : [])].filter(
     (pin) => !pin.resolved && (pin.card === null || byKey.has(pin.card)),
   );
-  const savedIds = new Set(layout.pins.map((pin) => pin.id));
+  const known = [...layout.pins, ...(draft ? [draft] : [])];
+  const botOf = (pin: Pin): PinBot | undefined => {
+    const card = cards.find(
+      ({ main }) => main.id === pin.thread && main.environmentId === pin.environmentId,
+    );
+    return card && { ...card, visitedAt: visitedAt(card.main) };
+  };
   const waiting = cards.filter(({ mark }) => needsPerson(mark));
 
   /** Lays out the cards the person has not moved as the Board bot's latest arrangement groups them. */
@@ -283,20 +314,32 @@ export function BoardPage() {
     if (pendingArrangement) arrange();
   });
 
-  /** Puts a card where it was dropped; every other stays where it shows, unless it was landed on. */
+  /**
+   * Puts a card where it was dropped. Every other stays where it shows, unless it was landed on;
+   * one that only gave way to a grown card keeps the place it goes back to.
+   */
   const dropCard = (key: string, at: Point) => {
+    const rules = { groups, sizeOf };
     const next = placeCards({
-      groups,
+      ...rules,
       saved: { ...positionsOf(frames), [key]: at },
-      sizeOf,
       moved: layout.moved,
       dropped: key,
     });
-    setLayout((current) => ({
-      ...current,
-      frames: { ...current.frames, ...positionsOf(next) },
-      moved: [...new Set([...(current.moved ?? []), key])],
-    }));
+    const moved = [...new Set([...(layout.moved ?? []), key])];
+    const same = (a: Point | undefined, b: Point | undefined) => a?.x === b?.x && a?.y === b?.y;
+    const kept = Object.fromEntries(
+      [...next].map(([other, frame]) => {
+        const own = layout.frames[other];
+        const place = other !== key && own && same(frame, frames.get(other)) ? own : frame;
+        return [other, { x: place.x, y: place.y }];
+      }),
+    );
+    const again = placeCards({ ...rules, saved: kept, moved });
+    const saved = [...next].every(([other, frame]) => same(frame, again.get(other)))
+      ? kept
+      : positionsOf(next);
+    setLayout((current) => ({ ...current, frames: { ...current.frames, ...saved }, moved }));
   };
 
   const openThread = (thread: { environmentId: EnvironmentId; id: ThreadId }) =>
@@ -308,17 +351,32 @@ export function BoardPage() {
   const savePin = (pin: Pin, change: (pin: Pin) => Pin) =>
     setLayout((current) => ({
       ...current,
-      pins: current.pins.some(({ id }) => id === pin.id)
-        ? current.pins.map((saved) => (saved.id === pin.id ? change(saved) : saved))
-        : [...current.pins, change(pin)].slice(-PINS_KEPT),
+      pins: keptPins(
+        current.pins.some(({ id }) => id === pin.id)
+          ? current.pins.map((saved) => (saved.id === pin.id ? change(saved) : saved))
+          : [...current.pins, change(pin)],
+      ),
     }));
+  /** The last of a bot's comments read here is read everywhere, like opening its thread. */
+  const markRead = (pin: Pin) => {
+    const bot = pin.from === undefined ? undefined : botOf(pin);
+    const more = [...shownPins.current.values()].some(
+      (other) => other.unread && other.pin.id !== pin.id && other.pin.thread === pin.thread,
+    );
+    if (bot && !more)
+      markThreadVisited(
+        scopeThreadRef(bot.main.environmentId, bot.main.id),
+        new Date().toISOString(),
+      );
+  };
   const leavePins = () => {
     if (document.activeElement?.closest("[data-board-pin]"))
       root.current?.focus({ preventScroll: true });
   };
-  const resolvePin = (pin: Pin, about = pin.about) => {
+  const resolvePin = (pin: Pin, about: string) => {
     // Another comment the person is typing in keeps the keyboard.
     if (document.activeElement?.closest(`[data-board-pin="${CSS.escape(pin.id)}"]`)) leavePins();
+    markRead(pin);
     savePin(pin, (current) => ({
       ...current,
       resolved: true,
@@ -344,6 +402,7 @@ export function BoardPage() {
   const closePin = (pin: Pin, seen: number) => {
     leavePins();
     setOpen(null);
+    markRead(pin);
     if (pin.id !== draft?.id)
       return savePin(pin, (current) => ({
         ...current,
@@ -362,9 +421,12 @@ export function BoardPage() {
       if (pin.id !== draft?.id) savePin(pin, (current) => ({ ...current, seen }));
     },
     close: closePin,
-    sent: (pin, { thread, messageId }) => {
+    sent: (pin, { environmentId, projectId, thread, messageId }) => {
       if (pin.id === draft?.id) setDraft(null);
-      setOpen(pin.id);
+      // It stays open for the answer, unless the person went on to another comment meanwhile.
+      const typing = document.activeElement?.closest("[data-board-pin]");
+      if (!typing || typing.getAttribute("data-board-pin") === pin.id)
+        setOpen((current) => current ?? pin.id);
       savePin(pin, (current) =>
         current.thread === null || current.thread === thread
           ? { ...current, thread, messageIds: [...current.messageIds, messageId] }
@@ -373,8 +435,15 @@ export function BoardPage() {
               ...current,
               before: [
                 ...(current.before ?? []),
-                { thread: current.thread, messageIds: current.messageIds, until: Date.now() },
+                {
+                  environmentId: current.environmentId,
+                  thread: current.thread,
+                  messageIds: current.messageIds,
+                  until: Date.now(),
+                },
               ],
+              environmentId,
+              projectId,
               thread,
               messageIds: [messageId],
               seen: 0,
@@ -387,7 +456,12 @@ export function BoardPage() {
     },
     keep: (pin, stay) => savePin(pin, (current) => ({ ...current, stay })),
     openThread,
-    zoom: () => live.current.zoom,
+    view: () => live.current,
+    botOf,
+    touch: (pin) => {
+      if (!known.some(({ id }) => id === pin.id)) savePin(pin, (current) => current);
+    },
+    shown: shownPins,
     move: (pin, at) => {
       const anchor = anchorAt(at);
       if (!anchor) return;
@@ -406,8 +480,7 @@ export function BoardPage() {
 
   const show = (next: View) => {
     live.current = next;
-    const none = frames.size > 0 && !inView(next);
-    if (none !== lost) setLost(none);
+    setLost(frames.size > 0 && !inView(next));
     if (layer.current) layer.current.style.transform = transformOf(next);
     if (root.current) Object.assign(root.current.style, dotsOf(next));
   };
@@ -416,12 +489,14 @@ export function BoardPage() {
     aim.current = null;
   };
   const pan = (press: Parameters<typeof followPointer>[0], threshold = 0) => {
-    takeOver();
-    const start = live.current;
+    let last = { dx: 0, dy: 0 };
     followPointer(press, {
       onMove: (dx, dy) => {
         space.current.panned = true;
-        show({ ...start, x: start.x + dx, y: start.y + dy });
+        // From where the canvas is now, as the wheel may move it during the drag.
+        const now = live.current;
+        show({ ...now, x: now.x + dx - last.dx, y: now.y + dy - last.dy });
+        last = { dx, dy };
       },
       onEnd: () => setView(live.current),
       threshold,
@@ -498,14 +573,15 @@ export function BoardPage() {
         });
         continue;
       }
-      const pin = pins.find((entry) => entry.id === id) ?? null;
-      if (pin) resolvePin(pin);
+      const shown = shownPins.current.get(id);
+      if (shown) resolvePin(shown.pin, shown.about);
     }
     setSelected(new Set());
   };
   /** Whether any of these, or any card at all, shows in this view of the canvas. */
-  const inView = (at: View, of: readonly Frame[] = [...frames.values()]) => {
+  const inView = (at: View, some?: readonly Frame[]) => {
     const box = root.current;
+    const of = some ?? [...frames.values()];
     return (
       !box ||
       of.some(
@@ -546,16 +622,34 @@ export function BoardPage() {
     setJump(jump + 1);
   };
 
+  const measured = cards.every(({ key }) => sizes.has(key));
+  const unplaced = cards.some(({ key }) => !layout.frames[key]);
+  const settle = useEffectEvent(() => {
+    if (performance.now() - sizedAt.current < SETTLE_MS) return;
+    setLayout((current) => ({
+      ...current,
+      frames: { ...positionsOf(frames), ...current.frames },
+    }));
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- once their content stops loading, cards keep the places they were given, so one that changes later moves only what it covers
+  useEffect(() => {
+    if (!measured || !unplaced) return;
+    const timer = window.setInterval(settle, SETTLE_MS / 3);
+    return () => window.clearInterval(timer);
+  }, [measured, unplaced]);
+
   const opened = useRef(false);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the canvas is measured once cards exist: a first open, or a saved view with no card in it, shows them all, and a fit follows cards as their content loads
   useEffect(() => {
     if (frames.size === 0) return;
     if (!opened.current && !locate) {
+      // Whether the saved view shows a card is known once every card has its size.
+      if (savedView.current && !measured) return;
       opened.current = true;
       if (!savedView.current || !inView(live.current)) fitAll();
       return;
     }
-    if (aim.current === null) return;
+    if (aim.current === null) return setLost(!inView(live.current));
     if (performance.now() > aim.current.until) takeOver();
     else fit(aim.current.card);
   });
@@ -688,6 +782,19 @@ export function BoardPage() {
     release();
     space.current = { held: false, panned: false, release: () => {} };
   };
+  const letGo = useEffectEvent(() => {
+    space.current.release();
+    space.current = { held: false, panned: false, release: () => {} };
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a window that loses the keyboard, or a Board that closes, never hears Space let go
+  useEffect(() => {
+    const blur = () => letGo();
+    window.addEventListener("blur", blur);
+    return () => {
+      window.removeEventListener("blur", blur);
+      blur();
+    };
+  }, []);
   const onKey = useEffectEvent((event: KeyboardEvent) => {
     if (
       event.type === "keydown" &&
@@ -700,10 +807,16 @@ export function BoardPage() {
       return;
     }
     // Space is the Board's comment key even on a focused button; only text fields keep it.
-    if (event.key !== " " || event.metaKey || event.ctrlKey || event.altKey) return;
-    if (ownsInput(event.target, "")) return;
+    if (event.key !== " ") return;
+    if (event.type === "keyup") {
+      // Whatever else is down by then, letting go of Space ends the hold.
+      if (!space.current.held) return;
+      event.preventDefault();
+      return pressSpace(false, false);
+    }
+    if (event.metaKey || event.ctrlKey || event.altKey || ownsInput(event.target, "")) return;
     event.preventDefault();
-    pressSpace(event.type === "keydown", event.repeat);
+    pressSpace(true, event.repeat);
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the wheel needs a non-passive listener to stop browser zoom, and Space is caught wherever focus is
   useEffect(() => {
@@ -741,6 +854,8 @@ export function BoardPage() {
           onPointerMove={(event) => {
             pointer.current = { x: event.clientX, y: event.clientY };
           }}
+          // Any press means the person has the view: a fit still following card sizes stops.
+          onPointerDownCapture={takeOver}
           onPointerDown={(event) => {
             // A popup's press arrives through React, not from the canvas.
             const target = event.target as Element;
@@ -751,7 +866,10 @@ export function BoardPage() {
             if (event.button !== 0) return;
             // A finger pans from anywhere, and a tap still reaches what is under it.
             if (event.pointerType === "touch") return pan(event, CLICK_SLOP);
-            if (!target.closest(`[${CARD_ATTR}], [data-board-pin]`)) select(event);
+            if (target.closest(`[${CARD_ATTR}], [data-board-pin]`)) return;
+            // Keys now mean the canvas, not the comment or visual that had them.
+            event.currentTarget.focus({ preventScroll: true });
+            select(event);
           }}
           onClickCapture={(event) => {
             if (!additive(event)) return;
@@ -798,39 +916,35 @@ export function BoardPage() {
                   mark={mark}
                   frame={frames.get(card.key)!}
                   onMove={(to) => dropCard(card.key, to)}
-                  onSize={(size) =>
+                  onSize={(size) => {
+                    knownSizes.set(card.key, size);
+                    sizedAt.current = performance.now();
                     setSizes((current) => {
                       const known = current.get(card.key);
                       return known?.w === size.w && known.h === size.h
                         ? current
                         : new Map(current).set(card.key, size);
-                    })
-                  }
-                  zoom={() => live.current.zoom}
+                    });
+                  }}
                   pins={pins}
                   markOf={markOf}
-                  visitedAt={visitedAt}
                   onMenu={(bot, at, source) => openBotMenu(bot, at, source, true)}
-                  saved={savedIds}
+                  known={known}
                   selected={selected}
                   actions={actions}
                 />
               ))}
               {pins
                 .filter((pin) => pin.card === null)
-                .map((pin) => {
-                  const from = pin.from && cards.find(({ main }) => main.id === pin.thread)?.name;
-                  return (
-                    <PinView
-                      key={pin.id}
-                      pin={pin}
-                      {...(from ? { from } : {})}
-                      actions={actions}
-                      selected={selected.has(pin.id)}
-                      at={pin}
-                    />
-                  );
-                })}
+                .map((pin) => (
+                  <PinView
+                    key={pin.id}
+                    pin={pin}
+                    actions={actions}
+                    selected={selected.has(pin.id)}
+                    at={pin}
+                  />
+                ))}
             </BoardInput>
           </div>
           {lost && cards.length > 0 ? (
@@ -860,7 +974,7 @@ export function BoardPage() {
               pins={layout.pins.filter(
                 (pin) => pin.resolved && (pin.card === null || byKey.has(pin.card)),
               )}
-              nameOf={(pin) => cards.find(({ main }) => main.id === pin.thread)?.name}
+              nameOf={(pin) => botOf(pin)?.name}
               onReopen={reopenPin}
             />
             {pendingArrangement ? (

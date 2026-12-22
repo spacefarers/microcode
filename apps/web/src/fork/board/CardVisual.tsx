@@ -31,13 +31,28 @@ function toneOf(mark: BotMarkState | null): Tone {
 const ref = (thread: EnvironmentThreadShell | undefined) =>
   thread ? { environmentId: thread.environmentId, threadId: thread.id } : null;
 
+/** The newest visual a bot or its recent threads rendered. */
+export function useNewestRender(
+  main: EnvironmentThreadShell,
+  /** The bot's other threads, newest activity first. */
+  others: readonly EnvironmentThreadShell[],
+) {
+  const own = useLatestRender(ref(main));
+  const first = useLatestRender(ref(others[0]));
+  const second = useLatestRender(ref(others[RECENT - 1]));
+  return [own, first, second].reduce<typeof own>(
+    (best, found) => (found && (!best || found.at > best.at) ? found : best),
+    null,
+  );
+}
+
 /**
  * Every bot's card has a visual: the newest one the bot or its recent threads rendered, else the
  * parts it wrote (`fallback`), else a timeline of its threads drawn from what the Board knows.
  */
 export function CardVisual(props: {
+  found: ReturnType<typeof useNewestRender>;
   main: EnvironmentThreadShell;
-  /** The bot's other threads, newest activity first. */
   others: readonly EnvironmentThreadShell[];
   markOf: (thread: EnvironmentThreadShell) => BotMarkState | null;
   activityAt: (thread: EnvironmentThreadShell) => string;
@@ -47,13 +62,7 @@ export function CardVisual(props: {
   hasParts: boolean;
   onOverflow: (pixels: number, render: string) => void;
 }) {
-  const own = useLatestRender(ref(props.main));
-  const first = useLatestRender(ref(props.others[0]));
-  const second = useLatestRender(ref(props.others[RECENT - 1]));
-  const newest = [own, first, second].reduce<typeof own>(
-    (best, found) => (found && (!best || found.at > best.at) ? found : best),
-    null,
-  );
+  const newest = props.found;
   return (
     <>
       {newest ? (

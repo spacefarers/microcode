@@ -62,6 +62,7 @@ import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 import { OtlpTracer, OtlpSerialization } from "effect/observability";
 
 import * as ServerConfig from "./config.ts";
+import { MAX_PAGE_BYTES } from "./htmlRender/HtmlRender.ts"; // microcode
 import { ASSET_ROUTE_PREFIX, readMcpAppHtml, resolveAsset } from "./assets/AssetAccess.ts";
 import { sourceControlMediaResponse } from "./assets/sourceControlMediaResponse.ts";
 import { statMediaFile, streamMediaFile, type OpenMediaFile } from "./assets/MediaFile.ts";
@@ -348,8 +349,7 @@ export const assetFileResponse = Effect.fn("assetFileResponse")(function* (
     !asset.download &&
     headers["Content-Type"] === "text/html; charset=utf-8"
   ) {
-    const bytes = yield* readMcpAppHtml(asset.path);
-    // A page too large to buffer is served as is.
+    const bytes = yield* readMcpAppHtml(asset.path, MAX_PAGE_BYTES);
     if (bytes !== null) {
       const html = withBoardFrame(new TextDecoder().decode(bytes));
       return bytesOrHeadResponse(new TextEncoder().encode(html), headers, method);

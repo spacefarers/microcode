@@ -18,11 +18,18 @@ import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { BotMark, useBotMark } from "../SidebarBots";
 import { anchorPoint, partProps } from "./anchors";
 import { type Pin, type PinActions, PinView } from "./BoardPins";
-import { answerSince, cardParts, isUnread, latestReply } from "./boardThread";
+import { answerSince, cardParts, latestReply } from "./boardThread";
 import { CardParts } from "./CardParts";
-import { CardVisual } from "./CardVisual";
-import { CLICK_SLOP, followPointer, isHeld } from "./drag";
-import { cardColumns, columnsWide, type Frame, type Point, type Size } from "./frames";
+import { CardVisual, useNewestRender } from "./CardVisual";
+import { canvasDrag, CLICK_SLOP, followPointer, isHeld } from "./drag";
+import {
+  CARD_COLUMNS,
+  cardColumns,
+  columnsWide,
+  type Frame,
+  type Point,
+  type Size,
+} from "./frames";
 import { needsPerson } from "./needs";
 import { ThreadVisual } from "./ThreadVisual";
 
@@ -48,8 +55,20 @@ export const ownsInput = (target: EventTarget | null, controls = "button, a, ") 
   target instanceof Element &&
   target.closest(`${controls}input, textarea, select, [contenteditable]`) !== null;
 
-/** Each card's columns, so one that opens again starts at the width its content needed. */
-const knownColumns = new Map<string, number>();
+/** Each card's columns and the content they fit, so one that opens again starts as it was. */
+const knownColumns = new Map<string, { content: string; columns: number }>();
+/** The card width each visual's page first asked for; asking again would let one grow without end. */
+const renderWidths = new Map<string, number>();
+
+/** The card width its widest table needs, when one is wider than the card. */
+function tableWidth(box: HTMLElement) {
+  let needed = 0;
+  for (const table of box.querySelectorAll("table")) {
+    const spill = table.offsetWidth - table.parentElement!.clientWidth;
+    if (spill > 1) needed = Math.max(needed, box.offsetWidth + spill);
+  }
+  return needed;
+}
 
 /**
  * A bot's card: what the bot wrote, all of it, straight on the canvas. The content sets the size;
@@ -61,15 +80,13 @@ export function BoardCard(props: {
   frame: Frame;
   onMove: (to: Point) => void;
   onSize: (size: Size) => void;
-  zoom: () => number;
-  /** Every comment on the Board; this card shows the ones on it. */
+  /** The comments that show; this card has the ones on it. */
   pins: readonly Pin[];
-  /** Comments saved on this device, resolved ones too, so a bot's is only started once. */
-  saved: ReadonlySet<string>;
+  /** Every comment, resolved ones too, so a bot's is started once and its answers stay in theirs. */
+  known: readonly Pin[];
   selected: ReadonlySet<string>;
   actions: PinActions;
   markOf: (thread: EnvironmentThreadShell) => BotMarkState | null;
-  visitedAt: (thread: EnvironmentThreadShell) => string | null | undefined;
   onMenu: (
     bot: ListedBot<EnvironmentThreadShell>,
     at: { x: number; y: number },
@@ -81,14 +98,22 @@ export function BoardCard(props: {
   const { main, key } = model;
   const card = useRef<HTMLElement>(null);
   const content = useRef<HTMLDivElement>(null);
-  const [columns, setColumns] = useState(() => knownColumns.get(key) ?? 1);
-  /** The width a visual's page asked for before the card made room, by render. */
-  const needed = useRef<{ render: string; width: number } | null>(null);
+  const [columns, setColumns] = useState(() => knownColumns.get(key)?.columns ?? 1);
+  const others = model.others.toSorted(
+    (a, b) => Date.parse(activityAt(b)) - Date.parse(activityAt(a)),
+  );
+  const found = useNewestRender(main, others);
   const projection = Option.getOrUndefined(useEnvironmentThread(main.environmentId, main.id).data);
   const reply = projection
     ? latestReply(
         projection,
-        new Set(props.pins.flatMap((pin) => (pin.thread === main.id ? pin.messageIds : []))),
+        new Set(
+          props.known.flatMap((pin) =>
+            [pin, ...(pin.before ?? [])].flatMap((leg) =>
+              leg.thread === main.id ? leg.messageIds : [],
+            ),
+          ),
+        ),
         openBotQuestion(main),
       )
     : null;
@@ -97,12 +122,12 @@ export function BoardCard(props: {
   // A bot's pins start on its card; one saved anywhere is shown where it was saved.
   const starts = new Set([
     ...(reply?.botPins ?? []),
-    ...(parts.length > 0 ? (reply?.labeled ?? []) : []),
+    ...(parts.length > 0 ? (reply?.told ?? []) : []),
     ...(reply?.asking ? [reply.asking] : []),
   ]);
   const started = [...starts].flatMap((messageId): Pin[] => {
     const id = `bot:${messageId}`;
-    if (props.saved.has(id)) return [];
+    if (props.known.some((pin) => pin.id === id)) return [];
     return [
       {
         id,
@@ -122,17 +147,11 @@ export function BoardCard(props: {
   const shown = [...props.pins.filter((pin) => pin.card === key), ...started];
   const placed = shown.filter((pin) => !pin.from || pin.placed);
   const incoming = shown.filter((pin) => pin.from && !pin.placed);
-  // A request only the person can answer holds every comment; a question holds its own.
-  const blocked = props.mark?.kind === "status" && needsPerson(props.mark);
-  const waits = (pin: Pin) => blocked || pin.from === reply?.asking;
-  /** A bot's comment shows its text until the person has read it, for good while it waits on them. */
-  const expanded = (pin: Pin) =>
-    pin.from !== undefined &&
-    !pin.collapsed &&
-    (pin.stay === true ||
-      pin.from === reply?.asking ||
-      (projection !== undefined &&
-        isUnread(projection, pin.from, [props.visitedAt(main), main.latestUserAuthoredMessageAt])));
+  /** What the card shows; while it is the same the card only gets wider, so it cannot flip. */
+  const shows = JSON.stringify([
+    found?.render.attachmentId,
+    parts.length > 0 ? parts.map(({ key: name, value }) => [name, value]) : reply?.text,
+  ]);
   const markdown = {
     cwd: readProject(scopeProjectRef(main.environmentId, main.projectId))?.workspaceRoot,
     environmentId: main.environmentId,
@@ -160,12 +179,13 @@ export function BoardCard(props: {
   const fitColumns = () => {
     const box = content.current;
     if (!box) return;
-    const next = cardColumns(
+    const fits = cardColumns(
       columns,
       { w: box.offsetWidth, h: box.offsetHeight },
-      needed.current?.width,
+      Math.max(renderWidths.get(found?.render.attachmentId ?? "") ?? 0, tableWidth(box)),
     );
-    knownColumns.set(key, next);
+    const next = knownColumns.get(key)?.content === shows ? Math.max(columns, fits) : fits;
+    knownColumns.set(key, { content: shows, columns: next });
     setColumns(next);
   };
   const observeCard = (element: HTMLElement) => {
@@ -181,13 +201,14 @@ export function BoardCard(props: {
     // Held Space pans from anywhere, cards included.
     if (event.button !== 0 || isHeld(event.currentTarget)) return;
     event.stopPropagation();
+    const travel = canvasDrag(event, actions.view);
     let by = { x: 0, y: 0 };
     followPointer(event, {
       // The name drags the card too, and a click on it still opens the thread.
       threshold: CLICK_SLOP,
       // Painted as a transform, so a drag never lays the canvas out again.
       onMove: (dx, dy) => {
-        by = { x: dx / props.zoom(), y: dy / props.zoom() };
+        by = travel(dx, dy);
         card.current!.style.translate = `${by.x}px ${by.y}px`;
       },
       onEnd: (moved) => {
@@ -202,12 +223,12 @@ export function BoardCard(props: {
       ref={observeCard}
       {...{ [CARD_ATTR]: key }}
       className={cn(
+        // No z-index, so comments lie over every card and not only their own.
         "absolute rounded-xl bg-background transition-shadow duration-700",
         "hover:ring-1 hover:ring-border",
         needsPerson(props.mark) && "ring-2 ring-primary hover:ring-2 hover:ring-primary",
         props.selected.has(key) &&
           "ring-2 ring-primary ring-offset-2 ring-offset-background hover:ring-2 hover:ring-primary",
-        shown.some((pin) => pin.id === actions.open || expanded(pin)) && "z-20",
       )}
       style={{ left: frame.x, top: frame.y, width: columnsWide(columns) }}
     >
@@ -245,20 +266,22 @@ export function BoardCard(props: {
       <div
         ref={content}
         // Everything shows: code wraps instead of scrolling.
-        className="px-3.5 pb-3 text-sm [&_pre]:whitespace-pre-wrap! [&_pre_*]:whitespace-pre-wrap! [&_pre]:wrap-anywhere"
+        className={cn(
+          "px-3.5 pb-3 text-sm [&_pre]:whitespace-pre-wrap! [&_pre_*]:whitespace-pre-wrap! [&_pre]:wrap-anywhere",
+          // A table wider than the widest card wraps inside its cells.
+          columns === CARD_COLUMNS && "[&_td]:wrap-anywhere [&_th]:wrap-anywhere",
+        )}
       >
         <CardVisual
           main={main}
-          others={model.others.toSorted(
-            (a, b) => Date.parse(activityAt(b)) - Date.parse(activityAt(a)),
-          )}
+          found={found}
+          others={others}
           markOf={props.markOf}
           activityAt={activityAt}
           hasParts={parts.length > 0}
           onOverflow={(pixels, render) => {
-            // Only the first ask counts: a page always wider than its frame would grow without end.
-            if (needed.current?.render === render) return;
-            needed.current = { render, width: card.current!.offsetWidth + pixels };
+            if (renderWidths.has(render)) return;
+            renderWidths.set(render, card.current!.offsetWidth + pixels);
             fitColumns();
           }}
         >
@@ -280,11 +303,8 @@ export function BoardCard(props: {
         <PinView
           key={pin.id}
           pin={pin}
-          {...(pin.from ? { from: model.name } : {})}
           actions={actions}
           selected={props.selected.has(pin.id)}
-          expanded={expanded(pin)}
-          waits={waits(pin)}
           at={pin}
         />
       ))}
@@ -296,11 +316,8 @@ export function BoardCard(props: {
             <PinView
               key={pin.id}
               pin={pin}
-              from={model.name}
               actions={actions}
               selected={props.selected.has(pin.id)}
-              expanded={expanded(pin)}
-              waits={waits(pin)}
             />
           ))}
         </div>

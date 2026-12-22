@@ -54,9 +54,9 @@ export function HtmlRenderFrame(props: {
     });
   };
   // Client fonts can exceed the server-measured height and cause nested scrolling.
-  const [contentHeight, setContentHeight] = useState(() =>
-    measuredContentHeights.get(attachmentId),
-  );
+  // microcode: a host that changes the page's URL may also change its height.
+  const heightKey = props.pageUrl ? `${attachmentId}:hosted` : attachmentId;
+  const [contentHeight, setContentHeight] = useState(() => measuredContentHeights.get(heightKey));
   const height = htmlRenderFrameHeight(props.htmlRender, width, contentHeight);
   const fileName = htmlRenderFileName(title);
   const resource = {
@@ -99,7 +99,7 @@ export function HtmlRenderFrame(props: {
             className="block size-full"
             containScroll
             onContentHeight={(height) => {
-              rememberContentHeight(attachmentId, height);
+              rememberContentHeight(heightKey, height); // microcode
               setContentHeight(height);
             }}
             onFullscreenChange={onFullscreenChange}
