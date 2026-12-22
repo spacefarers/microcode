@@ -8724,6 +8724,7 @@
   "e33e526a47f7ef55": "Branche",
   "ab5f392a477e78d2": "Abandonner le brouillon",
   "c481c54a8fbf7b1d": "Instructions du bot",
+  "0ac4469a7b43683d": "Déplacer vers un bot",
   "93809983349e46d3": "Retirer du bot",
   "7ae7628f353590f5": "Transformer en bot",
   "4764ea56fa675e1b": "Rechercher dans le fil",
@@ -8908,6 +8909,16 @@
       }
     ]
   ],
+  "d097ecc016e2569f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fil déplacé"],
+        "other": [["count"], " fils déplacés"]
+      }
+    ]
+  ],
   "0571a101175a0207": [
     "Clôture annulée pour ",
     [
@@ -8960,6 +8971,17 @@
       {
         "one": [["count"], " brouillon"],
         "other": [["count"], " brouillons"]
+      }
+    ]
+  ],
+  "182ac2cf61860047": [
+    "Déplacement annulé pour ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fil"],
+        "other": [["count"], " fils"]
       }
     ]
   ],
@@ -19178,6 +19200,11 @@
     ],
     " et leur historique de conversation."
   ],
+  "19fe56364dd593ce": "La conversation propre d'un bot ne peut pas rejoindre un autre bot",
+  "c4479850b4b4e57f": "Ce bot s'exécute sur une autre machine",
+  "b04a9e262402bac6": "Impossible de déplacer ici",
+  "0ced55dcdb234818": "Impossible de déplacer les fils",
+  "103fd3ec5688e8b4": "Impossible d'annuler le déplacement",
   "4b0cbe5f7ce240c3": "Cela fusionne maintenant avec un commit de fusion et contourne les règles de branche : les vérifications et revues requises sont ignorées.",
   "f7c883ebc57cb940": "Cela écrase et fusionne maintenant en contournant les règles de branche : les vérifications et revues requises sont ignorées.",
   "a5435caf703630bf": "Cela rebase et fusionne maintenant en contournant les règles de branche : les vérifications et revues requises sont ignorées.",
@@ -22151,6 +22178,16 @@
       {
         "=1": "Abandonné,",
         "other": [["count"], " abandonnés,"]
+      }
+    ]
+  ],
+  "d5bca7e6f5971a0d": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Déplacé,",
+        "other": [["count"], " déplacés,"]
       }
     ]
   ],

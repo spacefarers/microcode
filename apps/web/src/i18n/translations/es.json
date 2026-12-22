@@ -8677,6 +8677,7 @@
   "e33e526a47f7ef55": "Rama",
   "ab5f392a477e78d2": "Descartar borrador",
   "c481c54a8fbf7b1d": "Instrucciones del bot",
+  "0ac4469a7b43683d": "Mover a bot",
   "93809983349e46d3": "Sacar del bot",
   "7ae7628f353590f5": "Convertir en bot",
   "4764ea56fa675e1b": "Buscar en el hilo",
@@ -8858,6 +8859,16 @@
       }
     ]
   ],
+  "d097ecc016e2569f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Se movió ", ["count"], " hilo"],
+        "other": ["Se movieron ", ["count"], " hilos"]
+      }
+    ]
+  ],
   "0571a101175a0207": [
     [
       "count",
@@ -8905,6 +8916,16 @@
       {
         "one": ["Se recuperó ", ["count"], " borrador"],
         "other": ["Se recuperaron ", ["count"], " borradores"]
+      }
+    ]
+  ],
+  "182ac2cf61860047": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Se deshizo el movimiento de ", ["count"], " hilo"],
+        "other": ["Se deshizo el movimiento de ", ["count"], " hilos"]
       }
     ]
   ],
@@ -19069,6 +19090,11 @@
     ],
     " y su historial de conversación."
   ],
+  "19fe56364dd593ce": "La conversación propia de un bot no puede unirse a otro bot",
+  "c4479850b4b4e57f": "Ese bot se ejecuta en otra máquina",
+  "b04a9e262402bac6": "No se puede mover aquí",
+  "0ced55dcdb234818": "No se pudieron mover los hilos",
+  "103fd3ec5688e8b4": "No se pudo deshacer el movimiento",
   "4b0cbe5f7ce240c3": "Esto fusiona ahora con un commit de fusión y omite las reglas de la rama, así que se saltan las comprobaciones y revisiones obligatorias.",
   "f7c883ebc57cb940": "Esto aplasta y fusiona ahora, omitiendo las reglas de la rama, así que se saltan las comprobaciones y revisiones obligatorias.",
   "a5435caf703630bf": "Esto hace rebase y fusiona ahora, omitiendo las reglas de la rama, así que se saltan las comprobaciones y revisiones obligatorias.",
@@ -22022,6 +22048,16 @@
       {
         "=1": "Descartado,",
         "other": ["Descartados ", ["count"], ","]
+      }
+    ]
+  ],
+  "d5bca7e6f5971a0d": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Movido,",
+        "other": ["Movidos ", ["count"], ","]
       }
     ]
   ],

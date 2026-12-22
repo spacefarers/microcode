@@ -54,6 +54,15 @@ const SHORT_SUMMARY = {
         other: part`Discarded ${{ count }},`,
       },
     )}`,
+  // microcode: threads moved between bots
+  Moved: ({ count }: { count: number }) =>
+    msg`${plural(
+      { count },
+      {
+        "=1": "Moved,",
+        other: part`Moved ${{ count }},`,
+      },
+    )}`,
 };
 
 /** Fills the free space in the sidebar footer's utility row, so it never moves or covers the list. */

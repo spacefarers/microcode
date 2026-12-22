@@ -9609,6 +9609,7 @@
   "e33e526a47f7ef55": "Gałąź",
   "ab5f392a477e78d2": "Odrzuć szkic",
   "c481c54a8fbf7b1d": "Instrukcje bota",
+  "0ac4469a7b43683d": "Przenieś do bota",
   "93809983349e46d3": "Usuń z bota",
   "7ae7628f353590f5": "Zmień w bota",
   "4764ea56fa675e1b": "Znajdź w wątku",
@@ -9817,6 +9818,19 @@
       }
     ]
   ],
+  "d097ecc016e2569f": [
+    "Przeniesiono ",
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " wątki"],
+        "many": [["count"], " wątków"],
+        "one": [["count"], " wątek"],
+        "other": [["count"], " wątku"]
+      }
+    ]
+  ],
   "0571a101175a0207": [
     "Cofnięto dokończenie ",
     [
@@ -9879,6 +9893,19 @@
         "many": [["count"], " szkiców"],
         "one": [["count"], " szkicu"],
         "other": [["count"], " szkiców"]
+      }
+    ]
+  ],
+  "182ac2cf61860047": [
+    "Cofnięto przeniesienie ",
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " wątków"],
+        "many": [["count"], " wątków"],
+        "one": [["count"], " wątku"],
+        "other": [["count"], " wątku"]
       }
     ]
   ],
@@ -20561,6 +20588,11 @@
     ],
     " wraz z historią rozmów."
   ],
+  "19fe56364dd593ce": "Własna rozmowa bota nie może dołączyć do innego bota",
+  "c4479850b4b4e57f": "Ten bot działa na innym komputerze",
+  "b04a9e262402bac6": "Nie można tu przenieść",
+  "0ced55dcdb234818": "Nie udało się przenieść wątków",
+  "103fd3ec5688e8b4": "Nie udało się cofnąć przeniesienia",
   "4b0cbe5f7ce240c3": "To scala teraz za pomocą commita scalającego i omija reguły gałęzi, więc wymagane testy i recenzje zostaną pominięte.",
   "f7c883ebc57cb940": "To spłaszcza i scala teraz, omijając reguły gałęzi, więc wymagane testy i recenzje zostaną pominięte.",
   "a5435caf703630bf": "To wykonuje rebase i scala teraz, omijając reguły gałęzi, więc wymagane testy i recenzje zostaną pominięte.",
@@ -23671,6 +23703,16 @@
         "few": ["Odrzucone ", ["count"], ","],
         "many": ["Odrzucone ", ["count"], ","],
         "other": ["Odrzucone ", ["count"], ","]
+      }
+    ]
+  ],
+  "d5bca7e6f5971a0d": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Przeniesiono,",
+        "other": ["Przeniesiono ", ["count"], ","]
       }
     ]
   ],

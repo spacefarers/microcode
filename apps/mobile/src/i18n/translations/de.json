@@ -10710,6 +10710,8 @@
   "fae7a198c6fa085d": ["Die Identität des Mobilgeräts konnte nicht geladen werden: ", ["cause"]],
   "4a7775ae5fe46d1b": [["feature"], "-Umgebungen sind nur in der Desktop-App verfügbar."],
   "4b4347a583a51a97": "Braucht dich",
+  "0ac4469a7b43683d": "In Bot verschieben",
+  "93809983349e46d3": "Aus dem Bot verschieben",
   "6d9f5656c97b42ae": "In Bot umwandeln…",
   "22bce906cfb793b2": "Neuer Bot",
   "6e41b24526261001": "Dieser Thread wird zur Unterhaltung des Bots. Threads, die er startet, stehen unter Bots, getrennt von deinen.",

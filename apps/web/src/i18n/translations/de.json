@@ -8728,6 +8728,7 @@
   "e33e526a47f7ef55": "Branch",
   "ab5f392a477e78d2": "Entwurf verwerfen",
   "c481c54a8fbf7b1d": "Bot-Anweisungen",
+  "0ac4469a7b43683d": "In Bot verschieben",
   "93809983349e46d3": "Aus Bot entfernen",
   "7ae7628f353590f5": "In Bot umwandeln",
   "4764ea56fa675e1b": "Im Thread suchen",
@@ -8928,6 +8929,17 @@
     ],
     " verworfen"
   ],
+  "d097ecc016e2569f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Thread"],
+        "other": [["count"], " Threads"]
+      }
+    ],
+    " verschoben"
+  ],
   "0571a101175a0207": [
     "Erledigen von ",
     [
@@ -8984,6 +8996,18 @@
       {
         "one": [["count"], " Entwurf"],
         "other": [["count"], " Entwürfen"]
+      }
+    ],
+    " rückgängig gemacht"
+  ],
+  "182ac2cf61860047": [
+    "Verschieben von ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Thread"],
+        "other": [["count"], " Threads"]
       }
     ],
     " rückgängig gemacht"
@@ -19131,6 +19155,11 @@
     ],
     " und deren Verlauf endgültig gelöscht."
   ],
+  "19fe56364dd593ce": "Die eigene Unterhaltung eines Bots kann keinem anderen Bot beitreten",
+  "c4479850b4b4e57f": "Dieser Bot läuft auf einem anderen Rechner",
+  "b04a9e262402bac6": "Hier nicht möglich",
+  "0ced55dcdb234818": "Threads konnten nicht verschoben werden",
+  "103fd3ec5688e8b4": "Verschieben konnte nicht rückgängig gemacht werden",
   "4b0cbe5f7ce240c3": "Das mergt sofort mit einem Merge-Commit und umgeht die Branch-Regeln, sodass erforderliche Checks und Reviews übersprungen werden.",
   "f7c883ebc57cb940": "Das squasht und mergt sofort und umgeht die Branch-Regeln, sodass erforderliche Checks und Reviews übersprungen werden.",
   "a5435caf703630bf": "Das rebased und mergt sofort und umgeht die Branch-Regeln, sodass erforderliche Checks und Reviews übersprungen werden.",
@@ -22106,6 +22135,16 @@
       {
         "=1": "Verworfen,",
         "other": [["count"], " verworfen,"]
+      }
+    ]
+  ],
+  "d5bca7e6f5971a0d": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Verschoben,",
+        "other": [["count"], " verschoben,"]
       }
     ]
   ],

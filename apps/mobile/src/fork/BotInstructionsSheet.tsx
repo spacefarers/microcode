@@ -16,18 +16,65 @@ import { AppText, AppTextInput } from "../components/ui/AppText";
 import * as Dialog from "../components/ui/Dialog";
 import { FitSheet } from "../components/ui/FitSheet";
 import { SheetHeader } from "../components/ui/SheetHeader";
-import { changeThreadGroup } from "../features/threads/threadGroupActions";
+import { changeThreadGroup, changeThreadGroups } from "../features/threads/threadGroupActions";
+import { BOT_MOVE_MENU_PREFIX, botMove, botMoveTargets } from "@t3tools/shared/fork/botMoves";
 import { appAtomRegistry } from "../state/atom-registry";
 import { environmentThreadShells, steadyBotThreadShellsAtom } from "../state/threads";
 
+/** The bots `thread` can move under, as ids; a string so the menu re-renders only when they change. */
+const BOT_ID_SEPARATOR = "\n";
+const botTargetIds = (thread: EnvironmentThreadShell, threads: readonly EnvironmentThreadShell[]) =>
+  botMoveTargets(thread, listBots(threads))
+    .map(({ group }) => group.id)
+    .join(BOT_ID_SEPARATOR);
+
 /**
- * The thread menu's bot items: a bot's instructions on its own conversation, and a way to
- * make any other thread outside a bot into a new bot.
+ * The thread menu's bot items: a bot's instructions on its own conversation, a way to make any
+ * other thread outside a bot into a new bot, and moves under, between and out of bots.
  */
 export function useBotMenuItems(thread: EnvironmentThreadShell | null | undefined) {
   const gt = useGT();
   const m = useMessages();
   const navigation = useNavigation();
+  const targetIds = useAtomValue(steadyBotThreadShellsAtom, (threads) =>
+    thread ? botTargetIds(thread, threads) : "",
+  );
+  const moveItems = (current: EnvironmentThreadShell): AppBarMenuItem[] => {
+    const bots = listBots(appAtomRegistry.get(steadyBotThreadShellsAtom));
+    const ids = new Set(targetIds.split(BOT_ID_SEPARATOR));
+    const targets = bots.filter((bot) => ids.has(bot.group.id));
+    const move = (target: (typeof bots)[number] | null) => {
+      const planned = botMove(current, target, bots);
+      if (planned.kind === "move")
+        changeThreadGroups([{ thread: current, group: planned.group }], m);
+    };
+    return [
+      ...(targets.length > 0
+        ? [
+            {
+              id: "bot-move",
+              title: gt`Move to bot`,
+              icon: "cpu",
+              items: targets.map((bot) => ({
+                id: `${BOT_MOVE_MENU_PREFIX}${bot.group.id}`,
+                title: bot.group.name,
+                onPress: () => move(bot),
+              })),
+            },
+          ]
+        : []),
+      ...(isBotThread(current) && botMove(current, null, bots).kind === "move"
+        ? [
+            {
+              id: "bot-leave",
+              title: gt`Move out of bot`,
+              icon: "arrow.uturn.backward",
+              onPress: () => move(null),
+            },
+          ]
+        : []),
+    ];
+  };
   const isMain = useAtomValue(
     steadyBotThreadShellsAtom,
     (threads) =>
@@ -57,8 +104,9 @@ export function useBotMenuItems(thread: EnvironmentThreadShell | null | undefine
             },
           }),
       },
+      ...moveItems(thread),
     ] satisfies AppBarMenuItem[];
-  if (!isMain) return [];
+  if (!isMain) return moveItems(thread);
   return [
     {
       id: "bot-instructions",

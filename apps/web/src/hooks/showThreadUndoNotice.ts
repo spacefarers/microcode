@@ -20,7 +20,7 @@ type UndoResult =
   | { readonly _tag: "Refused"; readonly message: string };
 
 type UndoOptions = {
-  action: "Settled" | "Snoozed" | "Unpinned" | "Archived" | "Discarded";
+  action: "Settled" | "Snoozed" | "Unpinned" | "Archived" | "Discarded" | "Moved"; // microcode: Moved, for threads moved between bots
   undo: () => Promise<UndoResult>;
   failureTitle: string;
   claim: ReturnType<typeof ThreadUndo.begin>;
@@ -76,6 +76,15 @@ const SUMMARY = {
         other: part`${{ count }} drafts`,
       },
     )}`,
+  // microcode
+  Moved: ({ count }: { count: number }) =>
+    msg`Moved ${plural(
+      { count },
+      {
+        one: part`${{ count }} thread`,
+        other: part`${{ count }} threads`,
+      },
+    )}`,
 } satisfies Record<UndoOptions["action"], (values: { count: number }) => string | Msg>;
 
 const UNDONE = {
@@ -117,6 +126,15 @@ const UNDONE = {
       {
         one: part`${{ count }} draft`,
         other: part`${{ count }} drafts`,
+      },
+    )}`,
+  // microcode
+  Moved: ({ count }: { count: number }) =>
+    msg`Undid move of ${plural(
+      { count },
+      {
+        one: part`${{ count }} thread`,
+        other: part`${{ count }} threads`,
       },
     )}`,
 } satisfies Record<UndoOptions["action"], (values: { count: number }) => string | Msg>;

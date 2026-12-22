@@ -3,6 +3,7 @@ import {
   closestCenter,
   type CollisionDetection,
   DndContext,
+  useDraggable,
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
@@ -23,6 +24,7 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import {
+  parseScopedThreadKey,
   scopedThreadKey,
   scopeProjectRef,
   scopeThreadRef,
@@ -39,7 +41,7 @@ import {
   type ListedBot,
 } from "@t3tools/shared/fork/threadBots";
 import { msg, part, plural, useGT, useMessages } from "gt-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ChevronRightIcon, PlusIcon } from "lucide-react";
 import * as Schema from "effect/Schema";
 
@@ -52,6 +54,15 @@ import { useThreadActionMenu } from "../hooks/useThreadActionMenu";
 import { useThreadActions } from "../hooks/useThreadActions";
 import { SidebarPointerSensor } from "../components/Sidebar.pointer";
 import { stackedThreadToast, toastManager } from "../components/ui/toast";
+import { endThreadContextDrag, moveThreadContextDrag } from "../components/chat/threadContextDrag";
+import { useStableCallback } from "../hooks/useStableCallback";
+import {
+  botDropAt,
+  botDropTargetProps,
+  botRefusalMessage,
+  showBotDropRow,
+  useBotThreadMoves,
+} from "./botThreadMoves";
 import { readProject } from "../state/entities";
 import { CollapsibleSectionHeader } from "../components/ui/collapsible-section-header";
 import { SharedTooltipTrigger } from "../components/ui/shared-tooltip";
@@ -87,6 +98,9 @@ export const botToggle = (thread: EnvironmentThreadShell) => [
 
 const refOf = (thread: EnvironmentThreadShell) => scopeThreadRef(thread.environmentId, thread.id);
 const keyOf = (thread: EnvironmentThreadShell) => scopedThreadKey(refOf(thread));
+/** Drag ids of a bot's threads; bots use their group id. */
+const THREAD_DRAG_PREFIX = "thread:";
+const draggedThreadId = (thread: EnvironmentThreadShell) => `${THREAD_DRAG_PREFIX}${keyOf(thread)}`;
 
 /** The bots, and the main threads the sidebar's shortcuts reach before any other row. */
 export function useSidebarBots(shown: boolean, activeThreadRef: ScopedThreadRef | null) {
@@ -235,8 +249,14 @@ function BotThreadRow(props: {
   const { thread } = props;
   const menu = useThreadMenuHandlers(thread);
   const mark = useBotMark([thread], thread);
+  // It stays in place; a ghost follows the pointer out of the bot or onto another one.
+  const draggable = useDraggable({ id: draggedThreadId(thread) });
   return (
-    <li className="list-none">
+    <li
+      ref={draggable.setNodeRef}
+      className={cn("list-none", draggable.isDragging && "opacity-60")}
+      {...draggable.listeners}
+    >
       <button
         type="button"
         aria-current={props.active ? "page" : undefined}
@@ -290,7 +310,9 @@ function BotRow(props: {
           "group/bot flex h-8 items-center",
           bot.archived && "opacity-60",
           sortable.isDragging && "bg-sidebar-row-active shadow-sm",
+          "data-thread-move-over:bg-sidebar-row-hover data-thread-move-over:ring-1 data-thread-move-over:ring-inset data-thread-move-over:ring-primary/70",
         )}
+        {...botDropTargetProps(bot)}
         {...sortable.listeners}
       >
         <button
@@ -371,14 +393,49 @@ export function SidebarBots(props: {
   onOpen: (ref: ScopedThreadRef) => void;
 }) {
   const gt = useGT();
+  const messages = useMessages();
   const { shown, bots, open, setOpen, activeKey } = props.state;
   const [expanded, setExpanded] = useLocalStorage(EXPANDED_KEY, [], ExpandedBots);
   const openBotMenu = useBotMenu();
+  const moves = useBotThreadMoves();
+  const sectionRef = useRef<HTMLElement | null>(null);
+  // The bot thread being dragged, if the drag is one; a bot drag reorders instead.
+  const draggedRef = useRef<ScopedThreadRef | null>(null);
+  const dropAt = (point: { x: number; y: number }) =>
+    draggedRef.current && botDropAt(point, [draggedRef.current], { outOfBots: sectionRef.current });
+  const onMove = useStableCallback((point: { x: number; y: number }) => {
+    if (!draggedRef.current) return false;
+    const drop = dropAt(point);
+    showBotDropRow(drop?.row ?? null);
+    if (!drop) endThreadContextDrag();
+    else
+      moveThreadContextDrag(point, {
+        title:
+          drop.refusal !== null
+            ? botRefusalMessage(drop.refusal, messages)
+            : drop.changes[0]!.thread.title.trim() || gt`Thread`,
+        count: 1,
+      });
+    return true;
+  });
+  const onDrop = useStableCallback((point: { x: number; y: number }) => {
+    if (!draggedRef.current) return false;
+    const drop = dropAt(point);
+    if (drop) void moves.apply(drop);
+    return true;
+  });
+  const onFinish = useStableCallback(() => {
+    draggedRef.current = null;
+    showBotDropRow(null);
+    endThreadContextDrag();
+  });
   const sensors = useSensors(
     useSensor(SidebarPointerSensor, {
       distance: props.dragDistance,
       onAttach: () => {},
-      onFinish: () => {},
+      onFinish,
+      onMove,
+      onDrop,
       commitReleasePosition: true,
     }),
   );
@@ -393,7 +450,7 @@ export function SidebarBots(props: {
       ),
     });
   return (
-    <section data-testid="sidebar-bots" className="shrink-0 pt-1 pb-2">
+    <section ref={sectionRef} data-testid="sidebar-bots" className="shrink-0 pt-1 pb-2">
       <div className="flex items-center gap-0.5">
         <CollapsibleSectionHeader expanded={open} onClick={() => setOpen(!open)}>
           {gt({ context: "sidebar section: automations with their own threads" })`Bots`}
@@ -412,8 +469,14 @@ export function SidebarBots(props: {
           sensors={sensors}
           collisionDetection={collision}
           modifiers={[restrictToVerticalAxis, restrictToFirstScrollableAncestor]}
+          onDragStart={({ active }) => {
+            const id = String(active.id);
+            draggedRef.current = id.startsWith(THREAD_DRAG_PREFIX)
+              ? parseScopedThreadKey(id.slice(THREAD_DRAG_PREFIX.length))
+              : null;
+          }}
           onDragEnd={({ active, over }) => {
-            if (!over || over.id === active.id) return;
+            if (!over || over.id === active.id || draggedRef.current) return;
             const ids = bots.map((bot) => bot.group.id);
             props.state.move(String(active.id), {
               targetId: String(over.id),

@@ -9,7 +9,9 @@ import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { requestCustomSnooze } from "../components/customSnoozeDialogStore";
 import { isBotMainThread, openBotInstructions } from "../fork/BotInstructionsDialog"; // microcode
 import { botToggle } from "../fork/SidebarBots"; // microcode
+import { botMenuTargets, useBotThreadMoves } from "../fork/botThreadMoves"; // microcode
 import { isBotThread } from "@t3tools/shared/fork/threadBots"; // microcode
+import { botMoveMenuTarget } from "@t3tools/shared/fork/botMoves"; // microcode
 import { openGuestShareDialog } from "../components/chat/guestShareDialogState";
 import {
   type AtomCommandResult,
@@ -110,6 +112,7 @@ export function useThreadActionMenu(input: {
     turnThreadIntoProject,
   } = useThreadActions();
   const setThreadGroups = useSetThreadGroups();
+  const botThreadMoves = useBotThreadMoves(); // microcode
   const regenerateThreadTitle = useOrchestrationCommand(threadEnvironment.regenerateTitle, {
     reportFailure: false,
   });
@@ -180,6 +183,7 @@ export function useThreadActionMenu(input: {
         canTurnIntoProject: canTurnThreadIntoProject(threadRef),
         isBot: isBotThread(thread), // microcode
         isBotMain: isBotMainThread(thread), // microcode
+        botTargets: botMenuTargets(thread), // microcode
         ...(shortcutLabel ? { shortcutLabel } : {}),
       },
       m,
@@ -218,6 +222,8 @@ export function useThreadActionMenu(input: {
         }
         return;
       }
+      const botTarget = botMoveMenuTarget(action); // microcode
+      if (botTarget !== null) return botThreadMoves.moveThread(thread, botTarget); // microcode
       if (action.startsWith("group:")) {
         // Read again: a group can be renamed or removed while the menu is open.
         const group = joinableGroups([thread])?.find((g) => g.id === action.slice("group:".length));
@@ -243,8 +249,9 @@ export function useThreadActionMenu(input: {
         case "bot-instructions": // microcode
           openBotInstructions(thread);
           return;
-        case "bot": // microcode
-          void setThreadGroups(botToggle(thread));
+        case "bot": // microcode: out of a bot goes through the bot move, with undo
+          if (isBotThread(thread)) botThreadMoves.moveThread(thread, null);
+          else void setThreadGroups(botToggle(thread));
           return;
         case "find":
           onFind?.(threadRef);

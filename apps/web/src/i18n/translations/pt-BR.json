@@ -8705,6 +8705,7 @@
   "e33e526a47f7ef55": "Branch",
   "ab5f392a477e78d2": "Descartar rascunho",
   "c481c54a8fbf7b1d": "Instruções do bot",
+  "0ac4469a7b43683d": "Mover para bot",
   "93809983349e46d3": "Remover do bot",
   "7ae7628f353590f5": "Transformar em bot",
   "4764ea56fa675e1b": "Localizar na thread",
@@ -8886,6 +8887,16 @@
       }
     ]
   ],
+  "d097ecc016e2569f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread movida"],
+        "other": [["count"], " threads movidas"]
+      }
+    ]
+  ],
   "0571a101175a0207": [
     "Conclusão desfeita em ",
     [
@@ -8938,6 +8949,17 @@
       {
         "one": [["count"], " rascunho"],
         "other": [["count"], " rascunhos"]
+      }
+    ]
+  ],
+  "182ac2cf61860047": [
+    "Movimento desfeito em ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
       }
     ]
   ],
@@ -19100,6 +19122,11 @@
     ],
     " e o histórico delas."
   ],
+  "19fe56364dd593ce": "A conversa própria de um bot não pode entrar em outro bot",
+  "c4479850b4b4e57f": "Esse bot roda em outra máquina",
+  "b04a9e262402bac6": "Não é possível mover para cá",
+  "0ced55dcdb234818": "Não foi possível mover as threads",
+  "103fd3ec5688e8b4": "Não foi possível desfazer o movimento",
   "4b0cbe5f7ce240c3": "Isso faz o merge agora com um commit de merge e ignora as regras da branch, então verificações e revisões obrigatórias são puladas.",
   "f7c883ebc57cb940": "Isso faz squash e merge agora, ignorando as regras da branch, então verificações e revisões obrigatórias são puladas.",
   "a5435caf703630bf": "Isso faz rebase e merge agora, ignorando as regras da branch, então verificações e revisões obrigatórias são puladas.",
@@ -22051,6 +22078,16 @@
       {
         "=1": "Descartada,",
         "other": [["count"], " descartadas,"]
+      }
+    ]
+  ],
+  "d5bca7e6f5971a0d": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Movida,",
+        "other": [["count"], " movidas,"]
       }
     ]
   ],

@@ -3,6 +3,7 @@ import type { SnoozePreset } from "@t3tools/client-runtime/state/thread-settled"
 import { mSource, msg } from "gt-react";
 
 import type { MessageResolver } from "../i18n/messages";
+import { BOT_MOVE_MENU_PREFIX } from "@t3tools/shared/fork/botMoves"; // microcode
 
 export type ThreadActionMenuId =
   | "find"
@@ -11,6 +12,8 @@ export type ThreadActionMenuId =
   | "turn-into-project"
   | "bot" // microcode
   | "bot-instructions" // microcode
+  | "bot-move" // microcode
+  | `${typeof BOT_MOVE_MENU_PREFIX}${string}` // microcode
   | "project-settings"
   | "pin"
   | "unpin"
@@ -146,6 +149,8 @@ export interface ThreadActionMenuState {
   readonly isBot?: boolean;
   /** microcode: the conversation a bot runs from, not a thread it started. */
   readonly isBotMain?: boolean;
+  /** microcode: the bots the thread can move under. */
+  readonly botTargets?: ReadonlyArray<{ readonly id: string; readonly name: string }>;
   /** Only for the open thread's menu: elsewhere these shortcuts would act on another thread. */
   readonly shortcutLabel?: (command: KeybindingCommand) => string | null;
 }
@@ -213,9 +218,9 @@ export function isThreadTriageAction(action: string): boolean {
 
 // microcode
 function botMenuItems(
-  state: { readonly isBot?: boolean; readonly isBotMain?: boolean },
+  state: Pick<ThreadActionMenuState, "isBot" | "isBotMain" | "botTargets">,
   resolve: MessageResolver,
-) {
+): ContextMenuItem<ThreadActionMenuId>[] {
   if (state.isBot === undefined) return [];
   return [
     ...(state.isBotMain
@@ -224,6 +229,19 @@ function botMenuItems(
             id: "bot-instructions" as const,
             label: resolve(msg("Bot instructions")),
             icon: "bot",
+          },
+        ]
+      : []),
+    ...(state.botTargets?.length
+      ? [
+          {
+            id: "bot-move" as const,
+            label: resolve(msg("Move to bot")),
+            icon: "bot",
+            children: state.botTargets.map((bot) => ({
+              id: `${BOT_MOVE_MENU_PREFIX}${bot.id}` as const,
+              label: bot.name,
+            })),
           },
         ]
       : []),

@@ -8623,6 +8623,7 @@
   "e33e526a47f7ef55": "Gren",
   "ab5f392a477e78d2": "Kasta utkast",
   "c481c54a8fbf7b1d": "Botinstruktioner",
+  "0ac4469a7b43683d": "Flytta till bot",
   "93809983349e46d3": "Flytta ut ur bot",
   "7ae7628f353590f5": "Gör till bot",
   "4764ea56fa675e1b": "Sök i tråden",
@@ -8812,6 +8813,17 @@
       }
     ]
   ],
+  "d097ecc016e2569f": [
+    "Flyttade ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " tråd"],
+        "other": [["count"], " trådar"]
+      }
+    ]
+  ],
   "0571a101175a0207": [
     "Ångrade markering som klar för ",
     [
@@ -8864,6 +8876,17 @@
       {
         "one": [["count"], " utkast"],
         "other": [["count"], " utkast"]
+      }
+    ]
+  ],
+  "182ac2cf61860047": [
+    "Ångrade flytt av ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " tråd"],
+        "other": [["count"], " trådar"]
       }
     ]
   ],
@@ -18960,6 +18983,11 @@
     ],
     " och deras konversationshistorik."
   ],
+  "19fe56364dd593ce": "En bots egen konversation kan inte gå med i en annan bot",
+  "c4479850b4b4e57f": "Den boten körs på en annan dator",
+  "b04a9e262402bac6": "Kan inte flyttas hit",
+  "0ced55dcdb234818": "Det gick inte att flytta trådarna",
+  "103fd3ec5688e8b4": "Det gick inte att ångra flytten",
   "4b0cbe5f7ce240c3": "Det här slår ihop nu med en sammanslagningscommit och kringgår grenreglerna, så obligatoriska kontroller och granskningar hoppas över.",
   "f7c883ebc57cb940": "Det här squashar och slår ihop nu och kringgår grenreglerna, så obligatoriska kontroller och granskningar hoppas över.",
   "a5435caf703630bf": "Det här rebasar och slår ihop nu och kringgår grenreglerna, så obligatoriska kontroller och granskningar hoppas över.",
@@ -21914,6 +21942,16 @@
       {
         "=1": "Kastad,",
         "other": ["Kastade ", ["count"], ","]
+      }
+    ]
+  ],
+  "d5bca7e6f5971a0d": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Flyttad,",
+        "other": ["Flyttade ", ["count"], ","]
       }
     ]
   ],
