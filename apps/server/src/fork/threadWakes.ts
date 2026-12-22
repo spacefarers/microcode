@@ -65,7 +65,7 @@ function wakePrompt(note: string, reason: string, details?: string): string {
     reason,
     `Your note: ${note}`,
     ...(details === undefined ? [] : [details]),
-    "Before you finish, call `wake_me` to set your next wake, or with `stop: true` if this is done, no longer matters, or needs the user first. If nothing is new, pass `nothingNew: true` and keep your reply to one line.",
+    "Before you finish, call `wake_me` to set your next wake, or with `stop: true` if this is done, no longer matters, or needs the user first. If nothing is new, pass `nothingNew: true` and end your turn without a message.",
   ].join("\n\n");
 }
 

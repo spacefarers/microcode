@@ -13,6 +13,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
+import type * as SqlError from "effect/sql/SqlError";
 
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
@@ -21,6 +22,7 @@ import { runOutcome } from "../orchestration-v2/RestartBackgroundNote.ts";
 import * as RuntimePolicy from "../orchestration-v2/RuntimePolicy.ts";
 import { forkParked } from "../serverActivation.ts";
 import { recordBotNotes } from "./botNotes.ts";
+import { QUESTION_REMINDER_PREFIX, startQuestionReminders } from "./botQuestions.ts";
 import { threadWakeId } from "./threadWakes.ts";
 
 const ENDED: ReadonlySet<OrchestrationV2Run["status"]> = new Set([
@@ -31,8 +33,13 @@ const ENDED: ReadonlySet<OrchestrationV2Run["status"]> = new Set([
 ]);
 const RESULT_MAX_CHARS = 4_000;
 const OPEN_THREADS_LISTED = 12;
+/** How many bots a result may pass through on its way back, so a loop between bots ends. */
+const CHAIN_MAX = 4;
+const REPORT_MESSAGE_PREFIX = "message:bot-report:";
 /** A server that stopped between a run's end and its report sends the report when it is back. */
 const MISSED_REPORT_HOURS = 24;
+
+type ReadError = ProjectionStore.ProjectionStoreV2Error | SqlError.SqlError;
 
 type ShellReader<E> = {
   readonly getShellSnapshot: (options: {
@@ -86,19 +93,34 @@ export const layerRuntimePolicy = Layer.effect(
   }),
 );
 
+type Paused = "asleep" | "background";
+
+const PAUSED_NOTE: Record<Paused, string> = {
+  asleep: "it set a wake and is waiting for something",
+  background: "work it started in the background is still running, and it set no wake",
+};
+
 const reportText = (
   thread: OrchestrationV2ThreadShell,
   link: string,
   outcome: string,
   answer: string,
-  asleep: boolean,
+  paused: Paused | null,
 ) =>
-  [
-    `${link} ended: ${outcome}.${asleep ? " It is waiting for something and will report again when that is over." : ""}`,
-    answer === ""
-      ? "It left no final message."
-      : `Its final message (from that thread, not the user):\n\n${answer.length > RESULT_MAX_CHARS ? `${answer.slice(0, RESULT_MAX_CHARS)}…\n\n(Cut. The rest: t3_thread_read threadId ${thread.id}.)` : answer}`,
-  ].join("\n\n");
+  paused !== null
+    ? [
+        `${link} ended its turn, but ${PAUSED_NOTE[paused]}. It reports again when that is over.`,
+        answer === ""
+          ? "It wrote nothing yet."
+          : `What it wrote this turn (from that thread, not the user):\n\n${answer}`,
+        "Tell the user in a line what it has already changed, and what it still waits for. Say nothing more about it until it reports.",
+      ].join("\n\n")
+    : [
+        `${link} ended: ${outcome}.`,
+        answer === ""
+          ? "It left no final message."
+          : `Its final message (from that thread, not the user):\n\n${answer.length > RESULT_MAX_CHARS ? `${answer.slice(0, RESULT_MAX_CHARS)}…\n\n(Cut. The rest: t3_thread_read threadId ${thread.id}.)` : answer}`,
+      ].join("\n\n");
 
 /** Wakes a bot with the result when a thread it launched or messaged finishes. */
 const makeReports = Effect.gen(function* () {
@@ -109,14 +131,62 @@ const makeReports = Effect.gen(function* () {
     Effect.flatMap((environment) => environment.getEnvironmentId),
   );
 
-  /** Who asked for the run's work, following wakes and continuations back to the last request. */
-  const askingBots = Effect.fnUntraced(function* (threadId: ThreadId, run: OrchestrationV2Run) {
-    const requestsOf = Effect.fnUntraced(function* (runId: OrchestrationV2Run["id"]) {
+  /** The bot that asked `bot` for the work `thread` is doing, read from the bot's run that sent it. */
+  const askersAbout = Effect.fnUntraced(function* (
+    bot: ThreadId,
+    thread: ThreadId,
+    depth: number,
+  ): Effect.fn.Return<ReadonlyArray<ThreadId>, ReadError> {
+    const sent = yield* sql<{ readonly runId: string }>`
+      SELECT run.run_id AS "runId"
+      FROM orchestration_v2_projection_messages AS message
+      JOIN orchestration_v2_projection_runs AS run
+        ON run.thread_id = ${bot} AND run.requested_at <= message.created_at
+      WHERE message.thread_id = ${thread} AND message.role = 'user'
+        AND json_extract(message.payload_json, '$.senderThreadId') = ${bot}
+      ORDER BY message.created_at DESC, run.ordinal DESC
+      LIMIT 1
+    `;
+    const runId = sent[0]?.runId;
+    if (runId === undefined) return [];
+    const { runs } = yield* projections.getThreadRecords(bot, ["runs"], {
+      runIds: [runId as OrchestrationV2Run["id"]],
+    });
+    const run = runs[0];
+    return run === undefined ? [] : (yield* askingBots(bot, run, depth + 1)).bots;
+  });
+
+  /**
+   * Who asked for the run's work, following wakes and continuations back to the last request.
+   * A report about a thread this bot launched goes to whoever asked the bot for that work, so
+   * results travel back along a chain of bots and nowhere else.
+   */
+  const askingBots = Effect.fnUntraced(function* (
+    threadId: ThreadId,
+    run: OrchestrationV2Run,
+    depth = 0,
+  ): Effect.fn.Return<{ direct: boolean; bots: ThreadId[]; compaction: boolean }, ReadError> {
+    const none = { direct: false, bots: [] as ThreadId[], compaction: false };
+    if (depth > CHAIN_MAX) return none;
+    const askersOf = Effect.fnUntraced(function* (runId: OrchestrationV2Run["id"]) {
       const { messages } = yield* projections.getThreadRecords(threadId, ["messages"], {
         messageRoles: ["user"],
         messageRunIds: [runId],
       });
-      return messages.filter(
+      const compaction = messages.some(
+        (message) =>
+          message.idleCompaction !== undefined ||
+          (message.createdBy !== "user" && message.text.trim().toLowerCase() === "/compact"),
+      );
+      const reportsAbout = messages.flatMap((message) => {
+        const source = message.notification?.source;
+        return message.id.startsWith(REPORT_MESSAGE_PREFIX) &&
+          source?.kind === "system" &&
+          source.launchedThreadId !== undefined
+          ? [source.launchedThreadId]
+          : [];
+      });
+      const requests = messages.filter(
         (message) =>
           message.scheduledTaskId !== threadWakeId(threadId) &&
           (message.createdBy === "user" ||
@@ -124,27 +194,43 @@ const makeReports = Effect.gen(function* () {
             message.linkedSender !== undefined ||
             message.scheduledTaskId !== undefined),
       );
+      const senders: ThreadId[] = [];
+      for (const { senderThreadId: id } of requests)
+        if (id !== undefined && id !== threadId) senders.push(id);
+      for (const about of reportsAbout)
+        senders.push(...(yield* askersAbout(threadId, about, depth)));
+      return {
+        compaction,
+        // A reminder to ask again is the bot's own work, not a request to walk back from.
+        asked:
+          requests.length > 0 ||
+          reportsAbout.length > 0 ||
+          messages.some((message) => message.id.startsWith(QUESTION_REMINDER_PREFIX)),
+        senders,
+      };
     });
-    let requests = yield* requestsOf(run.id);
-    const direct = requests.length > 0;
+    let asked = yield* askersOf(run.id);
+    // Idle compaction is not work, and the run it follows has already reported.
+    if (asked.compaction) return { ...none, compaction: true };
+    const direct = asked.asked;
     if (!direct) {
       const { runs } = yield* projections.getThreadRecords(threadId, ["runs"]);
       const earlier = runs
         .filter((candidate) => candidate.ordinal < run.ordinal)
         .sort((a, b) => b.ordinal - a.ordinal);
       for (const candidate of earlier) {
-        requests = yield* requestsOf(candidate.id);
-        if (requests.length > 0) break;
+        asked = yield* askersOf(candidate.id);
+        if (asked.asked) break;
       }
     }
     const bots: ThreadId[] = [];
-    for (const { senderThreadId: id } of requests) {
-      if (id === undefined || id === threadId || bots.includes(id)) continue;
+    for (const id of asked.senders) {
+      if (bots.includes(id)) continue;
       const asker = yield* projections.getThreadShell(id);
       if (asker !== null && asker.archivedAt === null && (yield* isBotMain(projections, asker)))
         bots.push(id);
     }
-    return { direct, bots };
+    return { direct, bots, compaction: false };
   });
 
   /** The bot's other open threads, so it can send follow-ups to the one that knows the area. */
@@ -181,7 +267,7 @@ const makeReports = Effect.gen(function* () {
       type: "message.dispatch",
       commandId: CommandId.make(`server:bot-report:${bot}:${key}`),
       threadId: bot,
-      messageId: MessageId.make(`message:bot-report:${bot}:${key}`),
+      messageId: MessageId.make(`${REPORT_MESSAGE_PREFIX}${bot}:${key}`),
       text,
       notification: {
         source: { kind: "system", launchedThreadId: about },
@@ -202,22 +288,39 @@ const makeReports = Effect.gen(function* () {
       if (bots.length === 0) return;
       // Its own subagents or a restart start another run here, and that one reports.
       if (yield* engine.restartContinuationPending(run)) return;
-      if (yield* engine.delegatedTaskResultPending(threadId)) return;
+      const thread = yield* projections.getThreadShell(threadId);
+      if (thread === null) return;
+      let paused: Paused | null = null;
+      if (yield* engine.delegatedTaskResultPending(threadId)) {
+        const background =
+          (thread.pendingBackgroundTasks?.length ?? 0) > 0 ||
+          (thread.runningSubagentCount ?? 0) > 0;
+        if (thread.activeRunId !== null || !background) return;
+        paused = "background";
+      }
       const wakes = yield* sql`
         SELECT 1 FROM scheduled_tasks
         WHERE task_id = ${threadWakeId(threadId)} AND enabled = 1 AND next_run_at IS NOT NULL
       `;
-      const asleep = wakes.length > 0;
-      if (asleep && !direct) return;
-      const thread = yield* projections.getThreadShell(threadId);
-      if (thread === null) return;
+      if (wakes.length > 0) paused ??= "asleep";
+      // The bot heard about this work when the request's own run paused; the run that ends it reports.
+      if (paused !== null && !direct) return;
       const { messages } = yield* projections.getThreadRecords(threadId, ["messages"], {
         messageRoles: ["assistant"],
         messageRunIds: [run.id],
       });
       const outcome = runOutcome(run);
-      const answer = messages.at(-1)?.text.trim() ?? "";
-      if (isBotGroup(thread.group))
+      const answer =
+        paused === null
+          ? (messages.at(-1)?.text.trim() ?? "")
+          : messages
+              .map((message) => message.text.trim())
+              .filter((text) => text !== "")
+              .join("\n\n")
+              .slice(-RESULT_MAX_CHARS);
+      // A later run that said nothing, such as a wake that found nothing new, has nothing to report.
+      if (!direct && answer === "") return;
+      if (paused === null && isBotGroup(thread.group))
         yield* recordBotNotes(thread.group, answer, thread.title).pipe(
           Effect.catchCause((cause) => Effect.logWarning("Could not save a bot's notes", cause)),
         );
@@ -230,7 +333,7 @@ const makeReports = Effect.gen(function* () {
           formatThreadLink({ environmentId, threadId }, thread.title),
           outcome,
           answer,
-          asleep,
+          paused,
         ) + open;
       for (const bot of bots)
         yield* tell(
@@ -238,8 +341,12 @@ const makeReports = Effect.gen(function* () {
           threadId,
           `${threadId}:${run.id}`,
           text,
-          outcome === "completed" || outcome === "failed" ? outcome : "cancelled",
-          `${thread.title}: ${outcome}`,
+          paused !== null
+            ? "updated"
+            : outcome === "completed" || outcome === "failed"
+              ? outcome
+              : "cancelled",
+          `${thread.title}: ${paused === null ? outcome : "still working"}`,
         );
     },
     (effect, threadId) =>
@@ -319,4 +426,5 @@ export const startReports = Effect.gen(function* () {
     }).pipe(Effect.catchCause((cause) => Effect.logWarning("Bot report stream failed", { cause }))),
   );
   yield* forkParked(reportMissed);
+  yield* forkParked(startQuestionReminders);
 });
