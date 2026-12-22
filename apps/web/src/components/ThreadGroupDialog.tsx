@@ -6,6 +6,7 @@ import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime"
 import { threadGroupName } from "@t3tools/client-runtime/state/thread-groups";
 import { filterVisibleThreadListThreads } from "@t3tools/client-runtime/state/thread-list";
 import type { ThreadGroup } from "@t3tools/contracts";
+import { botDetails } from "@t3tools/shared/fork/threadBots"; // microcode
 import { Atom } from "effect/reactivity";
 import { T, useGT, useMessages } from "gt-react";
 import { ListTreeIcon } from "lucide-react";
@@ -170,7 +171,16 @@ function ThreadGroupDialog({ request, close }: { request: Request; close: () => 
       request.kind === "add"
         ? pendingThreads
         : readThreadShells().filter((thread) => thread.group?.id === request.group.id);
-    const failed = await setGroups(targets.map((thread) => ({ thread, group: target })));
+    const failed = await setGroups(
+      targets.map((thread) => ({
+        thread,
+        // microcode: a renamed bot stays a bot, with each thread's own bot details
+        group:
+          target && request.kind === "rename" && thread.group
+            ? { ...target, ...botDetails(thread.group) }
+            : target,
+      })),
+    );
     if (failed.length === 0) {
       close();
       return;

@@ -477,6 +477,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/web/src/components/sidebar/SidebarListMarkers.tsx`  | M      | Rule between Working and the threads below it                                                  |
 | `apps/web/src/fork/ThreadActivityRing.tsx`                | A      | Moving ring for working and waiting threads                                                    |
 | `apps/web/src/fork/threadActivityRing.css`                | A      | Stepped keyframes for ThreadActivityRing.tsx                                                   |
+| `apps/web/src/components/ThreadGroupDialog.tsx`           | M      | Renaming a bot keeps it a bot, with its instructions                                           |
 
 ### Shared packages
 

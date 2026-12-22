@@ -1,7 +1,12 @@
 import { useAtomValue } from "@effect/atom-react";
-import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import {
+  scopedThreadKey,
+  scopeProjectRef,
+  scopeThreadRef,
+} from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { MouseEvent as ReactMouseEvent } from "react";
 import { botGroup, isBotThread, listBots, type ListedBot } from "@t3tools/shared/fork/threadBots";
 import { useGT } from "gt-react";
 import { BotIcon, ChevronRightIcon, PencilIcon } from "lucide-react";
@@ -9,6 +14,11 @@ import * as Schema from "effect/Schema";
 
 import { openBotInstructions } from "./BotInstructionsDialog";
 import { ThreadGroupIcon } from "../components/ProjectFavicon";
+import { openThreadGroupDialog } from "../components/ThreadGroupDialog";
+import { canShareWithGuestAtom } from "../components/chat/guestShareAvailability";
+import { contextMenuSourceOf, openContextMenuFromKeyboard } from "../contextMenuSource";
+import { useThreadActionMenu } from "../hooks/useThreadActionMenu";
+import { readProject } from "../state/entities";
 import { CollapsibleSectionHeader } from "../components/ui/collapsible-section-header";
 import { resolveHeadingStatus } from "../components/sidebar/SidebarThreadGroup";
 import {
@@ -78,6 +88,25 @@ function BotStatus({ threads }: { threads: readonly EnvironmentThreadShell[] }) 
   );
 }
 
+/** The thread's usual menu (archive, pin, bot actions...) on right-click or the menu key. */
+function useThreadMenuHandlers(thread: EnvironmentThreadShell, onStartRename?: () => void) {
+  const canShareWithGuest = useAtomValue(canShareWithGuestAtom(thread.environmentId));
+  const { openMenu } = useThreadActionMenu({
+    threadRef: refOf(thread),
+    projectCwd:
+      readProject(scopeProjectRef(thread.environmentId, thread.projectId))?.workspaceRoot ?? null,
+    onStartRename,
+    canShareWithGuest,
+  });
+  return {
+    onContextMenu: (event: ReactMouseEvent) => {
+      event.preventDefault();
+      openMenu({ x: event.clientX, y: event.clientY }, contextMenuSourceOf(event));
+    },
+    onKeyDown: openContextMenuFromKeyboard,
+  };
+}
+
 const rowClass = (active: boolean) =>
   cn(
     "flex h-8 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md px-2 text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70",
@@ -85,6 +114,29 @@ const rowClass = (active: boolean) =>
       ? "bg-sidebar-row-active text-sidebar-foreground"
       : "text-sidebar-foreground/80 hover:bg-sidebar-row-hover hover:text-sidebar-foreground",
   );
+
+function BotThreadRow(props: {
+  thread: EnvironmentThreadShell;
+  active: boolean;
+  onOpen: (ref: ScopedThreadRef) => void;
+}) {
+  const { thread } = props;
+  const menu = useThreadMenuHandlers(thread);
+  return (
+    <li className="flex list-none">
+      <button
+        type="button"
+        aria-current={props.active ? "page" : undefined}
+        className={rowClass(props.active)}
+        onClick={() => props.onOpen(refOf(thread))}
+        {...menu}
+      >
+        <span className="min-w-0 flex-1 truncate">{thread.title}</span>
+        <BotStatus threads={[thread]} />
+      </button>
+    </li>
+  );
+}
 
 function BotRow(props: {
   bot: ListedBot<EnvironmentThreadShell>;
@@ -98,6 +150,10 @@ function BotRow(props: {
   const { bot, expanded, activeKey } = props;
   const isActive = (thread: EnvironmentThreadShell) => keyOf(thread) === activeKey;
   const listed = expanded ? [bot.main] : [bot.main, ...bot.others];
+  // Renaming the bot renames its group, which every one of its threads carries.
+  const menu = useThreadMenuHandlers(bot.main, () =>
+    openThreadGroupDialog({ kind: "rename", group: bot.group, threads: [bot.main, ...bot.others] }),
+  );
   return (
     <li className="list-none">
       <div className="group/bot flex items-center gap-0.5">
@@ -106,6 +162,7 @@ function BotRow(props: {
           aria-current={isActive(bot.main) ? "page" : undefined}
           className={rowClass(isActive(bot.main))}
           onClick={() => props.onOpen(refOf(bot.main))}
+          {...menu}
         >
           {bot.group.icon ? (
             <ThreadGroupIcon icon={bot.group.icon} className="size-4 shrink-0" />
@@ -146,17 +203,12 @@ function BotRow(props: {
       {expanded && bot.others.length > 0 ? (
         <ul className="ms-4 border-s border-sidebar-border/50 ps-1">
           {bot.others.map((thread) => (
-            <li key={keyOf(thread)} className="flex list-none">
-              <button
-                type="button"
-                aria-current={isActive(thread) ? "page" : undefined}
-                className={rowClass(isActive(thread))}
-                onClick={() => props.onOpen(refOf(thread))}
-              >
-                <span className="min-w-0 flex-1 truncate">{thread.title}</span>
-                <BotStatus threads={[thread]} />
-              </button>
-            </li>
+            <BotThreadRow
+              key={keyOf(thread)}
+              thread={thread}
+              active={isActive(thread)}
+              onOpen={props.onOpen}
+            />
           ))}
         </ul>
       ) : null}
