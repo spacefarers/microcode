@@ -15,6 +15,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { botDetails, isBotGroup } from "@t3tools/shared/fork/threadBots"; // microcode
+import { agentGroupMove, refuseBotSelf } from "../../../fork/botThreadMoves.ts"; // microcode
 import { modelSelectionCommandType } from "@t3tools/shared/model";
 import { topOfPinnedRunOrderKey } from "@t3tools/shared/pinOrderKey";
 
@@ -509,6 +510,8 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
   t3_thread_organize: writesThread((input) =>
     Effect.gen(function* () {
       const { threads, projection, caller } = yield* readThread(input.threadId);
+      if (["settle", "archive", "snooze"].includes(input.action))
+        yield* refuseBotSelf(threads, projection.thread.id, input.action); // microcode
       const common = { commandId: yield* newCommandId(), threadId: projection.thread.id };
       if (input.action === "settle" || input.action === "archive") {
         // microcode: thread Archive is Settle, so archive is an alias
@@ -553,9 +556,17 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
   t3_thread_group: writesThread((input) =>
     Effect.gen(function* () {
       const { threads, projection } = yield* readThread(input.threadId);
-      if (!isBotGroup(input.group ?? projection.thread.group)) yield* threadGroupsOn; // microcode
       const common = { commandId: yield* newCommandId(), threadId: projection.thread.id };
       const current = projection.thread.group ?? null;
+      // microcode: an agent moves a thread under a bot in one step (botThreadMoves.ts)
+      const toBot = yield* agentGroupMove(threads, projection.thread, input.action, input.group);
+      if (toBot !== undefined) {
+        const moved = yield* threads
+          .dispatch({ ...common, type: "thread.group.set", group: toBot, expectedGroup: current })
+          .pipe(Effect.mapError(dispatchFailure));
+        return { sequence: moved.sequence };
+      }
+      if (!isBotGroup(input.group ?? projection.thread.group)) yield* threadGroupsOn; // microcode
       if (input.action === "group" && !input.group) {
         return yield* new OrchestratorMcpFailure({
           code: "invalid_request",

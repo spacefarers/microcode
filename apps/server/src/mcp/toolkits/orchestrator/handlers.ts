@@ -8,6 +8,8 @@ import * as PeerLinks from "../../../peer/PeerLinks.ts";
 import * as RemoteDelegation from "../../../peer/RemoteDelegation.ts";
 import * as ThreadHandoff from "../../../peer/handoff/ThreadHandoff.ts";
 import { readCaller } from "../../threadAccess.ts";
+import { refuseBotSelf } from "../../../fork/botThreadMoves.ts"; // microcode
+import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts"; // microcode
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import * as ToolFailures from "../../ToolFailures.ts";
@@ -324,6 +326,11 @@ const handlers = {
       Effect.gen(function* () {
         const scope = yield* McpInvocationContext.McpInvocationContext;
         const service = yield* OrchestratorMcpService.OrchestratorMcpService;
+        yield* refuseBotSelf(
+          yield* ThreadManagementService.ThreadManagementService,
+          input.threadId,
+          "stop",
+        ); // microcode
         return yield* service.interruptThread(scope, input);
       }),
   ),

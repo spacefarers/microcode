@@ -61,6 +61,8 @@ A bot keeps its main conversation small. It answers quick questions itself and h
 
 When a bot asks you something, the question shows as a **Needs you** card, even at the end of a longer message. If you don't answer, the bot asks again on its own after 2 hours, then after 4 and 8 more hours, and then stops. Any reply clears it, including "drop it". To change the first wait, set `botQuestionReminderMinutes` in the server's `settings.json` (5 to 10080 minutes), or set it to `null` to turn reminders off.
 
+You can ask a bot to manage your threads: take one over from your list or from another bot, let one go, archive, unarchive, pin, snooze or stop one. It only touches threads it did not start when you ask. A thread it takes over lists under it and reports to it once it sends that thread work; the bot it came from stops hearing about it. A bot's own main conversation never moves into another bot. A running thread has to be stopped before it can be archived.
+
 When one bot hands your request to another, the result comes back the same way, so a request from a chat bridge gets its answer in the chat.
 
 Each bot keeps a notes file, `~/.microcode/userdata/bot-notes/<bot>.md`. Every thread the bot starts gets the notes in its first message and adds a few lines about what it learned when it finishes, so the next thread starts from them. Edit or empty the file whenever you like; the oldest lines drop as it grows. Notes cover threads on the bot's own machine.

@@ -131,6 +131,7 @@ import { HtmlPreviewTool, HtmlPreviewToolkit, HtmlRenderToolkit } from "./toolki
 import { MCP_HTTP_PATH } from "../httpCors.ts";
 import { requestUrl } from "../requestUrl.ts";
 import { routineSpan } from "@t3tools/shared/observability";
+import { isBotConversation } from "@t3tools/shared/fork/botHighlight"; // microcode
 
 const mcpResourceMetadataUrl = (request: HttpServerRequest.HttpServerRequest) =>
   requestUrl(request).pipe(
@@ -373,6 +374,14 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
       ),
     );
   };
+  // microcode: one indexed read, made only while Thread groups is off
+  const lookupBotConversation = (threadId: ThreadId | undefined) =>
+    threadId === undefined || Option.isNone(projections)
+      ? Effect.succeed(false)
+      : projections.value.getThreadShell(threadId).pipe(
+          Effect.map((thread) => isBotConversation(thread?.group)),
+          Effect.orElseSucceed(() => false),
+        );
   const lookupScope = yield* Effect.scope;
   // Every request reads it, and a remote added mid-thread shows the tools within a minute.
   const forgeOfThread = yield* Cache.make({
@@ -486,7 +495,8 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
       linkedEnvironments: linksDisabled === undefined,
       agentFeedback,
       workflows,
-      threadGroups,
+      // microcode: a bot's conversation sorts threads under it with Thread groups off too
+      threadGroups: threadGroups || (yield* lookupBotConversation(limited.thread?.threadId)),
       origin,
       ...(forge === undefined ? {} : { forge }),
       ...(toolExposure === undefined ? {} : { toolExposure }),

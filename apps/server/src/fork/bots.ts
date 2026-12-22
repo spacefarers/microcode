@@ -255,6 +255,18 @@ const makeReports = Effect.gen(function* () {
     return `\n\nYour other open threads, newest first. Send follow-ups in an area to its thread:\n${lines.join("\n")}`;
   });
 
+  /** A thread a bot launched or took over reports to that bot alone, not one it was taken from. */
+  const owning = Effect.fnUntraced(function* (
+    thread: Pick<OrchestrationV2ThreadShell, "group">,
+    bots: ReadonlyArray<ThreadId>,
+  ) {
+    if (!isBotGroup(thread.group) || thread.group.launched !== true) return bots;
+    const kept: ThreadId[] = [];
+    for (const id of bots)
+      if ((yield* projections.getThreadShell(id))?.group?.id === thread.group.id) kept.push(id);
+    return kept;
+  });
+
   const tell = (
     bot: ThreadId,
     about: ThreadId,
@@ -285,12 +297,14 @@ const makeReports = Effect.gen(function* () {
     function* (threadId: ThreadId, run: OrchestrationV2Run) {
       // A delegated task reports to its parent by itself.
       if (!ENDED.has(run.status) || run.delegatedTaskId !== undefined) return;
-      const { direct, bots } = yield* askingBots(threadId, run);
-      if (bots.length === 0) return;
+      const { direct, bots: asked } = yield* askingBots(threadId, run);
+      if (asked.length === 0) return;
       // Its own subagents or a restart start another run here, and that one reports.
       if (yield* engine.restartContinuationPending(run)) return;
       const thread = yield* projections.getThreadShell(threadId);
       if (thread === null) return;
+      const bots = yield* owning(thread, asked);
+      if (bots.length === 0) return;
       let paused: Paused | null = null;
       if (yield* engine.delegatedTaskResultPending(threadId)) {
         const background =
@@ -366,11 +380,12 @@ const makeReports = Effect.gen(function* () {
       });
       const run = runs.at(-1);
       if (run === undefined || run.delegatedTaskId !== undefined) return;
-      const { bots } = yield* askingBots(threadId, run);
-      if (bots.length === 0) return;
+      const { bots: asked } = yield* askingBots(threadId, run);
+      if (asked.length === 0) return;
       const request = yield* projections.getRuntimeRequest(threadId, requestId);
       const thread = yield* projections.getThreadShell(threadId);
       if (request?.status !== "pending" || thread === null) return;
+      const bots = yield* owning(thread, asked);
       const link = formatThreadLink({ environmentId, threadId }, thread.title);
       for (const bot of bots)
         yield* tell(

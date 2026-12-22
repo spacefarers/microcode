@@ -552,10 +552,7 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
       assert.equal(yield* groupOf(ungrouped), null);
       assert.equal(yield* groupOf(parent), null);
       let commands = 0;
-      const setGroup = (
-        threadId: ThreadId,
-        group: { readonly id: string; readonly name: string } | null,
-      ) =>
+      const setGroup = (threadId: ThreadId, group: ThreadGroup | null) =>
         orchestrator.dispatch({
           type: "thread.group.set",
           commandId: CommandId.make(`groups-test:${commands++}`),
@@ -576,6 +573,32 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
         brief!.text,
         /^Fix the retry\.\n\n<bot_notes>\n[^]*Bot notes:[^]*<\/bot_notes>$/,
       );
+      assert.deepEqual(yield* groupOf(parent), bot);
+      // A bot takes a loose thread, or another bot's, in one call, as one it launched.
+      const adopt = { threadId: ungrouped, action: "group", group: { id: slack.id, name: "x" } };
+      yield* call(agent(true), "t3_thread_group", adopt);
+      assert.deepEqual(yield* groupOf(ungrouped), { ...slack, launched: true });
+      yield* setGroup(ungrouped, { ...botGroup("Docs writer")!, launched: true });
+      assert.equal((yield* call(agent(true), "t3_thread_group", adopt)).isError, false);
+      assert.deepEqual(yield* groupOf(ungrouped), { ...slack, launched: true });
+      yield* setGroup(ungrouped, null);
+      // A drag in the sidebar follows the same rule, and a bot's conversation joins no other bot.
+      yield* setGroup(ungrouped, bot);
+      assert.deepEqual(yield* groupOf(ungrouped), { ...slack, launched: true });
+      yield* setGroup(ungrouped, null);
+      const intoOther = yield* setGroup(parent, botGroup("Docs writer")!).pipe(Effect.flip);
+      assert.include(
+        String("cause" in intoOther ? intoOther.cause : intoOther),
+        "own conversation",
+      );
+      // Its own conversation is not moved, archived or stopped by its agent.
+      for (const [name, args] of [
+        ["t3_thread_group", { action: "ungroup" }],
+        ["t3_thread_group", { action: "group", group: { id: "elsewhere", name: "Elsewhere" } }],
+        ["t3_thread_organize", { action: "archive" }],
+        ["t3_thread_interrupt", { threadId: parent }],
+      ] as const)
+        assert.equal(failureCode(yield* call(agent(true), name, args)), "invalid_request", name);
       assert.deepEqual(yield* groupOf(parent), bot);
       yield* setGroup(parent, null);
 

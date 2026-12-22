@@ -13,6 +13,7 @@ import {
   ProviderInteractionMode,
   RuntimeMode,
   ThreadId,
+  type ThreadGroup,
 } from "@t3tools/contracts";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as NetService from "@t3tools/shared/Net";
@@ -1568,6 +1569,97 @@ it.effect(
         ).toEqual([]);
       }),
     ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+// microcode: Thread groups off by default; a bot's conversation still sorts threads under it.
+it.effect("offers the group tool to a bot's conversation while Thread groups is off", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const registryContext = yield* Layer.build(layerSessionRegistry);
+      const registry = Context.get(registryContext, McpSessionRegistry.McpSessionRegistry);
+      const supportContext = yield* Layer.build(
+        makeLayerPullRequestsSupport("t3-mcp-bot-groups-", () => Effect.succeed(false)),
+      );
+      const eventSink = Context.get(supportContext, EventSink.EventSinkV2);
+      const issueFor = (name: string, group?: ThreadGroup) =>
+        Effect.gen(function* () {
+          const tid = ThreadId.make(`thread-${name}`);
+          yield* eventSink.write({
+            events: [
+              {
+                id: EventId.make(`seed:${tid}`),
+                type: "thread.created",
+                threadId: tid,
+                occurredAt: DateTime.makeUnsafe(0),
+                payload: {
+                  ...McpToolAccessTestkit.idleThreadProjection({
+                    ...McpToolAccessTestkit.liveThreadShell(tid),
+                    projectId: ProjectId.make("project-bot-groups"),
+                  }).thread,
+                  ...(group ? { group } : {}),
+                },
+              },
+            ],
+          });
+          const issued = yield* registry.issue({
+            threadId: tid,
+            providerInstanceId: ProviderInstanceId.make("codex"),
+            capabilities: new Set(["orchestration"]),
+          });
+          return issued.config.authorizationHeader.slice("Bearer ".length);
+        });
+      const bot = { id: "bot-acme", name: "Acme", bot: true } as const;
+      const tokens = {
+        plain: yield* issueFor("plain"),
+        bot: yield* issueFor("bot", bot),
+        launched: yield* issueFor("launched", { ...bot, launched: true }),
+      };
+      const serverLayer = McpHttpServer.layerMcpTransport(McpHttpServer.layerThreadToolkit).pipe(
+        Layer.provide(Layer.succeedContext(registryContext)),
+        Layer.provide(Layer.succeedContext(supportContext)),
+      );
+      yield* HttpRouter.serve(serverLayer, { disableListenLog: true, disableLogger: true }).pipe(
+        Layer.build,
+      );
+      const httpClient = yield* HttpClient.HttpClient;
+      const listedTools = (token: string) =>
+        Effect.gen(function* () {
+          const headers = {
+            accept: "application/json, text/event-stream",
+            authorization: `Bearer ${token}`,
+          };
+          const initialize = yield* httpClient.post("/mcp", {
+            headers,
+            body: HttpBody.text(
+              `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"probe","version":"1.0.0"}}}`,
+              "application/json",
+            ),
+          });
+          const listed = yield* httpClient.post("/mcp", {
+            headers: {
+              ...headers,
+              "mcp-session-id": initialize.headers["mcp-session-id"]!,
+              "mcp-protocol-version": "2025-06-18",
+            },
+            body: HttpBody.text(
+              `{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}`,
+              "application/json",
+            ),
+          });
+          const body = (yield* listed.json) as {
+            readonly result: { readonly tools: ReadonlyArray<{ readonly name: string }> };
+          };
+          return body.result.tools.map((tool) => tool.name);
+        });
+      const plain = yield* listedTools(tokens.plain);
+      expect(plain).toContain("t3_thread_organize");
+      expect(plain).not.toContain("t3_thread_group");
+      expect(yield* listedTools(tokens.launched)).toEqual(plain);
+      const botTools = yield* listedTools(tokens.bot);
+      expect(botTools).toContain("t3_thread_group");
+      expect(botTools.filter((name) => name !== "t3_thread_group")).toEqual(plain);
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
 
 // Claude retries an MCP request after 5 seconds and gives up on the server after 30.
