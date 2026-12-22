@@ -1,5 +1,7 @@
 /** Where cards sit and how big they are. A card is as tall as its content; only positions are saved. */
 
+import { BOARD_CARD_WIDTH } from "@t3tools/contracts";
+
 export interface Point {
   readonly x: number;
   readonly y: number;
@@ -15,7 +17,7 @@ export interface View extends Point {
 
 export const GAP = 24;
 /** One column: the width of a card unless its content needs more. */
-const COLUMN = 380;
+const COLUMN = BOARD_CARD_WIDTH;
 /** Columns the Board fills before it starts a new row: three wide cards side by side. */
 const COLUMNS = 6;
 /** The most columns one card takes, however wide its page is. */

@@ -5790,6 +5790,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         .pipe(mapDispatchError(command));
       for (const session of liveSessions) {
         if (yield* sessionHasBackgroundWork(session, providerThreads)) {
+          // microcode: joining a bot must not end work or fail; the tool comes with the next session
+          if (cardToolChanged) {
+            detachSessionIds.delete(session.id);
+            continue;
+          }
           return yield* new OrchestratorDispatchError({
             commandId: command.commandId,
             commandType: command.type,

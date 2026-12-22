@@ -96,7 +96,7 @@ export const makeThreadWakes = <E>(services: {
   const running = Ref.makeUnsafe<ReadonlySet<string>>(new Set());
   const saveFailed = Effect.mapError((cause: unknown) => fail("Could not save the wake.", cause));
 
-  const runCommand = makeRunThreadCommand(services);
+  const runCommand = makeRunThreadCommand({ ...services, inPlanMode: true });
   /** What the command printed, or why it did not count. */
   const runCheck = (threadId: ThreadId, command: string) =>
     runCommand(threadId, command, CHECK_LIMITS).pipe(

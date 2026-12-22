@@ -13,6 +13,7 @@ import * as Result from "effect/Result";
 import type * as SqlClient from "effect/sql/SqlClient";
 
 import type * as ProcessRunner from "../processRunner.ts";
+import type { AgentShellEnvironment } from "./agentShellEnvironment.ts";
 import { projectCommandsForAgent } from "../workspace/TaskFolders.ts";
 
 export interface CommandFailure {
@@ -24,7 +25,7 @@ export interface CommandFailure {
 /**
  * Runs a command an agent wrote, for its thread, without a model. The server runs it itself,
  * outside the agent's sandbox and approvals, so only a thread with full access may, checked at
- * every run. Backs `wake_me` checks and Board widgets.
+ * every run. Backs `wake_me` checks and the commands of Board pieces.
  */
 export const makeRunThreadCommand = (services: {
   readonly sql: SqlClient.SqlClient;
@@ -38,8 +39,13 @@ export const makeRunThreadCommand = (services: {
   } | null>;
   /** The administrator's limit; a thread recorded above it runs nothing. */
   readonly maxRuntimeMode: RuntimeMode | undefined;
-  /** What the agent's own shell gets for its checkout, such as the chosen GitHub account. */
-  readonly environmentOf?: (cwd: string) => Effect.Effect<Record<string, string>>;
+  /** What the agent's own shell has in its folder; a command that cannot have it does not run. */
+  readonly environmentOf?: (
+    cwd: string,
+    threadId: ThreadId,
+  ) => Effect.Effect<AgentShellEnvironment, string>;
+  /** Whether a thread in plan mode may run it too: a check only reads, and began before the plan. */
+  readonly inPlanMode?: boolean;
 }) =>
   Effect.fn("ThreadCommand.run")(function* (
     threadId: ThreadId,
@@ -50,12 +56,11 @@ export const makeRunThreadCommand = (services: {
     if (Option.isNone(services.processRunner)) return failed("Commands cannot run on this server.");
     const thread = yield* services.getThread(threadId);
     if (thread === null) return failed("The thread is gone.");
-    if (
-      projectCommandsForAgent(thread.linkOrigin, thread, services.maxRuntimeMode) !== "permitted"
-    ) {
+    const as = services.inPlanMode ? { ...thread, interactionMode: "default" as const } : thread;
+    if (projectCommandsForAgent(thread.linkOrigin, as, services.maxRuntimeMode) !== "permitted") {
       return Result.fail<CommandFailure>({
         kind: "refused",
-        message: "It needs a thread with full access.",
+        message: "It needs a thread with full access that is not in plan mode.",
       });
     }
     const [project] = yield* services.sql<{ readonly workspace_root: string }>`
@@ -67,7 +72,14 @@ export const makeRunThreadCommand = (services: {
     );
     const cwd = thread.worktreePath ?? project?.workspace_root;
     if (cwd === undefined) return failed("Could not find the project folder.");
-    const env = yield* services.environmentOf?.(cwd) ?? Effect.succeed({});
+    const resolved = yield* Effect.result(
+      services.environmentOf?.(cwd, threadId) ?? Effect.succeed({ env: {}, secrets: [] }),
+    );
+    if (Result.isFailure(resolved)) return failed(resolved.failure);
+    const { env, secrets } = resolved.success;
+    // Exact values, since a password looks like nothing in particular.
+    const clean = (text: string) =>
+      secrets.reduce((kept, secret) => kept.replaceAll(secret, "[redacted]"), text);
     const ran = yield* services.processRunner.value
       .run({
         command: (yield* HostProcess.isWindows) ? "cmd.exe" : "/bin/sh",
@@ -85,10 +97,12 @@ export const makeRunThreadCommand = (services: {
     const { code, stderr, stdout, stdoutTruncated, timedOut } = ran.success;
     if (timedOut) return failed(`It took longer than ${limits.timeoutSeconds} seconds.`);
     if (code !== 0) {
-      return failed(`It exited with ${code ?? "no code"}. ${(stderr || stdout).trim()}`.trim());
+      return failed(
+        clean(`It exited with ${code ?? "no code"}. ${(stderr || stdout).trim()}`.trim()),
+      );
     }
     if (stdoutTruncated) {
       return failed(`It printed over ${limits.outputBytes} bytes. Print only what matters.`);
     }
-    return Result.succeed(stdout.trim());
+    return Result.succeed(clean(stdout.trim()));
   });

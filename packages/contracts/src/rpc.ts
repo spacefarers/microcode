@@ -508,7 +508,12 @@ import {
   HomeWidgetListResult,
 } from "./homeWidget.ts";
 // microcode
-import { BoardWidgetControlInput, BoardWidgetError, BoardWidgetsUpdate } from "./boardWidget.ts";
+import {
+  BoardPieceControlInput,
+  BoardPieceError,
+  BoardPieceSaveInput,
+  BoardPiecesUpdate,
+} from "./boardPiece.ts";
 import {
   SecretRequestAnswerInput,
   SecretRequestError,
@@ -726,8 +731,9 @@ export const WS_METHODS = {
   homeWidgetsSubscribe: "homeWidgets.subscribe",
   homeWidgetsDelete: "homeWidgets.delete",
   homeWidgetsApplyEdits: "homeWidgets.applyEdits",
-  boardWidgetsSubscribe: "boardWidgets.subscribe", // microcode
-  boardWidgetsControl: "boardWidgets.control", // microcode
+  boardPiecesSubscribe: "boardPieces.subscribe", // microcode
+  boardPiecesControl: "boardPieces.control", // microcode
+  boardPiecesSave: "boardPieces.save", // microcode
   scheduledTasksUpsert: "scheduledTasks.upsert",
   scheduledTasksSetEnabled: "scheduledTasks.setEnabled",
   scheduledTasksDelete: "scheduledTasks.delete",
@@ -2731,18 +2737,25 @@ const WsHomeWidgetsSubscribeRpc = Rpc.make(WS_METHODS.homeWidgetsSubscribe, {
 });
 
 // microcode
-const WsBoardWidgetsSubscribeRpc = Rpc.make(WS_METHODS.boardWidgetsSubscribe, {
+const WsBoardPiecesSubscribeRpc = Rpc.make(WS_METHODS.boardPiecesSubscribe, {
   payload: Schema.Struct({}),
-  success: BoardWidgetsUpdate,
-  error: Schema.Union([BoardWidgetError, EnvironmentAuthorizationError]),
+  success: BoardPiecesUpdate,
+  error: Schema.Union([BoardPieceError, EnvironmentAuthorizationError]),
   stream: true,
 });
 
 // microcode
-const WsBoardWidgetsControlRpc = Rpc.make(WS_METHODS.boardWidgetsControl, {
-  payload: BoardWidgetControlInput,
+const WsBoardPiecesSaveRpc = Rpc.make(WS_METHODS.boardPiecesSave, {
+  payload: BoardPieceSaveInput,
   success: Schema.Void,
-  error: Schema.Union([BoardWidgetError, EnvironmentAuthorizationError]),
+  error: Schema.Union([BoardPieceError, EnvironmentAuthorizationError]),
+});
+
+// microcode
+const WsBoardPiecesControlRpc = Rpc.make(WS_METHODS.boardPiecesControl, {
+  payload: BoardPieceControlInput,
+  success: Schema.Void,
+  error: Schema.Union([BoardPieceError, EnvironmentAuthorizationError]),
 });
 
 const WsHomeWidgetsDeleteRpc = Rpc.make(WS_METHODS.homeWidgetsDelete, {
@@ -2920,8 +2933,9 @@ export const WsRpcGroup = RpcGroup.make(
   WsHomeWidgetsSubscribeRpc,
   WsHomeWidgetsDeleteRpc,
   WsHomeWidgetsApplyEditsRpc,
-  WsBoardWidgetsSubscribeRpc, // microcode
-  WsBoardWidgetsControlRpc, // microcode
+  WsBoardPiecesSubscribeRpc, // microcode
+  WsBoardPiecesControlRpc, // microcode
+  WsBoardPiecesSaveRpc, // microcode
   WsScheduledTasksUpsertRpc,
   WsScheduledTasksSetEnabledRpc,
   WsScheduledTasksDeleteRpc,

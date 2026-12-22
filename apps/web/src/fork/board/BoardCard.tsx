@@ -32,7 +32,7 @@ import {
 } from "./frames";
 import { needsPerson } from "./needs";
 import { ThreadVisual } from "./ThreadVisual";
-import { useBotWidgets, widgetPageId, WidgetView } from "./Widgets";
+import { piecePageId, PieceView, useBotPieces } from "./Pieces";
 
 /** A card: a bot with the threads it runs, or a thread the Board bot started. */
 export interface Card {
@@ -120,8 +120,8 @@ export function BoardCard(props: {
     : null;
   // A bot that writes card parts gets them as its card; one that does not shows its latest answer.
   const parts = projection ? cardParts(projection) : [];
-  const widgets = useBotWidgets(main);
-  const written = parts.length > 0 || widgets.length > 0;
+  const pieces = useBotPieces(main);
+  const written = parts.length > 0 || pieces.length > 0;
   // A bot's pins start on its card; one saved anywhere is shown where it was saved.
   const starts = new Set([
     ...(reply?.botPins ?? []),
@@ -155,11 +155,11 @@ export function BoardCard(props: {
     .filter((pin) => pin.from && !pin.placed)
     .toSorted((a, b) => order.indexOf(a.from!) - order.indexOf(b.from!));
   /** The pages on the card, by what tells one from another. */
-  const pages = [found?.render.attachmentId ?? "", ...widgets.map(widgetPageId)];
+  const pages = [found?.render.attachmentId ?? "", ...pieces.map(piecePageId)];
   /** What the card shows; while it is the same the card only gets wider, so it cannot flip. */
   const shows = JSON.stringify([
     found?.render.attachmentId,
-    widgets.map(({ key: name, view }) => [name, view]),
+    pieces.map(({ name, code }) => [name, code]),
     written ? parts.map(({ key: name, value }) => [name, value]) : reply?.text,
   ]);
   const markdown = {
@@ -288,8 +288,8 @@ export function BoardCard(props: {
           columns === CARD_COLUMNS && "[&_td]:wrap-anywhere [&_th]:wrap-anywhere",
         )}
       >
-        {widgets.map((widget) => (
-          <WidgetView key={widgetPageId(widget)} widget={widget} main={main} onOverflow={widen} />
+        {pieces.map((piece) => (
+          <PieceView key={piecePageId(piece)} piece={piece} main={main} onOverflow={widen} />
         ))}
         <CardVisual
           main={main}

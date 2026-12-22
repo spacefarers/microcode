@@ -131,8 +131,9 @@ const RPC_AGGREGATES = {
   [WS_METHODS.homeWidgetsSubscribe]: "homeWidgets",
   [WS_METHODS.homeWidgetsDelete]: "homeWidgets",
   [WS_METHODS.homeWidgetsApplyEdits]: "homeWidgets",
-  [WS_METHODS.boardWidgetsSubscribe]: "boardWidgets", // microcode
-  [WS_METHODS.boardWidgetsControl]: "boardWidgets", // microcode
+  [WS_METHODS.boardPiecesSubscribe]: "boardPieces", // microcode
+  [WS_METHODS.boardPiecesControl]: "boardPieces", // microcode
+  [WS_METHODS.boardPiecesSave]: "boardPieces", // microcode
   [WS_METHODS.scheduledTasksUpsert]: "scheduledTasks",
   [WS_METHODS.scheduledTasksSetEnabled]: "scheduledTasks",
   [WS_METHODS.scheduledTasksDelete]: "scheduledTasks",

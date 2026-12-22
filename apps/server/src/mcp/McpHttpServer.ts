@@ -89,7 +89,8 @@ import * as EnvironmentHandlers from "./toolkits/environment/handlers.ts";
 import { ThemeToolkit } from "./toolkits/theme/tools.ts";
 import * as ThemeHandlers from "./toolkits/theme/handlers.ts";
 import { hasBoardCard } from "../fork/bots.ts"; // microcode
-import * as BoardWidgetTools from "../fork/boardWidgetTools.ts"; // microcode
+import * as BoardPieces from "../fork/boardPieces.ts"; // microcode
+import * as BoardCardTool from "../fork/boardCardTool.ts"; // microcode
 import { HomeWidgetToolkit } from "./toolkits/homeWidgets/tools.ts";
 import * as HomeWidgetHandlers from "./toolkits/homeWidgets/handlers.ts";
 import { ProjectToolkit } from "./toolkits/project/tools.ts";
@@ -941,12 +942,14 @@ const registerPreviewSnapshot = Effect.fn("McpHttpServer.registerPreviewSnapshot
 });
 
 interface ImageToolResult {
-  readonly screenshot: {
-    readonly mimeType: "image/png";
-    readonly data: string;
-    readonly width: number;
-    readonly height: number;
-  };
+  readonly screenshot:
+    | {
+        readonly mimeType: "image/png";
+        readonly data: string;
+        readonly width: number;
+        readonly height: number;
+      }
+    | undefined; // microcode: board_card may have none
   readonly [key: string]: unknown;
 }
 
@@ -1022,6 +1025,11 @@ const registerImageTool = Effect.fn("McpHttpServer.registerImageTool")(function*
       name: tool.name,
       description: Tool.getDescription(tool),
       inputSchema: advertisedJsonSchema(tool),
+      // microcode: as toolkits do
+      ...Context.getOption(tool.annotations, Tool.Meta).pipe(
+        Option.map((meta) => ({ _meta: { ...(meta as Record<string, unknown>) } })),
+        Option.getOrUndefined,
+      ),
       annotations: {
         ...Context.getOption(tool.annotations, Tool.Title).pipe(
           Option.map((title) => ({ title })),
@@ -1046,6 +1054,16 @@ const registerImageTool = Effect.fn("McpHttpServer.registerImageTool")(function*
             onFailure: imageToolFailure(tool.name, operation, failureText),
             onSuccess: ({ encodedResult }) => {
               const { screenshot, ...rest } = encodedResult as ImageToolResult;
+              // microcode: board_card answers without a picture when there is nothing to look at
+              if (screenshot === undefined) {
+                return Effect.succeed(
+                  new McpSchema.CallToolResult({
+                    isError: false,
+                    structuredContent: rest,
+                    content: [{ type: "text", text: JSON.stringify(rest) }],
+                  }),
+                );
+              }
               const metadata = {
                 ...rest,
                 screenshot: {
@@ -1367,6 +1385,7 @@ const SCREENSHOT_TOOLS: ReadonlySet<string> = new Set([
   "preview_snapshot",
   "device_screenshot",
   "html_preview",
+  "board_card", // microcode
 ]);
 
 /** A screenshot tool's images and details, in the shape an MCP result takes on a tool item. */
@@ -1672,9 +1691,34 @@ const layerHomeWidgetToolkit = Layer.unwrap(
 );
 
 // microcode
-const layerBoardWidgetToolkit = servedToolkitRegistration(
-  BoardWidgetTools.BoardWidgetToolkit,
-  BoardWidgetTools.layer,
+const registerBoardCard = Effect.fn("McpHttpServer.registerBoardCard")(function* () {
+  const htmlRender = yield* HtmlRender.HtmlRender;
+  const threads = yield* ThreadManagementService.ThreadManagementService;
+  const pieces = yield* BoardPieces.BoardPieceService;
+  const built = yield* decodeAsAdvertised(BoardCardTool.BoardCardToolkit);
+  yield* registerImageTool(
+    BoardCardTool.BoardCardTool,
+    (payload) =>
+      built
+        .handle("board_card", payload)
+        .pipe(Stream.unwrap, Stream.run(Sink.last()), Effect.flatMap(Effect.fromOption)),
+    (effect) =>
+      effect.pipe(
+        Effect.provideService(HtmlRender.HtmlRender, htmlRender),
+        Effect.provideService(ThreadManagementService.ThreadManagementService, threads),
+        Effect.provideService(BoardPieces.BoardPieceService, pieces),
+      ),
+    "board",
+    (error) =>
+      isOrchestratorMcpFailure(error) || AiError.isAiError(error)
+        ? error.message
+        : (parameterValidationMessage(error) ?? "The card could not be changed."),
+  );
+});
+
+// microcode
+const layerBoardCardToolkit = imageToolRegistration(registerBoardCard(), BoardCardTool.layer).pipe(
+  Layer.provide(HtmlRender.layer),
 );
 
 export const layerProjectRegistration = servedToolkitRegistration(
@@ -1764,7 +1808,7 @@ export const layerTools = Layer.mergeAll(
   layerEnvironmentToolkit,
   layerThemeToolkit,
   layerHomeWidgetToolkit,
-  layerBoardWidgetToolkit, // microcode
+  layerBoardCardToolkit, // microcode
   layerPreviewControlsRegistration,
   layerWorktreeToolkitRegistration,
   layerPullRequestsToolkit,

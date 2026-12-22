@@ -38,7 +38,7 @@ model.
   `settings:write`, whether it arrives in a settings patch or a project update. A scheduled
   task's gate script is the same kind of host command and rides on the task's
   `orchestration:operate` save; agents cannot set one because MCP `schedule_task` omits it.
-  The check command of `wake_me` and the script of a `board_widget` are ones an agent can set.
+  The check command of `wake_me` and the script of a `board_card` are ones an agent can set.
   They skip the agent's sandbox and approvals, so the thread must have full access both when one is
   set and each time it runs, and ordinary task saves cannot carry one.
 - **Backward-compatible scope evolution.** Token exchange intersects requested scopes with the

@@ -5,10 +5,8 @@ import {
   boardFrameUrl,
   readBoardFrameMessage,
 } from "@t3tools/shared/fork/boardFrame";
-import {
-  HTML_RENDER_MAX_FIT_HEIGHT,
-  readHtmlRenderContentHeight,
-} from "@t3tools/shared/htmlRender";
+import { type PieceMessage, readPieceMessage } from "@t3tools/shared/fork/piecePage";
+import { readHtmlRenderContentHeight } from "@t3tools/shared/htmlRender";
 import { htmlRenderFromToolItem } from "@t3tools/shared/toolOutput";
 import * as DateTime from "effect/DateTime";
 import { createContext, useContext, useEffect, useEffectEvent, useRef } from "react";
@@ -47,19 +45,24 @@ export const BoardInput = createContext<
 /** Hears what a sandboxed page on the Board passes on, and how much wider than its frame it is. */
 export function useBoardFrame(
   frame: React.RefObject<HTMLIFrameElement | null>,
-  onOverflow?: (pixels: number) => void,
-  onHeight?: (height: number) => void,
+  on: {
+    readonly overflow?: ((pixels: number) => void) | undefined;
+    readonly height?: ((height: number, now: number) => void) | undefined;
+    readonly piece?: ((message: PieceMessage) => void) | undefined;
+  },
 ) {
   const input = useContext(BoardInput);
   const receive = useEffectEvent((event: MessageEvent) => {
     const element = frame.current;
     if (!element || event.source !== element.contentWindow) return;
     const height = readHtmlRenderContentHeight(event.data);
-    if (height !== undefined) return onHeight?.(Math.min(height, HTML_RENDER_MAX_FIT_HEIGHT));
+    if (height !== undefined) return on.height?.(height, event.timeStamp);
+    const piece = on.piece && readPieceMessage(event.data);
+    if (piece) return on.piece?.(piece);
     const message = readBoardFrameMessage(event.data);
     if (message === null) return;
     if (message.type === "width") {
-      onOverflow?.(message.width - element.clientWidth);
+      on.overflow?.(message.width - element.clientWidth);
       return;
     }
     if (message.type === "space") {
@@ -88,7 +91,7 @@ export function RenderView(props: {
   const { found } = props;
   const { attachmentId, height } = found.render;
   const frame = useRef<HTMLIFrameElement>(null);
-  useBoardFrame(frame, (pixels) => props.onOverflow?.(pixels, attachmentId));
+  useBoardFrame(frame, { overflow: (pixels) => props.onOverflow?.(pixels, attachmentId) });
   return (
     <HtmlRenderFrame
       key={attachmentId}

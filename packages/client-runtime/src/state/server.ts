@@ -58,7 +58,7 @@ import * as EnvironmentRegistry from "../connection/registry.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import { safeErrorLogAttributes } from "../errors/safeLog.ts";
 import * as Persistence from "../platform/persistence.ts";
-import { withBoardWidgets } from "./boardWidgets.ts"; // microcode
+import { withBoardPieces } from "./boardPieces.ts"; // microcode
 import { persistQuery, type QueryPersistence } from "./queryPersistence.ts";
 import { sameData } from "./sameData.ts";
 import {
@@ -1736,11 +1736,11 @@ export function createServerEnvironmentAtoms<R, E>(
       tag: WS_METHODS.homeWidgetsSubscribe,
     }),
     // microcode: scripts run while this is held, so nothing keeps it past its last reader
-    boardWidgetsLive: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
-      label: "environment-data:server:board-widgets:live",
-      tag: WS_METHODS.boardWidgetsSubscribe,
+    boardPiecesLive: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+      label: "environment-data:server:board-pieces:live",
+      tag: WS_METHODS.boardPiecesSubscribe,
       idleTtlMs: 0,
-      transform: withBoardWidgets,
+      transform: withBoardPieces,
     }),
     // A cold transcript scan is measured in seconds, so persist settled daily summaries
     // locally and keep results warm across window switches and revisits. Automatic reads
@@ -2105,9 +2105,14 @@ export function createServerEnvironmentAtoms<R, E>(
       concurrency: configConcurrency,
     }),
     // microcode
-    controlBoardWidget: createEnvironmentRpcCommand(runtime, {
-      label: "environment-data:server:board-widget:control",
-      tag: WS_METHODS.boardWidgetsControl,
+    controlBoardPiece: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:board-piece:control",
+      tag: WS_METHODS.boardPiecesControl,
+    }),
+    // microcode
+    saveBoardPiece: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:board-piece:save",
+      tag: WS_METHODS.boardPiecesSave,
     }),
     deleteHomeWidget: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:home-widget:delete",

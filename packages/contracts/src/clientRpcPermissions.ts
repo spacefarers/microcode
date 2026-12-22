@@ -92,7 +92,8 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.scheduledTasksDelete]: AuthOrchestrationOperateScope,
   [WS_METHODS.homeWidgetsDelete]: AuthOrchestrationOperateScope,
   [WS_METHODS.homeWidgetsApplyEdits]: AuthOrchestrationOperateScope,
-  [WS_METHODS.boardWidgetsControl]: AuthOrchestrationOperateScope, // microcode
+  [WS_METHODS.boardPiecesControl]: AuthOrchestrationOperateScope, // microcode
+  [WS_METHODS.boardPiecesSave]: AuthOrchestrationOperateScope, // microcode
   [WS_METHODS.scheduledTasksRunNow]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksRotateWebhookToken]: AuthOrchestrationOperateScope,
   [ORCHESTRATION_V2_WS_METHODS.stopWorkflow]: AuthOrchestrationOperateScope,
