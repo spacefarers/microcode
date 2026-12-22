@@ -84,9 +84,9 @@ export const linkedThreads = (text: string) =>
   }));
 
 /** A thread's latest finished answer after `since`, or null while it has none. */
-export function answerSince(projection: Projection, since: DateTime.Utc) {
+export function answerSince(projection: Projection, since?: DateTime.Utc) {
   const replies = lastReplies(projection);
-  const after = DateTime.toEpochMillis(since);
+  const after = since ? DateTime.toEpochMillis(since) : 0;
   const run = projection.runs
     .filter(
       (run) =>
@@ -111,14 +111,17 @@ const lastReplies = (projection: Projection) => {
 /**
  * What a bot's card shows: the last reply of its latest finished turn that was not answering one
  * of `pinned`. A later reply that opens by quoting it is the bot commenting on it, so it becomes a
- * pin on the card instead of replacing it.
+ * pin on the card instead of replacing it. `labeled` is its latest Result: and Question: replies,
+ * which become pins on a card that shows parts instead of answers.
  */
 export function latestReply(projection: Projection, pinned: ReadonlySet<string>) {
   const replies = lastReplies(projection);
   let shown: { text: string; botPins: string[] } | null = null;
+  const labeled: string[] = [];
   for (const run of projection.runs.toSorted((a, b) => a.ordinal - b.ordinal)) {
     const reply = replies.get(run.id);
     if (!reply || run.completedAt === null || pinned.has(run.userMessageId)) continue;
+    if (botHighlight(reply.text) !== null) labeled.push(reply.id);
     const quote = words(QUOTED.exec(reply.text)?.[0] ?? "").slice(0, 80);
     if (shown && quote && words(shown.text).includes(quote)) shown.botPins.push(reply.id);
     else
@@ -127,7 +130,7 @@ export function latestReply(projection: Projection, pinned: ReadonlySet<string>)
         botPins: [],
       };
   }
-  return shown;
+  return shown && { ...shown, labeled: labeled.slice(-5) };
 }
 
 /** A pin's exchanges, read live: the bot's opening comment if it started it, then each message sent and its turn's reply. */
@@ -145,7 +148,7 @@ export function pinExchanges(
           {
             messageId: opener.id,
             text: null,
-            reply: withoutQuote(opener.text) || opener.text,
+            reply: withoutParts(withoutQuote(opener.text) || opener.text),
             sentAt: opener.createdAt,
             done: true,
           },

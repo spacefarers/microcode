@@ -504,6 +504,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/web/src/routes/_chat.board.tsx`                            | A      | The /board route                                                                               |
 | `apps/web/src/fork/board/boardBot.ts`                            | A      | Board: the hidden Board bot that answers, routes, makes bots and arranges the Board            |
 | `apps/web/src/fork/board/CardParts.tsx`                          | A      | Board: the parts a bot writes for its card: text, progress bars, small charts                  |
+| `apps/web/src/fork/board/ThreadVisual.tsx`                       | A      | Board: the latest visual a thread rendered, on its card and in the comment that asked          |
 
 ### Shared packages
 

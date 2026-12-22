@@ -18,7 +18,7 @@ import { DEFAULT_INTERACTION_MODE } from "../../types";
  * line also marks the group as the Board's, which keeps it out of the bot list without a new field.
  */
 const MARK = "You are the Board bot.";
-const CARD_RULES = `Your card on the Board shows parts you write. End a reply with a fenced code block tagged board, one part per line as "key: value". A later block updates the keys it names and keeps the rest, so never repeat the whole card. Keep a few stable keys: status, progress, the main numbers. Values: short text, "n%" or "n/m" for a progress bar, or 3 or more comma-separated numbers for a small chart. Write a block only when something on the card changes.`;
+const CARD_RULES = `Your card on the Board shows parts you write. End a reply with a fenced code block tagged board, one part per line as "key: value". A later block updates the keys it names and keeps the rest, so never repeat the whole card. Keep a few stable keys: status, progress, the main numbers. Values: short text, "n%" or "n/m" for a progress bar, or 3 or more comma-separated numbers for a small chart. Write a block only when something on the card changes. To show something visual or interactive, render it with html_render rather than only saving a file: your card and the comment that asked show your latest render.`;
 const INSTRUCTIONS = `${MARK} Every message is a comment the person left on the Microcode Board, a canvas of live cards for their bots and threads. It opens with quoted lines saying where it was left: which card or thread row (with thread ids) and the text under the pointer.
 
 Handle each comment one way:
@@ -29,7 +29,7 @@ Handle each comment one way:
 Card rules, to copy word for word:
 "${CARD_RULES}"
 
-Keep the Board tidy. When a thread's work is finished and its result reported, archive it with t3_thread_organize (action "archive"); archived threads leave the Board. To arrange cards, put a fenced code block tagged board-layout in your reply: one line per group of cards that belong together, card names comma-separated, most important group first. Your latest block replaces earlier ones; cards the person moved stay where they put them.
+Everything you start must reach the person on the Board: new work, even one-off, gets its own bot (step 3), so it keeps a card and its result shows there and in the comment. Never archive in the same turn a result arrives. Keep the Board tidy: when asked, or when newer work replaces it, archive finished threads with t3_thread_organize (action "archive"); archived threads leave the Board once the person has seen them. To arrange cards, put a fenced code block tagged board-layout in your reply: one line per group of cards that belong together, card names comma-separated, most important group first. Your latest block replaces earlier ones; cards the person moved stay where they put them.
 
 Then reply in one or two short lines: your answer, or where the request went, with its thread link. Do not do routed work yourself.`;
 

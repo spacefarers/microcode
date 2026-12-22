@@ -4,7 +4,7 @@ import { T, useGT } from "gt-react";
 import type * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { useState } from "react";
+import { useState, type PointerEvent as ReactPointerEvent } from "react";
 
 import ChatMarkdown from "../../components/ChatMarkdown";
 import { Spinner } from "../../components/ui/spinner";
@@ -14,6 +14,7 @@ import { readProject } from "../../state/entities";
 import { useEnvironmentThread } from "../../state/threads";
 import { type CommentHome, useSendComment } from "./boardBot";
 import { answerSince, linkedThreads, pinExchanges, withQuote } from "./boardThread";
+import { ThreadVisual } from "./ThreadVisual";
 
 /**
  * A comment dropped with Space: on a card it keeps its offset as the card moves, on the canvas it
@@ -39,6 +40,10 @@ export const Pin = Schema.Struct({
   /** The bot message that started it, when the bot did. */
   from: Schema.optional(Schema.String),
   resolved: Schema.optional(Schema.Boolean),
+  /** The person put it here, so a bot's pin leaves the card's edge. */
+  placed: Schema.optional(Schema.Boolean),
+  /** Where the person pushed its open conversation, from beside the pin. */
+  popover: Schema.optional(Schema.Struct({ x: Schema.Number, y: Schema.Number })),
 });
 export type Pin = typeof Pin.Type;
 
@@ -49,6 +54,54 @@ export interface PinActions {
   readonly close: (pin: Pin, seen: number) => void;
   readonly resolve: (pin: Pin) => void;
   readonly openThread: (thread: { environmentId: EnvironmentId; id: ThreadId }) => void;
+  readonly zoom: () => number;
+  /** Puts the pin wherever it was dropped: on the card there, or on the canvas. */
+  readonly move: (pin: Pin, at: { x: number; y: number }) => void;
+  /** Shifts the open conversation beside its pin. */
+  readonly nudge: (pin: Pin, dx: number, dy: number) => void;
+}
+
+const DRAG_THRESHOLD = 4;
+
+/**
+ * Follows a press that moves a few pixels, painting only the element's transform; a shorter one
+ * stays a click. `onDrop` gets the distance in canvas units and where the pointer let go.
+ */
+function dragElement(
+  event: ReactPointerEvent<HTMLElement>,
+  zoom: number,
+  base: { x: number; y: number },
+  onDrop: (dx: number, dy: number, at: { x: number; y: number }) => void,
+) {
+  if (event.button !== 0) return;
+  const element = event.currentTarget;
+  const start = { x: event.clientX, y: event.clientY };
+  let dragging = false;
+  const move = (next: PointerEvent) => {
+    const dx = next.clientX - start.x;
+    const dy = next.clientY - start.y;
+    if (!dragging && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+    dragging = true;
+    // Lets the drop find what is under the pointer rather than the dragged element.
+    element.style.pointerEvents = "none";
+    element.style.transform = `translate(${base.x + dx / zoom}px, ${base.y + dy / zoom}px)`;
+  };
+  const end = (last: PointerEvent) => {
+    window.removeEventListener("pointermove", move);
+    window.removeEventListener("pointerup", end);
+    if (!dragging) return;
+    const swallow = (click: MouseEvent) => click.stopPropagation();
+    window.addEventListener("click", swallow, { capture: true, once: true });
+    setTimeout(() => window.removeEventListener("click", swallow, { capture: true }));
+    onDrop((last.clientX - start.x) / zoom, (last.clientY - start.y) / zoom, {
+      x: last.clientX,
+      y: last.clientY,
+    });
+    element.style.pointerEvents = "";
+    element.style.transform = "";
+  };
+  window.addEventListener("pointermove", move);
+  window.addEventListener("pointerup", end);
 }
 
 /** A pin's marker and, while open, its conversation: every exchange, then a box to reply. */
@@ -83,7 +136,12 @@ export function PinView(props: {
           pin.from ? "bg-info" : "bg-primary",
         )}
         style={{ left: props.left, top: props.top }}
-        onPointerDown={(event) => event.stopPropagation()}
+        onPointerDown={(event) => {
+          event.stopPropagation();
+          dragElement(event, actions.zoom(), { x: 0, y: 0 }, (_dx, _dy, at) =>
+            actions.move(pin, at),
+          );
+        }}
         onClick={() => actions.toggle(pin, answered)}
       >
         {exchanges.length || "+"}
@@ -95,10 +153,24 @@ export function PinView(props: {
         <div
           data-board-pin
           className="absolute z-20 ms-4 -mt-3 w-80 rounded-lg border bg-popover p-2.5 text-sm shadow-md"
-          style={{ left: props.left, top: props.top }}
-          onPointerDown={(event) => event.stopPropagation()}
+          style={{
+            left: props.left,
+            top: props.top,
+            ...(pin.popover
+              ? { transform: `translate(${pin.popover.x}px, ${pin.popover.y}px)` }
+              : {}),
+          }}
+          onPointerDown={(event) => {
+            event.stopPropagation();
+            // Its header and frame move it; the text and the reply box keep their own pointer use.
+            const target = event.target as Element;
+            if (target !== event.currentTarget && !target.closest("[data-pin-grip]")) return;
+            dragElement(event, actions.zoom(), pin.popover ?? { x: 0, y: 0 }, (dx, dy) =>
+              actions.nudge(pin, dx, dy),
+            );
+          }}
         >
-          <p className="mb-1 text-muted-foreground text-xs">
+          <p data-pin-grip className="mb-1 cursor-grab text-muted-foreground text-xs">
             {props.from ? gt`From ${{ bot: props.from }}` : gt`To the Board bot`}
           </p>
           {exchanges.map((exchange) => (
@@ -182,6 +254,7 @@ function RoutedAnswer(props: {
   return (
     <div className="mt-1.5 border-s-2 border-info/60 ps-2">
       <p className="mb-0.5 truncate text-muted-foreground text-xs">{projection.thread.title}</p>
+      <ThreadVisual environmentId={environmentId} threadId={threadId} since={props.since} />
       {answer !== null ? (
         <ChatMarkdown
           text={answer}
