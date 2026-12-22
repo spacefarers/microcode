@@ -704,8 +704,6 @@ function ThreadDetailBody(
   };
   const [anchorMessageId, setAnchorMessageId] = useState<MessageId | null>(null);
   const [isAtEnd, setIsAtEnd] = useState(true);
-  const [sendingWithKeyboard, setSendingWithKeyboard] = useState(false);
-  if (sendingWithKeyboard && !isKeyboardVisible) setSendingWithKeyboard(false);
   const hasSidebarTabBar = useSidebarWorkspaceTabs() === "picker";
   const composerBottomInset = useComposerBottomInset();
   const composerKeyboardOffset = composerBottomInset;
@@ -1412,11 +1410,11 @@ function ThreadDetailBody(
   const userInputCardTop = useSharedValue(0);
   const composerPopoverHeight = useSharedValue(0);
   const { freeze, scrollMessageToEnd } = useKeyboardScrollToEnd({ listRef });
-  // microcode: same gate as the composer's side chat offer, and off while sending with the keyboard up.
+  // microcode: same gate as the composer's side chat offer.
   const sideChatPull = useSideChatPullGesture({
     listRef,
     onTrigger:
-      props.onStartSideChat && props.offersSideChat && canRunThreadCommand && !sendingWithKeyboard
+      props.onStartSideChat && props.offersSideChat && canRunThreadCommand
         ? props.onStartSideChat
         : null,
   });
@@ -1628,15 +1626,6 @@ function ThreadDetailBody(
           const origin = getSendOrigin?.();
           if (origin) sendMotion.start(origin, id, text);
         }
-        if (
-          scope.aborted ||
-          Platform.OS !== "ios" ||
-          !hasUserMessage ||
-          !isAtEnd ||
-          !KeyboardController.isVisible()
-        )
-          return;
-        setSendingWithKeyboard(true);
       },
     );
     if (messageId === null || scope.aborted) {
@@ -1654,17 +1643,19 @@ function ThreadDetailBody(
       deliveryDeferred: props.connectionStateLabel !== "connected",
     });
     setAnchorMessageId(nextAnchorMessageId);
-    // microcode: sending always goes to the new message, together with the closing keyboard.
-    // Waiting for the keyboard first left the message below the visible thread until it closed.
+    // microcode: sending always goes to the new message. On iOS the keyboard stays for the next one;
+    // on Android it closes together with the scroll, which waiting for it would delay.
+    const keepKeyboard = Platform.OS === "ios";
     if (contentPresentationKind !== "ready") {
-      composerEditorRef.current?.blur();
+      if (!keepKeyboard) composerEditorRef.current?.blur();
     } else {
       // Commit the optimistic row first, so the end includes it.
       requestAnimationFrame(() => {
         if (scope.aborted) return;
         // A first message holds the top of the thread; its blank space is sized after it lays out.
-        const closeKeyboard = nextAnchorMessageId === null && KeyboardController.isVisible();
-        void (closeKeyboard ? Promise.resolve() : KeyboardController.dismiss())
+        const closeKeyboard =
+          !keepKeyboard && nextAnchorMessageId === null && KeyboardController.isVisible();
+        void (keepKeyboard || closeKeyboard ? Promise.resolve() : KeyboardController.dismiss())
           .then(() => scrollMessageToEnd({ animated: !reduceMotion, closeKeyboard }))
           .then(() => {
             // The feed follows new rows again only now, so catch up with any added meanwhile.
@@ -1867,7 +1858,6 @@ function ThreadDetailBody(
     onJumpedToMessage: () => finishThreadMessageJump(selectedThreadKey),
     contentInsetEndAdjustment: combinedContentInsetEndAdjustment,
     keyboardOffset: composerKeyboardOffset,
-    sendingWithKeyboard,
     fitShortFeedToViewport: questionInFlow && !isKeyboardVisible,
     contentBottomInset: questionInFlow
       ? 0
