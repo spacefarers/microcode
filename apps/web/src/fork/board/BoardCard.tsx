@@ -48,7 +48,7 @@ export const CARD_ATTR = "data-board-card";
 export const ROW_ATTR = "data-board-thread";
 const SHOWN_THREADS = 3;
 
-export const activityAt = (thread: EnvironmentThreadShell) =>
+const activityAt = (thread: EnvironmentThreadShell) =>
   thread.latestRun?.completedAt ?? thread.updatedAt;
 /** Whether a press is on something with its own use for it. */
 export const ownsInput = (target: EventTarget | null, controls = "button, a, ") =>
@@ -146,7 +146,11 @@ export function BoardCard(props: {
   });
   const shown = [...props.pins.filter((pin) => pin.card === key), ...started];
   const placed = shown.filter((pin) => !pin.from || pin.placed);
-  const incoming = shown.filter((pin) => pin.from && !pin.placed);
+  const order: readonly string[] = projection?.messages.map(({ id }) => id) ?? [];
+  // Oldest first, so saving one as the person clicks into it does not move it.
+  const incoming = shown
+    .filter((pin) => pin.from && !pin.placed)
+    .toSorted((a, b) => order.indexOf(a.from!) - order.indexOf(b.from!));
   /** What the card shows; while it is the same the card only gets wider, so it cannot flip. */
   const shows = JSON.stringify([
     found?.render.attachmentId,

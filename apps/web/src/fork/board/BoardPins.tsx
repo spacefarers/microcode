@@ -101,7 +101,7 @@ export interface PinBot {
 export interface ShownPin {
   readonly pin: Pin;
   readonly about: string;
-  /** Showing text the person has not read. */
+  /** Has text the person has not read. */
   readonly unread: boolean;
 }
 
@@ -312,7 +312,8 @@ export function PinView(props: {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the Board what is on screen, which selecting and resolving act on before a bot's comment is saved
   useEffect(() => {
     const pins = shown.current;
-    pins.set(pin.id, { pin, about, unread: open && unread });
+    const waiting = pin.from === undefined ? !open && answered > pin.seen : open && unread;
+    pins.set(pin.id, { pin, about, unread: waiting });
     return () => void pins.delete(pin.id);
   });
   const close = useEffectEvent(() => actions.close(pin, answered));

@@ -376,6 +376,7 @@ export function BoardPage() {
   const resolvePin = (pin: Pin, about: string) => {
     // Another comment the person is typing in keeps the keyboard.
     if (document.activeElement?.closest(`[data-board-pin="${CSS.escape(pin.id)}"]`)) leavePins();
+    shownPins.current.delete(pin.id);
     markRead(pin);
     savePin(pin, (current) => ({
       ...current,
@@ -900,12 +901,13 @@ export function BoardPage() {
                 else if (message.type === "space") pressSpace(message.down, message.repeat);
                 else {
                   pointer.current = message;
-                  if (message.type === "press")
-                    pan({
-                      currentTarget: root.current!,
-                      clientX: message.x,
-                      clientY: message.y,
-                    });
+                  if (message.type !== "press") return;
+                  takeOver();
+                  pan({
+                    currentTarget: root.current!,
+                    clientX: message.x,
+                    clientY: message.y,
+                  });
                 }
               }}
             >
@@ -917,8 +919,10 @@ export function BoardPage() {
                   frame={frames.get(card.key)!}
                   onMove={(to) => dropCard(card.key, to)}
                   onSize={(size) => {
+                    const before = knownSizes.get(card.key);
+                    if (before?.w !== size.w || before.h !== size.h)
+                      sizedAt.current = performance.now();
                     knownSizes.set(card.key, size);
-                    sizedAt.current = performance.now();
                     setSizes((current) => {
                       const known = current.get(card.key);
                       return known?.w === size.w && known.h === size.h

@@ -3,8 +3,10 @@ import type { EnvironmentId, ProjectId, ThreadGroup, ThreadId } from "@t3tools/c
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { botGroup, listBots, withBotInstructions } from "@t3tools/shared/fork/threadBots";
 import { BOT_INSTRUCTIONS_MAX_LENGTH } from "@t3tools/contracts";
+import { useGT } from "gt-react";
 
 import { useSetThreadGroups } from "../../components/ThreadGroupDialog";
+import { toastManager } from "../../components/ui/toast";
 import { readEnvironmentSettings } from "../../hooks/useSettings";
 import { newMessageId, newThreadId } from "../../lib/utils";
 import { resolveProjectDefaultProviderModelSelection } from "../../providerInstances";
@@ -112,6 +114,7 @@ export interface SentComment extends CommentHome {
 export function useSendComment() {
   const startTurn = useOrchestrationCommand(threadEnvironment.startTurn);
   const setGroups = useSetThreadGroups();
+  const gt = useGT();
   return async (home: CommentHome, text: string): Promise<SentComment | null> => {
     const { environmentId, projectId } = home;
     const message = { messageId: newMessageId(), role: "user" as const, text, attachments: [] };
@@ -144,7 +147,13 @@ export function useSendComment() {
           };
     }
     // Its thread is gone or its machine is away; the answer must not start another Board bot.
-    if (home.thread) return null;
+    if (home.thread) {
+      toastManager.add({
+        type: "error",
+        title: gt`The bot this comment is with cannot be reached`,
+      });
+      return null;
+    }
     const settings = readEnvironmentSettings(environmentId);
     const defaults = resolveProjectSettings(settings, projectId).settings;
     const modelSelection =
