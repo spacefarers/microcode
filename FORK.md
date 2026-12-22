@@ -374,37 +374,37 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 
 ### Mobile
 
-| Path                                                                    | Change | Reason                                                                      |
-| ----------------------------------------------------------------------- | ------ | --------------------------------------------------------------------------- |
-| `apps/mobile/src/features/voice-input/ComposerDictationControl.tsx`     | M      | Shows live dictation words above the composer                               |
-| `apps/mobile/src/features/voice-input/VoiceInputProvider.tsx`           | M      | Records through the PCM stream when the cloud provider transcribes live     |
-| `apps/mobile/src/features/voice-input/environmentTranscriber.ts`        | M      | Optional live transcript before the upload                                  |
-| `apps/mobile/src/features/voice-input/lazyVoiceRecorder.ts`             | M      | Adds the `live` recorder kind                                               |
-| `apps/mobile/src/features/voice-input/voiceDestination.ts`              | M      | Opens the live cloud stream for OpenAI dictation on iPhone                  |
-| `apps/mobile/src/fork/liveDictation.ts`                                 | A      | iPhone microphone stream for live cloud dictation, with a WAV fallback      |
-| `apps/mobile/package.json`                                              | M      | react-native-webrtc for calls                                               |
-| `apps/mobile/src/components/ui/AppSymbol.android.tsx`                   | M      | Phone and muted microphone symbols for calls                                |
-| `apps/mobile/src/features/voice-input/GlobalVoiceInputControl.tsx`      | M      | Mounts the call bar above every screen                                      |
-| `apps/mobile/src/fork/VoiceCall.tsx`                                    | A      | Call menu and call bar for iPhone                                           |
-| `apps/mobile/src/fork/voiceCallSession.ts`                              | A      | iPhone calls over react-native-webrtc and the app audio session             |
-| `apps/mobile/src/components/ui/ListSection.tsx`                         | M      | Console section header typography and hairline grouped cards                |
-| `apps/mobile/src/components/ui/Chip.tsx`                                | M      | Hairline architectural filter chips under the Microcode Console theme       |
-| `apps/mobile/src/features/threads/useSendMotion.tsx`                    | A      | Floats a sent message from the composer into the thread                     |
-| `apps/mobile/src/features/home/HomeScreen.tsx`                          | M      | Shows HomeBots above the thread list                                        |
-| `apps/mobile/src/fork/HomeBots.tsx`                                     | A      | Lists bots and the threads they started, apart from the person's own        |
-| `apps/mobile/src/fork/botThreads.ts`                                    | A      | Keeps bots' threads out of the main list                                    |
-| `apps/mobile/src/state/threads.ts`                                      | M      | Splits bots' threads from the main list                                     |
-| `apps/mobile/src/fork/useThreadWake.ts`                                 | A      | The line at the end of a thread that says what its sleeping agent waits for |
-| `apps/mobile/src/features/settings/environment-maintenance.ts`          | M      | Finds the newest release on the fork's mirror; GitHub's pages need a login  |
-| `apps/mobile/src/features/threads/threadGroupActions.ts`                | M      | Changes threads' groups in place, for a bot's instructions and menu         |
-| `apps/mobile/src/fork/BotInstructionsSheet.tsx`                         | A      | The Bot instructions sheet, and its item in the thread menu                 |
-| `apps/mobile/src/features/threads/thread-list-shelf-anchor.tsx`         | M      | Working lists first, so it is not one of the shelves at the bottom          |
-| `apps/mobile/src/features/threads/thread-row-emphasis.ts`               | M      | Busy rows keep full strength                                                |
-| `apps/mobile/src/features/threads/use-thread-list-shelf-preferences.ts` | M      | The Working section starts open                                             |
-| `apps/mobile/src/features/threads/useThreadList.ts`                     | M      | Passes where the Working section ends                                       |
-| `apps/mobile/src/fork/ThreadActivityRing.tsx`                           | A      | Moving ring for working and waiting threads, and the rule below Working     |
-| `apps/mobile/src/fork/botMenu.ts`                                       | A      | A bot's long-press menu, and Turn into bot on a group heading               |
-| `apps/mobile/src/fork/BotHighlight.tsx`                                 | A      | A bot's Result and Question replies stand out; its other messages step back |
+| Path                                                                    | Change | Reason                                                                                 |
+| ----------------------------------------------------------------------- | ------ | -------------------------------------------------------------------------------------- |
+| `apps/mobile/src/features/voice-input/ComposerDictationControl.tsx`     | M      | Shows live dictation words above the composer                                          |
+| `apps/mobile/src/features/voice-input/VoiceInputProvider.tsx`           | M      | Records through the PCM stream when the cloud provider transcribes live                |
+| `apps/mobile/src/features/voice-input/environmentTranscriber.ts`        | M      | Optional live transcript before the upload                                             |
+| `apps/mobile/src/features/voice-input/lazyVoiceRecorder.ts`             | M      | Adds the `live` recorder kind                                                          |
+| `apps/mobile/src/features/voice-input/voiceDestination.ts`              | M      | Opens the live cloud stream for OpenAI dictation on iPhone                             |
+| `apps/mobile/src/fork/liveDictation.ts`                                 | A      | iPhone microphone stream for live cloud dictation, with a WAV fallback                 |
+| `apps/mobile/package.json`                                              | M      | react-native-webrtc for calls                                                          |
+| `apps/mobile/src/components/ui/AppSymbol.android.tsx`                   | M      | Phone and muted microphone symbols for calls                                           |
+| `apps/mobile/src/features/voice-input/GlobalVoiceInputControl.tsx`      | M      | Mounts the call bar above every screen                                                 |
+| `apps/mobile/src/fork/VoiceCall.tsx`                                    | A      | Call menu and call bar for iPhone                                                      |
+| `apps/mobile/src/fork/voiceCallSession.ts`                              | A      | iPhone calls over react-native-webrtc and the app audio session                        |
+| `apps/mobile/src/components/ui/ListSection.tsx`                         | M      | Console section header typography and hairline grouped cards                           |
+| `apps/mobile/src/components/ui/Chip.tsx`                                | M      | Hairline architectural filter chips under the Microcode Console theme                  |
+| `apps/mobile/src/features/threads/useSendMotion.tsx`                    | A      | Floats a sent message from the composer into the thread                                |
+| `apps/mobile/src/features/home/HomeScreen.tsx`                          | M      | Shows HomeBots above the thread list                                                   |
+| `apps/mobile/src/fork/HomeBots.tsx`                                     | A      | Lists bots and the threads they started, apart from the person's own                   |
+| `apps/mobile/src/fork/botThreads.ts`                                    | A      | Keeps bots' threads out of the main list                                               |
+| `apps/mobile/src/state/threads.ts`                                      | M      | Splits bots' threads from the main list                                                |
+| `apps/mobile/src/fork/useThreadWake.ts`                                 | A      | The line at the end of a thread that says what its sleeping agent waits for            |
+| `apps/mobile/src/features/settings/environment-maintenance.ts`          | M      | Finds the newest release on the fork's mirror; GitHub's pages need a login             |
+| `apps/mobile/src/features/threads/threadGroupActions.ts`                | M      | Changes threads' groups in place, for a bot's instructions and menu                    |
+| `apps/mobile/src/fork/BotInstructionsSheet.tsx`                         | A      | The Bot instructions sheet, and its item in the thread menu                            |
+| `apps/mobile/src/features/threads/thread-list-shelf-anchor.tsx`         | M      | Working lists first, so it is not one of the shelves at the bottom                     |
+| `apps/mobile/src/features/threads/thread-row-emphasis.ts`               | M      | Busy rows keep full strength                                                           |
+| `apps/mobile/src/features/threads/use-thread-list-shelf-preferences.ts` | M      | The Working section starts open                                                        |
+| `apps/mobile/src/features/threads/useThreadList.ts`                     | M      | Passes where the Working section ends                                                  |
+| `apps/mobile/src/fork/ThreadActivityRing.tsx`                           | A      | Moving ring for working and waiting threads, and the rule below Working                |
+| `apps/mobile/src/fork/botMenu.ts`                                       | A      | A bot's long-press menu, and Turn into bot on a group heading                          |
+| `apps/mobile/src/fork/BotHighlight.tsx`                                 | A      | A bot's replies get a thin rule; a question it is waiting on stands out until answered |
 
 ### Server
 
@@ -496,7 +496,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/web/src/components/chat/DraftHeroHeadline.tsx`             | M      | A new bot's draft says its first message starts the bot                                        |
 | `apps/web/src/lib/draftThreadGroup.ts`                           | M      | A new bot's draft starts the bot even with Thread groups off                                   |
 | `apps/web/src/components/chat/TimelineAssistantRows.tsx`         | M      | Shows a bot's highlighted replies through BotHighlight.tsx                                     |
-| `apps/web/src/fork/BotHighlight.tsx`                             | A      | A bot's Result and Question replies stand out; its other messages step back                    |
+| `apps/web/src/fork/BotHighlight.tsx`                             | A      | A bot's replies get a thin rule; a question it is waiting on stands out until answered         |
 
 ### Shared packages
 

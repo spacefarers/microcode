@@ -47,11 +47,12 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
   const text = liveText ?? row.message.text;
   const readAloudId = `${ctx.routeThreadKey}:${row.message.id}`;
   const emptyResponse = !row.message.streaming && text.trim().length === 0;
-  // microcode: in a bot's conversation its results stand out and its acks step back
+  // microcode: in a bot's conversation its replies get a rule and an open question stands out
   const shown = useBotHighlight(
     ctx.threadRef,
     emptyResponse && !row.suppressEmptyResponse ? gt`(empty response)` : text,
     row.showAssistantMeta && !emptyResponse, // microcode
+    row.message.createdAt, // microcode
   );
   const messageText = shown.text; // microcode
 

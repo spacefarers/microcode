@@ -1,77 +1,65 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
-import {
-  botHighlight,
-  isBotConversation,
-  type BotHighlightKind,
-} from "@t3tools/shared/fork/botHighlight";
+import { botHighlight, isBotConversation } from "@t3tools/shared/fork/botHighlight";
 import { useGT } from "gt-react-native";
 import { View } from "react-native";
 
 import { AppText as Text } from "../components/ui/AppText";
 import { SymbolView } from "../components/ui/AppSymbol";
-import { cn } from "../lib/cn";
 import { environmentThreadShells } from "../state/threads";
 
 type Shown = {
-  readonly kind: BotHighlightKind | null;
-  readonly quiet: boolean;
+  /** A reply the person reads for an answer, and whether it still waits on them. */
+  readonly mark: "reply" | "asking" | null;
   readonly text: string;
 };
 
 /**
- * In a bot's own conversation, each turn's last reply and anything labeled "Result:" or
- * "Question:" stand out, and the rest (acknowledgements, progress) steps back. Every other thread
- * shows text as it is.
+ * In a bot's own conversation, each turn's last reply (or one labeled "Result:" or "Question:")
+ * gets a thin rule, and a question nobody has answered yet stands out until the person replies.
+ * Nothing steps back. Every other thread shows text as it is.
  */
 export function useBotHighlight(
   environmentId: EnvironmentId,
   threadId: ThreadId,
   text: string,
   final: boolean,
-) {
-  const bot = useAtomValue(
+  createdAt: string,
+): Shown {
+  const answeredAt = useAtomValue(
     environmentThreadShells.quietThreadShellAtom(scopeThreadRef(environmentId, threadId)),
-    (shell) => isBotConversation(shell?.group),
+    (shell) =>
+      isBotConversation(shell?.group) ? (shell?.latestUserAuthoredMessageAt ?? "") : null,
   );
-  if (!bot) return { kind: null, quiet: false, text } satisfies Shown;
+  if (answeredAt === null) return { mark: null, text };
   const highlight = botHighlight(text, final);
-  return (
-    highlight
-      ? { kind: highlight.kind, quiet: false, text: highlight.body }
-      : { kind: null, quiet: true, text }
-  ) satisfies Shown;
+  if (highlight === null) return { mark: null, text };
+  const open =
+    highlight.kind === "question" &&
+    (!answeredAt || Date.parse(createdAt) > Date.parse(answeredAt));
+  return { mark: open ? "asking" : "reply", text: highlight.body };
 }
 
 export const botHighlightClassName = (shown: Shown) =>
-  shown.quiet
-    ? "opacity-60"
-    : shown.kind === null
-      ? undefined
-      : cn(
-          "my-1 rounded-2xl border bg-card px-3 pt-2.5 pb-3",
-          shown.kind === "question" ? "border-primary" : "border-border",
-        );
+  shown.mark === null
+    ? undefined
+    : shown.mark === "asking"
+      ? "border-l-2 border-primary pl-3"
+      : "border-l-2 border-border pl-3";
 
 export function BotHighlightLabel({ shown }: { shown: Shown }) {
   const gt = useGT();
-  if (shown.kind === null) return null;
-  const question = shown.kind === "question";
+  if (shown.mark !== "asking") return null;
   return (
-    <View className="mb-1.5 flex-row items-center gap-1.5">
+    <View className="mb-1 flex-row items-center gap-1.5">
       <SymbolView
-        name={question ? "questionmark.circle.fill" : "checkmark.circle"}
+        name="questionmark.circle.fill"
         size={13}
-        tintColorClassName={question ? "accent-primary-text" : "accent-foreground"}
+        tintColorClassName="accent-primary-text"
       />
-      <Text
-        className={cn(
-          "font-chrome text-2xs uppercase tracking-[0.8px]",
-          question ? "text-primary-text" : "text-foreground",
-        )}
-      >
-        {question ? gt`Needs you` : gt`Result`}
+      <Text className="font-chrome text-2xs uppercase tracking-[0.8px] text-primary-text">
+        {gt`Needs you`}
       </Text>
     </View>
   );
