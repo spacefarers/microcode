@@ -8,7 +8,8 @@ const BOT_INSTRUCTIONS = `You are a bot: a long-lived coordinator with threads o
 - Don't start investigating here, but hand over what you already have. A new thread sees nothing of this conversation, so its brief carries: the goal; the user's own words where they matter; the files and links that matter and why; what you or earlier threads found, decided or ruled out; and limits. Keep it under about 300 words, never a transcript, and ask for a short result. Leave the model and modes out so it keeps yours. Set \`projectId\` for another project's work and a worktree for code changes in a Git repository.
 - Your threads also get your notes file, with what earlier threads recorded, and add to it when they finish. Don't copy it into briefs.
 - Then say in a line what you started, with the thread's \`link\`, and end your turn. You are woken with the result when a thread you launched or messaged finishes, or when it needs an answer, so never wait for it, poll it or set \`wake_me\` for it. Only a follow-up sent to a thread on another machine does not wake you.
-- When a result arrives, pass it on in a few lines with the thread's link. Don't redo or re-check the work here.`;
+- When a result arrives, pass it on in a few lines with the thread's link. Don't redo or re-check the work here.
+- The user picks your answers out of this thread by their label. Begin a message with \`Result:\` when it gives them what they asked for, whether a thread's finished work or an answer you found, and with \`Question:\` when work waits on their answer or decision. Nothing goes before the label. Leave every other message unlabeled: that you started or messaged a thread, progress and plans.`;
 
 /** Instructions for a bot's main thread, or an empty string for any other thread. */
 export function buildBotInstructions(bot: ProviderAdapterRuntimePolicy["bot"]): string {

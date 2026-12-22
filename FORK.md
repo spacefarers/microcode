@@ -404,6 +404,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/mobile/src/features/threads/useThreadList.ts`                     | M      | Passes where the Working section ends                                       |
 | `apps/mobile/src/fork/ThreadActivityRing.tsx`                           | A      | Moving ring for working and waiting threads, and the rule below Working     |
 | `apps/mobile/src/fork/botMenu.ts`                                       | A      | A bot's long-press menu, and Turn into bot on a group heading               |
+| `apps/mobile/src/fork/BotHighlight.tsx`                                 | A      | A bot's Result and Question replies stand out; its other messages step back |
 
 ### Server
 
@@ -493,6 +494,8 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/web/src/components/CommandPalette.tsx`                     | M      | Lists "New bot…"                                                                               |
 | `apps/web/src/components/chat/DraftHeroHeadline.tsx`             | M      | A new bot's draft says its first message starts the bot                                        |
 | `apps/web/src/lib/draftThreadGroup.ts`                           | M      | A new bot's draft starts the bot even with Thread groups off                                   |
+| `apps/web/src/components/chat/TimelineAssistantRows.tsx`         | M      | Shows a bot's highlighted replies through BotHighlight.tsx                                     |
+| `apps/web/src/fork/BotHighlight.tsx`                             | A      | A bot's Result and Question replies stand out; its other messages step back                    |
 
 ### Shared packages
 
@@ -540,6 +543,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `packages/source-control-github/src/server/pullRequestReads.graphql`     | M      | Reads check run titles and viewerCanMergeAsAdmin                                               |
 | `packages/source-control-github/src/server/pullRequestReads.graphql.ts`  | M      | Regenerated from pullRequestReads.graphql                                                      |
 | `packages/client-runtime/src/threadGroupEditor.ts`                       | M      | Editing a bot's group keeps it a bot, with its instructions                                    |
+| `packages/shared/src/fork/botHighlight.ts`                               | A      | Reads a bot reply's Result: or Question: label, for web and mobile                             |
 
 ### Other
 

@@ -57,7 +57,7 @@ A bot is an automation with its own threads, such as a chat bridge or an alert w
 
 To make a bot, open a thread's menu and choose **Turn into bot** (in the sidebar, it is under **Organize**). Every thread it starts from then on joins it automatically, and the bot's name shows if any of them needs you. Choose **Move out of bot** to put a thread back in your main list. Forking a bot's thread gives you a copy in your main list.
 
-A bot keeps its main conversation small. It answers quick questions itself and hands everything else to a new thread, or to the thread that already does that work. When that thread finishes or asks something, the bot tells you. This works for threads on the bot's own machine; a thread it starts on a linked machine reports back only the first time it finishes.
+A bot keeps its main conversation small. It answers quick questions itself and hands everything else to a new thread, or to the thread that already does that work. When that thread finishes or asks something, the bot tells you. In the main conversation, its results show as **Result** cards and its questions for you as **Needs you** cards, while its notes about starting or messaging threads are dimmed. This works for threads on the bot's own machine; a thread it starts on a linked machine reports back only the first time it finishes.
 
 Each bot keeps a notes file, `~/.microcode/userdata/bot-notes/<bot>.md`. Every thread the bot starts gets the notes in its first message and adds a few lines about what it learned when it finishes, so the next thread starts from them. Edit or empty the file whenever you like; the oldest lines drop as it grows. Notes cover threads on the bot's own machine.
 

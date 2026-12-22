@@ -10592,6 +10592,8 @@
   "8bac05ba4a2e72e0": ["Kunde inte migrera den lokala anslutningskatalogen: ", ["cause"]],
   "fae7a198c6fa085d": ["Kunde inte läsa in den mobila enhetsidentiteten: ", ["cause"]],
   "4a7775ae5fe46d1b": [["feature"], "-miljöer är bara tillgängliga i skrivbordsappen."],
+  "4b4347a583a51a97": "Behöver dig",
+  "8bcb2174415df170": "Resultat",
   "6d9f5656c97b42ae": "Gör till bot…",
   "22bce906cfb793b2": "Ny bot",
   "6e41b24526261001": "Den här tråden blir botens konversation. Trådar den startar listas under Botar, skilda från dina.",

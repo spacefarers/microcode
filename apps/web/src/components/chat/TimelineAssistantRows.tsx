@@ -34,6 +34,7 @@ import { useV2ItemSupport } from "../../state/v2ItemSupport";
 import { TimelineRowCtx, TimelineRowActivityCtx, type TimelineRow } from "./timelineRowContext";
 import { MESSAGE_HEADING_LEVEL, MessageAuthorHeading } from "./TimelineRowParts";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { BotHighlightLabel, botHighlightClass, useBotHighlight } from "../../fork/BotHighlight"; // microcode
 
 export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" }> }) {
   const ctx = use(TimelineRowCtx);
@@ -46,19 +47,25 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
   const text = liveText ?? row.message.text;
   const readAloudId = `${ctx.routeThreadKey}:${row.message.id}`;
   const emptyResponse = !row.message.streaming && text.trim().length === 0;
-  const messageText = emptyResponse && !row.suppressEmptyResponse ? gt`(empty response)` : text;
+  // microcode: in a bot's conversation its results stand out and its acks step back
+  const shown = useBotHighlight(
+    ctx.threadRef,
+    emptyResponse && !row.suppressEmptyResponse ? gt`(empty response)` : text,
+  );
+  const messageText = shown.text; // microcode
 
   return (
     <>
-      <div className="relative min-w-0 px-1 py-0.5">
+      <div className={cn("relative min-w-0 px-1 py-0.5", botHighlightClass(shown))}>
         <MessageAuthorHeading>T3 Code</MessageAuthorHeading>
+        <BotHighlightLabel shown={shown} /> {/* microcode */}
         <div
           data-thread-find-text="true"
           ref={readAloudHighlightRoot(readAloudId)}
           onMouseMove={(event) => hoverReadAloudWord(readAloudId, event.nativeEvent)}
           onMouseLeave={() => clearReadAloudHover(readAloudId)}
           onClick={(event) => {
-            const reading = jumpReadAloudOnClick(readAloudId, text, event.nativeEvent);
+            const reading = jumpReadAloudOnClick(readAloudId, messageText, event.nativeEvent); // microcode
             if (reading)
               void reading.then(() => toastReadAloudError(readAloudId, gt`Could not read aloud`));
           }}

@@ -432,6 +432,7 @@ import {
   THREAD_FEED_MAINTAIN_SCROLL_AT_END_THRESHOLD,
 } from "./threadFeedEndFollow";
 import { useMessageTimeFormatter } from "./useMessageTimeFormatter";
+import { BotHighlightLabel, botHighlightClassName, useBotHighlight } from "../../fork/BotHighlight"; // microcode
 import { perfProbe, type PerfProbe } from "../development/perf-probe-hooks";
 
 // iOS interactive dismissal starts only once the finger reaches the keyboard, below the floating
@@ -2210,6 +2211,7 @@ const AssistantMessageRow = memo(function AssistantMessageRow(props: AssistantMe
       : EMPTY_ASSISTANT_MESSAGE_TEXT_ATOM,
   );
   const renderedText = liveText ?? message.text;
+  const shown = useBotHighlight(props.environmentId, props.threadId, renderedText); // microcode
   if (renderedText.trim().length === 0 && attachments.length === 0) {
     return null;
   }
@@ -2223,13 +2225,15 @@ const AssistantMessageRow = memo(function AssistantMessageRow(props: AssistantMe
       className={cn(
         showAssistantMeta && !failedRun ? "mb-5 px-1" : "mb-1 px-1",
         hasWideBlock && "w-full",
+        botHighlightClassName(shown), // microcode
       )}
       {...(enterAnimated ? { entering: FadeIn.duration(220) } : {})}
     >
+      <BotHighlightLabel shown={shown} />
       {renderedText.trim().length > 0 ? (
         <MarkdownImageAvailableWidthContext value={props.markdownContentWidth}>
           <AssistantMarkdownContent
-            markdown={renderedText}
+            markdown={shown.text} // microcode
             environmentId={props.environmentId}
             citationSource={{ threadId: props.threadId, messageId: message.id }}
             onCiteAssistantText={props.onCiteAssistantText}
