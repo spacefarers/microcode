@@ -1,5 +1,4 @@
 import { ReadAloudPreference } from "./readAloud.ts";
-import { BoardDocument } from "./board.ts"; // microcode
 import { EasDeviceHostConfigs, SimlockDeviceHostConfigs, SshDeviceHostConfigs } from "./device.ts";
 import {
   AuthOrchestrationOperateScope,
@@ -1595,7 +1594,6 @@ export const ServerSettings = Schema.Struct({
   botQuestionReminderMinutes: Schema.NullOr(BotQuestionReminderMinutes).pipe(
     Schema.withDecodingDefault(Effect.succeed(120)),
   ), // microcode
-  board: Schema.NullOr(BoardDocument).pipe(Schema.withDecodingDefault(Effect.succeed(null))), // microcode
   compactIdleThreads: LegacyCompactIdleThreads.pipe(
     Schema.withDecodingDefault(Effect.succeed(false)),
   ),
@@ -2393,7 +2391,6 @@ export const ServerSettingsPatch = Schema.Struct({
   simlockDeviceHostsEnabled: Schema.optionalKey(Schema.Boolean),
   sidebarAutoSettleAfterDays: Schema.optionalKey(Schema.NullOr(SidebarAutoSettleAfterDays)),
   botQuestionReminderMinutes: Schema.optionalKey(Schema.NullOr(BotQuestionReminderMinutes)), // microcode
-  board: Schema.optionalKey(Schema.NullOr(BoardDocument)), // microcode
   compactIdleThreads: Schema.optionalKey(LegacyCompactIdleThreads),
   idleCompaction: Schema.optionalKey(IdleCompactionMode),
   sidebarAutoSettleKeepPullRequests: Schema.optionalKey(Schema.Boolean),

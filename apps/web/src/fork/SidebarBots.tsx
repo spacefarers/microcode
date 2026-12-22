@@ -79,7 +79,10 @@ export function useSidebarBots(shown: boolean, activeThreadRef: ScopedThreadRef 
   };
 }
 
-function useBotMark(threads: readonly EnvironmentThreadShell[], own: EnvironmentThreadShell) {
+export function useBotMark(
+  threads: readonly EnvironmentThreadShell[],
+  own: EnvironmentThreadShell,
+) {
   const visited = useUiStateStore((state) => state.threadLastVisitedAtById);
   return resolveBotMark(threads, own, (thread) =>
     resolveThreadLastVisitedAt(thread.lastVisitedAt, visited[keyOf(thread)]),
@@ -90,7 +93,10 @@ function useBotMark(threads: readonly EnvironmentThreadShell[], own: Environment
  * The leading mark of a bot row: whatever most needs the person, as an icon with the word in a
  * tooltip and read aloud. A quiet bot shows its own icon, or a faint dot that keeps names in line.
  */
-function BotMark(props: { mark: BotMarkState | null; icon?: ThreadGroup["icon"] | undefined }) {
+export function BotMark(props: {
+  mark: BotMarkState | null;
+  icon?: ThreadGroup["icon"] | undefined;
+}) {
   const gt = useGT();
   const { mark } = props;
   const shown =
@@ -304,13 +310,6 @@ export function SidebarBots(props: {
         <CollapsibleSectionHeader expanded={open} onClick={() => setOpen(!open)}>
           {gt({ context: "sidebar section: automations with their own threads" })`Bots`}
         </CollapsibleSectionHeader>
-        <Link
-          to="/board"
-          aria-label={gt`Board`}
-          className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-sidebar-muted-foreground/70 hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
-        >
-          <LayoutDashboardIcon aria-hidden className="size-3.5" />
-        </Link>
         <button
           type="button"
           aria-label={gt`New bot`}
@@ -322,6 +321,24 @@ export function SidebarBots(props: {
       </div>
       {open ? (
         <ul className="flex max-h-[40vh] flex-col gap-px overflow-y-auto">
+          {bots.length > 0 ? (
+            <li className="list-none">
+              <Link
+                to="/board"
+                activeProps={{ "aria-current": "page" }}
+                className={cn(
+                  rowSurface(false),
+                  focusRing,
+                  "flex h-8 items-center gap-2 px-2 aria-[current=page]:bg-sidebar-row-active aria-[current=page]:text-sidebar-foreground",
+                )}
+              >
+                <LayoutDashboardIcon aria-hidden className="size-4 shrink-0 opacity-70" />
+                <span className="min-w-0 flex-1 truncate">
+                  {gt({ context: "sidebar row: page with a live card for every bot" })`Board`}
+                </span>
+              </Link>
+            </li>
+          ) : null}
           {bots.map((bot) => (
             <BotRow
               key={bot.group.id}

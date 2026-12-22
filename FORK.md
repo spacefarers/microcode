@@ -132,41 +132,41 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 
 ### Telemetry and phone-home
 
-| Path                                                                                   | Change | Reason                                                                                                   |
-| -------------------------------------------------------------------------------------- | ------ | -------------------------------------------------------------------------------------------------------- |
-| `apps/server/src/fork/{phoneHomeDenylist,egressGuard,egressGuard.test}.ts`             | A      | Server egress guard; phoneHomeDenylist.ts re-exports the shared denylist for check-no-phone-home.ts      |
-| `apps/server/src/binMain.ts`                                                           | M      | Installs the egress guard                                                                                |
-| `apps/server/src/telemetry/AnalyticsDisabled.ts`                                       | A      | No-op analytics layer                                                                                    |
-| `apps/server/src/server.ts`                                                            | M      | Provides AnalyticsDisabled instead of PostHog analytics                                                  |
-| `apps/server/src/telemetry/AnalyticsService.ts`                                        | M      | No built-in ingest key or host                                                                           |
-| `apps/server/src/cloud/npmRelease.ts`                                                  | M      | Never asks npm about upstream's `t3` package; the newest release comes from the fork's mirror            |
-| `packages/shared/src/relayTracing.ts`                                                  | M      | Relay client traces are never exported                                                                   |
-| `packages/shared/src/favicon.ts`                                                       | M      | No Google favicon lookups for linked hosts                                                               |
-| `packages/contracts/src/settings.ts`                                                   | M      | Agent feedback off by default; default branch prefix `microcode`; bot question delay; the Board document |
-| `apps/server/src/cli/feedback.ts`                                                      | M      | Feedback reports stay local; no upstream team to send them to                                            |
-| `apps/server/src/mcp/{OrchestratorMcpService,toolkits/feedback/tools}.ts`              | M      | Feedback tool records locally and names no recipient                                                     |
-| `apps/server/src/provider/agentContextBudget.json`                                     | M      | Measured MCP tool list size after the fork's tool copy changes                                           |
-| `apps/server/src/orchestration-v2/Orchestrator.ts`                                     | M      | Feedback reports stay local; bot groups work with Thread groups off and keep their question stamp        |
-| `packages/client-runtime/src/{feedbackRequest,work-log/threadFeed}.ts`                 | M      | Feedback cards read as saved locally                                                                     |
-| `packages/provider-core/src/server/runtimeInstructions.ts`                             | M      | Agent instructions: feedback is saved locally, never sent                                                |
-| `apps/web/src/components/chat/FeedbackRequestCard.tsx`                                 | M      | Feedback card asks to save, not send                                                                     |
-| `apps/mobile/src/features/threads/FeedbackRequestCard.tsx`                             | M      | Feedback card asks to save, not send                                                                     |
-| `apps/mobile-nitro/src/features/thread/AgentRequestCards.tsx`                          | M      | Feedback card asks to save, not send                                                                     |
-| `apps/web/src/components/clerk/{BrowserManagedAuthShell,ElectronManagedAuthShell}.tsx` | M      | Clerk SDK telemetry off                                                                                  |
-| `apps/mobile/src/features/cloud/CloudAuthProvider.tsx`                                 | M      | Clerk SDK telemetry off                                                                                  |
-| `apps/mobile/src/features/observability/{observe.ts,ConnectionTracesSwitch.tsx}`       | M      | Crash reports and connection traces never sent; switches hidden                                          |
-| `apps/web/src/components/onboarding/WelcomePage.tsx`                                   | M      | No telemetry notice; the phone QR opens TestFlight, iPhone only                                          |
-| `apps/web/src/components/settings/SettingsPanels.tsx`                                  | M      | States that no usage data is collected; Microcode default theme; hold-to-quit copy                       |
-| `scripts/fork/check-no-phone-home.ts`                                                  | A      | Fails builds whose output names a denylisted endpoint                                                    |
-| `docs/user/{telemetry,faq}.md`                                                         | M      | Fork privacy statement and self-hosted relay                                                             |
-| `docs/internals/08_product-analytics.md`                                               | M      | Fork note above upstream's analytics docs                                                                |
-| `packages/shared/src/fork/phoneHomeDenylist.ts`                                        | A      | One denylist of upstream endpoints for the server and desktop guards and the build check                 |
-| `apps/desktop/src/fork/egressGuard.ts`                                                 | A      | Desktop egress guard: the default session blocks denylisted hosts                                        |
-| `apps/desktop/src/main.ts`                                                             | M      | Installs the desktop egress guard before any window loads                                                |
-| `apps/mobile/src/features/settings/SettingsServerControlsRouteScreen.tsx`              | M      | Feedback settings say reports are saved locally, never sent                                              |
-| `apps/mobile-nitro/src/features/settings/ServerSettingsScreen.tsx`                     | M      | Nitro trial: feedback settings say reports are saved locally                                             |
-| `apps/server/src/auth/McpOAuth.ts`                                                     | M      | No upstream host in the server bundle                                                                    |
-| `apps/server/src/triage/{TriageService,triagePrompt}.ts`                               | M      | Triage names the fork's repository and hosted app, never upstream's                                      |
+| Path                                                                                   | Change | Reason                                                                                              |
+| -------------------------------------------------------------------------------------- | ------ | --------------------------------------------------------------------------------------------------- |
+| `apps/server/src/fork/{phoneHomeDenylist,egressGuard,egressGuard.test}.ts`             | A      | Server egress guard; phoneHomeDenylist.ts re-exports the shared denylist for check-no-phone-home.ts |
+| `apps/server/src/binMain.ts`                                                           | M      | Installs the egress guard                                                                           |
+| `apps/server/src/telemetry/AnalyticsDisabled.ts`                                       | A      | No-op analytics layer                                                                               |
+| `apps/server/src/server.ts`                                                            | M      | Provides AnalyticsDisabled instead of PostHog analytics                                             |
+| `apps/server/src/telemetry/AnalyticsService.ts`                                        | M      | No built-in ingest key or host                                                                      |
+| `apps/server/src/cloud/npmRelease.ts`                                                  | M      | Never asks npm about upstream's `t3` package; the newest release comes from the fork's mirror       |
+| `packages/shared/src/relayTracing.ts`                                                  | M      | Relay client traces are never exported                                                              |
+| `packages/shared/src/favicon.ts`                                                       | M      | No Google favicon lookups for linked hosts                                                          |
+| `packages/contracts/src/settings.ts`                                                   | M      | Agent feedback off by default; default branch prefix `microcode`; bot question delay                |
+| `apps/server/src/cli/feedback.ts`                                                      | M      | Feedback reports stay local; no upstream team to send them to                                       |
+| `apps/server/src/mcp/{OrchestratorMcpService,toolkits/feedback/tools}.ts`              | M      | Feedback tool records locally and names no recipient                                                |
+| `apps/server/src/provider/agentContextBudget.json`                                     | M      | Measured MCP tool list size after the fork's tool copy changes                                      |
+| `apps/server/src/orchestration-v2/Orchestrator.ts`                                     | M      | Feedback reports stay local; bot groups work with Thread groups off and keep their question stamp   |
+| `packages/client-runtime/src/{feedbackRequest,work-log/threadFeed}.ts`                 | M      | Feedback cards read as saved locally                                                                |
+| `packages/provider-core/src/server/runtimeInstructions.ts`                             | M      | Agent instructions: feedback is saved locally, never sent                                           |
+| `apps/web/src/components/chat/FeedbackRequestCard.tsx`                                 | M      | Feedback card asks to save, not send                                                                |
+| `apps/mobile/src/features/threads/FeedbackRequestCard.tsx`                             | M      | Feedback card asks to save, not send                                                                |
+| `apps/mobile-nitro/src/features/thread/AgentRequestCards.tsx`                          | M      | Feedback card asks to save, not send                                                                |
+| `apps/web/src/components/clerk/{BrowserManagedAuthShell,ElectronManagedAuthShell}.tsx` | M      | Clerk SDK telemetry off                                                                             |
+| `apps/mobile/src/features/cloud/CloudAuthProvider.tsx`                                 | M      | Clerk SDK telemetry off                                                                             |
+| `apps/mobile/src/features/observability/{observe.ts,ConnectionTracesSwitch.tsx}`       | M      | Crash reports and connection traces never sent; switches hidden                                     |
+| `apps/web/src/components/onboarding/WelcomePage.tsx`                                   | M      | No telemetry notice; the phone QR opens TestFlight, iPhone only                                     |
+| `apps/web/src/components/settings/SettingsPanels.tsx`                                  | M      | States that no usage data is collected; Microcode default theme; hold-to-quit copy                  |
+| `scripts/fork/check-no-phone-home.ts`                                                  | A      | Fails builds whose output names a denylisted endpoint                                               |
+| `docs/user/{telemetry,faq}.md`                                                         | M      | Fork privacy statement and self-hosted relay                                                        |
+| `docs/internals/08_product-analytics.md`                                               | M      | Fork note above upstream's analytics docs                                                           |
+| `packages/shared/src/fork/phoneHomeDenylist.ts`                                        | A      | One denylist of upstream endpoints for the server and desktop guards and the build check            |
+| `apps/desktop/src/fork/egressGuard.ts`                                                 | A      | Desktop egress guard: the default session blocks denylisted hosts                                   |
+| `apps/desktop/src/main.ts`                                                             | M      | Installs the desktop egress guard before any window loads                                           |
+| `apps/mobile/src/features/settings/SettingsServerControlsRouteScreen.tsx`              | M      | Feedback settings say reports are saved locally, never sent                                         |
+| `apps/mobile-nitro/src/features/settings/ServerSettingsScreen.tsx`                     | M      | Nitro trial: feedback settings say reports are saved locally                                        |
+| `apps/server/src/auth/McpOAuth.ts`                                                     | M      | No upstream host in the server bundle                                                               |
+| `apps/server/src/triage/{TriageService,triagePrompt}.ts`                               | M      | Triage names the fork's repository and hosted app, never upstream's                                 |
 
 ### Brand
 
@@ -497,13 +497,10 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/web/src/lib/draftThreadGroup.ts`                           | M      | A new bot's draft starts the bot even with Thread groups off                                   |
 | `apps/web/src/components/chat/TimelineAssistantRows.tsx`         | M      | Shows a bot's highlighted replies through BotHighlight.tsx                                     |
 | `apps/web/src/fork/BotHighlight.tsx`                             | A      | A bot's replies get a thin rule; a question it is waiting on stands out until answered         |
-| `apps/web/src/fork/board/BoardBlocks.tsx`                        | A      | Board: the fixed answer components, each marked as something to comment on                     |
-| `apps/web/src/fork/board/BoardPage.tsx`                          | A      | Board: canvas of bot-owned topics; Space, click or double-click comments anywhere              |
-| `apps/web/src/fork/board/boardAnchors.ts`                        | A      | Board: generic data-attribute anchors that say what a comment points at                        |
-| `apps/web/src/fork/board/boardAsk.ts`                            | A      | Board: sends a question to a bot with an output schema and follows its run output              |
-| `apps/web/src/fork/board/boardStore.ts`                          | A      | Board: the Board document, kept in the primary server's settings                               |
+| `apps/web/src/fork/board/BoardPage.tsx`                          | A      | Board: a live card per bot; Space or a click comments on any part of its answer                |
 | `apps/web/src/routeTree.gen.ts`                                  | M      | Generated route tree; adds the /board route                                                    |
 | `apps/web/src/routes/_chat.board.tsx`                            | A      | The /board route                                                                               |
+| `apps/web/src/fork/board/boardThread.ts`                         | A      | Board: what a card shows, and comments as messages that quote it                               |
 
 ### Shared packages
 
@@ -526,7 +523,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `packages/client-runtime/src/state/threadShell.ts`                       | M      | Bots stay grouped while Thread groups is off                                                   |
 | `packages/contracts/src/orchestrationV2.ts`                              | M      | `bot` flag on a thread group, and when a bot's last reply asked the person                     |
 | `packages/shared/src/fork/threadBots.ts`                                 | A      | What a bot is, and how lists arrange bots                                                      |
-| `packages/contracts/src/index.ts`                                        | M      | Exports threadWake.ts and board.ts                                                             |
+| `packages/contracts/src/index.ts`                                        | M      | Exports threadWake.ts                                                                          |
 | `packages/contracts/src/scheduledTask.ts`                                | M      | A stored one-time task can carry an agent's wake                                               |
 | `packages/contracts/src/threadWake.ts`                                   | A      | What an agent's wake holds, and the `wake_me` input and result                                 |
 | `packages/shared/src/fork/threadWake.ts`                                 | A      | Which wake a thread shows, for web and mobile                                                  |
@@ -553,8 +550,6 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `packages/client-runtime/src/threadGroupEditor.ts`                       | M      | Editing a bot's group keeps it a bot, with its instructions                                    |
 | `packages/shared/src/fork/botHighlight.ts`                               | A      | Reads a bot reply's Result: or Question: label, for web and mobile                             |
 | `packages/client-runtime/src/state/botMark.ts`                           | A      | What a bot's row shows: blocking requests, its open question, its unread reply, then activity  |
-| `packages/contracts/src/board.ts`                                        | A      | Board document and answer schemas                                                              |
-| `packages/shared/src/fork/board.ts`                                      | A      | Board answer JSON Schema, question text and topic-to-bot suggestion                            |
 
 ### Other
 

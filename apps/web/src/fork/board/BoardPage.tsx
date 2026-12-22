@@ -1,725 +1,165 @@
 import { useAtomValue } from "@effect/atom-react";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import {
+  scopedThreadKey,
+  scopeProjectRef,
+  scopeThreadRef,
+} from "@t3tools/client-runtime/environment";
+import { type BotMarkState, resolveBotMark } from "@t3tools/client-runtime/state/bot-mark";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import type {
-  BoardAnswer,
-  BoardComment,
-  BoardFrame,
-  BoardOwner,
-  BoardTopic,
-  EnvironmentId,
-  ThreadId,
-} from "@t3tools/contracts";
-import { suggestBotFor, topicViewOf } from "@t3tools/shared/fork/board";
+import { createEnvironmentRpcCommand } from "@t3tools/client-runtime/state/runtime";
+import { CommandId, type MessageId, ORCHESTRATION_V2_WS_METHODS } from "@t3tools/contracts";
 import { listBots, type ListedBot } from "@t3tools/shared/fork/threadBots";
 import { useNavigate } from "@tanstack/react-router";
-import { useGT } from "gt-react";
-import { XIcon } from "lucide-react";
+import { T, useGT, useMessages } from "gt-react";
+import { CircleHelpIcon } from "lucide-react";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import {
-  useEffect,
-  useRef,
-  useState,
-  type FormEvent,
-  type PointerEvent,
-  type ReactNode,
-} from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 
 import { isElectron } from "~/env";
+import ChatMarkdown from "../../components/ChatMarkdown";
+import { resolveThreadLastVisitedAt } from "../../components/Sidebar.logic";
 import { Button } from "../../components/ui/button";
-import { Input } from "../../components/ui/input";
 import { SidebarInset } from "../../components/ui/sidebar";
 import { Spinner } from "../../components/ui/spinner";
+import { Textarea } from "../../components/ui/textarea";
 import { toastManager } from "../../components/ui/toast";
 import { WorkspacePageHeader } from "../../components/WorkspacePageHeader";
+import { connectionAtomRuntime } from "../../connection/runtime";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
-import { cn } from "../../lib/utils";
+import { cn, newMessageId, randomUUID } from "../../lib/utils";
 import { workspaceAreaProps } from "../../lib/workspaceFocus";
-import { environmentThreadShells } from "../../state/threads";
+import { readProject } from "../../state/entities";
+import { environmentThreadShells, useEnvironmentThread } from "../../state/threads";
+import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import { buildThreadRouteParams } from "../../threadRoutes";
-import {
-  boardAnchor,
-  boardScope,
-  boardTargetOf,
-  type BoardTarget,
-  isInteractive,
-  keyed,
-} from "./boardAnchors";
-import { useBoardAskProgress, useSendBoardQuestion } from "./boardAsk";
-import { BoardBlocks } from "./BoardBlocks";
-import { type BoardStore, useBoardStore } from "./boardStore";
+import { formatRelativeTimeLabel } from "../../timestampFormat";
+import { useUiStateStore } from "../../uiStateStore";
+import { BotMark, useBotMark } from "../SidebarBots";
+import { type BoardComment, boardReplyOf, quotedComment, type ReplyBlock } from "./boardThread";
 
 type Bot = ListedBot<EnvironmentThreadShell>;
+type Lane = "needs" | "working" | "done";
+type Composing = { readonly bot: string; readonly block: string };
 
-const TOPIC_WIDTH = 360;
-const COMMENT_WIDTH = 340;
-const MIN_WIDTH = 240;
-const GAP = 16;
-const ZOOM_MIN = 0.3;
-const ZOOM_MAX = 2;
+const RESOLVED_KEY = "microcode:board-resolved:v1";
+const RESOLVED_LIMIT = 200;
+const Resolved = Schema.Array(Schema.String);
+const COLLAPSED_BLOCKS = 6;
+const COLLAPSED_THREADS = 3;
+const BLOCK_ATTR = "data-board-block";
 
-// The pan and zoom are this device's; where items sit is the Board's, shared through the server.
-const VIEW_KEY = "microcode:board-view:v1";
-const BoardView = Schema.Struct({ x: Schema.Number, y: Schema.Number, zoom: Schema.Number });
-type BoardView = typeof BoardView.Type;
-const START_VIEW: BoardView = { x: 40, y: 40, zoom: 1 };
-
-const ownerKey = (owner: BoardOwner) => `${owner.environmentId}\u0000${owner.botGroupId}`;
-const ownerOf = (bot: Bot): BoardOwner => ({
-  environmentId: bot.main.environmentId,
-  botGroupId: bot.group.id,
+const boardSend = createEnvironmentRpcCommand(connectionAtomRuntime, {
+  label: "microcode:board:send",
+  tag: ORCHESTRATION_V2_WS_METHODS.dispatchCommand,
 });
 
-const stateDot = {
-  answered: "bg-success",
-  needs_you: "bg-warning",
-  cant_tell: "bg-muted-foreground",
-} as const;
+/** Sends an ordinary message in its own turn, so that turn's reply is the answer to it. */
+function useSendToThread() {
+  const dispatch = useOrchestrationCommand(boardSend);
+  return async (thread: EnvironmentThreadShell, text: string) => {
+    const result = await dispatch({
+      environmentId: thread.environmentId,
+      input: {
+        type: "message.dispatch",
+        commandId: CommandId.make(randomUUID()),
+        threadId: thread.id,
+        messageId: newMessageId(),
+        text,
+        attachments: [],
+        createdBy: "user",
+        creationSource: "web",
+        dispatchMode: { type: "queue_after_active" },
+      },
+    });
+    return result._tag === "Success";
+  };
+}
 
-const transformOf = (view: BoardView) =>
-  `translate3d(${view.x}px, ${view.y}px, 0) scale(${view.zoom})`;
+const NEEDS: ReadonlySet<string> = new Set(["input", "action", "approval", "request"]);
+const WORKING: ReadonlySet<string> = new Set(["preparing", "working", "waiting"]);
+
+const laneOf = (mark: BotMarkState | null): Lane =>
+  mark?.kind === "question" || (mark?.kind === "status" && NEEDS.has(mark.status))
+    ? "needs"
+    : mark?.kind === "status" && WORKING.has(mark.status)
+      ? "working"
+      : "done";
+
+const keyOfThread = (thread: EnvironmentThreadShell) =>
+  scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
+const keyOfBot = (bot: Bot) => keyOfThread(bot.main);
+const activityAt = (thread: EnvironmentThreadShell) =>
+  thread.latestRun?.completedAt ?? thread.updatedAt;
+
+/** The block a Space press or click points at, from the marks on what is shown. */
+function blockAt(element: Element | null): Composing | null {
+  const value = element?.closest(`[${BLOCK_ATTR}]`)?.getAttribute(BLOCK_ATTR);
+  if (!value) return null;
+  const split = value.lastIndexOf("|");
+  return { bot: value.slice(0, split), block: value.slice(split + 1) };
+}
+
+const keepsItsOwnInput = (target: EventTarget | null) =>
+  target instanceof Element &&
+  target.closest(
+    "button, a, input, textarea, select, [contenteditable=''], [contenteditable='true']",
+  ) !== null;
 
 function useOpenThread() {
   const navigate = useNavigate();
-  return (environmentId: string, threadId: string) =>
+  return (thread: EnvironmentThreadShell) =>
     void navigate({
       to: "/$environmentId/$threadId",
-      params: buildThreadRouteParams(
-        scopeThreadRef(environmentId as EnvironmentId, threadId as ThreadId),
-      ),
+      params: buildThreadRouteParams(scopeThreadRef(thread.environmentId, thread.id)),
     });
 }
 
 /**
- * A card placed on the canvas. Dragging its header moves it and its corner resizes it; both only
- * touch the element's style until the pointer is released, then the Board saves the new frame.
- */
-function BoardItem(props: {
-  frame: BoardFrame;
-  zoom: () => number;
-  onFrame: (frame: BoardFrame) => void;
-  header: ReactNode;
-  className?: string;
-  scope: Record<string, string>;
-  anchor: ReturnType<typeof boardAnchor>;
-  children: ReactNode;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  const { frame } = props;
-
-  const track = (event: PointerEvent, apply: (dx: number, dy: number) => BoardFrame) => {
-    if (event.button !== 0 || isInteractive(event.target)) return;
-    event.preventDefault();
-    event.stopPropagation();
-    const element = ref.current;
-    if (!element) return;
-    const startX = event.clientX;
-    const startY = event.clientY;
-    let next = frame;
-    const move = (moveEvent: globalThis.PointerEvent) => {
-      const zoom = props.zoom();
-      next = apply((moveEvent.clientX - startX) / zoom, (moveEvent.clientY - startY) / zoom);
-      element.style.transform = `translate3d(${next.x - frame.x}px, ${next.y - frame.y}px, 0)`;
-      element.style.width = `${next.w}px`;
-    };
-    const end = () => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", end);
-      window.removeEventListener("pointercancel", end);
-      element.style.transform = "";
-      if (next !== frame) props.onFrame(next);
-    };
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", end);
-    window.addEventListener("pointercancel", end);
-  };
-
-  return (
-    <div
-      ref={ref}
-      data-board-item=""
-      {...props.scope}
-      {...props.anchor}
-      className={cn(
-        "absolute flex flex-col rounded-xl border bg-card shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60",
-        props.className,
-      )}
-      style={{ left: frame.x, top: frame.y, width: frame.w }}
-    >
-      <div
-        className="flex cursor-grab items-baseline gap-2 px-4 pt-3 pb-1 active:cursor-grabbing"
-        onPointerDown={(event) =>
-          track(event, (dx, dy) => ({
-            ...frame,
-            x: Math.round(frame.x + dx),
-            y: Math.round(frame.y + dy),
-          }))
-        }
-      >
-        {props.header}
-      </div>
-      <div className="flex flex-col gap-2.5 px-4 pb-3">{props.children}</div>
-      <div
-        aria-hidden
-        data-board-no-comment=""
-        className="absolute end-0 bottom-0 size-3 cursor-nwse-resize"
-        onPointerDown={(event) => {
-          event.stopPropagation();
-          track(event, (dx) => ({ ...frame, w: Math.max(MIN_WIDTH, Math.round(frame.w + dx)) }));
-        }}
-      />
-    </div>
-  );
-}
-
-function TopicCard(props: {
-  topic: BoardTopic;
-  owner: Bot | undefined;
-  store: BoardStore;
-  zoom: () => number;
-  onAsk: (element: Element) => void;
-}) {
-  const gt = useGT();
-  const { topic, owner, store } = props;
-  const current = topic.versions.at(-1)?.view ?? null;
-  return (
-    <BoardItem
-      frame={topic.frame}
-      zoom={props.zoom}
-      onFrame={(frame) => store.move(topic.id, frame)}
-      scope={boardScope(topic.id)}
-      anchor={boardAnchor(`topic: ${topic.title}`)}
-      className={current?.state === "needs_you" ? "border-warning/60" : "border-border"}
-      header={
-        <>
-          {current ? (
-            <span
-              className={cn("size-1.5 shrink-0 self-center rounded-full", stateDot[current.state])}
-            />
-          ) : null}
-          <h2 className="min-w-0 flex-1 text-sm font-semibold">{topic.title}</h2>
-          <span className="font-mono text-2xs whitespace-nowrap text-muted-foreground">
-            {owner?.group.name ?? gt`Owner not found`}
-          </span>
-          <Button
-            size="icon-micro"
-            variant="ghost-muted"
-            aria-label={gt`Remove topic`}
-            onClick={() => store.removeTopic(topic.id)}
-          >
-            <XIcon />
-          </Button>
-        </>
-      }
-    >
-      {current ? (
-        <>
-          <p className="text-sm" {...boardAnchor(`headline: ${current.headline}`)}>
-            {current.headline}
-          </p>
-          <BoardBlocks blocks={current.blocks} />
-        </>
-      ) : (
-        <p className="text-xs text-muted-foreground">{gt`Nothing saved yet. Ask something, then save the answer.`}</p>
-      )}
-      <div>
-        <Button
-          size="compact"
-          variant="outline"
-          onClick={(event) => props.onAsk(event.currentTarget.closest("[data-board-item]")!)}
-        >
-          {gt`Ask`}
-        </Button>
-      </div>
-    </BoardItem>
-  );
-}
-
-function AnswerBody(props: {
-  comment: BoardComment;
-  answer: BoardAnswer;
-  store: BoardStore;
-  onFollowUp: (question: string, element: Element) => void;
-}) {
-  const gt = useGT();
-  const openThread = useOpenThread();
-  const { comment, answer, store } = props;
-  return (
-    <>
-      <p className="text-sm font-medium" {...boardAnchor(`answer: ${answer.headline}`)}>
-        <span
-          className={cn(
-            "me-2 inline-block size-1.5 rounded-full align-middle",
-            stateDot[answer.state],
-          )}
-        />
-        {answer.headline}
-      </p>
-      <BoardBlocks blocks={answer.blocks} />
-      {keyed(answer.steered).map(({ key: index, item: steer }) => (
-        <button
-          key={index}
-          type="button"
-          className="cursor-pointer text-start text-xs text-muted-foreground hover:text-foreground"
-          onClick={() => openThread(comment.environmentId, steer.threadId)}
-        >
-          {gt`Steered a worker:`} {steer.text}
-        </button>
-      ))}
-      {answer.sources.length > 0 ? (
-        <div className="flex flex-wrap gap-x-3 gap-y-1 font-mono text-2xs text-muted-foreground">
-          {keyed(answer.sources).map(({ key: index, item: source }) => (
-            <button
-              key={index}
-              type="button"
-              className="cursor-pointer hover:text-foreground"
-              onClick={() => openThread(comment.environmentId, source.threadId)}
-            >
-              {source.label}
-            </button>
-          ))}
-        </div>
-      ) : null}
-      {answer.suggestions.length > 0 ? (
-        <div className="flex flex-col items-start gap-1">
-          {keyed(answer.suggestions).map(({ key, item: suggestion }) => (
-            <button
-              key={key}
-              type="button"
-              className="cursor-pointer rounded-md border border-border px-2 py-1 text-start text-xs hover:bg-accent"
-              onClick={(event) =>
-                props.onFollowUp(suggestion, event.currentTarget.closest("[data-board-item]")!)
-              }
-            >
-              {suggestion}
-            </button>
-          ))}
-        </div>
-      ) : null}
-      <div className="flex items-center justify-end gap-1.5">
-        {comment.topicId === null ? null : comment.savedAt ? (
-          <span className="font-mono text-2xs text-muted-foreground">{gt`Saved`}</span>
-        ) : (
-          <Button
-            size="compact"
-            variant="ghost"
-            onClick={() => store.saveComment(comment.id, topicViewOf(answer))}
-          >
-            {gt`Save to topic`}
-          </Button>
-        )}
-      </div>
-    </>
-  );
-}
-
-function CommentCard(props: {
-  comment: BoardComment;
-  store: BoardStore;
-  zoom: () => number;
-  onFollowUp: (question: string, element: Element) => void;
-}) {
-  const gt = useGT();
-  const openThread = useOpenThread();
-  const progress = useBoardAskProgress(props.comment);
-  const { comment, store } = props;
-  return (
-    <BoardItem
-      frame={comment.frame}
-      zoom={props.zoom}
-      onFrame={(frame) => store.move(comment.id, frame)}
-      scope={boardScope(comment.topicId)}
-      anchor={boardAnchor(`your question: ${comment.question}`)}
-      className="border-border"
-      header={
-        <>
-          <span className="font-mono text-2xs text-muted-foreground">{gt`YOU`}</span>
-          <span className="min-w-0 flex-1 text-xs">{comment.question}</span>
-          <Button
-            size="icon-micro"
-            variant="ghost-muted"
-            aria-label={gt`Dismiss`}
-            onClick={() => store.dismissComment(comment.id)}
-          >
-            <XIcon />
-          </Button>
-        </>
-      }
-    >
-      {comment.anchor.length > 0 ? (
-        <p className="truncate font-mono text-2xs text-muted-foreground">{comment.anchor.at(-1)}</p>
-      ) : null}
-      {progress.phase === "answered" ? (
-        <AnswerBody
-          comment={comment}
-          answer={progress.answer}
-          store={store}
-          onFollowUp={props.onFollowUp}
-        />
-      ) : (
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          {progress.phase === "waiting" ? <Spinner className="size-3" /> : null}
-          <span className="flex-1">
-            {progress.phase === "waiting"
-              ? progress.status === "queued" || progress.status === null
-                ? gt`Waiting for the bot to pick it up`
-                : gt`The bot is working on it`
-              : gt`The bot ended without an answer (${progress.status}).`}
-          </span>
-          <Button
-            size="compact"
-            variant="ghost-muted"
-            onClick={() => openThread(comment.environmentId, comment.threadId)}
-          >
-            {gt`Open thread`}
-          </Button>
-        </div>
-      )}
-    </BoardItem>
-  );
-}
-
-interface Draft {
-  readonly x: number;
-  readonly y: number;
-  readonly target: BoardTarget;
-}
-
-function Composer(props: {
-  draft: Draft;
-  onSend: (text: string) => Promise<boolean>;
-  onCancel: () => void;
-}) {
-  const gt = useGT();
-  const [text, setText] = useState("");
-  const [sending, setSending] = useState(false);
-  const send = async () => {
-    if (text.trim() === "" || sending) return;
-    setSending(true);
-    const sent = await props.onSend(text.trim());
-    setSending(false);
-    if (sent) props.onCancel();
-  };
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    void send();
-  };
-  return (
-    <form
-      data-board-no-comment=""
-      onSubmit={submit}
-      onPointerDown={(event) => event.stopPropagation()}
-      className="absolute flex flex-col gap-2 rounded-xl border border-primary/50 bg-popover p-3 shadow-lg"
-      style={{ left: props.draft.x, top: props.draft.y, width: COMMENT_WIDTH }}
-    >
-      <p className="truncate font-mono text-2xs text-muted-foreground">
-        {props.draft.target.anchor.at(-1) ?? gt`The whole Board`}
-      </p>
-      <textarea
-        autoFocus
-        rows={2}
-        value={text}
-        onChange={(event) => setText(event.currentTarget.value)}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") props.onCancel();
-          if (event.key === "Enter" && !event.shiftKey) {
-            event.preventDefault();
-            void send();
-          }
-        }}
-        placeholder={gt`Ask or give direction…`}
-        className="resize-none rounded-md border border-input bg-background px-2 py-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60"
-      />
-      <div className="flex justify-end gap-1.5">
-        <Button type="button" size="compact" variant="ghost-muted" onClick={props.onCancel}>
-          {gt`Cancel`}
-        </Button>
-        <Button type="submit" size="compact" disabled={text.trim() === "" || sending}>
-          {gt`Send`}
-        </Button>
-      </div>
-    </form>
-  );
-}
-
-function AddTopic(props: {
-  bots: readonly Bot[];
-  onAdd: (title: string, owner: BoardOwner) => void;
-}) {
-  const gt = useGT();
-  const [title, setTitle] = useState("");
-  const [chosen, setChosen] = useState<string | null>(null);
-  const suggested = suggestBotFor(
-    title,
-    props.bots.map((bot) => ({
-      name: bot.group.name,
-      instructions: bot.group.instructions ?? "",
-      bot,
-    })),
-  )?.bot;
-  const key = chosen ?? (suggested ? ownerKey(ownerOf(suggested)) : "");
-  const owner = props.bots.find((bot) => ownerKey(ownerOf(bot)) === key);
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    if (title.trim() === "" || owner === undefined) return;
-    props.onAdd(title.trim(), ownerOf(owner));
-    setTitle("");
-    setChosen(null);
-  };
-  return (
-    <form onSubmit={submit} className="flex flex-wrap items-center gap-2 border-b px-4 py-2">
-      <Input
-        className="min-w-48 flex-1"
-        value={title}
-        onChange={(event) => setTitle(event.currentTarget.value)}
-        placeholder={gt`New topic`}
-      />
-      <BotSelect
-        label={gt`Owning bot`}
-        placeholder={gt`Choose a bot`}
-        bots={props.bots}
-        value={key}
-        onChange={setChosen}
-      />
-      <Button type="submit" size="compact" disabled={title.trim() === "" || owner === undefined}>
-        {gt`Add topic`}
-      </Button>
-    </form>
-  );
-}
-
-function BotSelect(props: {
-  label: string;
-  placeholder: string;
-  bots: readonly Bot[];
-  value: string;
-  onChange: (key: string) => void;
-}) {
-  return (
-    <select
-      aria-label={props.label}
-      className="h-7 rounded-md border border-input bg-background px-2 text-xs"
-      value={props.value}
-      onChange={(event) => props.onChange(event.currentTarget.value)}
-    >
-      <option value="">{props.placeholder}</option>
-      {props.bots.map((bot) => (
-        <option key={ownerKey(ownerOf(bot))} value={ownerKey(ownerOf(bot))}>
-          {bot.group.name}
-        </option>
-      ))}
-    </select>
-  );
-}
-
-/**
- * Bot-owned topics on a canvas. Space, a click on anything shown, or a double click on empty
- * canvas starts a comment there; it goes to the owning bot, or the Board's desk bot, as a question
- * whose answer comes back as data and lands beside it.
+ * Every bot as a live card: what its own conversation last answered, the threads it runs, and
+ * comments on any part of that answer. Nothing is stored apart from the threads themselves.
  */
 export function BoardPage() {
   const gt = useGT();
-  const store = useBoardStore();
-  const send = useSendBoardQuestion();
   const threads = useAtomValue(environmentThreadShells.navigationThreadShellsAtom);
-  const bots = listBots(threads).filter((bot) => !bot.archived);
-  const botFor = (owner: BoardOwner | null | undefined) =>
-    owner ? bots.find((bot) => ownerKey(ownerOf(bot)) === ownerKey(owner)) : undefined;
-  const { board } = store;
-
-  const [savedView, setSavedView] = useLocalStorage(VIEW_KEY, START_VIEW, BoardView);
-  const view = useRef(savedView);
-  const viewport = useRef<HTMLDivElement>(null);
-  const layer = useRef<HTMLDivElement>(null);
+  const visited = useUiStateStore((state) => state.threadLastVisitedAtById);
+  const [composing, setComposing] = useState<Composing | null>(null);
+  const [resolved, setResolved] = useLocalStorage(RESOLVED_KEY, [], Resolved);
   const pointer = useRef<{ x: number; y: number } | null>(null);
-  const wheelSave = useRef(0);
-  const [draft, setDraft] = useState<Draft | null>(null);
-  const [adding, setAdding] = useState(false);
 
-  const applyView = (next: BoardView) => {
-    view.current = next;
-    if (layer.current) layer.current.style.transform = transformOf(next);
-  };
-  const toCanvas = (clientX: number, clientY: number) => {
-    const rect = viewport.current!.getBoundingClientRect();
-    return {
-      x: Math.round((clientX - rect.left - view.current.x) / view.current.zoom),
-      y: Math.round((clientY - rect.top - view.current.y) / view.current.zoom),
-    };
-  };
-  const zoomNow = () => view.current.zoom;
-
-  /** Moves a new item down past the cards it would cover, so nothing lands on top of another. */
-  const freeSpot = (frame: BoardFrame): BoardFrame => {
-    const root = viewport.current;
-    if (!root) return frame;
-    const taken = [...root.querySelectorAll("[data-board-item]")].map((element) => {
-      const rect = element.getBoundingClientRect();
-      const start = toCanvas(rect.left, rect.top);
-      const end = toCanvas(rect.right, rect.bottom);
-      return { left: start.x, top: start.y, right: end.x, bottom: end.y };
-    });
-    let y = frame.y;
-    for (let moved = true; moved;) {
-      moved = false;
-      for (const box of taken) {
-        const overlaps =
-          frame.x < box.right &&
-          frame.x + frame.w > box.left &&
-          y < box.bottom &&
-          y + 120 > box.top;
-        if (overlaps) {
-          y = box.bottom + GAP;
-          moved = true;
-        }
-      }
-    }
-    return { ...frame, y };
-  };
-
-  /** Opens the composer for what was hit: beside its card, or at the point on empty canvas. */
-  const startComment = (hit: Element | null, clientX: number, clientY: number) => {
-    const root = viewport.current;
-    if (!root) return;
-    const target = boardTargetOf(hit, root);
-    const card = target.element?.closest("[data-board-item]");
-    if (card) {
-      const rect = card.getBoundingClientRect();
-      const itemRect = (target.element ?? card).getBoundingClientRect();
-      const at = toCanvas(rect.right, itemRect.top);
-      setDraft({ x: at.x + GAP, y: at.y, target });
-    } else {
-      setDraft({ ...toCanvas(clientX, clientY), target });
-    }
-  };
-
-  const ask = async (question: string, target: BoardTarget, frame: BoardFrame) => {
-    const topic = board.topics.find((candidate) => candidate.id === target.topicId) ?? null;
-    const bot = botFor(topic ? topic.owner : board.desk);
-    if (!bot) {
-      toastManager.add({
-        type: "warning",
-        title: topic
-          ? gt`This topic's bot is not available.`
-          : gt`Choose a desk bot for questions about the whole Board.`,
-      });
-      return false;
-    }
-    const messageId = await send({
-      environmentId: bot.main.environmentId,
-      threadId: bot.main.id,
-      topic: topic?.title ?? null,
-      current: topic?.versions.at(-1)?.view.headline ?? null,
-      anchor: target.anchor,
-      question,
-    });
-    if (messageId === null) {
-      toastManager.add({ type: "error", title: gt`Could not send the question.` });
-      return false;
-    }
-    store.addComment({
-      question,
-      topicId: topic?.id ?? null,
-      anchor: target.anchor,
-      environmentId: bot.main.environmentId,
-      threadId: bot.main.id,
-      messageId,
-      frame: freeSpot(frame),
-    });
-    return true;
-  };
-
-  const followUp = (question: string, card: Element) => {
-    const root = viewport.current;
-    if (!root) return;
-    const rect = card.getBoundingClientRect();
-    const at = toCanvas(rect.left, rect.bottom);
-    void ask(question, boardTargetOf(card, root), { x: at.x, y: at.y + GAP, w: COMMENT_WIDTH });
-  };
-
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- wheel and Space need non-passive window listeners to stop the page scrolling
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Space is caught on the window so it works wherever focus is, and must not scroll the page
   useEffect(() => {
-    const root = viewport.current;
-    if (!root) return;
-    const wheel = (event: WheelEvent) => {
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== " " || event.repeat || event.metaKey || event.ctrlKey || event.altKey)
+        return;
+      if (keepsItsOwnInput(event.target)) return;
+      const at = pointer.current;
+      const target =
+        blockAt(document.activeElement) ??
+        (at ? blockAt(document.elementFromPoint(at.x, at.y)) : null);
+      if (target === null) return;
       event.preventDefault();
-      const current = view.current;
-      if (event.ctrlKey || event.metaKey) {
-        const rect = root.getBoundingClientRect();
-        const zoom = Math.min(
-          ZOOM_MAX,
-          Math.max(ZOOM_MIN, current.zoom * Math.exp(-event.deltaY / 300)),
-        );
-        const px = event.clientX - rect.left;
-        const py = event.clientY - rect.top;
-        applyView({
-          zoom,
-          x: px - ((px - current.x) * zoom) / current.zoom,
-          y: py - ((py - current.y) * zoom) / current.zoom,
-        });
-      } else {
-        applyView({ ...current, x: current.x - event.deltaX, y: current.y - event.deltaY });
-      }
-      window.clearTimeout(wheelSave.current);
-      wheelSave.current = window.setTimeout(() => setSavedView(view.current), 300);
+      setComposing(target);
     };
-    const key = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setDraft(null);
-      if (event.key !== " " || event.repeat || isInteractive(event.target)) return;
-      const focused = document.activeElement;
-      const focusInside = focused instanceof Element && focused !== root && root.contains(focused);
-      const spot = pointer.current;
-      if (!focusInside && spot === null) return;
-      event.preventDefault();
-      if (focusInside) {
-        const rect = focused.getBoundingClientRect();
-        startComment(focused, rect.right, rect.top);
-      } else if (spot) {
-        startComment(document.elementFromPoint(spot.x, spot.y), spot.x, spot.y);
-      }
-    };
-    root.addEventListener("wheel", wheel, { passive: false });
-    window.addEventListener("keydown", key);
-    return () => {
-      root.removeEventListener("wheel", wheel);
-      window.removeEventListener("keydown", key);
-    };
-  });
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
-  const pan = (event: PointerEvent<HTMLDivElement>) => {
-    if (
-      event.button !== 0 ||
-      (event.target as Element).closest("[data-board-item], [data-board-no-comment]")
-    )
-      return;
-    const startX = event.clientX;
-    const startY = event.clientY;
-    const start = view.current;
-    const move = (moveEvent: globalThis.PointerEvent) =>
-      applyView({
-        ...start,
-        x: start.x + moveEvent.clientX - startX,
-        y: start.y + moveEvent.clientY - startY,
-      });
-    const end = () => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", end);
-      setSavedView(view.current);
-    };
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", end);
-  };
-
-  const addTopic = (title: string, owner: BoardOwner) => {
-    const rect = viewport.current?.getBoundingClientRect();
-    const at = rect
-      ? toCanvas(rect.left + rect.width / 2 - TOPIC_WIDTH / 2, rect.top + 80)
-      : { x: 0, y: 0 };
-    store.addTopic(title, owner, freeSpot({ ...at, w: TOPIC_WIDTH }));
-    setAdding(false);
-  };
-
-  const deskKey = board.desk ? ownerKey(board.desk) : "";
+  const cards = listBots(threads)
+    .filter((bot) => !bot.archived)
+    .map((bot) => {
+      const mark = resolveBotMark([bot.main, ...bot.others], bot.main, (thread) =>
+        resolveThreadLastVisitedAt(thread.lastVisitedAt, visited[keyOfThread(thread)]),
+      );
+      return { bot, mark, lane: laneOf(mark) };
+    });
+  const lanes: { lane: Lane; title: string }[] = [
+    { lane: "needs", title: gt({ context: "Board section: bots waiting on the user" })`Needs you` },
+    { lane: "working", title: gt({ context: "Board section: bots busy right now" })`Working` },
+    { lane: "done", title: gt({ context: "Board section: bots with nothing running" })`Done` },
+  ];
+  const resolve = (messageId: MessageId) =>
+    setResolved((current) => [...current, messageId].slice(-RESOLVED_LIMIT));
 
   return (
     <SidebarInset
@@ -729,100 +169,388 @@ export function BoardPage() {
       <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
         <WorkspacePageHeader electron={isElectron} className="border-b">
           <h1 className="flex-1 truncate">{gt`Board`}</h1>
-          <BotSelect
-            label={gt`Desk bot`}
-            placeholder={gt`No desk bot`}
-            bots={bots}
-            value={deskKey}
-            onChange={(key) => {
-              const bot = bots.find((candidate) => ownerKey(ownerOf(candidate)) === key);
-              store.setDesk(bot ? ownerOf(bot) : null);
-            }}
-          />
-          <Button size="compact" variant="ghost" onClick={() => setAdding(!adding)}>
-            {adding ? gt`Cancel` : gt`Add topic`}
-          </Button>
-          <Button
-            size="compact"
-            variant="ghost-muted"
-            onClick={() => {
-              applyView(START_VIEW);
-              setSavedView(START_VIEW);
-            }}
-          >
-            {gt`Reset view`}
-          </Button>
         </WorkspacePageHeader>
-        {adding || board.topics.length === 0 ? <AddTopic bots={bots} onAdd={addTopic} /> : null}
         <div
-          ref={viewport}
-          role="application"
-          aria-label={gt`Board canvas`}
-          tabIndex={-1}
-          {...boardScope(null)}
-          className="relative min-h-0 flex-1 touch-none overflow-hidden select-none [background-image:radial-gradient(var(--color-border)_1px,transparent_1px)] [background-size:24px_24px]"
-          onPointerDown={pan}
+          className="scrollbar-gutter-both min-h-0 flex-1 overflow-y-auto px-5 pt-4 pb-10"
           onPointerMove={(event) => {
             pointer.current = { x: event.clientX, y: event.clientY };
           }}
-          onPointerLeave={() => {
-            pointer.current = null;
-          }}
-          onClick={(event) => {
-            if (isInteractive(event.target) || draft) return;
-            const target = boardTargetOf(event.target as Element, event.currentTarget);
-            if (target.element && !target.element.hasAttribute("data-board-item")) {
-              startComment(event.target as Element, event.clientX, event.clientY);
-            }
-          }}
-          onDoubleClick={(event) => {
-            if ((event.target as Element).closest("[data-board-item], [data-board-no-comment]"))
-              return;
-            startComment(null, event.clientX, event.clientY);
-          }}
         >
-          <div
-            ref={layer}
-            className="absolute start-0 top-0 origin-top-left"
-            style={{ transform: transformOf(savedView) }}
-          >
-            {board.topics.map((topic) => (
-              <TopicCard
-                key={topic.id}
-                topic={topic}
-                owner={botFor(topic.owner)}
-                store={store}
-                zoom={zoomNow}
-                onAsk={(card) => {
-                  const rect = card.getBoundingClientRect();
-                  startComment(card, rect.right, rect.top);
-                }}
-              />
-            ))}
-            {board.comments.map((comment) => (
-              <CommentCard
-                key={comment.id}
-                comment={comment}
-                store={store}
-                zoom={zoomNow}
-                onFollowUp={followUp}
-              />
-            ))}
-            {draft ? (
-              <Composer
-                draft={draft}
-                onCancel={() => setDraft(null)}
-                onSend={(text) =>
-                  ask(text, draft.target, { x: draft.x, y: draft.y, w: COMMENT_WIDTH })
-                }
-              />
-            ) : null}
-          </div>
-          <p className="pointer-events-none absolute start-3 bottom-2 font-mono text-2xs text-muted-foreground">
-            {gt`Space or click to comment · double-click empty space for the whole Board · drag to pan · ⌘/Ctrl + scroll to zoom`}
-          </p>
+          {cards.length === 0 ? (
+            <p className="mx-auto mt-16 max-w-md text-center text-muted-foreground text-sm">
+              <T>
+                Each bot shows up here as a card with its latest answer and the threads it runs.
+              </T>
+            </p>
+          ) : null}
+          {lanes.map(({ lane, title }) => {
+            const shown = cards.filter((card) => card.lane === lane);
+            if (shown.length === 0) return null;
+            return (
+              <section key={lane} aria-label={title} className="mb-2">
+                <h2 className="mb-2 font-mono text-2xs text-muted-foreground uppercase tracking-wider">
+                  {title} · {shown.length}
+                </h2>
+                <div className="columns-sm gap-4">
+                  {shown.map(({ bot, mark }) => (
+                    <BotCard
+                      key={keyOfBot(bot)}
+                      bot={bot}
+                      mark={mark}
+                      needsYou={lane === "needs"}
+                      composing={composing?.bot === keyOfBot(bot) ? composing.block : null}
+                      onCompose={(block) =>
+                        setComposing(block === null ? null : { bot: keyOfBot(bot), block })
+                      }
+                      resolved={resolved}
+                      onResolve={resolve}
+                    />
+                  ))}
+                </div>
+              </section>
+            );
+          })}
+          {cards.length > 0 ? (
+            <p className="mt-2 text-center text-muted-foreground/70 text-xs">
+              <T>Press Space over any part of an answer, or click it, to comment there.</T>
+            </p>
+          ) : null}
         </div>
       </div>
     </SidebarInset>
+  );
+}
+
+function BotCard(props: {
+  bot: Bot;
+  mark: BotMarkState | null;
+  needsYou: boolean;
+  composing: string | null;
+  onCompose: (block: string | null) => void;
+  resolved: readonly string[];
+  onResolve: (messageId: MessageId) => void;
+}) {
+  const gt = useGT();
+  const messages = useMessages();
+  const openThread = useOpenThread();
+  const { bot, composing } = props;
+  const main = bot.main;
+  const state = useEnvironmentThread(main.environmentId, main.id);
+  const projection = Option.getOrUndefined(state.data);
+  const reply = projection ? boardReplyOf(projection) : null;
+  const [expanded, setExpanded] = useState(false);
+  const cwd = readProject(scopeProjectRef(main.environmentId, main.projectId))?.workspaceRoot;
+  const commentsOn = (block: ReplyBlock) =>
+    (reply?.comments ?? []).filter(
+      (comment) => comment.blockKey === block.key && !props.resolved.includes(comment.messageId),
+    );
+  const blocks = reply?.blocks ?? [];
+  const shownBlocks = expanded
+    ? blocks
+    : blocks.filter(
+        (block, index) =>
+          index < COLLAPSED_BLOCKS || block.key === composing || commentsOn(block).length > 0,
+      );
+  const hidden = blocks.length - shownBlocks.length;
+
+  const onBlockClick = (event: MouseEvent, block: ReplyBlock) => {
+    if (keepsItsOwnInput(event.target)) return;
+    if ((window.getSelection()?.toString() ?? "") !== "") return;
+    props.onCompose(block.key);
+  };
+
+  return (
+    <article className="mb-4 break-inside-avoid overflow-hidden rounded-xl border bg-card">
+      <header className="flex items-center gap-2 px-3.5 pt-3 pb-1">
+        <BotMark mark={props.mark} icon={bot.group.icon} />
+        <button
+          type="button"
+          className="min-w-0 flex-1 cursor-pointer truncate text-left font-medium hover:underline"
+          onClick={() => openThread(main)}
+        >
+          {bot.group.name}
+        </button>
+        <span className="shrink-0 text-muted-foreground text-xs">
+          {formatRelativeTimeLabel(activityAt(main), undefined, messages)}
+        </span>
+      </header>
+      <div className="px-3.5 pb-2 text-sm">
+        {reply === null ? (
+          projection === undefined ? (
+            <Spinner className="my-3 size-4" />
+          ) : (
+            <p className="my-2 text-muted-foreground">
+              <T>No answer yet.</T>
+            </p>
+          )
+        ) : (
+          <>
+            {reply.kind === "question" && props.needsYou ? (
+              <div className="mt-1 flex items-center gap-1.5 font-mono text-2xs text-primary uppercase tracking-wider">
+                <CircleHelpIcon aria-hidden className="size-3.5 stroke-2" />
+                <T>Needs you</T>
+              </div>
+            ) : null}
+            {shownBlocks.map((block) => (
+              <div key={`${reply.messageId}:${block.key}`}>
+                <div
+                  {...{ [BLOCK_ATTR]: `${keyOfBot(bot)}|${block.key}` }}
+                  tabIndex={0}
+                  className={cn(
+                    "-mx-1.5 cursor-text rounded-md px-1.5 outline-none hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60",
+                    composing === block.key && "bg-accent/40 ring-1 ring-inset ring-primary/60",
+                  )}
+                  onClick={(event) => onBlockClick(event, block)}
+                >
+                  <ChatMarkdown
+                    text={block.source}
+                    cwd={cwd}
+                    environmentId={main.environmentId}
+                    threadRef={scopeThreadRef(main.environmentId, main.id)}
+                  />
+                </div>
+                {commentsOn(block).map((comment) => (
+                  <CommentView
+                    key={comment.messageId}
+                    comment={comment}
+                    cwd={cwd}
+                    bot={bot}
+                    onOpen={() => openThread(main)}
+                    onResolve={() => props.onResolve(comment.messageId)}
+                  />
+                ))}
+                {composing === block.key ? (
+                  <Composer
+                    bot={bot}
+                    text={(comment) => quotedComment(block.source, comment)}
+                    placeholder={gt`Comment on this for ${{ bot: bot.group.name }}…`}
+                    onDone={() => props.onCompose(null)}
+                  />
+                ) : null}
+              </div>
+            ))}
+            {hidden > 0 ? (
+              <button
+                type="button"
+                className="mt-1 cursor-pointer text-muted-foreground text-xs hover:text-foreground"
+                onClick={() => setExpanded(true)}
+              >
+                {gt`Show all (${{ count: hidden }} more)`}
+              </button>
+            ) : null}
+          </>
+        )}
+        {props.needsYou ? (
+          <ReplyBox bot={bot} placeholder={gt`Reply to ${{ bot: bot.group.name }}…`} />
+        ) : null}
+      </div>
+      {bot.others.length > 0 ? <BotThreads bot={bot} onOpen={openThread} /> : null}
+    </article>
+  );
+}
+
+function CommentView(props: {
+  comment: BoardComment;
+  cwd: string | undefined;
+  bot: Bot;
+  onOpen: () => void;
+  onResolve: () => void;
+}) {
+  const { comment } = props;
+  const main = props.bot.main;
+  return (
+    <div className="my-1.5 ms-2 border-primary/70 border-s-2 ps-2.5">
+      <p className="whitespace-pre-wrap">
+        <span className="me-1.5 font-mono text-2xs text-muted-foreground uppercase">
+          <T>You</T>
+        </span>
+        {comment.comment}
+      </p>
+      {comment.reply !== null ? (
+        <div className="mt-1">
+          <ChatMarkdown
+            text={comment.reply}
+            cwd={props.cwd}
+            environmentId={main.environmentId}
+            threadRef={scopeThreadRef(main.environmentId, main.id)}
+            isStreaming={!comment.done}
+          />
+        </div>
+      ) : (
+        <p className="mt-1 flex items-center gap-1.5 text-muted-foreground text-xs">
+          {comment.done ? (
+            <T>Ended without a reply.</T>
+          ) : comment.runStatus === "queued" ? (
+            <T>Waits for the bot's current turn.</T>
+          ) : (
+            <>
+              <Spinner className="size-3" />
+              <T>Answering…</T>
+            </>
+          )}
+        </p>
+      )}
+      <div className="mt-1 flex gap-3 text-muted-foreground text-xs">
+        <button
+          type="button"
+          className="cursor-pointer hover:text-foreground"
+          onClick={props.onOpen}
+        >
+          <T>Open in thread</T>
+        </button>
+        <button
+          type="button"
+          className="cursor-pointer hover:text-foreground"
+          onClick={props.onResolve}
+        >
+          <T>Resolve</T>
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function Composer(props: {
+  bot: Bot;
+  text: (comment: string) => string;
+  placeholder: string;
+  onDone: () => void;
+}) {
+  const gt = useGT();
+  const send = useSendToThread();
+  const [draft, setDraft] = useState("");
+  const [sending, setSending] = useState(false);
+  const submit = async () => {
+    if (draft.trim() === "" || sending) return;
+    setSending(true);
+    const sent = await send(props.bot.main, props.text(draft));
+    setSending(false);
+    if (sent) {
+      setDraft("");
+      props.onDone();
+    } else toastManager.add({ type: "error", title: gt`Couldn't send the comment.` });
+  };
+  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      props.onDone();
+    } else if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+      event.preventDefault();
+      void submit();
+    }
+  };
+  return (
+    <div className="my-1.5 ms-2 border-primary/70 border-s-2 ps-2.5">
+      <Textarea
+        autoFocus
+        size="sm"
+        value={draft}
+        disabled={sending}
+        placeholder={props.placeholder}
+        onChange={(event) => setDraft(event.target.value)}
+        onKeyDown={onKeyDown}
+      />
+      <p className="mt-1 text-muted-foreground text-xs">
+        <T>Enter sends it to the bot's thread · Esc cancels</T>
+      </p>
+    </div>
+  );
+}
+
+function ReplyBox(props: { bot: Bot; placeholder: string }) {
+  const gt = useGT();
+  const send = useSendToThread();
+  const [draft, setDraft] = useState("");
+  const [sending, setSending] = useState(false);
+  const submit = async () => {
+    if (draft.trim() === "" || sending) return;
+    setSending(true);
+    const sent = await send(props.bot.main, draft.trim());
+    setSending(false);
+    if (sent) setDraft("");
+    else toastManager.add({ type: "error", title: gt`Couldn't send the reply.` });
+  };
+  return (
+    <form
+      className="mt-2 flex items-end gap-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void submit();
+      }}
+    >
+      <Textarea
+        size="sm"
+        value={draft}
+        disabled={sending}
+        placeholder={props.placeholder}
+        onChange={(event) => setDraft(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+            event.preventDefault();
+            void submit();
+          }
+        }}
+      />
+      <Button type="submit" size="sm" disabled={sending || draft.trim() === ""}>
+        <T>Send</T>
+      </Button>
+    </form>
+  );
+}
+
+const busyFirst = (a: EnvironmentThreadShell, b: EnvironmentThreadShell) =>
+  Number(b.latestRun?.completedAt === null && b.latestRun !== null) -
+    Number(a.latestRun?.completedAt === null && a.latestRun !== null) ||
+  activityAt(b).localeCompare(activityAt(a));
+
+function BotThreads(props: { bot: Bot; onOpen: (thread: EnvironmentThreadShell) => void }) {
+  const gt = useGT();
+  const [all, setAll] = useState(false);
+  const sorted = props.bot.others.toSorted(busyFirst);
+  const shown = all ? sorted : sorted.slice(0, COLLAPSED_THREADS);
+  const more = sorted.length - shown.length;
+  return (
+    <ul className="border-t px-1.5 py-1.5">
+      {shown.map((thread) => (
+        <BotThreadLine key={keyOfThread(thread)} thread={thread} onOpen={props.onOpen} />
+      ))}
+      {more > 0 ? (
+        <li className="list-none">
+          <button
+            type="button"
+            className="w-full cursor-pointer rounded-md px-2 py-1 text-left text-muted-foreground text-xs hover:bg-accent/50 hover:text-foreground"
+            onClick={() => setAll(true)}
+          >
+            {gt`${{ count: more }} more`}
+          </button>
+        </li>
+      ) : null}
+    </ul>
+  );
+}
+
+function BotThreadLine(props: {
+  thread: EnvironmentThreadShell;
+  onOpen: (thread: EnvironmentThreadShell) => void;
+}) {
+  const messages = useMessages();
+  const { thread } = props;
+  const mark = useBotMark([thread], thread);
+  return (
+    <li className="list-none">
+      <button
+        type="button"
+        className="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-left text-muted-foreground text-xs hover:bg-accent/50 hover:text-foreground"
+        onClick={() => props.onOpen(thread)}
+      >
+        <BotMark mark={mark} />
+        <span className="min-w-0 flex-1 truncate" dir="auto">
+          {thread.title}
+        </span>
+        <span className="shrink-0 font-mono text-3xs">
+          {formatRelativeTimeLabel(activityAt(thread), undefined, messages)}
+        </span>
+      </button>
+    </li>
   );
 }
