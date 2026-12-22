@@ -9,10 +9,10 @@ import type { ContextMenuSource, ScopedThreadRef } from "@t3tools/contracts";
 import type { MouseEvent as ReactMouseEvent } from "react";
 import { botGroup, isBotThread, listBots, type ListedBot } from "@t3tools/shared/fork/threadBots";
 import { useGT } from "gt-react";
-import { BotIcon, ChevronRightIcon, PencilIcon } from "lucide-react";
+import { BotIcon, ChevronRightIcon, PencilIcon, PlusIcon } from "lucide-react";
 import * as Schema from "effect/Schema";
 
-import { openBotInstructions } from "./BotInstructionsDialog";
+import { openBotInstructions, openNewBot } from "./BotInstructionsDialog";
 import { useBotMenu } from "./botMenu";
 import { ThreadGroupIcon } from "../components/ProjectFavicon";
 import { canShareWithGuestAtom } from "../components/chat/guestShareAvailability";
@@ -65,6 +65,7 @@ export function useSidebarBots(shown: boolean, activeThreadRef: ScopedThreadRef 
     [bot.main, ...bot.others].some((thread) => keyOf(thread) === activeKey),
   );
   return {
+    shown,
     bots,
     open,
     setOpen,
@@ -224,19 +225,37 @@ export function SidebarBots(props: {
   onOpen: (ref: ScopedThreadRef) => void;
 }) {
   const gt = useGT();
-  const { bots, open, setOpen, activeKey } = props.state;
+  const { shown, bots, open, setOpen, activeKey } = props.state;
   const [expanded, setExpanded] = useLocalStorage(EXPANDED_KEY, [], ExpandedBots);
   const openBotMenu = useBotMenu();
-  if (bots.length === 0) return null;
+  if (!shown) return null;
   return (
     <section data-testid="sidebar-bots" className="shrink-0 pt-1">
-      <CollapsibleSectionHeader
-        expanded={open}
-        onClick={() => setOpen(!open)}
-        accessory={<span className="font-normal tabular-nums">{bots.length}</span>}
-      >
-        {gt({ context: "sidebar section: automations with their own threads" })`Bots`}
-      </CollapsibleSectionHeader>
+      <div className="group/bots flex items-center gap-0.5">
+        <CollapsibleSectionHeader
+          expanded={open}
+          onClick={() => setOpen(!open)}
+          accessory={
+            bots.length > 0 ? (
+              <span className="font-normal tabular-nums">{bots.length}</span>
+            ) : undefined
+          }
+        >
+          {gt({ context: "sidebar section: automations with their own threads" })`Bots`}
+        </CollapsibleSectionHeader>
+        <button
+          type="button"
+          aria-label={gt`New bot`}
+          // With no bots yet, the + is the section's only content, so it always shows.
+          className={cn(
+            "flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-sidebar-muted-foreground group-hover/bots:opacity-100 any-pointer-coarse:opacity-100 hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70",
+            bots.length > 0 && "opacity-0",
+          )}
+          onClick={openNewBot}
+        >
+          <PlusIcon aria-hidden className="size-3.5" />
+        </button>
+      </div>
       {open ? (
         <ul className="flex max-h-[40vh] flex-col gap-px overflow-y-auto">
           {bots.map((bot) => (

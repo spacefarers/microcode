@@ -489,6 +489,9 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/web/src/fork/pullRequestBypassMerge.ts`                    | A      | When to offer an admin merge past branch rules, and its confirmation                           |
 | `apps/web/src/fork/TurnIntoBotMenuItem.tsx`                      | A      | Turn into bot on a group heading, the reverse of Make a regular group                          |
 | `apps/web/src/fork/botMenu.ts`                                   | A      | A bot's right-click menu: rename, instructions, pin, archive, group, delete                    |
+| `apps/web/src/components/CommandPalette.tsx`                     | M      | Lists "New bot…"                                                                               |
+| `apps/web/src/components/chat/DraftHeroHeadline.tsx`             | M      | A new bot's draft says its first message starts the bot                                        |
+| `apps/web/src/lib/draftThreadGroup.ts`                           | M      | A new bot's draft starts the bot even with Thread groups off                                   |
 
 ### Shared packages
 

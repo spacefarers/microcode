@@ -10726,6 +10726,11 @@
     ["feature"],
     " ne sont disponibles que dans l’app de bureau."
   ],
+  "6d9f5656c97b42ae": "Convertir en bot…",
+  "22bce906cfb793b2": "Nouveau bot",
+  "6e41b24526261001": "Ce fil devient la conversation du bot. Les fils qu’il lance apparaissent sous Bots, à part des vôtres.",
+  "70c4276eea57cad1": "Nom du bot",
+  "415b630709663c28": "Créer",
   "c481c54a8fbf7b1d": "Instructions du bot",
   "f0ef4dc5f545dbe1": "À quoi sert ce bot. Il confie déjà le travail à ses propres fils.",
   "1030bd90b7424d8e": "Bots",

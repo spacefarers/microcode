@@ -1,4 +1,5 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { newBotPaletteItem } from "../fork/BotInstructionsDialog"; // microcode
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { type MessageResolver } from "../i18n/messages";
 import { ThreadContextDragGhost } from "./chat/ThreadContextDragGhost";
@@ -1641,6 +1642,7 @@ function OpenCommandPaletteDialog(props: {
       addonIcon: <SquarePenIcon className={ADDON_ICON_CLASS} />,
       groups: [{ value: NEW_THREAD_IN_GROUP, label: gt`Projects`, items: projectThreadItems }],
     });
+    actionItems.push(newBotPaletteItem(gt`New bot…`, ITEM_ICON_CLASS)); // microcode
   }
 
   if (scratchTargetEnvironmentId !== null) {

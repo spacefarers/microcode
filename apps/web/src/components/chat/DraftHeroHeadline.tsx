@@ -12,6 +12,8 @@ import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/envir
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import { T, useGT, Var } from "gt-react";
 import { FolderPlusIcon, ListTreeIcon } from "lucide-react";
+import { isBotGroup } from "@t3tools/shared/fork/threadBots"; // microcode
+import { DraftBotLine } from "../../fork/BotInstructionsDialog"; // microcode
 import { useAtomValue } from "@effect/atom-react";
 import { useRef, useState } from "react";
 
@@ -93,6 +95,9 @@ export function DraftHeroHeadline({
   const groupName = useComposerDraftStore((store) =>
     draftId ? (store.getDraftSession(draftId)?.group?.name ?? null) : null,
   );
+  const draftBot = useComposerDraftStore((store) =>
+    draftId ? isBotGroup(store.getDraftSession(draftId)?.group) : false,
+  ); // microcode
   // A machine with Thread groups off starts the thread ungrouped, so the draft names no group.
   const sendsToGroup =
     environments.find((entry) => entry.environmentId === activeProjectRef?.environmentId)
@@ -272,7 +277,9 @@ export function DraftHeroHeadline({
           {isScratchDraft ? projectSelector : orStartWithoutProject}
         </p>
       )}
-      {groupName === null || !sendsToGroup ? null : (
+      {draftBot && groupName !== null ? (
+        <DraftBotLine name={groupName} /> // microcode
+      ) : groupName === null || !sendsToGroup ? null : (
         <p className="mt-2 flex max-w-full items-center justify-center gap-1.5 text-muted-foreground text-sm">
           <ListTreeIcon aria-hidden className="size-4 shrink-0" />
           <span className="min-w-0 truncate">{gt`In group ${{ name: groupName }}`}</span>
