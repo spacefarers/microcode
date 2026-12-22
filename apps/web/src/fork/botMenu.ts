@@ -19,6 +19,7 @@ import {
   asPlainGroup,
   botMenu,
   type BotMenuAction,
+  isBoardBot,
   type ListedBot,
 } from "@t3tools/shared/fork/threadBots";
 import { hasUnseenCompletion } from "@t3tools/client-runtime/state/thread-status";
@@ -34,7 +35,7 @@ import { readThreadShells } from "../state/entities";
 import { readEnvironmentScope } from "../state/session";
 import { useUiStateStore } from "../uiStateStore";
 import { openBotInstructions } from "./BotInstructionsDialog";
-import { botCardKey, isBoardBot } from "./board/boardBot";
+import { botCardKey } from "./board/boardBot";
 
 type Thread = EnvironmentThreadShell;
 type Bot = ListedBot<Thread>;

@@ -2,7 +2,7 @@ import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environ
 import type { BotMarkState } from "@t3tools/client-runtime/state/bot-mark";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { EnvironmentId, ProjectId, type ScopedThreadRef, ThreadId } from "@t3tools/contracts";
-import { openBotQuestion } from "@t3tools/shared/fork/threadBots";
+import { isBoardBot, openBotQuestion } from "@t3tools/shared/fork/threadBots";
 import { T, useGT } from "gt-react";
 import type * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
@@ -31,7 +31,7 @@ import { BotHighlightLabel, botHighlightClass } from "../BotHighlight";
 import { readProject } from "../../state/entities";
 import { useEnvironmentThread } from "../../state/threads";
 import { Anchor } from "./anchors";
-import { type CommentHome, isBoardBot, type SentComment, useSendComment } from "./boardBot";
+import { type CommentHome, type SentComment, useSendComment } from "./boardBot";
 import { answerSince, asShown, isAskedAt, isUnread, pinExchanges, withQuote } from "./boardThread";
 import { canvasDrag, CLICK_SLOP, followPointer, isHeld } from "./drag";
 import { READABLE, type View } from "./frames";

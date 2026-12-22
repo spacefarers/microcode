@@ -58,6 +58,7 @@ import { firstLineTitle } from "../../firstLineTitle.ts";
 import * as PeerForwarding from "../../../peer/PeerForwarding.ts";
 import { isBotMain } from "../../../fork/bots.ts"; // microcode
 import { botNotesBrief } from "../../../fork/botNotes.ts"; // microcode
+import { isBoardBot, topicBot } from "@t3tools/shared/fork/threadBots"; // microcode
 import * as SpawnGroup from "../../spawnGroup.ts";
 import {
   launchCommandId,
@@ -641,8 +642,10 @@ const launchesThread = McpToolAccess.startsThreads(
         caller === undefined || replaying
           ? null
           : yield* SpawnGroup.botLaunching(context.threads, caller.id);
+      // microcode: what the Board bot launches is a bot of its own from its first turn
+      const topic = bot !== null && isBoardBot(bot) ? topicBot(input.title) : null;
       const brief =
-        bot === null || !input.message?.trim()
+        bot === null || topic !== null || !input.message?.trim()
           ? undefined
           : yield* botNotesBrief(bot).pipe(Effect.orElseSucceed(() => undefined));
       const result = yield* ThreadMessageIntake.launchThread({
@@ -659,6 +662,7 @@ const launchesThread = McpToolAccess.startsThreads(
         // A worker gets its caller's tools as they are now; later changes stay with the caller.
         ...(caller?.toolOverrides === undefined ? {} : { toolOverrides: caller.toolOverrides }),
         workspaceStrategy: strategy ?? { type: "root" },
+        ...(topic === null ? {} : { group: topic }), // microcode
         // A blank message is no message: clients that fill every optional field send "".
         ...(!input.message?.trim() && attachments.length === 0
           ? {}
@@ -712,7 +716,7 @@ const launchesThread = McpToolAccess.startsThreads(
       const run = result.projection.runs.find((run) => run.userMessageId === messageId);
       // A retry leaves the thread's group to the user. One that raced the first call only
       // shows as resumed.
-      if (caller !== undefined && !replaying && !result.resumed)
+      if (caller !== undefined && !replaying && !result.resumed && topic === null)
         yield* SpawnGroup.groupSpawnedThread(scope, context.threads, caller.id, (group) =>
           SpawnGroup.joinSpawnGroup(context.threads, thread.id, group),
         );

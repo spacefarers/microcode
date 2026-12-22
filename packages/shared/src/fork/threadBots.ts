@@ -46,6 +46,22 @@ export function botGroup(name: string, icon?: ThreadGroup["icon"]): ThreadGroup 
   };
 }
 
+/** The Board's own bot. One name is one bot everywhere, so its group's id is what tells it apart. */
+export const BOARD_BOT = botGroup("Board bot")!;
+export const isBoardBot = (group: ThreadGroup) => group.id === BOARD_BOT.id;
+
+/** A thread the Board bot launches is a bot of its own from the start, for the topic it is named. */
+export function topicBot(title: string) {
+  const group = botGroup(title);
+  return (
+    group &&
+    withBotInstructions(
+      group,
+      `You are the "${group.name}" bot on the person's Microcode Board: everything about this topic comes to you.`,
+    )
+  );
+}
+
 /**
  * The conversation that launches a bot's other threads: its oldest, as a script can add several.
  * On a machine that only runs threads for a bot elsewhere, every one is launched.

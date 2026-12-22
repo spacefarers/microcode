@@ -88,6 +88,8 @@ import { EnvironmentToolkit } from "./toolkits/environment/tools.ts";
 import * as EnvironmentHandlers from "./toolkits/environment/handlers.ts";
 import { ThemeToolkit } from "./toolkits/theme/tools.ts";
 import * as ThemeHandlers from "./toolkits/theme/handlers.ts";
+import { hasBoardCard } from "../fork/bots.ts"; // microcode
+import * as BoardWidgetTools from "../fork/boardWidgetTools.ts"; // microcode
 import { HomeWidgetToolkit } from "./toolkits/homeWidgets/tools.ts";
 import * as HomeWidgetHandlers from "./toolkits/homeWidgets/handlers.ts";
 import { ProjectToolkit } from "./toolkits/project/tools.ts";
@@ -477,6 +479,12 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
     const forge =
       limited.thread === undefined ? undefined : yield* lookupForge(limited.thread.threadId);
     const toolExposure = parseMcpToolExposureMode(request.headers[MCP_TOOL_EXPOSURE_HEADER]);
+    // microcode
+    const boardCard =
+      limited.thread !== undefined &&
+      limited.thread.subagent !== true &&
+      Option.isSome(projections) &&
+      (yield* hasBoardCard(projections.value, limited.thread.threadId));
     return {
       ...limited,
       questionCursor:
@@ -487,6 +495,7 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
       agentFeedback,
       workflows,
       threadGroups,
+      ...(boardCard ? { boardCard } : {}), // microcode
       origin,
       ...(forge === undefined ? {} : { forge }),
       ...(toolExposure === undefined ? {} : { toolExposure }),
@@ -1662,6 +1671,12 @@ const layerHomeWidgetToolkit = Layer.unwrap(
   ),
 );
 
+// microcode
+const layerBoardWidgetToolkit = servedToolkitRegistration(
+  BoardWidgetTools.BoardWidgetToolkit,
+  BoardWidgetTools.layer,
+);
+
 export const layerProjectRegistration = servedToolkitRegistration(
   ProjectToolkit,
   ProjectHandlers.layer,
@@ -1749,6 +1764,7 @@ export const layerTools = Layer.mergeAll(
   layerEnvironmentToolkit,
   layerThemeToolkit,
   layerHomeWidgetToolkit,
+  layerBoardWidgetToolkit, // microcode
   layerPreviewControlsRegistration,
   layerWorktreeToolkitRegistration,
   layerPullRequestsToolkit,

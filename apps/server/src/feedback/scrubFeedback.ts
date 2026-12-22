@@ -71,6 +71,10 @@ const redactAll = (text: string, patterns: ReadonlyArray<RegExp>) => {
   return result + text.slice(at);
 };
 
+/** microcode: only what is shaped like a credential, for text that is meant to be read. */
+export const redactCredentials = (text: string) =>
+  redactAll(text, [TOKEN_PREFIX, JWT, CREDENTIAL_URL]);
+
 /**
  * Removes anything shaped like a secret, email address, or URL with credentials,
  * values the server knows are private to this caller, then file paths, and caps

@@ -25,6 +25,7 @@ import * as ServerConfig from "../config.ts";
 import * as DeviceService from "../device/DeviceService.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as EnvironmentThemeService from "../environmentTheme.ts";
+import * as BoardWidgets from "../fork/boardWidgets.ts"; // microcode
 import * as HomeWidgets from "../homeWidgets.ts";
 import * as GitManager from "../git/GitManager.ts";
 import * as GitWorkflowService from "../git/GitWorkflowService.ts";
@@ -203,6 +204,10 @@ const layerIdentityAndStores = Layer.mergeAll(
   DocumentText.layer,
   EnvironmentThemeService.layer,
   HomeWidgets.layer,
+  BoardWidgets.layer.pipe(
+    Layer.provide(ProjectionStoreV2.layer),
+    Layer.provide(ProcessRunner.layer),
+  ), // microcode
   HostResources.layer,
   ProjectStore.layer,
   ProjectionStoreV2.layer,
@@ -350,6 +355,7 @@ it.layer(layerAdvertisedTools)("AgentContextBudget", (it) => {
           ["t3_background_wait", { "anthropic/alwaysLoad": true }],
           ["wake_me", { "anthropic/alwaysLoad": true }], // microcode
           ["request_secret", { "anthropic/alwaysLoad": true }],
+          ["board_widget", { "anthropic/alwaysLoad": true }], // microcode: only bots are offered it
           ["send_to_user", { "anthropic/alwaysLoad": true }],
         ]);
       }),
@@ -372,7 +378,8 @@ it.layer(layerAdvertisedTools)("AgentContextBudget", (it) => {
                 const enabledWhen = Context.getOrUndefined(annotations, McpSchema.EnabledWhen);
                 return (
                   enabledWhen !== McpInvocationContext.hiddenFromThreads &&
-                  enabledWhen !== McpInvocationContext.linkedCallersOnly
+                  enabledWhen !== McpInvocationContext.linkedCallersOnly &&
+                  enabledWhen !== McpInvocationContext.onlyForBoardCards // microcode
                 );
               })
               .map(({ tool }) => ({

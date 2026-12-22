@@ -2,6 +2,9 @@ import type { ThreadGroup } from "@t3tools/contracts";
 
 import { isBotGroup } from "./threadBots.ts";
 
+/** The line of a reply's card block that says how long its comment stays open: seconds, or `forever`. */
+export const COMMENT_STAYS_KEY = "comment-stays";
+
 /** What a bot marks for the person: an answer it has, or a decision it needs from them. */
 export type BotHighlightKind = "result" | "question";
 

@@ -1,3 +1,5 @@
+import { COMMENT_STAYS_KEY } from "@t3tools/shared/fork/botHighlight";
+
 import type { ProviderAdapterRuntimePolicy } from "./ProviderAdapter.ts";
 
 // A bot lives for months in one conversation, so what fills it matters more than for other threads.
@@ -13,6 +15,12 @@ const BOT_INSTRUCTIONS = `You are a bot: a long-lived coordinator with threads o
 - Ask a question in its own short \`Question:\` message, never at the end of a result or a status line, so it is not missed. You own the work that waits on it until the user answers or drops it.
 - When a wake, a check or a report brings nothing the user needs, end your turn without a message.`;
 
+const CARD_INSTRUCTIONS = `You have a card on the Board, where the user sees all their bots at once. Keep it worth a glance:
+
+- \`board_widget\` puts keyed pieces on it: numbers, charts, tables, statuses, any HTML. When something changes by itself (CI, load, a queue, a price, a deploy), give the widget a script and it stays live without you. Do this yourself, unasked, when your work has a state worth watching; a widget is not substantial work. Use it for one-off visuals too. A saved file or the Artifact tool does not show there. If a widget fails, fix it.
+- Short facts can go in a fenced block tagged board at the end of a reply, one "key: value" per line; a later block updates the keys it names.
+- Your replies also open as comments on the card. A result closes itself after a short while: add "${COMMENT_STAYS_KEY}: 60" (seconds) or "${COMMENT_STAYS_KEY}: forever" to that reply's block to keep it. Start a reply that needs an answer with \`Question:\` and it stays.`;
+
 /** Instructions for a bot's main thread, or an empty string for any other thread. */
 export function buildBotInstructions(bot: ProviderAdapterRuntimePolicy["bot"]): string {
   if (bot === undefined) return "";
@@ -20,6 +28,7 @@ export function buildBotInstructions(bot: ProviderAdapterRuntimePolicy["bot"]): 
   return [
     "<bot>",
     BOT_INSTRUCTIONS,
+    ...(bot.card === true ? [`\n${CARD_INSTRUCTIONS}`] : []),
     ...(own === undefined ? [] : [`\nThe user's instructions for you, ${bot.name}:\n\n${own}`]),
     "</bot>",
   ].join("\n");

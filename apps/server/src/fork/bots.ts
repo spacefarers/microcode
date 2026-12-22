@@ -7,7 +7,7 @@ import {
   type ThreadId,
 } from "@t3tools/contracts";
 import { botHighlight } from "@t3tools/shared/fork/botHighlight";
-import { botMain, isBotGroup } from "@t3tools/shared/fork/threadBots";
+import { botMain, isBoardBot, isBotGroup } from "@t3tools/shared/fork/threadBots";
 import { formatThreadLink } from "@t3tools/shared/threadLinks";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -68,6 +68,20 @@ export const isBotMain = <E>(
   );
 };
 
+/** Whether the thread is a bot's main one with a card on the Board: every bot but the Board's own. */
+export const hasBoardCard = (
+  projections: ProjectionStore.ProjectionStoreV2["Service"],
+  threadId: ThreadId,
+) =>
+  projections.getThreadShell(threadId).pipe(
+    Effect.flatMap((thread) =>
+      thread === null || !isBotGroup(thread.group) || isBoardBot(thread.group)
+        ? Effect.succeed(false)
+        : isBotMain(projections, thread),
+    ),
+    Effect.orElseSucceed(() => false),
+  );
+
 /** Gives a bot's main thread its instructions, read again for each turn. */
 export const layerRuntimePolicy = Layer.effect(
   RuntimePolicy.RuntimePolicyV2,
@@ -88,7 +102,14 @@ export const layerRuntimePolicy = Layer.effect(
         );
         if (!main) return policy;
         const { name, instructions } = group;
-        return { ...policy, bot: { name, ...(instructions ? { instructions } : {}) } };
+        return {
+          ...policy,
+          bot: {
+            name,
+            ...(instructions ? { instructions } : {}),
+            ...(isBoardBot(group) ? {} : { card: true }),
+          },
+        };
       }),
     });
   }),

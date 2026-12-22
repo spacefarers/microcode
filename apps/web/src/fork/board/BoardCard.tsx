@@ -32,6 +32,7 @@ import {
 } from "./frames";
 import { needsPerson } from "./needs";
 import { ThreadVisual } from "./ThreadVisual";
+import { useBotWidgets, widgetPageId, WidgetView } from "./Widgets";
 
 /** A card: a bot with the threads it runs, or a thread the Board bot started. */
 export interface Card {
@@ -119,10 +120,12 @@ export function BoardCard(props: {
     : null;
   // A bot that writes card parts gets them as its card; one that does not shows its latest answer.
   const parts = projection ? cardParts(projection) : [];
+  const widgets = useBotWidgets(main);
+  const written = parts.length > 0 || widgets.length > 0;
   // A bot's pins start on its card; one saved anywhere is shown where it was saved.
   const starts = new Set([
     ...(reply?.botPins ?? []),
-    ...(parts.length > 0 ? (reply?.told ?? []) : []),
+    ...(written ? (reply?.told ?? []) : []),
     ...(reply?.asking ? [reply.asking] : []),
   ]);
   const started = [...starts].flatMap((messageId): Pin[] => {
@@ -151,10 +154,13 @@ export function BoardCard(props: {
   const incoming = shown
     .filter((pin) => pin.from && !pin.placed)
     .toSorted((a, b) => order.indexOf(a.from!) - order.indexOf(b.from!));
+  /** The pages on the card, by what tells one from another. */
+  const pages = [found?.render.attachmentId ?? "", ...widgets.map(widgetPageId)];
   /** What the card shows; while it is the same the card only gets wider, so it cannot flip. */
   const shows = JSON.stringify([
     found?.render.attachmentId,
-    parts.length > 0 ? parts.map(({ key: name, value }) => [name, value]) : reply?.text,
+    widgets.map(({ key: name, view }) => [name, view]),
+    written ? parts.map(({ key: name, value }) => [name, value]) : reply?.text,
   ]);
   const markdown = {
     cwd: readProject(scopeProjectRef(main.environmentId, main.projectId))?.workspaceRoot,
@@ -186,11 +192,17 @@ export function BoardCard(props: {
     const fits = cardColumns(
       columns,
       { w: box.offsetWidth, h: box.offsetHeight },
-      Math.max(renderWidths.get(found?.render.attachmentId ?? "") ?? 0, tableWidth(box)),
+      Math.max(tableWidth(box), ...pages.map((page) => renderWidths.get(page) ?? 0)),
     );
     const next = knownColumns.get(key)?.content === shows ? Math.max(columns, fits) : fits;
     knownColumns.set(key, { content: shows, columns: next });
     setColumns(next);
+  };
+  /** Makes room for a page wider than its frame. */
+  const widen = (pixels: number, page: string) => {
+    if (renderWidths.has(page)) return;
+    renderWidths.set(page, card.current!.offsetWidth + pixels);
+    fitColumns();
   };
   const observeCard = (element: HTMLElement) => {
     card.current = element;
@@ -276,22 +288,21 @@ export function BoardCard(props: {
           columns === CARD_COLUMNS && "[&_td]:wrap-anywhere [&_th]:wrap-anywhere",
         )}
       >
+        {widgets.map((widget) => (
+          <WidgetView key={widget.key} widget={widget} main={main} onOverflow={widen} />
+        ))}
         <CardVisual
           main={main}
           found={found}
           others={others}
           markOf={props.markOf}
           activityAt={activityAt}
-          hasParts={parts.length > 0}
-          onOverflow={(pixels, render) => {
-            if (renderWidths.has(render)) return;
-            renderWidths.set(render, card.current!.offsetWidth + pixels);
-            fitColumns();
-          }}
+          hasParts={written}
+          onOverflow={widen}
         >
           {parts.length > 0 ? (
             <CardParts parts={parts} markdown={markdown} />
-          ) : reply?.text ? (
+          ) : reply?.text && !written ? (
             <div {...partProps("answer")}>
               <ChatMarkdown text={reply.text} {...markdown} />
             </div>

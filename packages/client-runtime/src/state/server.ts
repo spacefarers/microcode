@@ -58,6 +58,7 @@ import * as EnvironmentRegistry from "../connection/registry.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import { safeErrorLogAttributes } from "../errors/safeLog.ts";
 import * as Persistence from "../platform/persistence.ts";
+import { withBoardWidgets } from "./boardWidgets.ts"; // microcode
 import { persistQuery, type QueryPersistence } from "./queryPersistence.ts";
 import { sameData } from "./sameData.ts";
 import {
@@ -1734,6 +1735,13 @@ export function createServerEnvironmentAtoms<R, E>(
       label: "environment-data:server:home-widgets:live",
       tag: WS_METHODS.homeWidgetsSubscribe,
     }),
+    // microcode: scripts run while this is held, so nothing keeps it past its last reader
+    boardWidgetsLive: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+      label: "environment-data:server:board-widgets:live",
+      tag: WS_METHODS.boardWidgetsSubscribe,
+      idleTtlMs: 0,
+      transform: withBoardWidgets,
+    }),
     // A cold transcript scan is measured in seconds, so persist settled daily summaries
     // locally and keep results warm across window switches and revisits. Automatic reads
     // allow the server to reuse a recent superset scan; explicit Refresh forces a fresh scan.
@@ -2095,6 +2103,11 @@ export function createServerEnvironmentAtoms<R, E>(
       tag: WS_METHODS.homeWidgetsApplyEdits,
       scheduler: configScheduler,
       concurrency: configConcurrency,
+    }),
+    // microcode
+    controlBoardWidget: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:board-widget:control",
+      tag: WS_METHODS.boardWidgetsControl,
     }),
     deleteHomeWidget: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:home-widget:delete",

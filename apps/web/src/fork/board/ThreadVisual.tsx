@@ -40,15 +40,11 @@ export const BoardInput = createContext<
   ((message: Exclude<BoardFrameMessage, { type: "width" }>) => void) | null
 >(null);
 
-/** Shows a render found by useLatestRender, at its page's full height. */
-export function RenderView(props: {
-  found: NonNullable<ReturnType<typeof useLatestRender>>;
-  /** The page is this many pixels wider than its frame. */
-  onOverflow?: (pixels: number, render: string) => void;
-}) {
-  const { found } = props;
-  const { attachmentId, height } = found.render;
-  const frame = useRef<HTMLIFrameElement>(null);
+/** Hears what a sandboxed page on the Board passes on, and how much wider than its frame it is. */
+export function useBoardFrame(
+  frame: React.RefObject<HTMLIFrameElement | null>,
+  onOverflow?: (pixels: number) => void,
+) {
   const input = useContext(BoardInput);
   const receive = useEffectEvent((event: MessageEvent) => {
     const element = frame.current;
@@ -56,7 +52,7 @@ export function RenderView(props: {
     const message = readBoardFrameMessage(event.data);
     if (message === null) return;
     if (message.type === "width") {
-      props.onOverflow?.(message.width - element.clientWidth, attachmentId);
+      onOverflow?.(message.width - element.clientWidth);
       return;
     }
     if (message.type === "space") {
@@ -74,6 +70,18 @@ export function RenderView(props: {
     window.addEventListener("message", listen);
     return () => window.removeEventListener("message", listen);
   }, []);
+}
+
+/** Shows a render found by useLatestRender, at its page's full height. */
+export function RenderView(props: {
+  found: NonNullable<ReturnType<typeof useLatestRender>>;
+  /** The page is this many pixels wider than its frame. */
+  onOverflow?: (pixels: number, render: string) => void;
+}) {
+  const { found } = props;
+  const { attachmentId, height } = found.render;
+  const frame = useRef<HTMLIFrameElement>(null);
+  useBoardFrame(frame, (pixels) => props.onOverflow?.(pixels, attachmentId));
   return (
     <HtmlRenderFrame
       key={attachmentId}

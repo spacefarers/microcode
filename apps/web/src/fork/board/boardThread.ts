@@ -1,5 +1,5 @@
 import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts";
-import { botHighlight } from "@t3tools/shared/fork/botHighlight";
+import { botHighlight, COMMENT_STAYS_KEY } from "@t3tools/shared/fork/botHighlight";
 import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
 import { compactDynamicToolOutput } from "@t3tools/shared/toolOutput";
 import * as DateTime from "effect/DateTime";
@@ -29,8 +29,6 @@ const withoutParts = (text: string) =>
 
 /** How long a comment a bot starts stays open before it resolves itself. A bot can set its own. */
 export const COMMENT_STAYS_SECONDS = 20;
-/** The line of a card block that says how long that reply's comment stays: seconds, or `forever`. */
-export const COMMENT_STAYS_KEY = "comment-stays";
 const STAYS_FOREVER = "forever";
 
 /** The `key: value` lines of a message's card blocks. */

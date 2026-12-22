@@ -507,6 +507,8 @@ import {
   HomeWidgetListInput,
   HomeWidgetListResult,
 } from "./homeWidget.ts";
+// microcode
+import { BoardWidgetControlInput, BoardWidgetError, BoardWidgetsUpdate } from "./boardWidget.ts";
 import {
   SecretRequestAnswerInput,
   SecretRequestError,
@@ -724,6 +726,8 @@ export const WS_METHODS = {
   homeWidgetsSubscribe: "homeWidgets.subscribe",
   homeWidgetsDelete: "homeWidgets.delete",
   homeWidgetsApplyEdits: "homeWidgets.applyEdits",
+  boardWidgetsSubscribe: "boardWidgets.subscribe", // microcode
+  boardWidgetsControl: "boardWidgets.control", // microcode
   scheduledTasksUpsert: "scheduledTasks.upsert",
   scheduledTasksSetEnabled: "scheduledTasks.setEnabled",
   scheduledTasksDelete: "scheduledTasks.delete",
@@ -2726,6 +2730,21 @@ const WsHomeWidgetsSubscribeRpc = Rpc.make(WS_METHODS.homeWidgetsSubscribe, {
   stream: true,
 });
 
+// microcode
+const WsBoardWidgetsSubscribeRpc = Rpc.make(WS_METHODS.boardWidgetsSubscribe, {
+  payload: Schema.Struct({}),
+  success: BoardWidgetsUpdate,
+  error: Schema.Union([BoardWidgetError, EnvironmentAuthorizationError]),
+  stream: true,
+});
+
+// microcode
+const WsBoardWidgetsControlRpc = Rpc.make(WS_METHODS.boardWidgetsControl, {
+  payload: BoardWidgetControlInput,
+  success: Schema.Void,
+  error: Schema.Union([BoardWidgetError, EnvironmentAuthorizationError]),
+});
+
 const WsHomeWidgetsDeleteRpc = Rpc.make(WS_METHODS.homeWidgetsDelete, {
   payload: HomeWidgetDeleteInput,
   success: HomeWidgetDeleteResult,
@@ -2901,6 +2920,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsHomeWidgetsSubscribeRpc,
   WsHomeWidgetsDeleteRpc,
   WsHomeWidgetsApplyEditsRpc,
+  WsBoardWidgetsSubscribeRpc, // microcode
+  WsBoardWidgetsControlRpc, // microcode
   WsScheduledTasksUpsertRpc,
   WsScheduledTasksSetEnabledRpc,
   WsScheduledTasksDeleteRpc,

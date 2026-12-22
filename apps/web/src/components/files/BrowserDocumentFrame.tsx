@@ -358,6 +358,9 @@ export function HtmlRenderDocument(props: {
   readonly containScroll?: boolean | undefined;
   /** microcode: loads the page before it is near the screen, where its size decides a layout. */
   readonly eager?: boolean | undefined;
+  /** microcode: the page itself, for a host that has it instead of a URL. */
+  readonly srcDoc?: string | undefined;
+  readonly onPageLoad?: () => void;
   /** Reports fullscreen changes so virtualized rows can stay mounted. */
   readonly onFullscreenChange?: ((fullscreen: boolean) => void) | undefined;
 }) {
@@ -517,7 +520,7 @@ export function HtmlRenderDocument(props: {
     <>
       <iframe
         ref={frameRef}
-        src={src}
+        {...(props.srcDoc === undefined ? { src } : { srcDoc: props.srcDoc })} // microcode
         title={props.title}
         // Never allow-same-origin: the opaque origin keeps the page out of the app's session.
         sandbox="allow-scripts allow-forms"
@@ -537,6 +540,7 @@ export function HtmlRenderDocument(props: {
           // Covers a theme change that landed while the page was loading.
           postTheme();
           postShortcuts();
+          props.onPageLoad?.(); // microcode
         }}
         // Match the blank document's scheme to avoid dark-mode white flashes, then follow the app after load.
         className={cn("border-0 scheme-light", props.className)}

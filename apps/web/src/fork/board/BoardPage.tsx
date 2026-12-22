@@ -34,8 +34,7 @@ import {
   botCardKey,
   boardBots as listBoardBots,
   personBots,
-  topicBot,
-  withCardRules,
+  withoutOldCardRules,
 } from "./boardBot";
 import { BoardCard, type Card, CARD_ATTR, ownsInput, ROW_ATTR } from "./BoardCard";
 import { hasDraft, Pin, type PinActions, type PinBot, PinView, type ShownPin } from "./BoardPins";
@@ -234,41 +233,16 @@ export function BoardPage() {
   const pendingArrangement = arrangement !== null && arrangement.id !== layout.arranged;
   const arrangeOnOpen = useRef(true);
   const setGroups = useSetThreadGroups();
-  const adopted = useRef(new Set<string>());
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the Board bot's agent cannot group threads while Thread groups is off, so the Board makes each open thread it launched its own topic bot, keeping its card's place, and gives every bot on it the current card rules
+  const cleaned = useRef(new Set<string>());
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- takes out the card rules an earlier Board wrote into bots' own instructions, once each
   useEffect(() => {
-    const changes = boardBots.flatMap((bot) =>
-      startedBy(bot).flatMap((thread) => {
-        const group = topicBot(thread.title);
-        if (!group || thread.settledOverride === "settled" || adopted.current.has(keyOf(thread)))
-          return [];
-        adopted.current.add(keyOf(thread));
-        return [{ thread, group, from: keyOf(thread), to: botCardKey({ main: thread, group }) }];
-      }),
-    );
-    const refreshed = bots.flatMap((bot) => {
-      const group = withCardRules(bot.group);
-      const key = `${bot.main.environmentId}:${group?.instructions}`;
-      if (!group || adopted.current.has(key)) return [];
-      adopted.current.add(key);
-      // Only the bot's own thread: the threads it launched carry a group that says so.
-      return [{ thread: bot.main, group }];
+    const changes = bots.flatMap(({ main, group }) => {
+      const clean = withoutOldCardRules(group);
+      if (!clean || cleaned.current.has(main.id)) return [];
+      cleaned.current.add(main.id);
+      return [{ thread: main, group: clean }];
     });
-    if (refreshed.length > 0) void setGroups(refreshed);
-    if (changes.length === 0) return;
-    setLayout((current) => ({
-      ...current,
-      frames: {
-        ...current.frames,
-        ...Object.fromEntries(
-          changes.flatMap(({ from, to }) => {
-            const at = current.frames[from] ?? frames.get(from);
-            return at ? [[to, { x: at.x, y: at.y }]] : [];
-          }),
-        ),
-      },
-    }));
-    void setGroups(changes.map(({ thread, group }) => ({ thread, group })));
+    if (changes.length > 0) void setGroups(changes);
   });
   const pins = [...layout.pins, ...(draft ? [draft] : [])].filter(
     (pin) => !pin.resolved && (pin.card === null || byKey.has(pin.card)),
