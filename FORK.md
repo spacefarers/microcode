@@ -436,7 +436,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/server/src/fork/botQuestions.ts`                      | A      | Wakes a bot to ask again when its question to the person sat unanswered, with backoff and a cap |
 | `apps/server/src/http.ts`                                   | M      | Serves a rendered page shown on the Board with the boardFrame.ts script                         |
 | `apps/server/src/assets/AssetAccess.ts`                     | M      | Reads rendered pages up to their own size limit for the Board                                   |
-| `apps/server/src/htmlRender/HtmlRender.ts`                  | M      | Exports the page size limit                                                                     |
+| `apps/server/src/htmlRender/HtmlRender.ts`                  | M      | Exports the page size limit; pictures Board code, whose own policy loads nothing                |
 | `apps/server/src/feedback/scrubFeedback.ts`                 | M      | Exports the credential rules, which data and errors on Board cards go through too               |
 | `apps/server/src/fork/threadCommand.ts`                     | A      | Runs a command an agent set, with its thread's access, for `wake_me` and Board cards            |
 | `apps/server/src/mcp/McpToolAccess.ts`                      | M      | Access for `board_card`                                                                         |
@@ -517,7 +517,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/web/src/components/chat/ComposerPrimaryActions.tsx`        | M      | Exports the send button look for the Board's comment box                                       |
 | `apps/web/src/fork/board/CardVisual.tsx`                         | A      | Board: every bot's card has a visual: its threads' newest render, its parts, or a timeline     |
 | `apps/web/src/components/chat/HtmlRenderFrame.tsx`               | M      | Lets the Board address a rendered page's URL and frame                                         |
-| `apps/web/src/components/files/BrowserDocumentFrame.tsx`         | M      | Lets the Board load a rendered page before it is near the screen                               |
+| `apps/web/src/components/files/BrowserDocumentFrame.tsx`         | M      | Lets the Board load a page early or give it as text, and load no image for the latter          |
 | `apps/web/src/fork/board/BoardCard.tsx`                          | A      | Board: one card, as big as what its bot wrote; it moves but has no size of its own             |
 | `apps/web/src/fork/board/ResolvedComments.tsx`                   | A      | Board: the list resolved comments can be reopened from                                         |
 | `apps/web/src/fork/board/anchors.ts`                             | A      | Board: keeps a comment on its card's component as the card changes size                        |
@@ -526,6 +526,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/web/src/fork/board/needs.ts`                               | A      | Board: whether work waits on the person                                                        |
 | `apps/web/src/fork/board/CardLines.tsx`                          | A      | Board: the values a bot wrote as lines: text, progress bars, small charts                      |
 | `apps/web/src/fork/board/Pieces.tsx`                             | A      | Board: a bot's code in its page, how current its data is, and run, pause or remove             |
+| `apps/web/src/fork/board/frameFocus.ts`                          | A      | Board: a page takes the keyboard only when the person presses in it or tabs to it              |
 
 ### Shared packages
 

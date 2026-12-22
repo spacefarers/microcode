@@ -1,40 +1,54 @@
 import { useEffect } from "react";
 
-/** A Tab that moves into a page is followed by the focus change at once. */
-const TAB_MS = 300;
+/** Nobody types a word and presses inside a page this soon after. */
+const TYPING_MS = 1000;
+/** Past this, the browser no longer counts the person's last input here as recent. */
+const ACTIVATION_MS = 5000;
 
 /**
- * Keeps a page on the Board from taking the keyboard by itself, as its scripts can: focus may move
- * into one only when the person points at it or tabs to it. Otherwise it goes back where it was,
- * so nothing typed elsewhere reaches the page and it cannot act as if the person were using it.
+ * Keeps a page on the Board from taking the keyboard by itself, as its scripts can. Its own page
+ * already refuses that (see piecePage.ts); this holds even for one that gets around it. A real press
+ * inside a page tells the app nothing but that its window was just used, so focus may move into one
+ * unless the person was typing here a moment ago, or has used nothing at all. Otherwise it goes back.
  */
 export function useFrameFocus(board: React.RefObject<HTMLElement | null>) {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- follows focus, which moves into a sandboxed page without an event the app could handle
   useEffect(() => {
     let last: Element | null = null;
-    let tabbedAt = -Infinity;
+    let typedAt = -Infinity;
+    let usedAt = -Infinity;
     const focused = (event: FocusEvent) => {
       if (event.target instanceof Element && !(event.target instanceof HTMLIFrameElement))
         last = event.target;
     };
-    const key = (event: KeyboardEvent) => {
-      if (event.key === "Tab") tabbedAt = performance.now();
+    const used = (event: Event) => {
+      usedAt = performance.now();
+      // Tab moves into a page on purpose.
+      if (event instanceof KeyboardEvent) typedAt = event.key === "Tab" ? -Infinity : usedAt;
     };
     const left = () => {
       const frame = document.activeElement;
       if (!(frame instanceof HTMLIFrameElement) || !board.current?.contains(frame)) return;
-      if (frame.matches(":hover") || performance.now() - tabbedAt < TAB_MS) return;
-      // A finger leaves no pointer over the page to check.
-      if (window.matchMedia("(pointer: coarse)").matches) return;
-      frame.blur();
-      if (last instanceof HTMLElement && last.isConnected) last.focus({ preventScroll: true });
+      const now = performance.now();
+      const pressed = navigator.userActivation?.isActive !== false;
+      if (now - typedAt > TYPING_MS && (pressed || now - usedAt < ACTIVATION_MS)) return;
+      const back = last;
+      // Once this change is over: handed back during it, focus would still end up in the page.
+      setTimeout(() => {
+        if (document.activeElement !== frame) return;
+        frame.blur();
+        window.focus();
+        if (back instanceof HTMLElement && back.isConnected) back.focus({ preventScroll: true });
+      });
     };
     window.addEventListener("focusin", focused);
-    window.addEventListener("keydown", key, true);
+    window.addEventListener("keydown", used, true);
+    window.addEventListener("pointerdown", used, true);
     window.addEventListener("blur", left);
     return () => {
       window.removeEventListener("focusin", focused);
-      window.removeEventListener("keydown", key, true);
+      window.removeEventListener("keydown", used, true);
+      window.removeEventListener("pointerdown", used, true);
       window.removeEventListener("blur", left);
     };
   }, [board]);

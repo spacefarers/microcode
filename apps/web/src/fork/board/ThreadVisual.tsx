@@ -70,8 +70,7 @@ export function useBoardFrame(
       if (!message.down || document.activeElement === element) input?.(message);
       return;
     }
-    // The page can say anything, so the pointer counts only while it is there, and only inside.
-    if (message.type !== "wheel" && !element.matches(":hover")) return;
+    // The page can say anything, so whatever it reports counts as being inside it.
     const box = element.getBoundingClientRect();
     const scale = box.width / element.offsetWidth;
     const inside = (at: number, size: number) => Math.min(size, Math.max(0, at)) * scale;

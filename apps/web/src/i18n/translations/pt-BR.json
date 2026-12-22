@@ -10857,6 +10857,7 @@
   "f2a5741a88124a6e": ["Dados antigos, de ", ["age"]],
   "c7f5b5951c634a57": ["Atualizado ", ["age"]],
   "1fb015beb8e59305": "O código tem um erro",
+  "fb5888ce4356bbab": "Sua última alteração não foi salva",
   "7f254938f888d5f8": [["command"], ", a cada ", ["seconds"], " segundos"],
   "ce0d1b0a04342a5b": "Não executa nada na sua máquina.",
   "ce264e69cd7eca9d": "Executa enquanto houver um Board aberto, com o acesso deste bot:",

@@ -10894,6 +10894,7 @@
   "f2a5741a88124a6e": ["Données anciennes : ", ["age"]],
   "c7f5b5951c634a57": ["Mis à jour ", ["age"]],
   "1fb015beb8e59305": "Son code contient une erreur",
+  "fb5888ce4356bbab": "Votre dernière modification n’a pas été enregistrée",
   "7f254938f888d5f8": [["command"], ", toutes les ", ["seconds"], " secondes"],
   "ce0d1b0a04342a5b": "Il n’exécute rien sur votre machine.",
   "ce264e69cd7eca9d": "S’exécute tant qu’un Board est ouvert, avec les accès de ce bot :",
