@@ -2,10 +2,10 @@
 import * as NodeEvents from "node:events";
 
 import { INCOGNITO_BROWSER_PROFILE_ID } from "@t3tools/contracts";
-import type { Browser, BrowserContext, BrowserType } from "playwright-core";
+import type { Browser, BrowserContext, BrowserType, CDPSession } from "playwright-core";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { ServerBrowserContexts } from "./ServerBrowserContexts.ts";
+import { presentAsChrome, ServerBrowserContexts } from "./ServerBrowserContexts.ts";
 
 const launches = {
   launch: vi.fn<BrowserType["launch"]>(),
@@ -267,6 +267,84 @@ describe("ServerBrowserContexts", () => {
     expect(launches.launch).toHaveBeenLastCalledWith(
       expect.objectContaining({ chromiumSandbox: true }),
     );
+    await pool.close();
+  });
+
+  // microcode: verify configured proxy applies to both persistent and shared browser sessions
+  it("routes both persistent and shared sessions through T3CODE_SERVER_BROWSER_PROXY", async () => {
+    launches.persistent.mockResolvedValue(makeContext() as unknown as BrowserContext);
+    launches.launch.mockResolvedValue(makeBrowser() as unknown as Browser);
+    const pool = new ServerBrowserContexts({
+      ...options(),
+      env: { T3CODE_SERVER_BROWSER_PROXY: "http://us-pr.oxylabs.io:10001" },
+    });
+    await pool.contextFor("default");
+    await pool.contextFor(INCOGNITO_BROWSER_PROFILE_ID);
+    const expected = expect.objectContaining({
+      proxy: {
+        server: "http://us-pr.oxylabs.io:10001",
+        bypass: "localhost,127.0.0.1,::1,[::1],*.localhost",
+      },
+      args: expect.arrayContaining(["--force-webrtc-ip-handling-policy=disable_non_proxied_udp"]),
+    });
+    expect(launches.persistent).toHaveBeenCalledWith("/test/profiles/default", expected);
+    expect(launches.launch).toHaveBeenCalledWith(expected);
+    await pool.close();
+  });
+
+  // microcode: verify desktop-Chrome footprint override and optional full Chrome executable
+  it("applies desktop-Chrome language, sanitized platformVersion, and footprint script", async () => {
+    const send = vi.fn(async (method: string) => {
+      if (method === "Browser.getVersion") {
+        return {
+          product: "HeadlessChrome/158.0.8127.88",
+          userAgent:
+            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.8127.88 Safari/537.36",
+        };
+      }
+      return {};
+    });
+    await presentAsChrome({ send } as unknown as CDPSession, { platform: "linux", arch: "x64" });
+    expect(send).toHaveBeenCalledWith(
+      "Emulation.setUserAgentOverride",
+      expect.objectContaining({
+        userAgent:
+          "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+        acceptLanguage: "en-US,en",
+        userAgentMetadata: expect.objectContaining({
+          platform: "Linux",
+          platformVersion: expect.stringMatching(/^\d+(?:\.\d+){0,2}$/),
+        }),
+      }),
+    );
+    expect(send).toHaveBeenCalledWith("Page.enable");
+    expect(send).toHaveBeenCalledWith(
+      "Page.addScriptToEvaluateOnNewDocument",
+      expect.objectContaining({ source: expect.stringContaining("window") }),
+    );
+    const methods = send.mock.calls.map(([method]) => method);
+    expect(methods.indexOf("Page.enable")).toBeLessThan(
+      methods.indexOf("Page.addScriptToEvaluateOnNewDocument"),
+    );
+  });
+
+  it("uses T3CODE_SERVER_BROWSER_EXECUTABLE with --headless=new and omits pinned --user-agent", async () => {
+    launches.launch.mockResolvedValue(makeBrowser() as unknown as Browser);
+    const configuration = options();
+    const pool = new ServerBrowserContexts({
+      ...configuration,
+      env: { T3CODE_SERVER_BROWSER_EXECUTABLE: "/usr/bin/google-chrome" },
+    });
+    await pool.contextFor(INCOGNITO_BROWSER_PROFILE_ID);
+    expect(configuration.executable).not.toHaveBeenCalled();
+    expect(launches.launch).toHaveBeenCalledWith(
+      expect.objectContaining({
+        executablePath: "/usr/bin/google-chrome",
+        args: expect.arrayContaining(["--lang=en-US", "--accept-lang=en-US,en", "--headless=new"]),
+      }),
+    );
+    const launchArgs = launches.launch.mock.calls[0]?.[0]?.args ?? [];
+    expect(launchArgs.some((arg) => arg.startsWith("--user-agent="))).toBe(false);
     await pool.close();
   });
 });

@@ -7,6 +7,14 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import type { Browser, BrowserContext, BrowserType, CDPSession } from "playwright-core";
 
+import {
+  CHROME_FOOTPRINT_SCRIPT,
+  DEFAULT_ACCEPT_LANGUAGE,
+  sanitizePlatformVersion,
+  serverBrowserExecutableOverride,
+  serverBrowserFootprintArgs,
+} from "../fork/serverBrowserFootprint.ts"; // microcode: desktop-Chrome browser footprint
+import { SERVER_BROWSER_PROXY_ARGS, serverBrowserProxy } from "../fork/serverBrowserProxy.ts"; // microcode: optional server browser proxy
 import { sandboxDisabled } from "./PreviewBrowserHost.ts";
 
 // Playwright needs its files on disk. createRequire also resolves it from a Node SEA executable.
@@ -112,11 +120,12 @@ const chromeIdentity = (
   ];
   return {
     userAgent: browser.userAgent.replace(/HeadlessChrome\/[\d.]+/, chromeToken(major)),
+    acceptLanguage: DEFAULT_ACCEPT_LANGUAGE, // microcode: match desktop Chrome Accept-Language and navigator.languages
     userAgentMetadata: {
       brands: brands((value) => value),
       fullVersionList: brands((value) => (value === major ? fullVersion : `${value}.0.0.0`)),
       platform: UA_PLATFORMS[host.platform] ?? "Unknown",
-      platformVersion: host.platform === "linux" ? host.release : "",
+      platformVersion: sanitizePlatformVersion(host.platform, host.release), // microcode: strip cloud/distro kernel suffix
       architecture: host.arch.startsWith("arm") ? "arm" : "x86",
       bitness: host.arch.endsWith("64") ? "64" : "32",
       model: "",
@@ -133,6 +142,8 @@ export const presentAsChrome = async (
   const browser = await cdp.send("Browser.getVersion");
   const identity = chromeIdentity(browser, { ...host, release: NodeOS.release() });
   if (identity) await cdp.send("Emulation.setUserAgentOverride", identity);
+  await cdp.send("Page.enable"); // microcode: required so addScriptToEvaluateOnNewDocument runs on navigations
+  await cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: CHROME_FOOTPRINT_SCRIPT }); // microcode: match desktop Chrome DOM/navigator footprint
 };
 
 export class ServerBrowserContexts {
@@ -157,18 +168,23 @@ export class ServerBrowserContexts {
   }
 
   private async launchOptions() {
-    const executable = await this.options.executable();
     const env = this.options.env ?? process.env;
+    const executableOverride = serverBrowserExecutableOverride(env); // microcode: optional full Chrome override
+    const executable = executableOverride ?? (await this.options.executable()); // microcode
     // A page's override never reaches its workers, so the browser itself must name Chrome.
-    const userAgent = chromeUserAgent(this.options.chrome);
+    const userAgent = executableOverride ? null : chromeUserAgent(this.options.chrome); // microcode
+    const proxy = serverBrowserProxy(env); // microcode: route all server browser sessions via configured proxy
     return {
       executable,
       env,
+      ...(proxy ? { proxy } : {}), // microcode
       args: [
         "--disable-gpu",
         "--force-device-scale-factor=2",
         "--disable-blink-features=AutomationControlled",
         ...(userAgent ? [`--user-agent=${userAgent}`] : []),
+        ...serverBrowserFootprintArgs(executable), // microcode: desktop-Chrome locale and --headless=new for full Chrome
+        ...(proxy ? SERVER_BROWSER_PROXY_ARGS : []), // microcode: block non-proxied WebRTC UDP IP leaks
       ],
       ignoreDefaultArgs: ["--enable-automation"],
       headless: true,
