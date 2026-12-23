@@ -20,6 +20,7 @@ import {
   isBotGroup,
   keepsBoardCard,
 } from "@t3tools/shared/fork/threadBots"; // microcode
+import { startedBy } from "../../spawnGroup.ts"; // microcode
 import { modelSelectionCommandType } from "@t3tools/shared/model";
 import { topOfPinnedRunOrderKey } from "@t3tools/shared/pinOrderKey";
 
@@ -595,7 +596,12 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
       const icon =
         input.group?.icon ?? (current?.id === input.group?.id ? current?.icon : undefined);
       // microcode: a caller that names a thread's own bot again leaves its instructions alone
-      const kept = current?.bot && current.id === input.group?.id ? botDetails(current) : {};
+      const kept =
+        current?.bot && current.id === input.group?.id
+          ? botDetails(current)
+          : input.group?.bot && scope.thread
+            ? yield* startedBy(threads, scope.thread.threadId)
+            : {};
       const result = yield* threads
         .dispatch(
           input.action === "group" && input.group

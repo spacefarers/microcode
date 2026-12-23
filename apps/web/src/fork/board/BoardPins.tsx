@@ -2,10 +2,11 @@ import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environ
 import type { BotMarkState } from "@t3tools/client-runtime/state/bot-mark";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { EnvironmentId, ProjectId, type ScopedThreadRef, ThreadId } from "@t3tools/contracts";
-import { asShown } from "@t3tools/shared/fork/botHighlight";
+import { asShown, questionText } from "@t3tools/shared/fork/botHighlight";
 import { isBoardRouter, openBotQuestion } from "@t3tools/shared/fork/threadBots";
 import { T, useGT } from "gt-react";
 import type * as DateTime from "effect/DateTime";
+import { LocateIcon } from "lucide-react";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import {
@@ -14,10 +15,12 @@ import {
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
+  type ReactNode,
 } from "react";
 
 import ChatMarkdown from "../../components/ChatMarkdown";
 import { Button } from "../../components/ui/button";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "../../components/ui/tooltip";
 import { Spinner } from "../../components/ui/spinner";
 import {
   composerMainSurfaceClassName,
@@ -29,6 +32,7 @@ import {
 } from "../../components/chat/ComposerPrimaryActions";
 import { animateSentMessage, markMessageForEntrance } from "../../components/chat/sendFlight";
 import { useThreadActions } from "../../hooks/useThreadActions";
+import { observeResize } from "../../lib/observeResize";
 import { cn } from "../../lib/utils";
 import { BotHighlightLabel, botHighlightClass } from "../BotHighlight";
 import { readProject } from "../../state/entities";
@@ -97,8 +101,6 @@ export interface PinBot {
   readonly name: string;
   readonly main: EnvironmentThreadShell;
   readonly mark: BotMarkState | null;
-  /** That of its main thread alone, which gets the comments. */
-  readonly ownMark: BotMarkState | null;
   readonly visitedAt: string | null | undefined;
 }
 
@@ -124,6 +126,10 @@ export interface PinActions {
   readonly view: () => View;
   /** Who its next message goes to. */
   readonly homeOf: (pin: Pin) => CommentHome;
+  /** The open comment got taller, and what was put below it makes room. */
+  readonly grew: (pin: string) => void;
+  /** What brings a thread's section into view, if it has one. */
+  readonly locate: (environmentId: EnvironmentId, thread: ThreadId) => (() => void) | undefined;
   /** The messages sent in other comments. */
   readonly sentElsewhere: (pin: Pin) => ReadonlySet<string>;
   readonly botOf: (home: CommentHome) => PinBot | undefined;
@@ -305,9 +311,6 @@ export function PinView(props: {
       }
     : actions.homeOf(pin);
   const addressee = useAddressee(home);
-  /** Its bot is at a request only the person can answer, and does nothing else until then. */
-  const own = actions.botOf(home)?.ownMark;
-  const isHeldUp = own?.kind === "status" && needsPerson(own);
   const asking =
     last?.done === true &&
     (handedTo
@@ -328,6 +331,11 @@ export function PinView(props: {
   const waits = question || (bot?.mark?.kind === "status" && needsPerson(bot.mark));
   const stays = open && untouched && !waits ? (first?.stays ?? null) : null;
   useSelfResolve(box, pin.id, pin.stay ? null : stays, () => actions.resolve(pin, about));
+  const grew = useEffectEvent(() => actions.grew(pin.id));
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- follows the size of the open comment, which its content decides
+  useEffect(() => {
+    if (open && box.current) return observeResize(box.current, () => grew());
+  }, [open]);
   const { shown } = actions;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the Board what is on screen, which selecting and resolving act on before a bot's comment is saved
   useEffect(() => {
@@ -429,16 +437,19 @@ export function PinView(props: {
                 environmentId={leg.environmentId ?? environmentId}
                 projectId={pin.projectId}
                 leg={leg}
+                locate={actions.locate}
                 {...(index === 0 && pin.from ? { from: pin.from } : {})}
               />
             ))}
-            <Exchanges exchanges={exchanges} markdown={markdown} current />
+            <Exchanges exchanges={exchanges} markdown={markdown} locate={actions.locate} current />
             {exchanges.some((exchange) => !exchange.done) ? (
               <p className="mb-1 flex items-center gap-1.5 text-muted-foreground text-xs">
                 <Spinner className="size-3" />
                 {!last?.queued
-                  ? gt`${{ name: addressee.name }} is replying…`
-                  : isHeldUp
+                  ? addressee.waits
+                    ? gt`${{ name: addressee.name }} waits for your answer in its thread`
+                    : gt`${{ name: addressee.name }} is replying…`
+                  : addressee.waits
                     ? gt`${{ name: addressee.name }} gets this once you answer what it waits for`
                     : gt`${{ name: addressee.name }} gets this once it is done with what it is on`}
               </p>
@@ -495,6 +506,7 @@ type Markdown = {
 function Exchanges(props: {
   exchanges: readonly Exchange[];
   markdown: Markdown;
+  locate: PinActions["locate"];
   /** The thread replies go to now; an earlier one's questions were answered elsewhere. */
   current?: boolean;
   until?: number;
@@ -510,6 +522,17 @@ function Exchanges(props: {
             : null,
       text: shown?.body ?? "",
     };
+    const routed = exchange.routes.map((route) => (
+      <RoutedAnswer
+        key={`${route.environmentId}:${route.id}`}
+        environmentId={EnvironmentId.make(route.environmentId ?? props.markdown.environmentId)}
+        threadId={ThreadId.make(route.id)}
+        since={exchange.sentAt}
+        locate={props.locate}
+        current={props.current === true && index === props.exchanges.length - 1}
+        {...(props.until === undefined ? {} : { until: props.until })}
+      />
+    ));
     return (
       <div key={exchange.messageId} className="mb-1.5">
         {exchange.text !== null ? (
@@ -531,34 +554,25 @@ function Exchanges(props: {
           <div className={cn(botHighlightClass(highlight))}>
             <BotHighlightLabel shown={highlight} />
             <ChatMarkdown text={shown.body} isStreaming={!exchange.done} {...props.markdown} />
-            {exchange.routes.map((routed) => (
-              <RoutedAnswer
-                key={`${routed.environmentId}:${routed.id}`}
-                environmentId={EnvironmentId.make(
-                  routed.environmentId ?? props.markdown.environmentId,
-                )}
-                threadId={ThreadId.make(routed.id)}
-                since={exchange.sentAt}
-                current={props.current === true && index === props.exchanges.length - 1}
-                {...(props.until === undefined ? {} : { until: props.until })}
-              />
-            ))}
+            {routed}
           </div>
-        ) : exchange.done ? (
+        ) : exchange.done && routed.length === 0 ? (
           <p className="text-muted-foreground text-xs">
             <T>Ended without a reply.</T>
           </p>
-        ) : null}
+        ) : (
+          routed
+        )}
       </div>
     );
   });
 }
-
 /** The comment's conversation in a thread it has since left, read live like the current one. */
 function EarlierLeg(props: {
   environmentId: EnvironmentId;
   projectId: ProjectId;
   leg: NonNullable<Pin["before"]>[number];
+  locate: PinActions["locate"];
   from?: string;
 }) {
   const { environmentId, leg } = props;
@@ -572,8 +586,53 @@ function EarlierLeg(props: {
         environmentId,
         threadRef: scopeThreadRef(environmentId, leg.thread),
       }}
+      locate={props.locate}
       until={leg.until}
     />
+  );
+}
+
+/** Pixels of an answer shown at first, where the bot has a section to show its work in. */
+const FOLDED = 220;
+/** Shows the start of something long, and the rest when asked, so it does not push the canvas around. */
+function Folded(props: {
+  folds: boolean;
+  /** What must be read of it all the same, such as the question it ends with. */
+  still: ReactNode;
+  children: ReactNode;
+}) {
+  const [isTall, setTall] = useState(false);
+  const [isOpen, setOpen] = useState(false);
+  // Folded before it is measured, so it is never as tall as all of it.
+  const folded = props.folds && !isOpen;
+  return (
+    <>
+      <div
+        className={cn(folded && "overflow-hidden", folded && isTall && "mask-b-from-60%")}
+        style={folded ? { maxHeight: FOLDED } : undefined}
+      >
+        <div
+          ref={(element) =>
+            element
+              ? observeResize(element, () => setTall(element.offsetHeight > FOLDED))
+              : undefined
+          }
+        >
+          {props.children}
+        </div>
+      </div>
+      {folded && isTall ? props.still : null}
+      {props.folds && isTall ? (
+        <button
+          type="button"
+          aria-expanded={isOpen}
+          className="mt-1 cursor-pointer text-muted-foreground text-xs hover:text-foreground"
+          onClick={() => setOpen(!isOpen)}
+        >
+          {isOpen ? <T>Show less</T> : <T>Show all</T>}
+        </button>
+      ) : null}
+    </>
   );
 }
 
@@ -582,14 +641,21 @@ function RoutedAnswer(props: {
   environmentId: EnvironmentId;
   threadId: ThreadId;
   since: DateTime.Utc;
+  locate: PinActions["locate"];
   /** Its question still waits on the person here. */
   current: boolean;
   until?: number;
 }) {
   const { environmentId, threadId } = props;
+  const show = props.locate(environmentId, threadId);
   const projection = Option.getOrUndefined(useEnvironmentThread(environmentId, threadId).data);
   if (!projection) return null;
   const answer = answerSince(projection, props.since, props.until);
+  const markdown = {
+    cwd: undefined,
+    environmentId,
+    threadRef: scopeThreadRef(environmentId, threadId),
+  };
   const highlight = {
     mark: answer?.question && props.current ? ("asking" as const) : null,
     text: answer?.body ?? "",
@@ -599,23 +665,44 @@ function RoutedAnswer(props: {
       className={cn("mt-1.5 border-s-2 border-info/60 ps-2", highlight.mark && "border-primary")}
     >
       <p className="mb-0.5 text-muted-foreground text-xs wrap-anywhere">
-        {projection.thread.title}
+        {show ? (
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <button
+                  type="button"
+                  className="inline-flex cursor-pointer items-center gap-1 text-left hover:text-foreground"
+                  onClick={show}
+                />
+              }
+            >
+              {projection.thread.title}
+              <LocateIcon className="size-3 shrink-0" />
+            </TooltipTrigger>
+            <TooltipPopup>
+              <T>Locate on canvas</T>
+            </TooltipPopup>
+          </Tooltip>
+        ) : (
+          projection.thread.title
+        )}
       </p>
-      <ThreadVisual environmentId={environmentId} threadId={threadId} since={props.since} />
-      <BotHighlightLabel shown={highlight} />
-      {answer !== null ? (
-        <ChatMarkdown
-          text={answer.body}
-          cwd={undefined}
-          environmentId={environmentId}
-          threadRef={scopeThreadRef(environmentId, threadId)}
-        />
-      ) : (
+      <Folded
+        folds={show !== undefined}
+        still={
+          answer?.question ? <ChatMarkdown text={questionText(answer.body)} {...markdown} /> : null
+        }
+      >
+        <ThreadVisual environmentId={environmentId} threadId={threadId} since={props.since} />
+        <BotHighlightLabel shown={highlight} />
+        {answer === null ? null : <ChatMarkdown text={answer.body} {...markdown} />}
+      </Folded>
+      {answer === null ? (
         <p className="flex items-center gap-1.5 text-muted-foreground text-xs">
           <Spinner className="size-3" />
           <T>Working on it…</T>
         </p>
-      )}
+      ) : null}
     </div>
   );
 }

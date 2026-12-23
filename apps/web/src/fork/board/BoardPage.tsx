@@ -7,7 +7,14 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { useEffect, useEffectEvent, useRef, useState, type PointerEvent } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type PointerEvent,
+} from "react";
 
 import {
   type Frame,
@@ -31,6 +38,7 @@ import {
 import { useMarkThreadVisited, useThreadActions } from "../../hooks/useThreadActions";
 import { randomUUID } from "../../lib/utils";
 import { workspaceAreaProps } from "../../lib/workspaceFocus";
+import { useAllEnvironmentShellsBootstrapped } from "../../state/entities";
 import { useConnectedEnvironmentIds } from "../../state/environments";
 import { environmentThreadShells, useEnvironmentThread } from "../../state/threads";
 import { buildThreadRouteParams } from "../../threadRoutes";
@@ -50,7 +58,7 @@ import { BoardCard, type Card, CARD_ATTR, ownsInput } from "./BoardCard";
 import { hasDraft, Pin, type PinActions, type PinBot, PinView, type ShownPin } from "./BoardPins";
 import { boardLayout } from "./boardThread";
 import { BOARD_ATTR, CLICK_SLOP, followPointer, holdBoard, scrollsInside } from "./drag";
-import { fitView, placeCards, READABLE, UNMEASURED_SIZE, ZOOM } from "./frames";
+import { fitView, placeCards, placeNewCards, READABLE, UNMEASURED_SIZE, ZOOM } from "./frames";
 import { needsPerson } from "./needs";
 import { ResolvedComments } from "./ResolvedComments";
 import { BoardInput } from "./ThreadVisual";
@@ -67,6 +75,12 @@ const Layout = Schema.Struct({
   moved: Schema.optional(Schema.Array(Schema.String)),
   /** Card keys as the Board bot's arrangement groups them, for the cards the person has not moved. */
   groups: Schema.optional(Schema.Array(Schema.Array(Schema.String))),
+  /** Main threads whose cards have had their place here. Any other is new, once the first are noted. */
+  known: Schema.optional(Schema.Array(Schema.String)),
+  /** Cards that came after those, oldest first, until the person or the Board bot places them. */
+  late: Schema.optional(Schema.Array(Schema.String)),
+  /** Late cards by the comment they were put below, while both are where they were put. */
+  below: Schema.optional(Schema.Record(Schema.String, Schema.String)),
   /** The Board bot's arrangement already applied here. */
   arranged: Schema.optional(Schema.String),
 });
@@ -76,6 +90,8 @@ const VIEW_KEY = "microcode:board-view:v1";
 const FIRST_VIEW: View = { x: GAP, y: GAP, zoom: 1 };
 /** Comments this device remembers, resolved ones included. */
 const PINS_KEPT = 500;
+/** Cards whose place this device remembers, gone ones included. */
+const CARDS_KNOWN = 2000;
 /** The Board's own buttons, which lie over the canvas and take their presses. */
 const CONTROLS_ATTR = "data-board-controls";
 const FLASH = ["ring-4", "ring-primary/50"];
@@ -100,6 +116,8 @@ const distance = (frame: Frame, x: number, y: number) =>
     Math.max(frame.x - x, 0, x - frame.x - frame.w),
     Math.max(frame.y - y, 0, y - frame.y - frame.h),
   );
+const only = (frames: ReadonlyMap<string, Frame>, keep: (key: string) => boolean) =>
+  new Map([...frames].filter(([key]) => keep(key)));
 const positionsOf = (frames: ReadonlyMap<string, Frame>) =>
   Object.fromEntries([...frames].map(([key, { x, y }]) => [key, { x, y }]));
 const transformOf = (view: View) => `translate3d(${view.x}px, ${view.y}px, 0) scale(${view.zoom})`;
@@ -114,6 +132,9 @@ function keptPins(pins: readonly Pin[]) {
   let extra = pins.length - PINS_KEPT;
   return extra <= 0 ? pins : pins.filter((pin) => !pin.resolved || extra-- <= 0);
 }
+
+const without = (of: Readonly<Record<string, string>> | undefined, card: string) =>
+  Object.fromEntries(Object.entries(of ?? {}).filter(([key]) => key !== card));
 
 /** Sizes cards had, so the Board opens again laid out as it was. */
 const knownSizes = new Map<string, Size>();
@@ -233,7 +254,9 @@ export function BoardPage() {
     cards.flatMap(({ key }) => (arranged.some((group) => group.includes(key)) ? [] : [key])),
   ];
   const sizeOf = (key: string) => sizes.get(key) ?? UNMEASURED_SIZE;
-  const frames = placeCards({ groups, saved: layout.frames, sizeOf, moved: layout.moved });
+  const { below = {}, late = [] } = layout;
+  const rules = { groups, sizeOf, late, below };
+  const frames = placeCards({ ...rules, saved: layout.frames, moved: layout.moved });
   // Comments on the canvas go to it and its arrangement is the one that counts, so it is one at hand.
   const boardMain = (
     boardBots.find((bot) => connected.includes(bot.main.environmentId)) ?? boardBots[0]
@@ -264,7 +287,7 @@ export function BoardPage() {
     const card = cards.find(
       ({ main }) => main.id === thread && main.environmentId === environmentId,
     );
-    return card && { ...card, ownMark: markOf(card.main), visitedAt: visitedAt(card.main) };
+    return card && { ...card, visitedAt: visitedAt(card.main) };
   };
   const waiting = cards.filter(({ mark }) => needsPerson(mark));
   /** Where comments on the open canvas go: the machine with a Board bot, or the default project's. */
@@ -285,16 +308,26 @@ export function BoardPage() {
         }),
       )
       .filter((group) => group.length > 0);
-    setLayout((current) => ({
-      ...current,
-      groups: named,
-      frames: Object.fromEntries(
-        (current.moved ?? []).flatMap((key) =>
-          current.frames[key] ? [[key, current.frames[key]]] : [],
+    setLayout((current) => {
+      // A card stays below its comment for as long as that shows.
+      const stay = Object.fromEntries(
+        Object.entries(current.below ?? {}).filter(([, comment]) =>
+          pins.some(({ id }) => id === comment),
         ),
-      ),
-      arranged: arrangement.id,
-    }));
+      );
+      return {
+        ...current,
+        below: stay,
+        late: current.late?.filter((key) => key in stay),
+        groups: named,
+        frames: Object.fromEntries(
+          [...(current.moved ?? []), ...Object.keys(stay)].flatMap((key) =>
+            current.frames[key] ? [[key, current.frames[key]]] : [],
+          ),
+        ),
+        arranged: arrangement.id,
+      };
+    });
   };
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a new arrangement from the Board bot lands once, as the Board opens, so cards never move while the person watches
   useEffect(() => {
@@ -309,7 +342,6 @@ export function BoardPage() {
    * one that only gave way to a grown card keeps the place it goes back to.
    */
   const dropCard = (key: string, at: Point) => {
-    const rules = { groups, sizeOf };
     const next = placeCards({
       ...rules,
       saved: { ...positionsOf(frames), [key]: at },
@@ -329,7 +361,13 @@ export function BoardPage() {
     const saved = [...next].every(([other, frame]) => same(frame, again.get(other)))
       ? kept
       : positionsOf(next);
-    setLayout((current) => ({ ...current, frames: { ...current.frames, ...saved }, moved }));
+    setLayout((current) => ({
+      ...current,
+      frames: { ...current.frames, ...saved },
+      moved,
+      late: current.late?.filter((other) => other !== key),
+      below: without(current.below, key),
+    }));
   };
 
   const openThread = (thread: { environmentId: EnvironmentId; id: ThreadId }) =>
@@ -418,6 +456,21 @@ export function BoardPage() {
     // A new comment with unsent text stays where it was left.
     if (hasDraft(pin.id)) savePin(pin, (current) => current);
   };
+  /** What shows of an element on the canvas, in canvas pixels. */
+  const onCanvas = (element: Element): Frame => {
+    const origin = root.current!.getBoundingClientRect();
+    const { left, top, width, height } = element.getBoundingClientRect();
+    const { x, y, zoom } = live.current;
+    return {
+      x: (left - origin.left - x) / zoom,
+      y: (top - origin.top - y) / zoom,
+      w: width / zoom,
+      h: height / zoom,
+    };
+  };
+  /** A comment's box while it is open, or else its bubble. */
+  const boxOf = (pin: string) =>
+    root.current?.querySelector(`[data-board-pin="${CSS.escape(pin)}"]`)?.lastElementChild ?? null;
   const actions: PinActions = {
     open,
     toggle: (pin, seen, shown) => {
@@ -490,6 +543,38 @@ export function BoardPage() {
         ...(current.from ? {} : { quote: whereIs(current, place) }),
       }));
       void refine(pin.id, place);
+      // What was put below it stays where it shows, and is no longer pushed by it.
+      setLayout((current) => {
+        const links = Object.entries(current.below ?? {});
+        const left = new Set(links.flatMap(([key, comment]) => (comment === pin.id ? [key] : [])));
+        return {
+          ...current,
+          frames: { ...current.frames, ...positionsOf(only(frames, (key) => left.has(key))) },
+          below: Object.fromEntries(links.filter(([key]) => !left.has(key))),
+        };
+      });
+    },
+    grew: (id) => {
+      const box = boxOf(id);
+      if (!box) return;
+      const comment = onCanvas(box);
+      const least = comment.y + comment.h + GAP;
+      const lower = Object.entries(below).flatMap(([key, pin]) => {
+        const frame = pin === id ? frames.get(key) : undefined;
+        // Those beside it too, so the row stays one.
+        return !frame || frame.y >= least ? [] : [[key, { x: frame.x, y: least }] as const];
+      });
+      if (lower.length > 0)
+        setLayout((current) => ({
+          ...current,
+          frames: { ...current.frames, ...Object.fromEntries(lower) },
+        }));
+    },
+    locate: (environmentId, thread) => {
+      const card = cards.find(
+        ({ main }) => main.id === thread && main.environmentId === environmentId,
+      );
+      return card && (() => pointTo(card.key));
     },
   };
 
@@ -630,6 +715,13 @@ export function BoardPage() {
     fit(card);
   };
   const fitAll = () => aimAt(null);
+  /** Brings a card into view, with a one-time cue that fades through the card's shadow transition. */
+  const pointTo = (card: string) => {
+    aimAt(card);
+    const element = root.current?.querySelector(`[${CARD_ATTR}="${CSS.escape(card)}"]`);
+    element?.classList.add(...FLASH);
+    window.setTimeout(() => element?.classList.remove(...FLASH), FLASH_MS);
+  };
   const jumpToWaiting = () => {
     const card = waiting[jump % waiting.length];
     if (!card) return;
@@ -653,10 +745,83 @@ export function BoardPage() {
     return () => window.clearInterval(timer);
   }, [measured, unplaced]);
 
+  const loaded = useAllEnvironmentShellsBootstrapped();
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a new card is placed by the measured comment and window, before it is ever painted elsewhere
+  useLayoutEffect(() => {
+    const box = root.current;
+    // A machine that is away only matters to what is there from the start.
+    if (!box || (layout.known === undefined && !loaded)) return;
+    const isKnown = new Set(layout.known);
+    const added = cards.filter(({ main }) => !isKnown.has(keyOf(main)));
+    if (layout.known !== undefined && added.length === 0) return;
+    const all = [...isKnown, ...added.map(({ main }) => keyOf(main))].slice(-CARDS_KNOWN);
+    if (layout.known === undefined) return setLayout((current) => ({ ...current, known: all }));
+    // Where the others are is settled only once they have their sizes.
+    if (cards.some((card) => !added.includes(card) && !sizes.has(card.key))) return;
+    const led = new Map(
+      added.flatMap(({ key, main }) => {
+        const message = main.group?.startedBy;
+        const pin =
+          message &&
+          known.find(({ messageIds, before = [] }) =>
+            [messageIds, ...before.map((leg) => leg.messageIds)].some((ids) =>
+              ids.includes(message),
+            ),
+          );
+        return pin && boxOf(pin.id) ? [[key, pin.id] as const] : [];
+      }),
+    );
+    // One that a comment led to is new, though a bot of that name may have been here before.
+    const fresh = added
+      .filter(({ key }) => layout.frames[key] === undefined || led.has(key))
+      .toSorted((a, b) => a.main.createdAt.localeCompare(b.main.createdAt));
+    const isFresh = new Set(fresh.map(({ key }) => key));
+    const there = only(frames, (key) => !isFresh.has(key));
+    const { x, y, zoom } = live.current;
+    const places = placeNewCards({
+      cards: fresh.map(({ key }) => {
+        const pin = led.get(key);
+        return {
+          key,
+          size: UNMEASURED_SIZE,
+          comment: pin ? { id: pin, frame: onCanvas(boxOf(pin)!) } : null,
+        };
+      }),
+      rows: new Map(
+        [...new Set(Object.values(below))].map((pin) => [
+          pin,
+          Object.entries(below).flatMap(([key, of]) => (of === pin && there.get(key)) || []),
+        ]),
+      ),
+      // Comments are in the way too.
+      placed: [
+        ...there.values(),
+        ...[...box.querySelectorAll("[data-board-pin]")].flatMap((pin) =>
+          pin.lastElementChild ? [onCanvas(pin.lastElementChild)] : [],
+        ),
+      ],
+      seen: { x: -x / zoom, y: -y / zoom, w: box.clientWidth / zoom, h: box.clientHeight / zoom },
+    });
+    const others = (keys: readonly string[] | undefined) =>
+      (keys ?? []).filter((key) => !isFresh.has(key));
+    setLayout((current) => ({
+      ...current,
+      known: all,
+      frames: { ...positionsOf(there), ...current.frames, ...Object.fromEntries(places) },
+      moved: others(current.moved),
+      late: [...others(current.late), ...isFresh],
+      below: { ...current.below, ...Object.fromEntries(led) },
+    }));
+  });
+
   const opened = useRef(false);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the canvas is measured once cards exist: a first open, or a saved view with no card in it, shows them all, and a fit follows cards as their content loads
   useEffect(() => {
-    if (frames.size === 0) return;
+    if (frames.size === 0) {
+      // The person is on an empty canvas, and the first card to come must not move it.
+      if (loaded) opened.current = true;
+      return;
+    }
     if (!opened.current && !locate) {
       // Whether the saved view shows a card is known once every card has its size.
       if (savedView.current && !measured) return;
@@ -673,11 +838,7 @@ export function BoardPage() {
     if (!locate || frames.size === 0) return;
     opened.current = true;
     if (frames.has(locate)) {
-      aimAt(locate);
-      // A one-time cue that fades on its own through the card's shadow transition.
-      const element = root.current?.querySelector(`[${CARD_ATTR}="${CSS.escape(locate)}"]`);
-      element?.classList.add(...FLASH);
-      window.setTimeout(() => element?.classList.remove(...FLASH), FLASH_MS);
+      pointTo(locate);
     } else toastManager.add({ type: "info", title: gt`That bot has no card on the Board` });
     void navigate({ to: "/board", search: {}, replace: true });
   });

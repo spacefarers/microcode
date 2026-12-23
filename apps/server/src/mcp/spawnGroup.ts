@@ -104,6 +104,19 @@ export const botLaunching = (threads: Threads, parentId: ThreadId) =>
     Effect.orElseSucceed(() => null),
   );
 
+/** microcode: names the message `parentId` is on as what started a bot, if it is on one. */
+export const startedBy = Effect.fn("SpawnGroup.startedBy")(
+  function* (threads: Threads, parentId: ThreadId) {
+    const parent = yield* threads.getThreadShell(parentId);
+    if (!parent?.activeRunId) return {};
+    const { runs } = yield* threads.getThreadRecords(parentId, ["runs"], {
+      runIds: [parent.activeRunId],
+    });
+    return runs[0] ? { startedBy: runs[0].userMessageId } : {};
+  },
+  Effect.orElseSucceed(() => ({})),
+);
+
 /**
  * Groups a thread that `parentId` just launched, while Thread groups is on. An ungrouped parent
  * joins a new group first, so racing launches share it, and leaves it if no thread joins.

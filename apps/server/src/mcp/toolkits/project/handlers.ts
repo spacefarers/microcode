@@ -643,7 +643,11 @@ const launchesThread = McpToolAccess.startsThreads(
           ? null
           : yield* SpawnGroup.botLaunching(context.threads, caller.id);
       // microcode: what the Board bot launches is a bot of its own from its first turn
-      const topic = bot !== null && isBoardBot(bot) ? topicBot(input.title) : null;
+      const topicGroup = bot !== null && isBoardBot(bot) ? topicBot(input.title) : null;
+      const topic =
+        topicGroup === null || caller === undefined
+          ? null
+          : { ...topicGroup, ...(yield* SpawnGroup.startedBy(context.threads, caller.id)) };
       const brief =
         bot === null || topic !== null || !input.message?.trim()
           ? undefined

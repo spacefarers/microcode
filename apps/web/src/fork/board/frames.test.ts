@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { type Frame, layoutSection, type Size } from "@t3tools/shared/fork/sectionLayout";
 
-import { fitView, placeCards } from "./frames";
+import { fitView, placeCards, placeNewCards } from "./frames";
 
 const covers = (a: Frame, b: Frame) =>
   a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
@@ -123,5 +123,76 @@ describe("fitView", () => {
     expect(view.zoom).toBe(0.5);
     expect(50 * view.zoom + view.y).toBeGreaterThan(0);
     expect(50 * view.zoom + view.y).toBeLessThan(60);
+  });
+});
+
+describe("placeNewCards", () => {
+  const seen = { x: 0, y: 0, w: 1200, h: 900 };
+  const size = { w: 380, h: 440 };
+
+  it("puts a card right below its comment, and the next of the same comment beside it", () => {
+    const comment = { id: "c", frame: { x: 500, y: 100, w: 320, h: 300 } };
+    const cards = ["a", "b"].map((key) => ({ key, size, comment }));
+    const places = placeNewCards({ cards, rows: new Map(), placed: [comment.frame], seen });
+    expect(places.get("a")).toEqual({ x: 500, y: 424 });
+    expect(places.get("b")).toEqual({ x: 904, y: 424 });
+    // One that comes later joins the row, however tall the others have become.
+    const rows = new Map([["c", [{ x: 500, y: 600, w: 380, h: 2000 }]]]);
+    const later = placeNewCards({ cards: [cards[1]!], rows, placed: [...rows.get("c")!], seen });
+    expect(later.get("b")).toEqual({ x: 904, y: 600 });
+  });
+
+  it("goes to the nearest free spot below when something is there, however far off screen", () => {
+    const comment = { id: "c", frame: { x: 0, y: 700, w: 320, h: 180 } };
+    const there = { x: 0, y: 950, w: 2000, h: 300 };
+    const places = placeNewCards({
+      cards: [{ key: "a", size, comment }],
+      rows: new Map(),
+      placed: [there],
+      seen,
+    });
+    expect(places.get("a")).toEqual({ x: 0, y: 1274 });
+  });
+
+  it("goes where the person is looking when no comment led to it", () => {
+    const placed = [{ x: 0, y: 0, w: 700, h: 880 }];
+    const places = placeNewCards({
+      cards: [{ key: "a", size, comment: null }],
+      rows: new Map(),
+      placed,
+      seen,
+    });
+    expect(places.get("a")).toEqual({ x: 724, y: 24 });
+  });
+});
+
+describe("late cards", () => {
+  const sizeOf = (sizes: Record<string, Size>) => (key: string) => sizes[key]!;
+
+  it("give way to those already there, the later to the earlier", () => {
+    const frames = placeCards({
+      groups: [["new", "newer", "old"]],
+      saved: { new: { x: 0, y: 0 }, newer: { x: 0, y: 500 }, old: { x: 0, y: 1000 } },
+      sizeOf: sizeOf({
+        new: { w: 380, h: 900 },
+        newer: { w: 380, h: 440 },
+        old: { w: 380, h: 440 },
+      }),
+      late: ["new", "newer"],
+    });
+    expect(frames.get("old")).toMatchObject({ x: 0, y: 1000 });
+    expect(frames.get("new")).toMatchObject({ x: 0, y: 0 });
+    expect(covered(frames)).toEqual([]);
+  });
+
+  it("of one comment stay in a row when the first gets wide", () => {
+    const frames = placeCards({
+      groups: [["a", "b"]],
+      saved: { a: { x: 500, y: 424 }, b: { x: 904, y: 424 } },
+      sizeOf: sizeOf({ a: { w: 784, h: 260 }, b: { w: 380, h: 440 } }),
+      late: ["a", "b"],
+      below: { a: "comment", b: "comment" },
+    });
+    expect(frames.get("b")).toMatchObject({ x: 1308, y: 424 });
   });
 });

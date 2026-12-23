@@ -8,7 +8,7 @@ import {
 } from "@t3tools/contracts";
 import { asShown, botHighlight } from "@t3tools/shared/fork/botHighlight";
 import { cardLines } from "@t3tools/shared/fork/cardLines";
-import type { PieceBot, PieceBotStatus } from "@t3tools/shared/fork/pieceBot";
+import { latestTurn, type PieceBot, type PieceBotStatus } from "@t3tools/shared/fork/pieceBot";
 import {
   botMain,
   isBotGroup,
@@ -114,7 +114,11 @@ export const botState = Effect.fn("Bots.state")(function* (
         groupId: group.id,
       })).threads
     : [];
-  const { messages, runs } = yield* projections.getThreadRecords(threadId, ["messages", "runs"]);
+  const { messages, runs, plans } = yield* projections.getThreadRecords(threadId, [
+    "messages",
+    "runs",
+    "plans",
+  ]);
   const replies = new Map(
     messages.flatMap(({ role, runId, text }) =>
       role === "assistant" && runId && text.trim() !== "" ? [[runId, asShown(text)] as const] : [],
@@ -141,6 +145,8 @@ export const botState = Effect.fn("Bots.state")(function* (
   return {
     name: group?.name ?? main?.title ?? "",
     ...statusOf(main),
+    error: statusOf(main).status === "failed" ? (main?.lastError ?? null) : null,
+    ...latestTurn({ messages, runs, plans }),
     answer: answer?.body ?? null,
     values: cardLines(messages).map(({ key, value }) => ({ name: key, value })),
     threads: members

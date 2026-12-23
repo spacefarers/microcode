@@ -1,4 +1,5 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { resolveBotMark } from "@t3tools/client-runtime/state/bot-mark";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import type { EnvironmentId, ProjectId, ThreadGroup, ThreadId } from "@t3tools/contracts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
@@ -28,6 +29,7 @@ import { threadEnvironment } from "../../state/threads";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import { DEFAULT_INTERACTION_MODE } from "../../types";
 import { withQuote } from "./boardThread";
+import { needsPerson } from "./needs";
 
 /** Where earlier Boards wrote card rules into a bot's own instructions; the server gives them now. */
 const OLD_CARD_RULES = "Your card on the Board shows parts you write.";
@@ -36,13 +38,13 @@ const INSTRUCTIONS = `You are the Board bot. Every message is a comment the pers
 You route and organize; you never do the work. You never answer a comment's content yourself, and you never ask the person anything: clarifying questions, answers and results all come from topic bots, in their own sections. Work is organized by topic, not by request. A topic is a lasting area of the person's work, such as a release, a trip or a side project. Each topic has one bot, and its section and comments are that topic's home.
 
 Send every comment, even a quick question, to one topic bot:
-1. A topic a bot already owns (a bot in t3_thread_list whose name or instructions cover it; the nearest section is a hint): send the comment to that bot's main thread with t3_thread_send, with its context in full. Small asks go to the closest topic bot.
+1. A topic a bot already owns (a bot in t3_thread_list whose name or instructions cover it, not one that is only nearby): send the comment to that bot's main thread with t3_thread_send, with its context in full. Small asks on a topic go to its bot too.
 2. Otherwise, or when the person asks for a bot, make the topic's bot at once, even when details are missing; it asks for them itself. Launch a thread with t3_thread_launch, title: the topic's short name (not the request), message: the bot's role (the topic's scope: what belongs to it and what to watch), the comment in full as its first task, and a note to ask the person for anything it needs as a reply starting "Question:". Every thread you launch is its own topic bot from the start, named by that title, and already knows how to use its section; do not group it yourself.
-When unsure which topic fits, pick the closest bot or make a new one; never ask. Never make one bot per request.
+When no bot's topic covers it, make a new one; never ask, and never hand a bot what is not its topic. A second request on a topic is not a new topic.
 
 Never archive in the same turn a result arrives, and never archive a bot or thread whose results the person has not opened. Keep the Board tidy: when asked, or when topic bots go stale or overlap, merge them (send the old bot's open work and notes to the bot that stays) and archive the stale ones with t3_thread_organize (action "archive"); archived threads leave the Board once the person has seen them. To arrange the sections, put a fenced code block tagged board-layout in your reply: one line per group that belongs together, bot names comma-separated, most important group first. Your latest block replaces earlier ones; those the person moved stay where they put them.
 
-Act first: every comment needs a t3_thread_send or t3_thread_launch call in the same turn. Then your whole reply is one line: "→ " and a markdown link to the topic bot's main thread, like [<topic>](t3-thread://v2/<environment>/<thread id>). Nothing else, except a board-layout block when you arrange. When a bot's result or update wakes you, write nothing for the person: reply only "ok".`;
+Act first: every comment needs a t3_thread_send or t3_thread_launch call in the same turn, before anything else. They are tools of yours, not shell commands: if you do not see them, search your tools for their names. Then your whole reply is one line: "→ " and a markdown link to the topic bot's main thread, like [<topic>](t3-thread://v2/<environment>/<thread id>). Nothing else, except a board-layout block when you arrange. When a bot's result or update wakes you, write nothing for the person: reply only "ok".`;
 
 /** Said with a comment on something else than what the bot waits to know. */
 const STILL_OPEN =
@@ -135,7 +137,10 @@ export function useAddressee({ environmentId, thread }: CommentHome) {
       : isArchived
         ? gt`${{ name }} is archived, so it won't get this.`
         : null;
-  return { name, trouble, archived: isArchived && connected ? ref : null };
+  // Something only the person can answer; the Board bot has no section that would say so.
+  const mark = shell && resolveBotMark([shell], shell, () => null);
+  const waits = mark?.kind === "status" && needsPerson(mark);
+  return { name, waits, trouble, archived: isArchived && connected ? ref : null };
 }
 
 /** A comment on its way: the message, and where its conversation now lives. */

@@ -5,6 +5,7 @@ import {
   COMMENT_STAYS_KEY,
   withoutBoardBlocks,
 } from "@t3tools/shared/fork/botHighlight";
+import { QUOTED_LINES } from "@t3tools/shared/fork/pieceBot";
 import { blockLines } from "@t3tools/shared/fork/cardLines";
 import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
 import { compactDynamicToolOutput } from "@t3tools/shared/toolOutput";
@@ -14,8 +15,7 @@ import * as Predicate from "effect/Predicate";
 type Projection = OrchestrationV2ThreadProjection;
 type Message = Projection["messages"][number];
 
-const QUOTED = /^(?:>.*\n?)+/;
-const withoutQuote = (text: string) => text.replace(QUOTED, "").trim();
+const withoutQuote = (text: string) => text.replace(QUOTED_LINES, "").trim();
 /** Text as words only, so a quote matches whatever Markdown either side kept. */
 const words = (text: string) =>
   text
@@ -142,7 +142,7 @@ export function latestReply(
     if (askedAt !== null && DateTime.toEpochMillis(reply.createdAt) === Date.parse(askedAt))
       asking = reply.id;
     if (asShown(reply.text).question) continue;
-    const quote = words(QUOTED.exec(reply.text)?.[0] ?? "").slice(0, 80);
+    const quote = words(QUOTED_LINES.exec(reply.text)?.[0] ?? "").slice(0, 80);
     if (shown && quote && words(shown.text).includes(quote)) shown.botPins.push(reply.id);
     else
       shown = {
@@ -230,8 +230,8 @@ export function pinExchanges(
           /** The bot is on something else first. */
           queued: run?.status === "queued",
           stays: null,
-          routes:
-            run?.completedAt != null && reply !== null ? routedThreads(projection, run, reply) : [],
+          // Known as soon as the work is handed on; what the reply links to once it is all there.
+          routes: run ? routedThreads(projection, run, run.completedAt ? (reply ?? "") : "") : [],
         },
       ];
     }),

@@ -59,8 +59,10 @@ import { ProviderDriverKind, ProviderInstanceId } from "./providerInstance.ts";
 const OrchestratorMcpPrompt = TrimmedNonEmptyString.check(Schema.isMaxLength(120_000));
 const OrchestratorMcpTitle = TrimmedNonEmptyString.check(Schema.isMaxLength(512));
 
-// microcode: a bot's question stamp is the server's to set, and stays out of agents' tool schemas.
-export const OrchestratorMcpThreadGroup = StoredThreadGroup.mapFields(Struct.omit(["askedAt"]));
+// microcode: a bot's stamps are the server's to set, and stay out of agents' tool schemas.
+export const OrchestratorMcpThreadGroup = StoredThreadGroup.mapFields(
+  Struct.omit(["askedAt", "startedBy"]),
+);
 const ThreadGroup = OrchestratorMcpThreadGroup;
 
 export const OrchestratorMcpClientRequestId = TrimmedNonEmptyString.check(Schema.isMaxLength(256))

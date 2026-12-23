@@ -93,5 +93,8 @@ it("keeps a bot's question open until the person replies, and off the threads it
   expect(
     openBotQuestion({ group, latestUserAuthoredMessageAt: "2026-01-02T10:05:00.000Z" }),
   ).toBeNull();
-  expect(launchedByBot(group).askedAt).toBeUndefined();
+  expect(launchedByBot({ ...group, startedBy: "message" })).toEqual({
+    ...botGroup("Slack")!,
+    launched: true,
+  });
 });

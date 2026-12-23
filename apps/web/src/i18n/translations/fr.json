@@ -10875,6 +10875,7 @@
   "30f6db03422ec848": "Commentaire",
   "f85d1855651c0ba7": ["À : ", ["name"]],
   "75dce4d8be3c28ea": ["De : ", ["name"]],
+  "31c9b178e13906c1": [["name"], " attend votre réponse dans son fil"],
   "4d56349f089552aa": [["name"], " répond…"],
   "8cabb82e29892112": [
     ["name"],
@@ -10886,6 +10887,7 @@
   "3c1b66a2c683daa3": "Envoyer",
   "d764b779176ac55f": "Garder ouvert",
   "dfbbec52bebaa18a": "Terminé sans réponse.",
+  "f25cde6f7e7b6135": "Localiser sur le canevas",
   "53aa084ed5fa90bb": "Ouvrir dans le fil",
   "4d25254b06677a81": "Résoudre",
   "38817d9ec2596fdc": "En cours…",

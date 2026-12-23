@@ -2,7 +2,7 @@ import type { BotMarkState } from "@t3tools/client-runtime/state/bot-mark";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import type { BoardPiece, ContextMenuSource, ThreadGroup } from "@t3tools/contracts";
 import { cardLines } from "@t3tools/shared/fork/cardLines";
-import type { PieceBot, PieceBotStatus } from "@t3tools/shared/fork/pieceBot";
+import { latestTurn, type PieceBot, type PieceBotStatus } from "@t3tools/shared/fork/pieceBot";
 import { defaultPiece } from "@t3tools/shared/fork/pieceRuntime";
 import {
   type Frame,
@@ -147,9 +147,17 @@ export function BoardCard(props: {
     const status = statusOf(mark);
     return { status, label: statuses[status] };
   };
+  const hasFailed = main.runtime?.status === "failed" && !needsPerson(props.mark);
+  const turn = projection ? latestTurn(projection) : { asked: null, steps: [], saying: null };
   const bot: PieceBot = {
     name,
     ...statusWith(props.mark),
+    // The mark is about news, and forgets a failure once it was seen.
+    ...(hasFailed ? { status: "failed" as const, label: statuses.failed } : {}),
+    error: hasFailed ? (main.runtime?.lastError ?? null) : null,
+    ...turn,
+    // It changes with every word, and a section the bot wrote is not told of it.
+    saying: isDefault ? turn.saying : null,
     answer: reply?.text ?? null,
     values: projection
       ? cardLines(projection.messages).map((line) => ({ name: line.key, value: line.value }))
