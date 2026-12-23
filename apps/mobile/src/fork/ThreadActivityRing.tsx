@@ -1,16 +1,33 @@
 import { useIsFocused } from "@react-navigation/native";
-import { useEffect } from "react";
+import { use, useEffect } from "react";
 import { Animated, Easing, StyleSheet, useAnimatedValue, View } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 import { useResolveClassNames } from "uniwind";
 
+import { usePaneRole } from "../components/ui/Pane";
 import { useAppActive, useReduceMotionEnabled } from "../lib/appState";
 import { cn } from "../lib/cn";
+import {
+  NativePrimaryColumnContext,
+  NativeWorkspaceTabActivityContext,
+} from "../native/v5-workspace-context";
 
 export type ThreadActivity = "working" | "waiting";
 
 const SIZE = 15;
 const DURATION_MS = { working: 1400, waiting: 3200 } as const;
+
+/**
+ * Whether the list around the icon is on screen. In a column its route stays unfocused under the
+ * page beside it, so focus alone would freeze every icon while a thread is open there.
+ */
+function useListOnScreen() {
+  const focused = useIsFocused();
+  const inSidebar = usePaneRole() === "sidebar";
+  const primaryColumn = use(NativePrimaryColumnContext);
+  const tabActive = use(NativeWorkspaceTabActivityContext)?.active ?? true;
+  return tabActive && (primaryColumn ? primaryColumn.presented : focused || inSidebar);
+}
 
 /**
  * A busy thread's status icon, as on web: working orbits an arc, waiting breathes a core inside a
@@ -25,9 +42,9 @@ export function ThreadActivityRing(props: {
   const { color } = useResolveClassNames(props.colorClassName);
   const appIsActive = useAppActive();
   const reducedMotion = useReduceMotionEnabled();
-  const screenIsFocused = useIsFocused();
+  const listIsOnScreen = useListOnScreen();
   const progress = useAnimatedValue(0, { useNativeDriver: true });
-  const moving = appIsActive && screenIsFocused && !reducedMotion;
+  const moving = appIsActive && listIsOnScreen && !reducedMotion;
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- runs the native loop only while the row can be seen, and stops it on cleanup
   useEffect(() => {
