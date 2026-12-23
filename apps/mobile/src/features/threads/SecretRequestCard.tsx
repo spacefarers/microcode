@@ -9,10 +9,10 @@ import {
   secretRequestReference,
   configuredSecretSources,
   secretRequestValue,
-  type SecretRequestItem,
   type SecretRequestReply,
   type SecretRequestSource,
 } from "@t3tools/client-runtime/secret-request";
+import type { SecretCardItem } from "@t3tools/client-runtime/state/bot-secret-card"; // microcode
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -34,6 +34,7 @@ import { AppText as Text, AppTextInput as TextInput } from "../../components/ui/
 import * as Dialog from "../../components/ui/Dialog";
 import { SecretTextInput } from "../../components/ui/SecretTextInput";
 import type { SecretTextInputHandle } from "../../components/ui/SecretTextInput.types";
+import { useAnsweredBelow } from "../../fork/useOpenSecretCards"; // microcode
 import { serverEnvironment } from "../../state/server";
 import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -51,11 +52,23 @@ export function SecretRequestCard(props: {
   readonly projectedItem: OrchestrationV2ProjectedTurnItem;
   readonly iconColor: ColorValue;
 }) {
-  const m = useMessages();
   const { item, visibility } = props.projectedItem;
   if (item.type !== "secret_request") return null;
+  return <OwnSecretRequestCard {...props} item={item} visibility={visibility} />;
+}
+
+// microcode: apart, so it can ask whether the end of the conversation has the form
+function OwnSecretRequestCard(props: {
+  readonly environmentId: EnvironmentId;
+  readonly item: SecretCardItem;
+  readonly visibility: OrchestrationV2ProjectedTurnItem["visibility"];
+  readonly iconColor: ColorValue;
+}) {
+  const m = useMessages();
+  const { item, visibility } = props;
+  const answeredBelow = useAnsweredBelow(props.environmentId, item);
   const display = secretRequestDisplay(item, visibility, m);
-  if (display.kind === "pending") {
+  if (display.kind === "pending" && !answeredBelow) {
     return (
       <PendingSecretRequestForm
         environmentId={props.environmentId}
@@ -65,7 +78,7 @@ export function SecretRequestCard(props: {
     );
   }
   const icon: AppSymbolName =
-    display.kind === "pending-elsewhere"
+    display.kind === "pending-elsewhere" || display.kind === "pending"
       ? LOCK_SYMBOL
       : display.outcome === "saved"
         ? "checkmark"
@@ -74,15 +87,16 @@ export function SecretRequestCard(props: {
     <View className="mb-3 min-h-9 flex-row items-center gap-2 px-1">
       <SymbolView name={icon} size={13} tintColor={props.iconColor} type="monochrome" />
       <Text className="flex-1 font-sans text-sm text-foreground-muted" numberOfLines={2}>
-        {item.label} · {display.label}
+        {display.kind === "pending" ? item.label : `${item.label} · ${display.label}`}
       </Text>
     </View>
   );
 }
 
-function PendingSecretRequestForm(props: {
+// microcode: exported for a bot's open cards
+export function PendingSecretRequestForm(props: {
   readonly environmentId: EnvironmentId;
-  readonly item: SecretRequestItem;
+  readonly item: SecretCardItem;
   readonly iconColor: ColorValue;
 }) {
   const gt = useGT();

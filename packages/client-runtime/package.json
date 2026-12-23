@@ -557,6 +557,10 @@
       "types": "./src/state/botOrder.ts",
       "default": "./src/state/botOrder.ts"
     },
+    "./state/bot-secret-card": {
+      "types": "./src/state/botSecretCard.ts",
+      "default": "./src/state/botSecretCard.ts"
+    },
     "./state/bot-mark": {
       "types": "./src/state/botMark.ts",
       "default": "./src/state/botMark.ts"

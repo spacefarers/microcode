@@ -15,6 +15,8 @@ import { AsyncResult, Atom } from "effect/reactivity";
 import * as Dialog from "../../components/ui/Dialog";
 import { useThreadWake } from "../../fork/useThreadWake"; // microcode
 import { useEarlierBotQuestions } from "../../fork/botQuestions"; // microcode
+import { OpenSecretCards } from "../../fork/BotSecretCards"; // microcode
+import { useOpenSecretCards } from "../../fork/useOpenSecretCards"; // microcode
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { mobilePreferencesAtom } from "../../state/preferences";
 import { parseThreadKey, threadKey } from "@t3tools/client-runtime/state/entities";
@@ -968,6 +970,7 @@ function ThreadDetailBody(
     props.selectedThread.id,
     props.selectedThreadDetailRef,
   );
+  const secretCards = useOpenSecretCards(props.environmentId, props.selectedThread.id); // microcode
   // microcode: wakeLine and questionLines
   const statusLines = [userActionLine, wakeLine, ...questionLines, lifecycleLine].filter(
     (line) => line !== null,
@@ -1840,9 +1843,23 @@ function ThreadDetailBody(
       : undefined,
     pendingHandoff: props.pendingHandoff,
     statusLines,
-    footer: props.missingWorkspace ? (
-      <MissingWorkspaceCard thread={props.selectedThread} workspace={props.missingWorkspace} />
-    ) : null,
+    // microcode: also a bot's open secret cards
+    footer:
+      props.missingWorkspace || secretCards.length > 0 ? (
+        <>
+          <OpenSecretCards
+            environmentId={props.environmentId}
+            cards={secretCards}
+            iconColor={themeVariables["--color-icon-subtle"]}
+          />
+          {props.missingWorkspace ? (
+            <MissingWorkspaceCard
+              thread={props.selectedThread}
+              workspace={props.missingWorkspace}
+            />
+          ) : null}
+        </>
+      ) : null,
     worktreeSetup: props.worktreeSetup,
     preparingWorktree:
       props.creationState?.kind === "preparing" &&

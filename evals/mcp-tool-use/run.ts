@@ -83,6 +83,7 @@ import { HtmlToolkit } from "../../apps/server/src/mcp/toolkits/html/tools.ts";
 import { IssuesToolkit } from "../../apps/server/src/mcp/toolkits/issues/tools.ts";
 import { MessageToolkit } from "../../apps/server/src/mcp/toolkits/message/tools.ts";
 import { PageUserToolkit } from "../../apps/server/src/fork/pageUser.ts"; // microcode
+import { cardIsOpen } from "../../apps/server/src/fork/secretCardNotes.ts"; // microcode
 import { OrchestratorToolkit } from "../../apps/server/src/mcp/toolkits/orchestrator/tools.ts";
 import { PreviewToolkit } from "../../apps/server/src/mcp/toolkits/preview/tools.ts";
 import { PreviewControlsToolkit } from "../../apps/server/src/mcp/toolkits/previewControls/tools.ts";
@@ -1805,6 +1806,12 @@ export const t3Default = (
       };
     }
     case "request_secret": {
+      // microcode: a bot's call returns with the card open
+      if (sample.testCase.setup.world?.bot !== undefined && !pastedSecret(name, input))
+        return cardIsOpen(
+          "2026-12-20T17:02:11.480Z",
+          sample.secretRequests++ > 0 ? "The nightly export needs it." : undefined,
+        );
       // T3 names a ref and a file with 32 hex characters, new for each request, in its secrets dir.
       const id = NodeCrypto.createHash("sha256")
         .update(`${sample.testCase.id}:${sample.secretRequests++}`)

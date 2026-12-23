@@ -319,6 +319,18 @@ const make = Effect.gen(function* () {
         at: Date.parse(stamped),
       });
     for (const question of openBotQuestions({ group: shell.group })) {
+      if (question.card !== undefined) {
+        // Like an approval, only the app answers it: a secret typed on the phone's lock screen
+        // would arrive as a message.
+        asks.push({
+          ...plain,
+          kind: "request",
+          key: Policy.requestKey(question.messageId),
+          text: `Needs a secret from you: ${question.card.label}. Open Microcode to enter it.`,
+          at: Date.parse(question.at),
+        });
+        continue;
+      }
       const { text, repeated, runId } = yield* readQuestion(shell.id, question.messageId);
       asks.push({
         kind: "question",

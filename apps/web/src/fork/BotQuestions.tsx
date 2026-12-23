@@ -68,15 +68,19 @@ export function DismissBotQuestion(props: { threadRef: ScopedThreadRef; question
 
 const NONE: readonly BotQuestion[] = [];
 
+export const useBotQuestions = (threadRef: ScopedThreadRef | null) =>
+  useQuietThreadShellSelector(threadRef, (shell) =>
+    isBotConversation(shell?.group) ? (shell?.group?.questions ?? NONE) : NONE,
+  );
+
 /** The bot's open questions that the conversation has moved on from, so none is scrolled away. */
 export function useEarlierBotQuestions(
   threadRef: ScopedThreadRef | null,
   lastMessageId: string | undefined,
 ): readonly BotQuestion[] {
-  const questions = useQuietThreadShellSelector(threadRef, (shell) =>
-    isBotConversation(shell?.group) ? (shell?.group?.questions ?? NONE) : NONE,
+  return useBotQuestions(threadRef).filter(
+    ({ card, messageId }) => card === undefined && messageId !== lastMessageId,
   );
-  return questions.filter(({ messageId }) => messageId !== lastMessageId);
 }
 
 export function EarlierBotQuestions(props: {

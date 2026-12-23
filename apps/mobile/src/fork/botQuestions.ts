@@ -65,7 +65,7 @@ export function useEarlierBotQuestions(
     (shell) => (isBotConversation(shell?.group) ? (shell?.group?.questions ?? NONE) : NONE),
   );
   return questions
-    .filter(({ messageId }) => messageId !== lastMessageId)
+    .filter(({ card, messageId }) => card === undefined && messageId !== lastMessageId)
     .map(({ at, text }) => {
       const drop = () => void dismiss(environmentId, threadId, [at]);
       return {

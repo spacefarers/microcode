@@ -2133,6 +2133,8 @@ const OrchestrationV2SecretRequestFields = {
   delivery: Schema.optional(OrchestrationV2SecretRequestDelivery),
   fields: Schema.optional(Schema.Array(OrchestrationV2SecretRequestField)),
   secretStatus: OrchestrationV2SecretRequestStatus,
+  /** microcode: a bot asked and did not wait, so the card stays open after its run. */
+  outlivesRun: Schema.optional(Schema.Boolean),
 } as const;
 
 export const OrchestrationV2LinkRequestStatus = Schema.Literals([
@@ -4398,6 +4400,7 @@ const OrchestrationV2InternalCommand = Schema.Union([
     delivery: Schema.optional(OrchestrationV2SecretRequestDelivery),
     fields: Schema.optional(Schema.Array(OrchestrationV2SecretRequestField)),
     secretStatus: OrchestrationV2SecretRequestStatus,
+    outlivesRun: Schema.optional(Schema.Boolean), // microcode
   }),
   /** Internal so no client can mark a report sent without it being stored and sent. */
   Schema.Struct({

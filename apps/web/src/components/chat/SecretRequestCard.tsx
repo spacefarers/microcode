@@ -11,10 +11,10 @@ import {
   configuredSecretSources,
   secretRequestValue,
   type SecretRequestInput,
-  type SecretRequestItem,
   type SecretRequestReply,
   type SecretRequestSource,
 } from "@t3tools/client-runtime/secret-request";
+import type { SecretCardItem } from "@t3tools/client-runtime/state/bot-secret-card"; // microcode
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -45,6 +45,7 @@ import { flushSync } from "react-dom";
 import { serverEnvironment } from "../../state/server";
 import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { useAnsweredBelow } from "../../fork/useOpenSecretCards"; // microcode
 import { Button } from "../ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "../ui/input-group";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
@@ -54,12 +55,13 @@ import { WorkLogRow } from "./WorkLog";
 
 export function SecretRequestCard(props: {
   readonly environmentId: EnvironmentId;
-  readonly item: SecretRequestItem;
+  readonly item: SecretCardItem; // microcode: also one from a bot's list
   readonly visibility: OrchestrationV2ProjectedTurnItem["visibility"];
 }) {
   const { item } = props;
   const messages = useMessages();
   const display = secretRequestDisplay(item, props.visibility, messages);
+  const answeredBelow = useAnsweredBelow(props.environmentId, item); // microcode
   if (display.kind === "answered" || display.kind === "pending-elsewhere") {
     const Icon =
       display.kind === "pending-elsewhere"
@@ -80,6 +82,16 @@ export function SecretRequestCard(props: {
       />
     );
   }
+  // microcode: a bot's card has its form at the end of the conversation
+  if (answeredBelow)
+    return (
+      <WorkLogRow
+        data-v2-item-type={item.type}
+        icon={<KeyRoundIcon className="size-3.5 text-icon-muted" aria-hidden />}
+        wrapLabel
+        label={item.label}
+      />
+    );
   return <PendingSecretRequestForm environmentId={props.environmentId} item={item} />;
 }
 
@@ -146,7 +158,7 @@ function useSecretRequestSources(environmentId: EnvironmentId) {
 
 function PendingSecretRequestForm(props: {
   readonly environmentId: EnvironmentId;
-  readonly item: SecretRequestItem;
+  readonly item: SecretCardItem; // microcode: also one from a bot's list
 }) {
   const { item } = props;
   const messages = useMessages();

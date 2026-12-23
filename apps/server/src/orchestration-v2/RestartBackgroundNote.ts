@@ -682,6 +682,7 @@ export function restartContinuationBlockReason(
   const waitingSecret = projection.turnItems.some(
     (item) =>
       item.type === "secret_request" &&
+      item.outlivesRun !== true && // microcode
       item.runId === source.id &&
       (item.secretStatus === "pending" ||
         (item.secretStatus === "cancelled" &&

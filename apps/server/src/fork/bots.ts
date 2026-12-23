@@ -20,10 +20,12 @@ import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import { runOutcome } from "../orchestration-v2/RestartBackgroundNote.ts";
 import * as RuntimePolicy from "../orchestration-v2/RuntimePolicy.ts";
+import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import { forkParked } from "../serverActivation.ts";
 import { recordBotNotes } from "./botNotes.ts";
 import { reportRecipients } from "./botThreadMoves.ts";
 import { QUESTION_REMINDER_PREFIX, startQuestions } from "./botQuestions.ts";
+import { settleSecretCard } from "./botSecretCards.ts";
 import { threadWakeId } from "./threadWakes.ts";
 
 const ENDED: ReadonlySet<OrchestrationV2Run["status"]> = new Set([
@@ -448,6 +450,7 @@ const makeReports = Effect.gen(function* () {
 export const startReports = Effect.gen(function* () {
   const engine = yield* Orchestrator.OrchestratorV2;
   const projections = yield* ProjectionStore.ProjectionStoreV2;
+  const threads = yield* ThreadManagementService.ThreadManagementService;
   const { report, reportQuestion, reportMissed } = yield* makeReports;
   yield* forkParked(
     // Not awaited: one slow read must not hold up the others.
@@ -458,6 +461,11 @@ export const startReports = Effect.gen(function* () {
         return Effect.forkChild(reportQuestion(event.threadId, event.payload.id));
       return Effect.void;
     }).pipe(Effect.catchCause((cause) => Effect.logWarning("Bot report stream failed", { cause }))),
+  );
+  yield* forkParked(
+    Stream.runForEach(engine.streamDomainEvents, (event) => settleSecretCard(threads, event)).pipe(
+      Effect.catchCause((cause) => Effect.logWarning("Bot secret card stream failed", { cause })),
+    ),
   );
   yield* forkParked(reportMissed);
   yield* startQuestions((thread) => isBotMain(projections, thread));

@@ -26,8 +26,10 @@ import * as SqlClient from "effect/sql/SqlClient";
 
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
+import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import { forkParked } from "../serverActivation.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import { closeSecretCards, sweepSecretCards } from "./botSecretCards.ts";
 import { listQuestions, QUESTION_DISMISSED_PREFIX } from "./openQuestionsNote.ts";
 
 // A bot's open questions live on its main thread's group, so every client shows the same list. A
@@ -96,23 +98,30 @@ export const changeQuestions = Effect.fn("BotQuestions.change")(function* <E, F>
   }).pipe(Effect.retry({ times: 5 }));
 });
 
+type Telling = Pick<
+  ThreadManagementService.ThreadManagementServiceShape,
+  "dispatch" | "getThreadRecords"
+>;
+
+export const wasTold = (threads: Telling, threadId: ThreadId, messageId: MessageId) =>
+  threads
+    .getThreadRecords(threadId, ["messages"], { messageIds: [messageId] })
+    .pipe(Effect.map(({ messages }) => messages.length > 0));
+
 /**
  * Tells the bot something once. A refused command is refused for good under its id, so a later
  * attempt needs another, unless one of those got the message through already.
  */
-const tellOnce = Effect.fnUntraced(function* (
-  { engine, projections }: Services,
+export const tellOnce = Effect.fnUntraced(function* (
+  threads: Telling,
   command: Extract<OrchestrationV2Command, { readonly type: "message.dispatch" }>,
 ) {
   const random = yield* SecureRandom.SecureRandom;
-  const { messages } = yield* projections.getThreadRecords(command.threadId, ["messages"], {
-    messageIds: [command.messageId],
-  });
-  if (messages.length > 0) return;
-  yield* engine.dispatch(command).pipe(
+  if (yield* wasTold(threads, command.threadId, command.messageId)) return;
+  yield* threads.dispatch(command).pipe(
     Effect.catch(() =>
       Effect.flatMap(random.uuidV4(), (attempt) =>
-        engine.dispatch({
+        threads.dispatch({
           ...command,
           commandId: CommandId.make(`${command.commandId}:${attempt}`),
         }),
@@ -120,11 +129,6 @@ const tellOnce = Effect.fnUntraced(function* (
     ),
   );
 });
-
-interface Services {
-  readonly engine: Orchestrator.OrchestratorV2["Service"];
-  readonly projections: ProjectionStore.ProjectionStoreV2["Service"];
-}
 
 /** The questions without those `closes` picks, or the same list when it picks none. */
 export const without = (
@@ -202,6 +206,7 @@ export const startQuestions = Effect.fnUntraced(function* <E>(
   isBotMain: (thread: OrchestrationV2ThreadShell) => Effect.Effect<boolean, E>,
 ) {
   const engine = yield* Orchestrator.OrchestratorV2;
+  const threads = yield* ThreadManagementService.ThreadManagementService;
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   const settings = yield* ServerSettings.ServerSettingsService;
   const sql = yield* SqlClient.SqlClient;
@@ -324,29 +329,29 @@ export const startQuestions = Effect.fnUntraced(function* <E>(
     minutes: number,
     now: DateTime.Utc,
   ) {
-    const questions = openBotQuestions({ group: thread.group });
+    // A card stays in front of the person as it is. To ask again would only open another.
+    const questions = openBotQuestions({ group: thread.group }).filter(
+      ({ card }) => card === undefined,
+    );
     const reminder = questionReminder(questions, minutes, DateTime.toEpochMillis(now));
     if (reminder === null) return;
     const key = `${thread.id}:${reminder.key}`;
-    yield* tellOnce(
-      { engine, projections },
-      {
-        type: "message.dispatch",
-        commandId: CommandId.make(`server:bot-question-reminder:${key}`),
-        threadId: thread.id,
-        messageId: MessageId.make(`${QUESTION_REMINDER_PREFIX}${key}`),
-        text: reminder.text,
-        notification: {
-          source: { kind: "system" },
-          outcome: "updated",
-          summary: "Unanswered question",
-        },
-        attachments: [],
-        dispatchMode: { type: "queue_after_active" },
-        createdBy: "agent",
-        creationSource: "server",
+    yield* tellOnce(threads, {
+      type: "message.dispatch",
+      commandId: CommandId.make(`server:bot-question-reminder:${key}`),
+      threadId: thread.id,
+      messageId: MessageId.make(`${QUESTION_REMINDER_PREFIX}${key}`),
+      text: reminder.text,
+      notification: {
+        source: { kind: "system" },
+        outcome: "updated",
+        summary: "Unanswered question",
       },
-    );
+      attachments: [],
+      dispatchMode: { type: "queue_after_active" },
+      createdBy: "agent",
+      creationSource: "server",
+    });
     const reminded = new Set(questions.map(({ at }) => at));
     yield* changeQuestions(engine, thread.id, (open) =>
       open.map((question) =>
@@ -360,8 +365,8 @@ export const startQuestions = Effect.fnUntraced(function* <E>(
   const sweep = Effect.gen(function* () {
     const minutes = (yield* settings.getSettings).botQuestionReminderMinutes;
     const now = yield* DateTime.now;
-    const { threads } = yield* projections.getShellSnapshot({ location: "active" });
-    for (const thread of threads) {
+    const { threads: active } = yield* projections.getShellSnapshot({ location: "active" });
+    for (const thread of active) {
       if (!isBotGroup(thread.group) || thread.group.launched === true || thread.archivedAt !== null)
         continue;
       if (isMoving(thread) || hasMoved(thread)) continue;
@@ -381,6 +386,12 @@ export const startQuestions = Effect.fnUntraced(function* <E>(
         ),
       );
     }
+    // The person may have made a bot a plain thread since, and its cards still wait on them.
+    yield* sweepSecretCards(
+      threads,
+      active.filter((thread) => !isMoving(thread) && !hasMoved(thread)),
+      DateTime.toEpochMillis(now),
+    );
   }).pipe(Effect.catchCause((cause) => Effect.logWarning("Bot question sweep failed", { cause })));
 
   yield* forkParked(sweep.pipe(Effect.repeat(Schedule.spaced("5 minutes"))));
@@ -388,46 +399,45 @@ export const startQuestions = Effect.fnUntraced(function* <E>(
 
 /** The person will not answer these. The bot hears it, since it owns the work that waited. */
 export const makeDismissQuestions = Effect.gen(function* () {
-  const engine = yield* Orchestrator.OrchestratorV2;
-  const projections = yield* ProjectionStore.ProjectionStoreV2;
+  const threads = yield* ThreadManagementService.ThreadManagementService;
   const random = yield* SecureRandom.SecureRandom;
   return Effect.fn("BotQuestions.dismiss")(
     function* (threadId: ThreadId, questions: ReadonlyArray<string>) {
-      const shell = yield* engine.getThreadShell(threadId);
-      const dismissed = openBotQuestions({ group: shell?.group }).filter(({ at }) =>
+      const shell = yield* threads.getThreadShell(threadId);
+      const picked = openBotQuestions({ group: shell?.group }).filter(({ at }) =>
         questions.includes(at),
       );
+      // A declined card tells the bot itself, and leaves the list once it did.
+      yield* closeSecretCards(threads, threadId, picked, "declined");
+      const dismissed = picked.filter(({ card }) => card === undefined);
       if (shell === null || dismissed.length === 0) return;
       const key = `${threadId}:${dismissed.map(({ at }) => at).join(",")}`;
       const one = dismissed.length === 1;
       // Told first: were only that to fail, the work would wait on a question nobody sees.
       // A message would bring back a bot the person archived, and cannot reach one that moved.
       if (shell.settledOverride !== "settled" && !hasMoved(shell))
-        yield* tellOnce(
-          { engine, projections },
-          {
-            type: "message.dispatch",
-            commandId: CommandId.make(`server:bot-question-dismissed:${key}`),
-            threadId,
-            messageId: MessageId.make(`${QUESTION_DISMISSED_PREFIX}${key}`),
-            text: [
-              `The user dismissed ${one ? "your question" : `${dismissed.length} of your questions`} without an answer:`,
-              listQuestions(dismissed),
-              `Don't ask ${one ? "it" : "them"} again. Drop the work that waited on ${one ? "it" : "them"}, or go on without the answer where that is safe. End your turn without a message unless the user must know something.`,
-            ].join("\n\n"),
-            notification: {
-              source: { kind: "system" },
-              outcome: "updated",
-              summary: one ? "Question dismissed" : "Questions dismissed",
-            },
-            attachments: [],
-            dispatchMode: { type: "queue_after_active" },
-            createdBy: "agent",
-            creationSource: "server",
+        yield* tellOnce(threads, {
+          type: "message.dispatch",
+          commandId: CommandId.make(`server:bot-question-dismissed:${key}`),
+          threadId,
+          messageId: MessageId.make(`${QUESTION_DISMISSED_PREFIX}${key}`),
+          text: [
+            `The user dismissed ${one ? "your question" : `${dismissed.length} of your questions`} without an answer:`,
+            listQuestions(dismissed),
+            `Don't ask ${one ? "it" : "them"} again. Drop the work that waited on ${one ? "it" : "them"}, or go on without the answer where that is safe. End your turn without a message unless the user must know something.`,
+          ].join("\n\n"),
+          notification: {
+            source: { kind: "system" },
+            outcome: "updated",
+            summary: one ? "Question dismissed" : "Questions dismissed",
           },
-        );
-      yield* changeQuestions(engine, threadId, (open) =>
-        without(open, ({ at }) => questions.includes(at)),
+          attachments: [],
+          dispatchMode: { type: "queue_after_active" },
+          createdBy: "agent",
+          creationSource: "server",
+        });
+      yield* changeQuestions(threads, threadId, (open) =>
+        without(open, (one) => one.card === undefined && questions.includes(one.at)),
       );
     },
     (effect, threadId) =>

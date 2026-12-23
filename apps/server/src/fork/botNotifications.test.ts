@@ -91,6 +91,9 @@ const withBot = <A, E>(
     readonly questions: Queue.Queue<ReadonlyArray<string>>;
     /** What the bot does with `close_question`, once it has read an answer. */
     readonly close: (text: string) => Effect.Effect<void>;
+    readonly change: (
+      next: (open: readonly BotQuestion[]) => readonly BotQuestion[],
+    ) => Effect.Effect<void>;
     /** The person writes in the bot's thread, from the app, and the bot's turn runs to its end. */
     readonly write: (text: string) => Effect.Effect<void>;
     readonly bots: () => (typeof BotNotifications.BotNotifications)["Service"];
@@ -186,6 +189,12 @@ const withBot = <A, E>(
         Effect.forkScoped({ startImmediately: true }),
       );
       yield* Effect.addFinalizer(() => Scope.close(running, Exit.void));
+      const change = (next: (open: readonly BotQuestion[]) => readonly BotQuestion[]) =>
+        changeQuestions(engine, threadId, next).pipe(
+          Effect.provideService(SecureRandom.SecureRandom, random),
+          Effect.orDie,
+          Effect.asVoid,
+        );
       yield* test({
         pushes,
         told,
@@ -221,10 +230,8 @@ const withBot = <A, E>(
           `;
         }, Effect.orDie),
         questions,
-        close: (text) =>
-          changeQuestions(engine, threadId, (open) =>
-            without(open, (question) => question.text === text),
-          ).pipe(Effect.provideService(SecureRandom.SecureRandom, random), Effect.orDie),
+        close: (text) => change((open) => without(open, (question) => question.text === text)),
+        change,
         write: Effect.fnUntraced(function* (text) {
           const now = DateTime.formatIso(yield* DateTime.now);
           yield* engine.dispatch({
@@ -319,6 +326,34 @@ it.effect("a question reaches the phone once, and the answer from there reaches 
         collapseId: push.collapseId,
         alert: null,
         wakeApp: true,
+        data: { kind: "answered" },
+      });
+    }),
+  ),
+);
+
+it.effect("a secret card reaches the phone once, and nothing typed there can answer it", () =>
+  withBot(({ change, pushes }) =>
+    Effect.gen(function* () {
+      const card = {
+        at: START,
+        messageId: MessageId.make("turn-item:secret-request:1"),
+        text: "Secret card: Vault token",
+        card: { label: "Vault token", reason: "The nightly export needs it." },
+      };
+      yield* change((open) => [...open, card]);
+      yield* TestClock.adjust("2 minutes");
+      const push = yield* Queue.take(pushes);
+      expect(push.alert?.body).toBe(
+        "Needs a secret from you: Vault token. Open Microcode to enter it.",
+      );
+      // A reply from the lock screen would arrive as a message, with the secret in it.
+      expect(push.data.replyUrl).toBeUndefined();
+      expect(push.category).toBeUndefined();
+
+      yield* change(() => []);
+      expect(yield* Queue.take(pushes)).toMatchObject({
+        collapseId: push.collapseId,
         data: { kind: "answered" },
       });
     }),

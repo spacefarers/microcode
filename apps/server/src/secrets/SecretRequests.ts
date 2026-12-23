@@ -177,7 +177,12 @@ const make = Effect.gen(function* () {
       return yield* new SecretRequestError({ reason: "already_answered" });
     }
     const run = records.runs.find((candidate) => candidate.id === item.runId);
-    if (run === undefined || ThreadManagementService.isTerminalRunStatus(run.status)) {
+    // microcode: a bot is told the answer later, unless it is on its way to another machine
+    const handoff = records.thread.handoff?.state;
+    const gone = item.outlivesRun
+      ? records.thread.deletedAt !== null || handoff === "departing" || handoff === "departed"
+      : run === undefined || ThreadManagementService.isTerminalRunStatus(run.status);
+    if (gone) {
       return yield* new SecretRequestError({ reason: "agent_stopped" });
     }
     // Overwrite before recording under answerLock so retries replace stale values from failed attempts.

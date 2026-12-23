@@ -136,6 +136,29 @@ export const ComputerPresence = Schema.Struct({
 });
 export type ComputerPresence = typeof ComputerPresence.Type;
 
+/** What a client needs to show and answer an open secret card. `messageId` names the card then. */
+export const BotSecretCard = Schema.Struct({
+  label: TrimmedNonEmptyString,
+  reason: Schema.String,
+  url: Schema.optional(Schema.String),
+  placeholder: Schema.optional(Schema.String),
+  delivery: Schema.optional(Schema.Literal("file")),
+  fields: Schema.optional(
+    Schema.mutable(
+      Schema.Array(
+        Schema.Struct({
+          name: Schema.String,
+          label: Schema.String,
+          placeholder: Schema.optional(Schema.String),
+          secret: Schema.optional(Schema.Boolean),
+          optional: Schema.optional(Schema.Boolean),
+        }),
+      ),
+    ),
+  ),
+});
+export type BotSecretCard = typeof BotSecretCard.Type;
+
 /** Something a bot asked and still waits on, stamped on its main thread's group for every client. */
 export const BotQuestion = Schema.Struct({
   /** When it was asked, which also names it. */
@@ -148,6 +171,8 @@ export const BotQuestion = Schema.Struct({
   asked: Schema.optional(Schema.mutable(Schema.Array(IsoDateTime))),
   /** When the bot was reminded of it, oldest first. */
   reminders: Schema.optional(Schema.mutable(Schema.Array(IsoDateTime))),
+  /** It is a secret card, which only its form answers. */
+  card: Schema.optional(BotSecretCard),
 });
 export type BotQuestion = typeof BotQuestion.Type;
 

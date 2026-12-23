@@ -7591,6 +7591,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       const emitEvent = emit(input.events, input.command);
       for (const item of pending.turnItems) {
         if (item.type !== "secret_request" || item.secretStatus !== "pending") continue;
+        if (item.outlivesRun) continue; // microcode: nothing waits on it
         yield* emitEvent({
           type: "turn-item.updated",
           threadId: input.command.threadId,
@@ -12989,6 +12990,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             ...(command.delivery === undefined ? {} : { delivery: command.delivery }),
             ...(command.fields === undefined ? {} : { fields: command.fields }),
             secretStatus: command.secretStatus,
+            // microcode: how it was asked holds for good, whoever records its answer
+            ...((existing === undefined ? command : existing).outlivesRun
+              ? { outlivesRun: true }
+              : {}),
           };
       if (
         !unchanged &&

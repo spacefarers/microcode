@@ -153,6 +153,7 @@ import {
   codexDecodedAudioBytes,
   isCodexAudio,
 } from "../../provider/CodexAudio.ts";
+import { botAsksInMessage } from "../../fork/botAsksInMessage.ts"; // microcode
 import { codexBotContext } from "../../fork/codexBotContext.ts"; // microcode
 import { buildCodexAdditionalContext } from "../../provider/CodexDeveloperInstructions.ts";
 import {
@@ -7607,6 +7608,14 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 payload,
               );
             }
+            // microcode: a question must not hold up a bot
+            const botAsks = botAsksInMessage(context.input.runtimePolicy);
+            if (botAsks !== null)
+              return {
+                answers: Object.fromEntries(
+                  payload.questions.map(({ id }) => [id, { answers: [botAsks] }]),
+                ),
+              } satisfies CodexSchema.ToolRequestUserInputResponse;
 
             const artifacts = yield* buildUserInputRequestArtifacts({
               context,

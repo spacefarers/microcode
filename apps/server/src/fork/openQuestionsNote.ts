@@ -16,7 +16,7 @@ export function movedQuestions(group: ThreadGroup | null | undefined): string {
   const open = isBotConversation(group) ? (group?.questions ?? []) : [];
   return open.length === 0
     ? ""
-    : `\n\nThe user has not answered these questions of yours, and they did not move with you:\n${listQuestions(open)}\nIn one short message that starts with \`Question:\`, ask again whatever still waits on them.`;
+    : `\n\nThe user has not answered these questions of yours, and they did not move with you:\n${listQuestions(open)}\nIn one short message that starts with \`Question:\`, ask again whatever still waits on them.${open.some(({ card }) => card !== undefined) ? " Open a secret card again with `request_secret` instead, if the secret is still needed." : ""}`;
 }
 
 /**

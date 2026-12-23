@@ -16,8 +16,15 @@ import {
   withBotStampsOf,
 } from "@t3tools/shared/fork/threadBots";
 import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
-import { unavailable } from "../mcp/threadAccess.ts";
 import type * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
+
+// Not threadAccess.ts's: that loads ThreadManagementService, which loads the Orchestrator, which
+// loads this file.
+const unavailable = () =>
+  new OrchestratorMcpFailure({
+    code: "orchestration_error",
+    message: "The operation could not be completed.",
+  });
 
 type Shell = Pick<OrchestrationV2ThreadShell, "id" | "group" | "createdAt" | "archivedAt">;
 type Shells<E> = {

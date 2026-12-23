@@ -477,6 +477,8 @@ import { branchMismatchBannerItem, extensionStatusBannerItem } from "./chat/Thre
 import { ThreadNow, ThreadNowLine, ThreadSyncStatus } from "./chat/ThreadNow"; // microcode: ThreadNowLine
 import { useThreadWake } from "../fork/useThreadWake"; // microcode
 import { EarlierBotQuestions, useEarlierBotQuestions } from "../fork/BotQuestions"; // microcode
+import { OpenSecretCards } from "../fork/OpenSecretCards"; // microcode
+import { useOpenSecretCards } from "../fork/useOpenSecretCards"; // microcode
 import { LiveTaskSteps, liveTaskList } from "../fork/LiveTaskSteps"; // microcode
 import { threadRuntimeIsActive, type ThreadStructure } from "@t3tools/client-runtime/state/shell";
 import { resolveUnstartedThreadModelSelection } from "@t3tools/client-runtime/state/unstarted-thread-model";
@@ -3965,7 +3967,9 @@ export default function ChatView(props: ChatViewProps) {
     isServerThread ? activeThreadRef : null,
     serverProjection?.messages.at(-1)?.id,
   );
+  const openSecrets = useOpenSecretCards(isServerThread ? activeThreadRef : null); // microcode
   const timelineFooter =
+    openSecrets.length === 0 && // microcode
     earlierQuestions.length === 0 && // microcode
     liveSteps === null && // microcode
     wakeNow === null && // microcode
@@ -3983,6 +3987,9 @@ export default function ChatView(props: ChatViewProps) {
         {wakeNow ? <ThreadNowLine item={wakeNow} /> : null /* microcode */}
         {earlierQuestions.length > 0 && activeThreadRef /* microcode */ ? (
           <EarlierBotQuestions threadRef={activeThreadRef} questions={earlierQuestions} />
+        ) : null}
+        {openSecrets.length > 0 /* microcode */ ? (
+          <OpenSecretCards environmentId={environmentId} cards={openSecrets} />
         ) : null}
         {threadStatusLine}
         {pendingGuestMessageCount > 0 && isServerThread && activeThread ? (

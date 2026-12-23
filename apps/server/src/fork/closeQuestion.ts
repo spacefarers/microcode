@@ -1,4 +1,5 @@
 import {
+  type BotQuestion,
   CloseQuestionInput,
   CloseQuestionResult,
   OrchestratorMcpFailure,
@@ -11,7 +12,9 @@ import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import * as McpToolAccess from "../mcp/McpToolAccess.ts";
 import { unavailable } from "../mcp/threadAccess.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
+import { openBotQuestions } from "@t3tools/shared/fork/threadBots";
 import { changeQuestions, without } from "./botQuestions.ts";
+import { closeSecretCards } from "./botSecretCards.ts";
 
 const CloseQuestionTool = Tool.make("close_question", {
   description:
@@ -41,9 +44,14 @@ export const layer = McpToolAccess.toLayer(CloseQuestionToolkit, {
     Effect.gen(function* () {
       const { thread } = yield* McpInvocationContext.McpInvocationContext;
       const threads = yield* ThreadManagementService.ThreadManagementService;
-      const open = yield* changeQuestions(threads, thread!.threadId, (questions) =>
-        without(questions, ({ at }) => ids.includes(at)),
-      ).pipe(Effect.mapError(unavailable));
+      const { threadId } = thread!;
+      const closes = ({ at }: BotQuestion) => ids.includes(at);
+      const open = yield* Effect.gen(function* () {
+        const shell = yield* threads.getThreadShell(threadId);
+        const picked = openBotQuestions({ group: shell?.group }).filter(closes);
+        yield* closeSecretCards(threads, threadId, picked, "cancelled");
+        return yield* changeQuestions(threads, threadId, (questions) => without(questions, closes));
+      }).pipe(Effect.mapError(unavailable));
       return { open: open.map(({ at, text }) => ({ id: at, question: text })) };
     }),
   ),

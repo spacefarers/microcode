@@ -263,6 +263,7 @@ import {
   t3CodeOrchestrationInstructions,
 } from "@t3tools/provider-core/server/orchestrationInstructions";
 import { buildBotInstructions } from "@t3tools/provider-core/server/botInstructions"; // microcode
+import { botAsksInMessage } from "../../fork/botAsksInMessage.ts"; // microcode
 import { buildRuntimeInstructions } from "@t3tools/provider-core/server/runtimeInstructions";
 import {
   mcpToolPresentation,
@@ -14707,6 +14708,15 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               });
             }
           }
+
+          // microcode: a question must not hold up a bot. The resume dialog is no tool call.
+          const botAsks = botAsksInMessage(context.input.runtimePolicy);
+          if (toolName === "AskUserQuestion" && startToolCall && botAsks !== null)
+            return {
+              behavior: "deny",
+              message: botAsks,
+              toolUseID: callbackOptions.toolUseID,
+            } satisfies PermissionResult;
 
           if (toolName === "AskUserQuestion") {
             const questions = claudeUserInputQuestions(nativeToolInput);

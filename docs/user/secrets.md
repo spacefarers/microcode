@@ -25,6 +25,7 @@ When an agent calls `request_secret`, Microcode displays a private card in the t
 
 - Enter a value (or pick a 1Password reference if configured and permitted) and click **Save securely**, or **Decline**.
 - Values never appear in conversation history. For Microcode tools, the secret is passed directly without exposing it to the agent; for shell commands, the card tells you that the value is written to a private temporary file readable by the agent's commands for ~24 hours.
+- A bot doesn't wait for its card and keeps answering other messages. Its card stays open for a day at the end of the bot's conversation, and the bot goes on with the work once you answer. **Decline** tells the bot to go on without the secret.
 
 ## When you paste API keys
 

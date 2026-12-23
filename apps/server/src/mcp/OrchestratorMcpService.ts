@@ -171,6 +171,7 @@ import {
 } from "./threadAccess.ts";
 import { WITHHELD, withoutWebhookUrlToken } from "../scheduledTasks/webhookUrlToken.ts";
 import * as SecretRequests from "../secrets/SecretRequests.ts";
+import { openSecretCard } from "../fork/botSecretCards.ts"; // microcode
 import * as PeerForwarding from "../peer/PeerForwarding.ts";
 import * as RemoteDelegation from "../peer/RemoteDelegation.ts";
 
@@ -3059,6 +3060,7 @@ const make = Effect.gen(function* () {
             ...(delivery === "file" ? { delivery: "file" as const } : {}),
             ...(input.fields === undefined ? {} : { fields: input.fields }),
             secretStatus,
+            ...(scope.botConversation ? { outlivesRun: true } : {}), // microcode
           })
           .pipe(
             Effect.mapError((error) =>
@@ -3068,6 +3070,28 @@ const make = Effect.gen(function* () {
               ),
             ),
           );
+      // microcode: a bot's turn never waits for the user, so its answer arrives as a message
+      if (scope.botConversation === true) {
+        yield* Metrics.increment(Metrics.secretRequestsTotal, { status: "open" });
+        return yield* openSecretCard(
+          threadManagement,
+          threadId,
+          run,
+          {
+            id: turnItemId,
+            label: input.label,
+            delivery: delivery === "file" ? delivery : undefined,
+          },
+          record("pending"),
+        ).pipe(
+          Effect.provideService(SecureRandom.SecureRandom, random),
+          Effect.mapError((error) =>
+            error._tag === "OrchestratorMcpFailure"
+              ? error
+              : failure("orchestration_error", errorMessage(error)),
+          ),
+        );
+      }
       // Only this call can hand the agent its ref, so the card must not
       // outlive it: a timeout, a failed wait or an aborted call closes it as
       // cancelled.
