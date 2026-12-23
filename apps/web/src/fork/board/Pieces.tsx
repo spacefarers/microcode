@@ -433,11 +433,11 @@ export function usePieceNotes() {
           : late
             ? gt`Old data, from ${{ age: age ?? "" }}`
             : null,
-      ...heard.filter(({ view }) => !paused && isFeedOld(view.state)).map(feedText),
+      ...heard.filter(({ view }) => !paused && isFeedOld(view, now)).map(feedText),
     ].filter((text) => text !== null);
     const fine = [
       paused || age === null || trouble.length > 0 ? null : gt`Updated ${{ age }}`,
-      ...heard.filter(({ view }) => paused || !isFeedOld(view.state)).map(feedText),
+      ...heard.filter(({ view }) => paused || !isFeedOld(view, now)).map(feedText),
     ].filter((text) => text !== null);
     return { runs, heard, errors, isBad, trouble, fine };
   };

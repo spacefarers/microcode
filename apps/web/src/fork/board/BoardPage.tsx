@@ -234,7 +234,10 @@ export function BoardPage() {
   ];
   const sizeOf = (key: string) => sizes.get(key) ?? UNMEASURED_SIZE;
   const frames = placeCards({ groups, saved: layout.frames, sizeOf, moved: layout.moved });
-  const boardMain = boardBots[0]?.main;
+  // Comments on the canvas go to it and its arrangement is the one that counts, so it is one at hand.
+  const boardMain = (
+    boardBots.find((bot) => connected.includes(bot.main.environmentId)) ?? boardBots[0]
+  )?.main;
   const boardProjection = Option.getOrUndefined(
     useEnvironmentThread(boardMain?.environmentId ?? null, boardMain?.id ?? null).data,
   );
@@ -265,10 +268,7 @@ export function BoardPage() {
   };
   const waiting = cards.filter(({ mark }) => needsPerson(mark));
   /** Where comments on the open canvas go: the machine with a Board bot, or the default project's. */
-  const canvasHome =
-    boardBots.find((bot) => connected.includes(bot.main.environmentId))?.main ??
-    boardMain ??
-    defaultProjectRef;
+  const canvasHome = boardMain ?? defaultProjectRef;
   const homeOf = (pin: Pin) =>
     commentHome(pin, pin.card === null ? undefined : byKey.get(pin.card)?.main, canvasHome);
 
@@ -432,7 +432,8 @@ export function BoardPage() {
     sent: (was, { environmentId, projectId, thread, messageId }) => {
       // It may have been moved while it was on its way.
       const pin = latestDraft.current?.id === was.id ? latestDraft.current : was;
-      if (pin.id === draft?.id) setDraft(null);
+      // Another may have been started since.
+      setDraft((current) => (current?.id === was.id ? null : current));
       // It stays open for the answer, unless the person went on to another comment meanwhile.
       const typing = document.activeElement?.closest("[data-board-pin]");
       if (!typing || typing.getAttribute("data-board-pin") === pin.id)

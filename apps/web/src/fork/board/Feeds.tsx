@@ -72,12 +72,17 @@ export function FeedLink(props: {
 }
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
+/** A value this new needs no age said. */
+const RECENT_MS = 60_000;
 /** States in which what a feed shows is not what is going on. */
 export const isFeedDown = ({ status }: BoardFeedState) =>
   status === "reconnecting" || status === "blocked";
 /** States in which a section shows older values, whatever its own code says of them. */
-export const isFeedOld = (state: BoardFeedState) =>
-  isFeedDown(state) || state.status === "paused" || state.status === "quiet";
+export const isFeedOld = ({ state, samples }: BoardFeedView, now: number) =>
+  isFeedDown(state) ||
+  state.status === "paused" ||
+  state.status === "quiet" ||
+  (state.status === "starting" && samples.length > 0 && samples.at(-1)!.at <= now - RECENT_MS);
 
 /** A feed's state in a few words, with the age of its last value wherever that is not "now". */
 export function useFeedLine() {
@@ -88,7 +93,7 @@ export function useFeedLine() {
     const last = samples.at(-1);
     const age =
       // "Just now" would only argue with a feed that says it is silent.
-      last === undefined || last.at > now - 60_000
+      last === undefined || last.at > now - RECENT_MS
         ? null
         : formatRelativeTimeLabel(new Date(last.at).toISOString(), undefined, messages);
     switch (state.status) {

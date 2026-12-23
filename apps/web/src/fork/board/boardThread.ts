@@ -181,9 +181,11 @@ export function isUnread(
   const at = projection.messages.findIndex(({ id }) => id === messageId);
   const message = projection.messages[at];
   if (!message) return false;
-  const wrote = projection.messages
-    .slice(at + 1)
-    .some(({ id, createdBy }) => createdBy === "user" && !elsewhere.has(id));
+  const wrote = projection.messages.slice(at + 1).some(
+    // The prompt of a scheduled task counts as theirs, but they were not there.
+    ({ id, createdBy, scheduledTaskId }) =>
+      createdBy === "user" && scheduledTaskId === undefined && !elsewhere.has(id),
+  );
   return (
     !wrote && !(visitedAt && Date.parse(visitedAt) >= DateTime.toEpochMillis(message.createdAt))
   );
