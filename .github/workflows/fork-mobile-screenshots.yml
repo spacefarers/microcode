@@ -106,6 +106,14 @@ jobs:
       - name: Install foldable simulator controls
         run: npm install --global agent-device@0.22.0
 
+      # expo-dev-launcher gives Metro 10 s to answer, then stays on its own screen. On a slow runner
+      # Metro needs longer than that just to evaluate the app config, on every request.
+      - name: Give Metro longer to answer
+        run: |
+          controller=(node_modules/.pnpm/expo-dev-launcher@*/node_modules/expo-dev-launcher/ios/EXDevLauncherController.m)
+          sed -i.bak -E 's/(EXDevLauncherDefaultRequestTimeout = )[0-9.]+;/\190.0;/' "${controller[@]}"
+          grep -F 'EXDevLauncherDefaultRequestTimeout = 90.0;' "${controller[@]}"
+
       - name: Capture iOS screenshots
         env:
           DEVICES: ${{ inputs.devices }}
