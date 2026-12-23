@@ -35,11 +35,14 @@ it("edits code only where the change is plain", () => {
 });
 
 it("tells the bot what its code gets wrong before the person sees it", () => {
-  const none = { sites: [], tools: [] };
+  const none = { sites: [], tools: [], feeds: [] };
   const code = `<script>fetch("https://api.acme.dev/x"); board.call("t3_thread_list")</script>`;
   expect(codeProblem(code, none)).toContain("api.acme.dev");
-  expect(codeProblem(code, { sites: ["api.acme.dev"], tools: [] })).toContain("t3_thread_list");
-  expect(codeProblem(code, { sites: ["api.acme.dev"], tools: ["t3_thread_list"] })).toBeNull();
+  expect(codeProblem(code, { ...none, sites: ["api.acme.dev"] })).toContain("t3_thread_list");
+  expect(
+    codeProblem(code, { ...none, sites: ["api.acme.dev"], tools: ["t3_thread_list"] }),
+  ).toBeNull();
+  expect(codeProblem(`<script>board.feed("gpu", () => {})</script>`, none)).toContain("feeds");
   expect(codeProblem("<script>const a = ;</script>", none)).toContain("does not parse");
   expect(codeProblem("<script>localStorage.a = 1</script>", none)).toContain("board.save");
   expect(codeProblem(`<script src="https://cdn/x.js"></script>`, none)).toContain("inline");

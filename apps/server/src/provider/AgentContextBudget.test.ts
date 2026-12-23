@@ -25,7 +25,9 @@ import * as ServerConfig from "../config.ts";
 import * as DeviceService from "../device/DeviceService.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as EnvironmentThemeService from "../environmentTheme.ts";
+import * as BoardFeeds from "../fork/boardFeeds.ts"; // microcode
 import * as BoardPieces from "../fork/boardPieces.ts"; // microcode
+import * as AgentSourceControlEnvironment from "../sourceControl/AgentSourceControlEnvironment.ts"; // microcode
 import * as OwnTools from "../fork/ownTools.ts"; // microcode
 import * as PieceRequests from "../fork/pieceRequests.ts"; // microcode
 import * as HomeWidgets from "../homeWidgets.ts";
@@ -207,8 +209,9 @@ const layerIdentityAndStores = Layer.mergeAll(
   EnvironmentThemeService.layer,
   HomeWidgets.layer,
   // microcode
-  PieceRequests.layer.pipe(
+  Layer.merge(PieceRequests.layer, BoardFeeds.layer).pipe(
     Layer.provideMerge(BoardPieces.layer),
+    Layer.provide(AgentSourceControlEnvironment.layerNone),
     Layer.provide(Layer.merge(ProjectionStoreV2.layer, OwnTools.layer)),
   ),
   HostResources.layer,
@@ -359,6 +362,7 @@ it.layer(layerAdvertisedTools)("AgentContextBudget", (it) => {
           ["wake_me", { "anthropic/alwaysLoad": true }], // microcode
           ["request_secret", { "anthropic/alwaysLoad": true }],
           ["board_card", { "anthropic/alwaysLoad": true }], // microcode: only bots are offered it
+          ["board_feed", { "anthropic/alwaysLoad": true }], // microcode: only bots are offered it
           ["send_to_user", { "anthropic/alwaysLoad": true }],
         ]);
       }),

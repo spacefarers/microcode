@@ -150,6 +150,8 @@ import * as PreviewBrowser from "./preview/PreviewBrowser.ts";
 import * as ProcessRunner from "./processRunner.ts";
 import * as GitManager from "./git/GitManager.ts";
 import * as EnvironmentTheme from "./environmentTheme.ts";
+import * as AgentSourceControlEnvironment from "./sourceControl/AgentSourceControlEnvironment.ts"; // microcode
+import * as BoardFeeds from "./fork/boardFeeds.ts"; // microcode
 import * as BoardPieces from "./fork/boardPieces.ts"; // microcode
 import * as OwnTools from "./fork/ownTools.ts"; // microcode
 import * as PieceRequests from "./fork/pieceRequests.ts"; // microcode
@@ -803,7 +805,14 @@ const layerServerRestart = Layer.effect(
 );
 
 // microcode
-const layerBoardPieces = BoardPieces.layer.pipe(Layer.provide(ProjectionStoreV2.layer));
+const layerBoardCards = BoardFeeds.layer.pipe(
+  Layer.provideMerge(BoardPieces.layer),
+  Layer.provide(
+    AgentSourceControlEnvironment.layer.pipe(Layer.provide(layerRepositoryIdentityResolver)),
+  ),
+  Layer.provide(SecretResolver.layer),
+  Layer.provide(ProjectionStoreV2.layer),
+);
 
 const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   AgentAwarenessRelay.layer,
@@ -900,7 +909,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   // Above the settings it writes when a theme is applied.
   Layer.provideMerge(
     // microcode
-    Layer.mergeAll(EnvironmentTheme.layer, HomeWidgets.layer, layerBoardPieces, OwnTools.layer),
+    Layer.mergeAll(EnvironmentTheme.layer, HomeWidgets.layer, layerBoardCards, OwnTools.layer),
   ),
   Layer.provideMerge(layerServerSettings),
   Layer.provideMerge(layerSourceControlProviderRegistry),

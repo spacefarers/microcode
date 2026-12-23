@@ -90,6 +90,7 @@ import { ThemeToolkit } from "./toolkits/theme/tools.ts";
 import * as ThemeHandlers from "./toolkits/theme/handlers.ts";
 import { hasBoardCard } from "../fork/bots.ts"; // microcode
 import { announceCardTool } from "../fork/cardToolNotice.ts"; // microcode
+import * as BoardFeeds from "../fork/boardFeeds.ts"; // microcode
 import * as BoardPieces from "../fork/boardPieces.ts"; // microcode
 import * as OwnTools from "../fork/ownTools.ts"; // microcode
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts"; // microcode
@@ -1700,6 +1701,7 @@ const registerBoardCard = Effect.fn("McpHttpServer.registerBoardCard")(function*
   const threads = yield* ThreadManagementService.ThreadManagementService;
   const pieces = yield* BoardPieces.BoardPieceService;
   const requests = yield* PieceRequests.PieceRequests;
+  const feeds = yield* BoardFeeds.BoardFeedService;
   const built = yield* decodeAsAdvertised(BoardCardTool.BoardCardToolkit);
   yield* registerImageTool(
     BoardCardTool.BoardCardTool,
@@ -1713,6 +1715,7 @@ const registerBoardCard = Effect.fn("McpHttpServer.registerBoardCard")(function*
         Effect.provideService(ThreadManagementService.ThreadManagementService, threads),
         Effect.provideService(BoardPieces.BoardPieceService, pieces),
         Effect.provideService(PieceRequests.PieceRequests, requests),
+        Effect.provideService(BoardFeeds.BoardFeedService, feeds),
       ),
     "board",
     (error) =>
@@ -1888,6 +1891,7 @@ export const layerTools = Layer.mergeAll(
   layerThemeToolkit,
   layerHomeWidgetToolkit,
   layerBoardCardToolkit, // microcode
+  servedToolkitRegistration(BoardCardTool.BoardFeedToolkit, BoardCardTool.layerFeed), // microcode
   layerPreviewControlsRegistration,
   layerWorktreeToolkitRegistration,
   layerPullRequestsToolkit,

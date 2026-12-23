@@ -17638,6 +17638,11 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           reportsSteerAcceptance: true,
           steerTurn,
           mcpApps: {
+            // microcode
+            listServers: Effect.fn("ClaudeAdapter.listMcpServers")(function* ({ providerThread }) {
+              const { statuses } = yield* mcpAppServerStatuses(providerThread, "");
+              return statuses.map((status) => status.name);
+            }),
             listTools: Effect.fn("ClaudeAdapter.listMcpTools")(function* ({
               providerThread,
               server,

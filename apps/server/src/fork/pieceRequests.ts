@@ -11,7 +11,6 @@ import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAda
 import { boardPieceId } from "@t3tools/shared/fork/boardPieceUpdates";
 import { PRODUCT_NAME } from "@t3tools/shared/productIdentity";
 import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
-import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -30,17 +29,24 @@ import * as BoardPieces from "./boardPieces.ts";
 import { hasBoardCard } from "./bots.ts";
 import { cleanJson } from "./cleanJson.ts";
 import * as OwnTools from "./ownTools.ts";
+import { pieceLimiter } from "./pieceLimits.ts";
 
 const LIMITS = BOARD_PIECE_LIMITS;
 const TIMEOUT = `${LIMITS.timeoutSeconds} seconds` as const;
-const MINUTE_MS = 60_000;
 const MAX_REDIRECTS = 5;
 /** Methods that only read, which a page may use by itself. */
 const READS = new Set(["GET", "HEAD"]);
-/** Headers a page may set. Nothing that signs it in: code on a card never holds a credential. */
-const HEADERS =
-  /^(?:accept|accept-language|content-type|if-none-match|if-modified-since|x-[\w-]+)$/i;
-const SIGNS_IN = /auth|key|token|secret|cookie|session|password/i;
+/**
+ * Headers a page may set. None signs it in, since code on a card never holds a credential, and none
+ * can turn a request that only reads into one that does something else.
+ */
+const HEADERS = new Set([
+  "accept",
+  "accept-language",
+  "content-type",
+  "if-modified-since",
+  "if-none-match",
+]);
 const TEXT = /^(?:text\/|application\/(?:[\w.-]+\+)?(?:json|xml|javascript)|image\/svg)/i;
 
 /**
@@ -63,6 +69,14 @@ export class PieceRequests extends Context.Service<
 >()("t3/fork/pieceRequests") {}
 
 const fail = (message: string) => new BoardPieceError({ message });
+const notNow = (message: string) => new BoardPieceError({ message, notNow: true });
+
+const PLANNING = "Its bot is in plan mode, so nothing may be changed.";
+interface Asked {
+  readonly confirmed: boolean;
+  readonly planning: boolean;
+  readonly trusted: boolean;
+}
 
 interface ToolTarget {
   /** Null for Microcode's own. */
@@ -74,11 +88,28 @@ interface ToolTarget {
 export function toolTarget(name: string): ToolTarget {
   const own = resolveT3McpToolId(name);
   if (own !== null) return { server: null, tool: own };
-  const [, server, tool] = /^mcp__(.+?)__(.+)$/.exec(name) ?? /^([^./]+)[./](.+)$/.exec(name) ?? [];
+  const [, server, tool] =
+    /^mcp__(.+?)__(.+)$/.exec(name) ??
+    /^([^/]+)\/(.+)$/.exec(name) ??
+    /^([^.]+)\.(.+)$/.exec(name) ??
+    [];
   return server && tool ? { server, tool } : { server: null, tool: name };
 }
-const sameTool = (a: ToolTarget, b: ToolTarget) => a.server === b.server && a.tool === b.tool;
+/** Names as every provider spells them alike: Claude puts `_` for what a tool name may not hold. */
+const spelled = (name: string) => name.replaceAll(/[^\w-]/g, "_");
+const sameName = (a: string, b: string) => a === b || spelled(a) === spelled(b);
+const sameTool = (a: ToolTarget, b: ToolTarget) =>
+  (a.server === null || b.server === null ? a.server === b.server : sameName(a.server, b.server)) &&
+  sameName(a.tool, b.tool);
 
+/** Whether the bot has the tool itself, and not only its server's own app. */
+function offeredToModel(meta: unknown) {
+  const ui = Predicate.isObject(meta) ? meta.ui : undefined;
+  const visibility = Predicate.isObject(ui) ? ui.visibility : undefined;
+  return !Array.isArray(visibility) || visibility.includes("model");
+}
+
+const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 const parseJson = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
 
 /** What a tool answered, as plain data: its structured result, else its text, parsed when it is JSON. */
@@ -104,36 +135,13 @@ const make = Effect.gen(function* () {
   const transport = McpWebhookTransport.make([]);
   const http = Context.get(yield* Layer.build(transport.layerClient), HttpClient.HttpClient);
 
-  /** Every device that shows a piece counts together, and so does its bot's look at it. */
-  const recent = new Map<string, { times: number[]; running: number }>();
-  const limited = <A, E, R>(id: string, run: Effect.Effect<A, E, R>) =>
-    Effect.acquireUseRelease(
-      Clock.currentTimeMillis.pipe(
-        Effect.flatMap((now) => {
-          const known = recent.get(id) ?? { times: [], running: 0 };
-          known.times = known.times.filter((at) => now - at < MINUTE_MS);
-          recent.set(id, known);
-          if (known.running >= LIMITS.atOnce || known.times.length >= LIMITS.perMinute)
-            return Effect.fail(
-              fail("This card asks for too much at once. It can try again shortly."),
-            );
-          known.times.push(now);
-          known.running += 1;
-          return Effect.succeed(known);
-        }),
-      ),
-      () => run,
-      (known) =>
-        Effect.sync(() => {
-          known.running -= 1;
-        }),
-    );
+  const limited = pieceLimiter(LIMITS);
 
   const allowed = Effect.fn("PieceRequests.allowed")(function* (input: BoardPieceRequestInput) {
     const piece = yield* pieces.get(input);
     if (piece.writtenAt !== input.writtenAt)
       return yield* fail("The bot has rewritten this piece.");
-    if (piece.paused) return yield* fail("This piece is paused.");
+    if (piece.paused) return yield* notNow("This piece is paused.");
     const thread = yield* projections
       .getThreadShell(piece.threadId)
       .pipe(Effect.orElseSucceed(() => null));
@@ -144,22 +152,29 @@ const make = Effect.gen(function* () {
       !(yield* hasBoardCard(projections, piece.threadId))
     )
       return yield* fail("This card's bot is archived.");
-    return { piece, planning: thread.interactionMode === "plan" };
+    return {
+      piece,
+      planning: thread.interactionMode === "plan",
+      /** Whether the bot itself may use what it likes without asking first. */
+      trusted: thread.runtimeMode === "full-access",
+    };
   });
 
   const get = Effect.fn("PieceRequests.fetch")(function* (
     piece: BoardPiece,
     request: Extract<BoardPieceRequest, { readonly kind: "fetch" }>,
-    confirmed: boolean,
+    { confirmed, planning }: Asked,
   ) {
     const method = request.method.toUpperCase();
     if (!HttpMethod.isHttpMethod(method)) return yield* fail(`${method} is not a method.`);
     for (const name of Object.keys(request.headers))
-      if (!HEADERS.test(name) || SIGNS_IN.test(name))
+      if (!HEADERS.has(name.toLowerCase()))
         return yield* fail(
           `A card cannot send the header "${name}". Get signed-in data with a tool, through board.call.`,
         );
-    if (Buffer.byteLength(request.body ?? "") > LIMITS.requestBytes)
+    if (request.url.length > LIMITS.urlChars)
+      return yield* fail(`An address can have at most ${LIMITS.urlChars} characters.`);
+    if (Buffer.byteLength(encodeJson(request)) > LIMITS.requestBytes)
       return yield* fail(`A request can send at most ${LIMITS.requestBytes} bytes.`);
     /** The address, once it is a declared site; checked again for every redirect. */
     const declared = (address: string, from?: URL) => {
@@ -175,6 +190,7 @@ const make = Effect.gen(function* () {
           );
     };
     let url = yield* declared(request.url);
+    if (!READS.has(method) && planning) return yield* fail(PLANNING);
     if (!READS.has(method) && !confirmed)
       return { kind: "confirm", what: `${method} ${url.href}` } satisfies BoardPieceAnswer;
     for (let hop = 0; ; hop += 1) {
@@ -194,7 +210,8 @@ const make = Effect.gen(function* () {
         );
       const { location } = response.headers;
       if (response.status >= 300 && response.status < 400 && location !== undefined) {
-        yield* response.stream.pipe(Stream.take(0), Stream.runDrain, Effect.ignore);
+        // Begun and dropped, which lets its connection go; never begun, it would stay open.
+        yield* response.stream.pipe(Stream.take(1), Stream.runDrain, Effect.ignore);
         // A changed address must not repeat what the person allowed for the first one.
         if (hop >= MAX_REDIRECTS || !READS.has(method))
           return yield* fail(`${url.host} sent the request elsewhere.`);
@@ -260,6 +277,12 @@ const make = Effect.gen(function* () {
       const calls = yield* ownTools.calls.pipe(Effect.mapError(fail));
       const found = yield* calls.find(threadId, tool);
       if (found === null) return yield* fail(`Its bot has no tool "${tool}" a card can use.`);
+      // Those that change something act for a bot at work, which one with a card on show rarely is,
+      // and some of them run commands.
+      if (!found.readOnly)
+        return yield* fail(
+          `"${tool}" changes things, and a card can only read with ${PRODUCT_NAME}'s own tools.`,
+        );
       return {
         ...found,
         run: (input: Record<string, unknown>) =>
@@ -273,16 +296,25 @@ const make = Effect.gen(function* () {
       );
     const { providerThread, tools } = session;
     const failed = Effect.mapError(() => fail(`${server} could not be reached through its bot.`));
-    const listed = yield* tools.listTools({ providerThread, server }).pipe(failed);
-    const found = listed.find((candidate) => candidate.name === tool);
+    const servers = yield* (tools.listServers?.({ providerThread }) ?? Effect.succeed([])).pipe(
+      failed,
+    );
+    const real = servers.find((name) => sameName(name, server)) ?? server;
+    const listed = yield* tools.listTools({ providerThread, server: real }).pipe(failed);
+    const found = listed.find(
+      (candidate) => sameName(candidate.name, tool) && offeredToModel(candidate._meta),
+    );
     if (found === undefined) return yield* fail(`Its bot has no tool "${tool}" from ${server}.`);
     const notes = Predicate.isObject(found.annotations) ? found.annotations : {};
     return {
-      title: `${typeof notes.title === "string" ? notes.title : tool} (${server})`,
+      // Its real name too: a title is only what its server calls it.
+      title: [typeof notes.title === "string" ? notes.title : null, `${real}/${found.name}`]
+        .filter((part) => part !== null)
+        .join(" · "),
       // A server that does not say a tool only reads is taken to mean it changes things.
       readOnly: notes.readOnlyHint === true,
       run: (input: Record<string, unknown>) =>
-        tools.callTool({ providerThread, server, tool, arguments: input }).pipe(
+        tools.callTool({ providerThread, server: real, tool: found.name, arguments: input }).pipe(
           failed,
           Effect.map((result): OwnTools.OwnToolResult => result),
         ),
@@ -292,15 +324,15 @@ const make = Effect.gen(function* () {
   const call = Effect.fn("PieceRequests.call")(function* (
     piece: BoardPiece,
     request: Extract<BoardPieceRequest, { readonly kind: "call" }>,
-    confirmed: boolean,
-    planning: boolean,
+    { confirmed, planning, trusted }: Asked,
   ) {
     const target = toolTarget(request.tool);
     if (!piece.tools.some((name) => sameTool(toolTarget(name), target)))
       return yield* fail(`This piece may not use ${request.tool}: its bot did not declare it.`);
     const tool = yield* findTool(piece.threadId, target);
-    if (!tool.readOnly) {
-      if (planning) return yield* fail("Its bot is in plan mode, so nothing may be changed.");
+    // A bot that has to ask before it uses a connected server cannot have its card skip that.
+    if (!tool.readOnly || (target.server !== null && !trusted)) {
+      if (planning && !tool.readOnly) return yield* fail(PLANNING);
       if (!confirmed) return { kind: "confirm", what: tool.title } satisfies BoardPieceAnswer;
     }
     const result = yield* tool.run(request.input);
@@ -313,25 +345,21 @@ const make = Effect.gen(function* () {
     return { kind: "result", value: value.success } satisfies BoardPieceAnswer;
   });
 
-  const request: PieceRequests["Service"]["request"] = Effect.fn("PieceRequests.request")(
-    function* (input) {
-      const { piece, planning } = yield* allowed(input);
-      const { request: asked, confirmed = false } = input;
-      const run: Effect.Effect<BoardPieceAnswer, BoardPieceError> =
-        asked.kind === "fetch"
-          ? get(piece, asked, confirmed)
-          : call(piece, asked, confirmed, planning);
-      return yield* limited(
-        boardPieceId(piece),
-        run.pipe(
-          Effect.timeoutOrElse({
-            duration: TIMEOUT,
-            orElse: () => Effect.fail(fail(`No answer within ${TIMEOUT}.`)),
-          }),
-        ),
-      );
-    },
-  );
+  const request: PieceRequests["Service"]["request"] = (input) =>
+    limited(
+      boardPieceId(input),
+      Effect.gen(function* () {
+        const { piece, ...bot } = yield* allowed(input);
+        const { request: asked, confirmed = false } = input;
+        const how = { ...bot, confirmed };
+        return yield* asked.kind === "fetch" ? get(piece, asked, how) : call(piece, asked, how);
+      }).pipe(
+        Effect.timeoutOrElse({
+          duration: TIMEOUT,
+          orElse: () => Effect.fail(fail(`No answer within ${TIMEOUT}.`)),
+        }),
+      ),
+    ).pipe(Effect.withSpan("PieceRequests.request"));
 
   const missingTool: PieceRequests["Service"]["missingTool"] = Effect.fn(
     "PieceRequests.missingTool",

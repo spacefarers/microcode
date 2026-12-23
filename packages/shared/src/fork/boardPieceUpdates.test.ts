@@ -11,6 +11,7 @@ const piece = (name: string, over: Partial<BoardPiece> = {}): BoardPiece => ({
   code: "<p></p>",
   sites: [],
   tools: ["t3_thread_list"],
+  feeds: [],
   results: { a: result(1), b: result(1) },
   state: { open: true },
   saves: 1,

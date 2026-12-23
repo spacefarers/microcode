@@ -22,15 +22,20 @@ export const BOARD_PIECE_LIMITS = {
   responseBytes: 1_000_000,
   /** What a page may send in one request. */
   requestBytes: 32_000,
+  /** Its address alone. */
+  urlChars: 4_000,
   timeoutSeconds: 30,
-  /** Requests of one piece under way at once, and in a minute, from every device together. */
+  /**
+   * Requests of one piece under way at once, where more wait their turn, and in a minute, where
+   * more are refused. Every device counts together.
+   */
   atOnce: 6,
   perMinute: 90,
   minSeconds: 5,
   defaultSeconds: 60,
   maxSeconds: 24 * 60 * 60,
   /** The longest wait between tries of a load that keeps failing, unless its own is longer. */
-  maxBackoffSeconds: 15 * 60,
+  maxBackoffSeconds: 5 * 60,
   /** What a piece may keep with `board.save`. */
   stateBytes: 8_000,
   /** The shortest time between two saves of one piece. */
@@ -64,6 +69,8 @@ export const BoardPiece = Schema.Struct({
   /** The only sites and tools its page may reach, set with the code and never by it. */
   sites: Schema.Array(Schema.String),
   tools: Schema.Array(Schema.String),
+  /** The bot's feeds its page may hear, by name. */
+  feeds: Schema.Array(Schema.String),
   /** By the name of the `board.live`. */
   results: Schema.Record(Schema.String, BoardResult),
   /** What the code keeps with `board.save`; null until it has. */
@@ -103,11 +110,11 @@ export const BoardPieceControlInput = Schema.Struct({
 });
 export type BoardPieceControlInput = typeof BoardPieceControlInput.Type;
 
-export const BoardPieceSaveInput = Schema.Struct({ ...Target, state: Schema.Unknown });
-export type BoardPieceSaveInput = typeof BoardPieceSaveInput.Type;
-
 /** A page of the code written at `writtenAt`; one of older code has no say any more. */
 const Page = { ...Target, writtenAt: IsoDateTime };
+
+export const BoardPieceSaveInput = Schema.Struct({ ...Page, state: Schema.Unknown });
+export type BoardPieceSaveInput = typeof BoardPieceSaveInput.Type;
 
 export const BoardPieceResultInput = Schema.Struct({
   ...Page,
@@ -195,6 +202,11 @@ export const BoardCardInput = Schema.Struct({
       .check(Schema.isMaxLength(limits.accessPerPiece))
       .annotate({ description: "Your tools `board.call` may use, by name. Replaces the list." }),
   ),
+  feeds: Schema.optional(
+    Schema.Array(Schema.String)
+      .check(Schema.isMaxLength(limits.accessPerPiece))
+      .annotate({ description: "Your feeds `board.feed` may hear, by name. Replaces the list." }),
+  ),
   remove: Schema.optional(Schema.Boolean),
 });
 export type BoardCardInput = typeof BoardCardInput.Type;
@@ -206,6 +218,7 @@ export const BoardCardResult = Schema.Struct({
       status: Schema.Literals(["shown", "paused", "removed"]),
       sites: Schema.optional(Schema.Array(Schema.String)),
       tools: Schema.optional(Schema.Array(Schema.String)),
+      feeds: Schema.optional(Schema.Array(Schema.String)),
       live: Schema.optional(
         Schema.Array(
           Schema.Struct({
@@ -241,5 +254,7 @@ export type BoardCardResult = typeof BoardCardResult.Type;
 
 export class BoardPieceError extends Schema.TaggedError<BoardPieceError>()("BoardPieceError", {
   message: Schema.String,
+  /** Nothing is wrong: it just may not happen now, such as while a piece is paused. */
+  notNow: Schema.optional(Schema.Boolean),
   cause: Schema.optional(Schema.Defect()),
 }) {}

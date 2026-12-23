@@ -2,6 +2,8 @@ import {
   BOARD_CARD_WIDTH,
   BOARD_PIECE_DEFAULT_NAME,
   BoardCardInput,
+  BoardFeedInput,
+  BoardFeedResult,
   BoardCardResult,
   type BoardPiece,
   type BoardPieceError,
@@ -10,7 +12,12 @@ import {
   OrchestratorMcpFailure,
 } from "@t3tools/contracts";
 import { PIECE_HELPER_GUIDE } from "@t3tools/shared/fork/pieceHelpers";
-import { PIECE_LOOK_PATH, PIECE_LOOK_SETTLED, pieceLookPage } from "@t3tools/shared/fork/piecePage";
+import {
+  PIECE_LOOK_PATH,
+  PIECE_LOOK_SETTLED,
+  pieceHeard,
+  pieceLookPage,
+} from "@t3tools/shared/fork/piecePage";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -22,6 +29,7 @@ import * as HtmlRender from "../htmlRender/HtmlRender.ts";
 import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import * as McpToolAccess from "../mcp/McpToolAccess.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
+import * as BoardFeeds from "./boardFeeds.ts";
 import * as BoardPieces from "./boardPieces.ts";
 import * as PieceRequests from "./pieceRequests.ts";
 
@@ -32,8 +40,9 @@ const LOOK_TIMEOUT = "30 seconds";
 export const BoardCardTool = Tool.make("board_card", {
   description: [
     "Put code on your card on the Board, in named pieces you add, change or remove one at a time. What you leave out stays.",
-    "`code` is plain HTML and JavaScript for a sandboxed page as tall as its content. All of it is JavaScript, its data too: there is no shell.",
-    "`await fetch(url)` reaches the web hosts you list in `sites`, signed in to nothing. `await board.call(tool, input)` runs one of the tools you list in `tools`, as you: Microcode's own such as t3_thread_list, or a connected server's as server/tool. It gives the tool's result and throws when it fails. Anything not listed is refused, and a tool that changes something asks the user, so call it from a click.",
+    "`code` is plain HTML and JavaScript for a sandboxed page as tall as its content. All of it is JavaScript, never a shell command: what needs a shell, ssh or a stream is a feed, written with board_feed.",
+    "`await fetch(url)` reaches the web hosts you list in `sites`, signed in to nothing. `await board.call(tool, input)` runs one of the tools you list in `tools`, as you: Microcode's own that only read, such as t3_thread_list, or a connected server's, as server/tool, while you are awake and for about two minutes after. It gives the tool's result and throws when it fails. One that changes something asks the user, so call it from a click. Anything not listed is refused.",
+    '`board.feed(name, ({ history, times, latest, status, error }) => ...)` hears one of the feeds you list in `feeds`: on every update, and at once when the card opens, `history` is all its recent values, oldest first, with the `times` they came. Draw from that and collect nothing yourself: `board.feed("queue", ({ history }) => board.chart("queue", { label: "Waiting", values: history.map((value) => value.waiting) }))`.',
     "`board.live(name, { every, load, draw })` keeps data fresh: `load` is an async function, run every `every` seconds while the user has the Board open, with no model turn; `draw(data, { at, error })` gets what it returned. The last data is kept and shown at once the next time. Return only what you draw, and let `load` throw when it cannot get the data, never a stand-in such as 0: the card then says so.",
     "`board.save(value)` keeps a small value, such as ticked boxes, and `board.state((value) => ...)` gets it now and on every change; it outlives reloads and shows on every device.",
     `Helpers you may use, each drawing into an element or an id (added when missing) and updating it in place: ${PIECE_HELPER_GUIDE}.`,
@@ -50,6 +59,7 @@ export const BoardCardTool = Tool.make("board_card", {
     ThreadManagementService.ThreadManagementService,
     BoardPieces.BoardPieceService,
     PieceRequests.PieceRequests,
+    BoardFeeds.BoardFeedService,
     HtmlRender.HtmlRender,
   ],
 })
@@ -60,7 +70,59 @@ export const BoardCardTool = Tool.make("board_card", {
   .annotate(Tool.Meta, { "anthropic/alwaysLoad": true })
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.onlyForBoardCards);
 
+export const BoardFeedTool = Tool.make("board_feed", {
+  description: [
+    "Give the code on your card a source JavaScript cannot be: a script of yours that prints values, run by the server on your machine, in your folder, as you, with your ssh and logins. The card hears it by name with board.feed and can neither start nor change it.",
+    "`script` prints one value per line, JSON or text, for as long as it runs, and is started again when it ends. Stream: open one connection and let the far side print again and again, with a tool's own repeat option or a loop there, not a new connection each time. Of several devices, print all in one line each time.",
+    "It has no terminal, so a login that would ask for a password fails instead: use what works without one. Over ssh add `-o BatchMode=yes -o ServerAliveInterval=15`, so a dead connection is noticed.",
+    "One process serves every card and device. It starts when someone looks and stops a minute after the last one leaves; `keep` runs it all the time, for its history.",
+    "When it cannot get a value it must fail, never print a stand-in such as 0, and never hide errors with 2>/dev/null: they come back to you and show on the card. Have it read credentials where they are stored, and never print them. You need full access.",
+    "You get back the first values it printed, or its error. Then list it in `feeds` of a piece with board_card. With only `name`: that feed, its script and newest values. With nothing: all your feeds.",
+  ].join(" "),
+  parameters: BoardFeedInput,
+  success: BoardFeedResult,
+  failure: OrchestratorMcpFailure,
+  failureMode: "return",
+  dependencies: [
+    McpInvocationContext.McpInvocationContext,
+    ThreadManagementService.ThreadManagementService,
+    BoardFeeds.BoardFeedService,
+  ],
+})
+  .annotate(Tool.Title, "Update a feed of its Board card")
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.OpenWorld, true)
+  .annotate(Tool.Meta, { "anthropic/alwaysLoad": true })
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.onlyForBoardCards);
+
 export const BoardCardToolkit = Toolkit.make(BoardCardTool);
+export const BoardFeedToolkit = Toolkit.make(BoardFeedTool);
+
+/** Said where a bot is tempted to print something, anything, so the card looks right. */
+const NO_VALUES =
+  "No values came. Find out why by running the script yourself, errors showing, and fix that. If it can't work, leave it failing and tell the user: the card says so too. Never print a made-up value instead.";
+const SPREAD_OUT =
+  "One JSON value is spread over several lines, and each line became a value of its own. Print each value on one line, as `jq -c` does.";
+/** How many of a feed's newest values its bot is shown. */
+const RECENT = 8;
+function feedShown(
+  { feed, state, samples }: BoardFeeds.FeedView,
+  whole: boolean,
+): BoardFeedResult["feeds"][number] {
+  return {
+    name: feed.name,
+    status: state.status,
+    ...(state.error === null ? {} : { error: state.error }),
+    ...(feed.everySeconds === null ? {} : { every: feed.everySeconds }),
+    ...(feed.keep ? { keep: true } : {}),
+    recent: samples.slice(-RECENT).map(({ value }) => preview(value)),
+    ...(samples.length === 0 && state.status !== "paused" ? { note: NO_VALUES } : {}),
+    ...(samples.some(({ value }) => typeof value === "string" && /^\s*[{}[\]],?\s*$/.test(value))
+      ? { note: SPREAD_OUT }
+      : {}),
+    ...(whole ? { script: feed.script } : {}),
+  };
+}
 
 function preview(data: unknown) {
   const text = JSON.stringify(data) ?? "";
@@ -74,6 +136,7 @@ function shown(piece: BoardPiece, whole: boolean): BoardCardResult["pieces"][num
     status: piece.paused ? "paused" : "shown",
     ...(piece.sites.length === 0 ? {} : { sites: piece.sites }),
     ...(piece.tools.length === 0 ? {} : { tools: piece.tools }),
+    ...(piece.feeds.length === 0 ? {} : { feeds: piece.feeds }),
     ...(live.length === 0
       ? {}
       : {
@@ -108,10 +171,25 @@ const encodeAnswer = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
  */
 const look = Effect.fn("BoardCardTool.look")(
   function* (piece: BoardPiece) {
+    if (piece.paused) return { unseen: "The user paused this piece, so it was not run." };
     const htmlRender = yield* HtmlRender.HtmlRender;
     const requests = yield* PieceRequests.PieceRequests;
     const card = yield* BoardPieces.BoardPieceService;
+    const feeds = yield* BoardFeeds.BoardFeedService;
     const { threadId, name, writtenAt } = piece;
+    const views = yield* Effect.forEach(
+      piece.feeds,
+      (feed) => feeds.peek({ threadId, name: feed }),
+      { concurrency: "unbounded" },
+    );
+    const heard = views.map(({ feed: { name: feed, history }, state, samples }) =>
+      pieceHeard(feed, { whole: true, state, samples }, history),
+    );
+    const silent = views.flatMap(({ feed, state, samples }) =>
+      samples.length > 0
+        ? []
+        : [`The feed "${feed.name}" has printed nothing (${state.error ?? state.status}).`],
+    );
     const page = { threadId, name, writtenAt };
     const answer = (body: string) =>
       Option.match(decodeAsked(body), {
@@ -131,15 +209,18 @@ const look = Effect.fn("BoardCardTool.look")(
           ).pipe(Effect.catch((error) => Effect.succeed({ error: error.message }))),
       }).pipe(Effect.map(encodeAnswer));
     const { png, width, capturedHeight, consoleMessages } = yield* htmlRender.preview({
-      html: pieceLookPage(piece, PAGE_REACH_ORIGIN),
+      html: pieceLookPage(piece, heard, PAGE_REACH_ORIGIN),
       threadId,
       width: BOARD_CARD_WIDTH,
       localImages: false,
       sealed: { path: PIECE_LOOK_PATH, answer, settled: PIECE_LOOK_SETTLED },
     });
-    const mistakes = consoleMessages.filter(({ level }) => level === "error");
+    const mistakes = [
+      ...silent,
+      ...consoleMessages.flatMap(({ level, text }) => (level === "error" ? [text] : [])),
+    ];
     return {
-      ...(mistakes.length === 0 ? {} : { mistakes: mistakes.map(({ text }) => text) }),
+      ...(mistakes.length === 0 ? {} : { mistakes }),
       screenshot: { mimeType: "image/png" as const, data: png, width, height: capturedHeight },
     };
   },
@@ -187,9 +268,39 @@ export const layer = McpToolAccess.toLayer(BoardCardToolkit, {
         input.tools ?? [],
       );
       if (missing !== null) return yield* failure(missing);
+      const feeds = yield* (yield* BoardFeeds.BoardFeedService).list(threadId).pipe(toFailure);
+      const unknown = input.feeds?.find((name) => !feeds.some(({ feed }) => feed.name === name));
+      if (unknown !== undefined)
+        return yield* failure(`There is no feed "${unknown}". Write it with board_feed first.`);
       const piece = yield* card.write(threadId, { name, ...input }).pipe(toFailure);
       const seen = yield* look(piece);
       return { pieces: [shown(yield* card.get(piece).pipe(toFailure), false)], ...seen };
+    }),
+  ),
+});
+
+export const layerFeed = McpToolAccess.toLayer(BoardFeedToolkit, {
+  board_feed: McpToolAccess.actsAsCaller(({ name, remove, ...input }) =>
+    Effect.gen(function* () {
+      const scope = yield* McpInvocationContext.McpInvocationContext;
+      const { thread } = yield* McpInvocationContext.requireThreadScope(scope, "board_feed");
+      if (scope.boardCard !== true) return yield* failure("Only a bot has a card on the Board.");
+      const feeds = yield* BoardFeeds.BoardFeedService;
+      const { threadId } = thread;
+      const reads = !remove && Object.values(input).every((value) => value === undefined);
+      if (name === undefined) {
+        if (!reads) return yield* failure("Pass the feed's `name`.");
+        const all = yield* feeds.list(threadId).pipe(toFailure);
+        return { feeds: all.map((view) => feedShown(view, false)) };
+      }
+      if (remove === true) {
+        yield* feeds.control({ threadId, name, action: "remove" }).pipe(toFailure);
+        return { feeds: [{ name, status: "removed" as const }] };
+      }
+      const view = yield* (
+        reads ? feeds.peek({ threadId, name }) : feeds.write(threadId, { name, ...input })
+      ).pipe(toFailure);
+      return { feeds: [feedShown(view, reads)] };
     }),
   ),
 });

@@ -454,6 +454,7 @@ const T3_MCP_TOOL_DEFINITIONS = {
   t3_theme_read: tool(["Read", "Reading", "Read", "themes"], "theme-read"),
   t3_theme_set: tool(["Set", "Setting", "Set", "the theme"], "theme-set"),
   board_card: tool(["Update", "Updating", "Updated", "its Board card"], "widget-set"), // microcode
+  board_feed: tool(["Update", "Updating", "Updated", "a feed of its Board card"], "widget-set"), // microcode
   t3_widget_set: tool(["Set", "Setting", "Set", "a Home Screen widget"], "widget-set"),
   t3_widget_list: tool(["List", "Listing", "Listed", "Home Screen widgets"], "widget-list"),
   t3_widget_delete: tool(

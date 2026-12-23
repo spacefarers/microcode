@@ -1,0 +1,166 @@
+import * as Schema from "effect/Schema";
+
+import { IsoDateTime, ThreadId } from "./baseSchemas.ts";
+import { BoardPiece } from "./boardPiece.ts";
+
+/** Every limit on what a bot's feeds run, send and keep, in one place. */
+export const BOARD_FEED_LIMITS = {
+  perBot: 6,
+  /** Feeds running at once, over every bot. */
+  atOnce: 12,
+  scriptChars: 16_000,
+  /** One value, which is one line. */
+  lineBytes: 16_000,
+  /** Values past either are left out, and the card says so. */
+  linesPerSecond: 500,
+  bytesPerSecond: 200_000,
+  /** Updates to a viewer come at most this often, however fast values do. */
+  batchMs: 250,
+  /** Recent values kept, unless the bot asks for another number. */
+  history: 300,
+  maxHistory: 5_000,
+  historyBytes: 500_000,
+  /** How often history is saved while values come. */
+  saveSeconds: 30,
+  /** How long a feed goes on after its last viewer left, so a reload does not restart it. */
+  lingerSeconds: 60,
+  /** Anything more often than this is a stream, not a new process and login each time. */
+  minEverySeconds: 60,
+  maxEverySeconds: 24 * 60 * 60,
+  /** The longest wait before a feed that ended is started again. */
+  maxBackoffSeconds: 60,
+  /** One that ran this long starts over with short waits. */
+  settledSeconds: 30,
+  /** Without a new value for this long, and far longer than usual, the card says it is quiet. */
+  quietSeconds: 15,
+  /** How long a bot waits for the first values of what it wrote. */
+  peekSeconds: 12,
+} as const;
+
+const limits = BOARD_FEED_LIMITS;
+export const BoardFeedName = BoardPiece.fields.name;
+
+/**
+ * A script a bot wrote for its card, run by the server on the bot's machine. Each line it prints is
+ * a value. The card's code only hears values, by the feed's name: it can neither start nor change one.
+ */
+export const BoardFeed = Schema.Struct({
+  /** The bot's main thread, whose permissions, folder and accounts it runs with. */
+  threadId: ThreadId,
+  name: BoardFeedName,
+  script: Schema.String,
+  /** Null for one that stays up and streams; else it ends and is run again after this long. */
+  everySeconds: Schema.NullOr(Schema.Int),
+  /** Runs with nobody looking, for the sake of its history. */
+  keep: Schema.Boolean,
+  history: Schema.Int,
+  paused: Schema.Boolean,
+  createdAt: IsoDateTime,
+  writtenAt: IsoDateTime,
+});
+export type BoardFeed = typeof BoardFeed.Type;
+
+export const BoardFeedState = Schema.Struct({
+  status: Schema.Literals([
+    /** Nobody is looking. */
+    "idle",
+    "starting",
+    "live",
+    /** Up, but silent for far longer than usual. */
+    "quiet",
+    /** Between two runs of one that runs at intervals. */
+    "waiting",
+    /** It ended or failed, and is started again shortly. */
+    "reconnecting",
+    "paused",
+    /** It may not run now; `error` says why. */
+    "blocked",
+  ]),
+  error: Schema.NullOr(Schema.String),
+  /** Values came faster than a card can show, so some were left out. */
+  dropping: Schema.Boolean,
+});
+export type BoardFeedState = typeof BoardFeedState.Type;
+
+export const BoardFeedSample = Schema.Struct({
+  /** When it came, in epoch milliseconds. */
+  at: Schema.Number,
+  /** The line, parsed when it is JSON. */
+  value: Schema.Unknown,
+});
+export type BoardFeedSample = typeof BoardFeedSample.Type;
+
+/** The first update holds the feed and its recent history; later ones only what is new. */
+export const BoardFeedUpdate = Schema.Struct({
+  /** Sent first, and again when the bot or the person changed it. */
+  feed: Schema.optional(BoardFeed),
+  /** The history starts over with `samples`. */
+  whole: Schema.Boolean,
+  state: BoardFeedState,
+  samples: Schema.Array(BoardFeedSample),
+});
+export type BoardFeedUpdate = typeof BoardFeedUpdate.Type;
+
+const Target = { threadId: ThreadId, name: BoardFeedName };
+
+/** `piece` is the piece that shows it: a feed is only for the pieces whose bot named it there. */
+export const BoardFeedSubscribeInput = Schema.Struct({ ...Target, piece: BoardPiece.fields.name });
+export type BoardFeedSubscribeInput = typeof BoardFeedSubscribeInput.Type;
+
+export const BoardFeedControlInput = Schema.Struct({
+  ...Target,
+  action: Schema.Literals(["pause", "resume", "restart", "remove"]),
+});
+export type BoardFeedControlInput = typeof BoardFeedControlInput.Type;
+
+export const BoardFeedInput = Schema.Struct({
+  name: Schema.optional(
+    BoardFeedName.annotate({
+      description: "A new name adds a feed, a known one changes it. What you leave out stays.",
+    }),
+  ),
+  script: Schema.optional(
+    Schema.String.check(Schema.isMaxLength(limits.scriptChars)).annotate({
+      description:
+        "Run by sh, or by what its first line names, such as `#!/usr/bin/env python3`. Prints one value per line, JSON or text, and flushes each.",
+    }),
+  ),
+  every: Schema.optional(
+    // The minimum is the server's to refuse, with a better reason than a number.
+    Schema.NullOr(
+      Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: limits.maxEverySeconds })),
+    ).annotate({
+      description:
+        "Leave out for a stream, a script that stays up. Else the seconds between runs of one that ends, for what changes slowly.",
+    }),
+  ),
+  history: Schema.optional(
+    Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: limits.maxHistory })).annotate({
+      description: `Recent values kept. Default ${limits.history}.`,
+    }),
+  ),
+  keep: Schema.optional(
+    Schema.Boolean.annotate({
+      description: "Run even while nobody looks: only when the user needs what happened meanwhile.",
+    }),
+  ),
+  remove: Schema.optional(Schema.Boolean),
+});
+export type BoardFeedInput = typeof BoardFeedInput.Type;
+
+export const BoardFeedResult = Schema.Struct({
+  feeds: Schema.Array(
+    Schema.Struct({
+      name: Schema.String,
+      status: Schema.Union([BoardFeedState.fields.status, Schema.Literal("removed")]),
+      error: Schema.optional(Schema.String),
+      every: Schema.optional(Schema.Int),
+      keep: Schema.optional(Schema.Boolean),
+      /** The newest values, oldest first. */
+      recent: Schema.optional(Schema.Array(Schema.Unknown)),
+      note: Schema.optional(Schema.String),
+      script: Schema.optional(Schema.String),
+    }),
+  ),
+});
+export type BoardFeedResult = typeof BoardFeedResult.Type;

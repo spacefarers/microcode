@@ -1,5 +1,5 @@
 import {
-  BOARD_PIECE_LIMITS,
+  type BoardFeedUpdate,
   type BoardPiece,
   type BoardPieceAnswer,
   BoardPieceRequest,
@@ -12,20 +12,20 @@ import * as Struct from "effect/Struct";
 
 import { injectHtmlRenderBootstrap } from "../htmlRender.ts";
 import { withBoardFrame } from "./boardFrame.ts";
-import { PIECE_HELPERS, PIECE_TONES } from "./pieceHelpers.ts";
-
-/** To the page: what it loaded and saved last, here or on another device. */
-const NEWS = "board/news";
-/** To the page: what came of one of its requests. */
-const ANSWER = "board/answer";
-/** From the page: a request, what a load gave, a value to keep, a mistake, or its first loads done. */
-const REQUEST = "board/request";
-const LOADED = "board/loaded";
-const SAVE = "board/save";
-const ERROR = "board/error";
-const SETTLED = "board/settled";
-const ERROR_CHARS = 300;
-const LIMITS = BOARD_PIECE_LIMITS;
+import { PIECE_HELPERS } from "./pieceHelpers.ts";
+import {
+  ANSWER,
+  ERROR,
+  ERROR_CHARS,
+  HEARD,
+  LOADED,
+  NEWS,
+  PIECE_LIBRARY,
+  REQUEST,
+  SAVE,
+  SETTLED,
+  WAITING,
+} from "./pieceLibrary.ts";
 
 // The page reaches nothing itself: no network, no forms, no other pages. What it asks for goes to the
 // server, which checks it against what the bot declared. With the frame's sandbox, which gives it no
@@ -108,244 +108,6 @@ const GUARD = `(() => {
   }, true);
 })();`;
 
-/** The `board` library. */
-const LIBRARY = String.raw`(() => {
-  const send = (method, params) => window.parent.postMessage({ jsonrpc: "2.0", method, params }, "*");
-  /** What is wrong now, by what it is wrong with; a drawing that works again clears its own. */
-  const wrong = new Map();
-  let told = null;
-  const tell = () => {
-    const message = wrong.values().next().value ?? null;
-    if (message !== told) send("${ERROR}", { message: (told = message) });
-  };
-  const fail = (message, about = fail) => {
-    wrong.set(about, String(message).slice(0, ${ERROR_CHARS}));
-    tell();
-  };
-  addEventListener("error", (event) => fail(event.message || event.error));
-  addEventListener("unhandledrejection", (event) => fail(event.reason?.message ?? event.reason));
-  addEventListener("securitypolicyviolation", ({ blockedURI }) => {
-    if (/^\w+:/.test(blockedURI)) fail("The page cannot load " + blockedURI + " by itself. Get it with fetch, and an image as a blob.");
-    else if (blockedURI === "eval") fail("The page cannot turn text into code.");
-  });
-
-  /** Requests under way, by their number. */
-  const asked = new Map();
-  let count = 0;
-  const ask = (request) => new Promise((resolve, reject) => {
-    asked.set(++count, { resolve, reject });
-    send("${REQUEST}", { id: count, request });
-  });
-  const NO_BODY = new Set([204, 205, 304]);
-  Object.defineProperty(window, "fetch", { writable: false, configurable: false, value: async (input, init) => {
-    const wanted = new Request(input, init);
-    const answer = await ask({
-      kind: "fetch",
-      url: wanted.url,
-      method: wanted.method,
-      headers: Object.fromEntries(wanted.headers),
-      ...(/^(?:GET|HEAD)$/.test(wanted.method) ? {} : { body: await wanted.text() }),
-    });
-    const body = answer.encoded ? Uint8Array.from(atob(answer.body), (byte) => byte.charCodeAt(0)) : answer.body;
-    const response = new Response(NO_BODY.has(answer.status) ? null : body, { status: answer.status, headers: answer.headers });
-    return Object.defineProperty(response, "url", { value: answer.url });
-  } });
-  /** A mistake in one drawing must not stop the others. */
-  const attempt = (entry, ...given) => {
-    try { entry.draw(...given); } catch (error) { return fail(error?.message ?? error, entry); }
-    if (wrong.delete(entry)) tell();
-  };
-
-  const SVG = new Set(["svg", "polyline", "rect"]);
-  // A moment, shown in the reader's own time.
-  const TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?(Z|[+-]\d\d:?\d\d)$/;
-  const tones = ${JSON.stringify(PIECE_TONES)};
-  const make = (tag) => (SVG.has(tag) ? document.createElementNS("http://www.w3.org/2000/svg", tag) : document.createElement(tag));
-  const ui = {
-    text: (value) =>
-      value == null ? "–"
-        : typeof value === "string" && TIME.test(value) && !Number.isNaN(Date.parse(value))
-          ? new Date(value).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
-        : typeof value === "number" ? value.toLocaleString(undefined, { maximumFractionDigits: 2 })
-        : typeof value === "object" ? JSON.stringify(value) : String(value),
-    tone: (name, otherwise) => "var(" + (Object.hasOwn(tones, name ?? "") ? tones[name] : otherwise) + ")",
-    set: (el, values) => { for (const [name, value] of Object.entries(values)) el.setAttribute(name, value); },
-    link: (el, label, url) => {
-      el.textContent = label;
-      if (/^https?:\/\//.test(url ?? "")) el.setAttribute("href", url); else el.removeAttribute("href");
-    },
-    part: (el, tag, name) => {
-      for (const child of el.children) if (child.getAttribute("data-b") === name) return child;
-      const child = make(tag);
-      child.setAttribute("data-b", name);
-      return el.appendChild(child);
-    },
-    rows: (el, tag, count, name) => {
-      const kept = [...el.children].filter((child) => child.localName === tag);
-      for (const child of [...el.children]) if (child.localName !== tag) child.remove();
-      while (kept.length > count) kept.pop().remove();
-      while (kept.length < count) {
-        const child = make(tag);
-        if (name) child.setAttribute("data-b", name);
-        kept.push(el.appendChild(child));
-      }
-      return kept;
-    },
-  };
-  const elementFor = (target) => {
-    if (target instanceof Element) return target;
-    const id = String(target).replace(/^#/, "");
-    const found = document.getElementById(id);
-    if (found) return found;
-    const added = document.createElement("div");
-    added.id = id;
-    return document.body.appendChild(added);
-  };
-  const helpers = {
-    ${PIECE_HELPERS.map(({ name, draw }) => `${JSON.stringify(name)}: (el, props, ui) => {${draw}\n}`).join(",\n    ")}
-  };
-
-  let results = {};
-  let state = null;
-  /** Its own saves so far; news older than the last of them is not news. */
-  let saves = 0;
-  let ready = false;
-  const live = [];
-  const states = [];
-  const show = (entry) => {
-    const result = results[entry.name];
-    if (result === undefined || result.data === null) return;
-    attempt(entry, result.data, { at: result.checkedAt === null ? null : new Date(result.checkedAt), error: result.error });
-  };
-  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-  let paused = false;
-  /** Waits as asked while it works, and longer each time it fails in a row. */
-  const wait = ({ every, failures }) => 1000 * Math.min(Math.max(every, ${LIMITS.maxBackoffSeconds}), every * 2 ** Math.min(16, failures));
-  const load = async (entry) => {
-    entry.loading = true;
-    const known = results[entry.name];
-    let outcome;
-    try {
-      // As the server will keep it, so what is drawn now is what is drawn after a reload.
-      const data = JSON.parse(JSON.stringify((await entry.load()) ?? null));
-      if (data === null) throw new Error("It loaded nothing.");
-      outcome = { data };
-      entry.failures = 0;
-      results[entry.name] = { data, checkedAt: new Date().toISOString(), error: null };
-    } catch (error) {
-      const text = String(error?.message ?? error).slice(0, ${ERROR_CHARS});
-      outcome = { error: text };
-      entry.failures += 1;
-      results[entry.name] = { data: known?.data ?? null, checkedAt: known?.checkedAt ?? null, error: text };
-    }
-    entry.loading = false;
-    entry.due = Date.now() + wait(entry);
-    show(entry);
-    send("${LOADED}", { live: entry.name, everySeconds: entry.every, outcome });
-  };
-  const loadDue = () => {
-    if (!ready || paused || document.hidden) return [];
-    return live.filter((entry) => !entry.loading && entry.due <= Date.now()).map(load);
-  };
-  /** Shows what is known at once, and loads again when that is old enough. */
-  const begin = (entry) => {
-    const known = results[entry.name];
-    if (known && known.error === null && known.checkedAt !== null)
-      entry.due = Date.now() + Math.min(entry.every * 1000, Math.max(0, Date.parse(known.checkedAt) + entry.every * 1000 - Date.now()));
-    show(entry);
-  };
-  const board = {
-    live: (name, { load, draw, every = ${LIMITS.defaultSeconds} } = {}) => {
-      if (typeof load !== "function" || typeof draw !== "function") throw new Error("board.live takes a name and { every, load, draw }.");
-      const seconds = Math.round(Math.min(${LIMITS.maxSeconds}, Math.max(${LIMITS.minSeconds}, Number(every) || ${LIMITS.defaultSeconds})));
-      const entry = { name: String(name), load, draw, every: seconds, failures: 0, due: 0, loading: false };
-      live.push(entry);
-      if (!ready) return;
-      begin(entry);
-      loadDue();
-    },
-    call: async (tool, input = {}) => (await ask({ kind: "call", tool: String(tool), input })).value,
-    state: (draw) => {
-      const entry = { draw };
-      states.push(entry);
-      if (ready) attempt(entry, state ?? undefined);
-    },
-    save: (value) => {
-      if (same(state, value ?? null)) return;
-      state = value ?? null;
-      send("${SAVE}", { state, count: ++saves });
-      for (const entry of states) attempt(entry, state ?? undefined);
-    },
-  };
-  /** The helper each element was last drawn by. */
-  const drawn = new WeakMap();
-  for (const [name, draw] of Object.entries(helpers))
-    board[name] = (target, props) => {
-      const el = elementFor(target);
-      const last = drawn.get(el);
-      if (last !== name) {
-        // A placeholder, or what another helper drew there, makes way.
-        el.replaceChildren();
-        if (last) el.classList.remove("b-" + last);
-        el.classList.add("b-" + name);
-        drawn.set(el, name);
-      }
-      draw(el, props ?? {}, ui);
-      return el;
-    };
-  Object.defineProperty(window, "board", { value: Object.freeze(board) });
-
-  const hear = (news) => {
-    const first = !ready;
-    const saved = news.saved?.count === saves ? news.saved : null;
-    // What was saved comes first: code may add the new result to it and save both.
-    if (first && !saved) return;
-    ready = true;
-    paused = news.paused;
-    if (saved && (first || !same(state, saved.state))) {
-      state = saved.state;
-      for (const entry of states) attempt(entry, state ?? undefined);
-    }
-    if (first) {
-      results = news.results;
-      for (const entry of live) begin(entry);
-      Promise.all(loadDue()).then(() => send("${SETTLED}", {}));
-      setInterval(loadDue, 1000);
-      document.addEventListener("visibilitychange", loadDue);
-      return;
-    }
-    // Another device may have loaded since: then this one need not.
-    for (const entry of live) {
-      const theirs = news.results[entry.name];
-      const ours = results[entry.name];
-      if (!theirs || entry.loading || (same(theirs.data, ours?.data) && theirs.error === (ours?.error ?? null))) continue;
-      if (ours?.checkedAt && theirs.checkedAt && Date.parse(theirs.checkedAt) < Date.parse(ours.checkedAt)) continue;
-      results[entry.name] = theirs;
-      if (theirs.error === null) entry.due = Date.now() + entry.every * 1000;
-      show(entry);
-    }
-    if (news.refresh !== refreshed) {
-      refreshed = news.refresh;
-      for (const entry of live) entry.due = 0;
-    }
-    loadDue();
-  };
-  let refreshed = 0;
-  let waiting = null;
-  addEventListener("message", (event) => {
-    if (event.source !== window.parent) return;
-    if (event.data?.method === "${ANSWER}") {
-      const { id, error, answer } = event.data.params;
-      const waiting = asked.get(id);
-      asked.delete(id);
-      return error === undefined ? waiting?.resolve(answer) : waiting?.reject(new Error(error));
-    }
-    if (event.data?.method !== "${NEWS}") return;
-    if (document.readyState === "loading") waiting = event.data.params; else hear(event.data.params);
-  });
-  document.addEventListener("DOMContentLoaded", () => waiting && hear(waiting));
-})();`;
-
 const STYLE = `body{display:grid;gap:12px}${BANNED.split("|")
   .map((tag) => `x-${tag}`)
   .join(",")}{display:contents}${PIECE_HELPERS.map(({ css }) => css).join("")}`;
@@ -355,7 +117,7 @@ const policy = (content: string) =>
   `<meta http-equiv="Content-Security-Policy" content="${content}">`;
 
 const documentOf = (code: string, head = "") =>
-  `<!doctype html><html><head><style>${STYLE}</style><script>${LIBRARY}</script>${head}</head><body>${defuse(code)}</body></html>`;
+  `<!doctype html><html><head><style>${STYLE}</style><script>${PIECE_LIBRARY}</script>${head}</head><body>${defuse(code)}</body></html>`;
 const guarded = (page: string) =>
   page.replace("<head>", () => `<head>${policy(POLICY)}<script>${GUARD}</script>`);
 
@@ -378,10 +140,31 @@ export const pieceNews = (
   { paused, refresh }: { readonly paused: boolean; readonly refresh: number },
 ) => message(NEWS, { results, saved, paused, refresh });
 
-export const pieceAnswer = (
-  id: number,
-  outcome: { readonly answer: BoardPieceAnswer } | { readonly error: string },
-) => message(ANSWER, { id, ...outcome });
+export type PieceOutcome =
+  | { readonly answer: BoardPieceAnswer }
+  | {
+      readonly error: string;
+      /** Nothing is wrong: the Board is hidden or offline, or the piece is paused. */
+      readonly notNow?: boolean;
+      /** The person said no. */
+      readonly declined?: boolean;
+    };
+export const pieceAnswer = (id: number, outcome: PieceOutcome) =>
+  message(ANSWER, { id, ...outcome });
+
+/** What a feed printed, for the pages that hear it. They get values and its state, never its script. */
+export const pieceHeard = (
+  name: string,
+  update: Pick<BoardFeedUpdate, "whole" | "samples" | "state">,
+  history: number,
+) =>
+  message(HEARD, {
+    name,
+    history,
+    whole: update.whole,
+    samples: update.samples,
+    state: update.state,
+  });
 
 /** Where the piece's page reaches the server while its bot looks at it, answered by what opened it. */
 export const PIECE_LOOK_PATH = "/board";
@@ -393,26 +176,38 @@ export const PIECE_LOOK_SETTLED = "window.pieceSettled";
  * goes over the page's one address instead of through the app. Mistakes go to the console.
  */
 export function pieceLookPage(
-  piece: Pick<BoardPiece, "code" | "results" | "state">,
+  piece: Pick<BoardPiece, "code" | "results" | "state" | "paused">,
+  /** What its feeds printed lately. */
+  heard: ReadonlyArray<ReturnType<typeof pieceHeard>>,
   origin: string,
 ) {
-  const news = JSON.stringify(
-    pieceNews(piece.results, { state: piece.state, count: 0 }, { paused: false, refresh: 0 }),
-  ).replaceAll("<", "\\u003c");
+  const news = JSON.stringify([
+    pieceNews(
+      piece.results,
+      { state: piece.state, count: 0 },
+      { paused: piece.paused, refresh: 0 },
+    ),
+    ...heard,
+  ]).replaceAll("<", "\\u003c");
   const bridge = `(() => {
   const reach = fetch.bind(window);
+  let waiting = [];
+  // Before the browser stops waiting, so a slow load does not pass for a blank card.
+  setTimeout(() => waiting.length && console.error("Still loading after 9 seconds: " + waiting.join(", ")), 9000);
   const post = (params) => reach("${PIECE_LOOK_PATH}", { method: "POST", body: JSON.stringify(params) }).then((response) => response.json());
   ${PIECE_LOOK_SETTLED} = new Promise((resolve) => addEventListener("message", async ({ source, data }) => {
     if (source !== window) return;
     if (data?.method === "${ERROR}" && data.params.message) console.error(data.params.message);
     if (data?.method === "${SETTLED}") resolve();
+    if (data?.method === "${WAITING}") waiting = data.params.open;
     if (data?.method === "${LOADED}") {
       if (data.params.outcome.error) console.error(data.params.live + ": " + data.params.outcome.error);
-      await post({ loaded: data.params });
+      const { error } = await post({ loaded: data.params });
+      if (error) console.error(error);
     }
     if (data?.method === "${REQUEST}") postMessage({ jsonrpc: "2.0", method: "${ANSWER}", params: { id: data.params.id, ...(await post({ request: data.params.request })) } }, "*");
   }));
-  postMessage(${news}, "*");
+  for (const message of ${news}) postMessage(message, "*");
 })()`;
   return documentOf(piece.code).replace(
     "<head>",
@@ -426,7 +221,8 @@ export type PieceMessage =
   | { readonly type: "save"; readonly state: unknown; readonly count: number }
   /** What is wrong with the page now, or null once nothing is. */
   | { readonly type: "error"; readonly message: string | null }
-  | { readonly type: "request"; readonly id: number; readonly request: BoardPieceRequest }
+  /** `request` is null when it makes no sense, so it can be told so instead of waiting for good. */
+  | { readonly type: "request"; readonly id: number; readonly request: BoardPieceRequest | null }
   | { readonly type: "loaded"; readonly loaded: PieceLoaded };
 
 const PieceLoaded = BoardPieceResultInput.mapFields(
@@ -467,8 +263,8 @@ export function readPieceMessage(data: unknown): PieceMessage | null {
     return loaded ? { type: "loaded", loaded } : null;
   }
   if (method === REQUEST && typeof params.id === "number") {
-    const request = Option.getOrUndefined(readRequest(plain(params.request)));
-    return request ? { type: "request", id: params.id, request } : null;
+    const request = Option.getOrNull(readRequest(plain(params.request)));
+    return { type: "request", id: params.id, request };
   }
   return null;
 }

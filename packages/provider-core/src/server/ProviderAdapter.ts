@@ -817,6 +817,10 @@ export interface ProviderAdapterMcpCallToolResult {
 }
 
 export interface ProviderAdapterMcpApps {
+  /** microcode: the servers by the names the calls below take, where a tool's name spells them otherwise. */
+  readonly listServers?: (input: {
+    readonly providerThread: OrchestrationV2ProviderThread;
+  }) => Effect.Effect<ReadonlyArray<string>, ProviderAdapterError>;
   readonly listTools: (input: {
     readonly providerThread: OrchestrationV2ProviderThread;
     readonly server: string;

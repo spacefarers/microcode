@@ -24,6 +24,8 @@ const SCRIPT = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi;
 const FETCHED = /\bfetch\(\s*["'`]https?:\/\/([^/"'`$?#\s]+)/g;
 const CALLED = /\bboard\s*\.\s*call\(\s*(["'`])([^"'`$]+)\1/g;
 
+const HEARD = /\bboard\s*\.\s*feed\(\s*(["'`])([^"'`$]+)\1/g;
+
 /** What bots reach for out of habit that this page does not have, and what it has instead. */
 const MISSING: ReadonlyArray<readonly [RegExp, string]> = [
   [
@@ -42,7 +44,11 @@ const MISSING: ReadonlyArray<readonly [RegExp, string]> = [
  */
 export function codeProblem(
   code: string,
-  may: { readonly sites: readonly string[]; readonly tools: readonly string[] },
+  may: {
+    readonly sites: readonly string[];
+    readonly tools: readonly string[];
+    readonly feeds: readonly string[];
+  },
 ): string | null {
   for (const [, attributes = "", body = ""] of code.matchAll(SCRIPT)) {
     if (/\ssrc\s*=/i.test(attributes))
@@ -61,5 +67,7 @@ export function codeProblem(
       return `The code fetches from ${host}, so add it to \`sites\`.`;
   for (const [, , tool = ""] of code.matchAll(CALLED))
     if (!may.tools.includes(tool)) return `The code calls ${tool}, so add it to \`tools\`.`;
+  for (const [, , feed = ""] of code.matchAll(HEARD))
+    if (!may.feeds.includes(feed)) return `The code hears ${feed}, so add it to \`feeds\`.`;
   return null;
 }

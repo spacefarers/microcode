@@ -158,6 +158,7 @@ import * as CheckpointStore from "./checkpointing/CheckpointStore.ts";
 import * as NativeChildWorkQuery from "./orchestration-v2/NativeChildWorkQuery.ts";
 import * as ServerConfig from "./config.ts";
 import * as EnvironmentTheme from "./environmentTheme.ts";
+import * as BoardFeeds from "./fork/boardFeeds.ts"; // microcode
 import * as BoardPieces from "./fork/boardPieces.ts"; // microcode
 import * as PieceRequests from "./fork/pieceRequests.ts"; // microcode
 import * as HomeWidgets from "./homeWidgets.ts";
@@ -3391,6 +3392,7 @@ const layerWsRpc = (
         const homeWidgets = yield* HomeWidgets.HomeWidgetService;
         const boardPieces = yield* BoardPieces.BoardPieceService; // microcode
         const pieceRequests = yield* PieceRequests.PieceRequests; // microcode
+        const boardFeeds = yield* BoardFeeds.BoardFeedService; // microcode
         const workflows = yield* Workflows.Workflows;
         const workflowDefinitions = yield* WorkflowRuntime.WorkflowDefinitions;
         // The service's messages are built from its own attributes, so they are safe to send.
@@ -3990,6 +3992,8 @@ const layerWsRpc = (
           [WS_METHODS.boardPiecesSave]: (input) => boardPieces.save(input), // microcode
           [WS_METHODS.boardPiecesLoaded]: (input) => boardPieces.loaded(input), // microcode
           [WS_METHODS.boardPiecesRequest]: (input) => pieceRequests.request(input), // microcode
+          [WS_METHODS.boardFeedsSubscribe]: (input) => boardFeeds.subscribe(input), // microcode
+          [WS_METHODS.boardFeedsControl]: (input) => boardFeeds.control(input), // microcode
           [WS_METHODS.homeWidgetsApplyEdits]: (input) =>
             Effect.annotateCurrentSpan({ "home_widget.id": input.id }).pipe(
               Effect.andThen(homeWidgets.applyEdits(input)),

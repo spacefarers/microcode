@@ -73,6 +73,7 @@ export * from "./threadWake.ts"; // microcode
 export * from "./pullRequestCheckActions.ts"; // microcode
 export * from "./homeWidget.ts";
 export * from "./boardPiece.ts"; // microcode
+export * from "./boardFeed.ts"; // microcode
 export * from "./milestones.ts";
 export * from "./workflow.ts";
 export * from "./worktreeMcp.ts";

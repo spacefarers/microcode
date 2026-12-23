@@ -58,6 +58,7 @@ import * as EnvironmentRegistry from "../connection/registry.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import { safeErrorLogAttributes } from "../errors/safeLog.ts";
 import * as Persistence from "../platform/persistence.ts";
+import { withBoardFeed } from "./boardFeeds.ts"; // microcode
 import { withBoardPieces } from "./boardPieces.ts"; // microcode
 import { persistQuery, type QueryPersistence } from "./queryPersistence.ts";
 import { sameData } from "./sameData.ts";
@@ -1742,6 +1743,13 @@ export function createServerEnvironmentAtoms<R, E>(
       idleTtlMs: 0,
       transform: withBoardPieces,
     }),
+    // microcode: holding this keeps the feed's script running, so nothing holds it past its viewer
+    boardFeedLive: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+      label: "environment-data:server:board-feed:live",
+      tag: WS_METHODS.boardFeedsSubscribe,
+      idleTtlMs: 0,
+      transform: withBoardFeed,
+    }),
     // A cold transcript scan is measured in seconds, so persist settled daily summaries
     // locally and keep results warm across window switches and revisits. Automatic reads
     // allow the server to reuse a recent superset scan; explicit Refresh forces a fresh scan.
@@ -2113,6 +2121,11 @@ export function createServerEnvironmentAtoms<R, E>(
     saveBoardPiece: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:board-piece:save",
       tag: WS_METHODS.boardPiecesSave,
+    }),
+    // microcode
+    controlBoardFeed: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:board-feed:control",
+      tag: WS_METHODS.boardFeedsControl,
     }),
     // microcode
     keepBoardResult: createEnvironmentRpcCommand(runtime, {

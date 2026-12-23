@@ -136,6 +136,8 @@ const RPC_AGGREGATES = {
   [WS_METHODS.boardPiecesSave]: "boardPieces", // microcode
   [WS_METHODS.boardPiecesLoaded]: "boardPieces", // microcode
   [WS_METHODS.boardPiecesRequest]: "boardPieces", // microcode
+  [WS_METHODS.boardFeedsSubscribe]: "boardFeeds", // microcode
+  [WS_METHODS.boardFeedsControl]: "boardFeeds", // microcode
   [WS_METHODS.scheduledTasksUpsert]: "scheduledTasks",
   [WS_METHODS.scheduledTasksSetEnabled]: "scheduledTasks",
   [WS_METHODS.scheduledTasksDelete]: "scheduledTasks",

@@ -46,7 +46,13 @@ model.
   [`pieceRequests.ts`](../../apps/server/src/fork/pieceRequests.ts), which allows only the hosts and
   tools the bot declared when it wrote the piece, never a private address, and never the tool that
   declares them. A page can fake a click, so what would change something is confirmed in a dialog of
-  the app. Nothing on a card reaches a shell.
+  the app.
+- **A feed is the one way from a card to a shell, and it only runs one way.** Its script is host
+  code the bot wrote with a tool, run by the server outside the agent's sandbox and approvals, so
+  like a `wake_me` check it needs a thread with full access when it is written and as long as it
+  runs. Code on a card hears a feed by the name its bot declared, and has no message that could
+  start one with arguments, change it or read its script. Watching one keeps it running, which is
+  why that needs `orchestration:operate` and not just read access.
 - **Backward-compatible scope evolution.** Token exchange intersects requested scopes with the
   pairing grant, dropping retired/unknown names and failing before consuming a link if none remain.
   Stored grants are never expanded when scopes split. Auth responses preserve legacy `scopes`

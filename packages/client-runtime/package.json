@@ -553,6 +553,10 @@
       "types": "./src/state/threadStatus.ts",
       "default": "./src/state/threadStatus.ts"
     },
+    "./state/board-feeds": {
+      "types": "./src/state/boardFeeds.ts",
+      "default": "./src/state/boardFeeds.ts"
+    },
     "./state/bot-mark": {
       "types": "./src/state/botMark.ts",
       "default": "./src/state/botMark.ts"

@@ -96,6 +96,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.boardPiecesSave]: AuthOrchestrationOperateScope, // microcode
   [WS_METHODS.boardPiecesLoaded]: AuthOrchestrationOperateScope, // microcode
   [WS_METHODS.boardPiecesRequest]: AuthOrchestrationOperateScope, // microcode
+  [WS_METHODS.boardFeedsControl]: AuthOrchestrationOperateScope, // microcode
   [WS_METHODS.scheduledTasksRunNow]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksRotateWebhookToken]: AuthOrchestrationOperateScope,
   [ORCHESTRATION_V2_WS_METHODS.stopWorkflow]: AuthOrchestrationOperateScope,
