@@ -102,12 +102,14 @@ type Asking = {
  * The questions a bot still waits on the person for, oldest first. Nothing said later closes one:
  * the person often writes about something else first. The bot closes it, or the person dismisses it.
  */
-export const openBotQuestions = (main: Asking): readonly BotQuestion[] =>
-  main.group?.questions ?? [];
+export const openBotQuestions = ({ group }: Asking): readonly BotQuestion[] =>
+  isBotGroup(group) ? (group.questions ?? []) : [];
 
 /** When the bot last asked, while any question is open. It stays the same as others close. */
 export function openBotQuestion(main: Asking): string | null {
-  const { askedAt, questions } = main.group ?? {};
+  // A plain group keeps the stamps for when it is a bot again.
+  if (!isBotGroup(main.group)) return null;
+  const { askedAt, questions } = main.group;
   if (!askedAt || questions !== undefined) return questions?.length ? (askedAt ?? null) : null;
   // An older server stamps only its latest question, and any message from the person answers that.
   const answeredAt = main.latestUserAuthoredMessageAt;

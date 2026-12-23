@@ -110,6 +110,10 @@ it("keeps every listed question open whatever is said later, and only the server
   expect(openBotQuestions(later)).toEqual([logo, deploy]);
   expect(openQuestionOf(later, { id: "Which logo?", createdAt: logo.at })).toBe(logo);
 
+  // As a plain group it waits on nobody, and as a bot again it still does.
+  expect(openBotQuestion({ group: asPlainGroup(group) })).toBeNull();
+  expect(openBotQuestions({ group: asBotGroup(asPlainGroup(group)) })).toEqual([logo, deploy]);
+
   const oneLeft = withBotQuestions(group, [logo]);
   expect(openBotQuestion({ group: oneLeft })).toBe(openBotQuestion({ group }));
   expect(openBotQuestions({ group: withBotQuestions(group, []) })).toEqual([]);

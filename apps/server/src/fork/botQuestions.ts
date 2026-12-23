@@ -5,6 +5,7 @@ import {
   MessageId,
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2ThreadShell,
+  RunId,
   type ThreadGroup,
   type ThreadId,
 } from "@t3tools/contracts";
@@ -27,7 +28,7 @@ import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import { forkParked } from "../serverActivation.ts";
 import * as ServerSettings from "../serverSettings.ts";
-import { listQuestions } from "./openQuestionsNote.ts";
+import { listQuestions, QUESTION_DISMISSED_PREFIX } from "./openQuestionsNote.ts";
 
 // A bot's open questions live on its main thread's group, so every client shows the same list. A
 // later message closes none of them: neither the bot's nor the person's says which one it settles.
@@ -38,6 +39,7 @@ const REMINDERS_MAX = 3;
 /** Older questions stay open, but belong to work the person has moved on from. */
 const REMIND_MAX_AGE_MS = 72 * 3_600_000;
 export const QUESTION_REMINDER_PREFIX = "message:bot-question-reminder:";
+const RESTARTED_PREFIX = "message:restart-continuation:";
 /** Messages this server has read, so a question closed since is not opened by a late update. */
 const READ_KEPT = 1_000;
 /** How far back a sweep looks for a question that a restart or an error kept off the list. */
@@ -91,6 +93,27 @@ export const changeQuestions = Effect.fn("BotQuestions.change")(function* <E, F>
   }).pipe(Effect.retry({ times: 5 }));
 });
 
+/**
+ * Tells the bot something once. A refused command is refused for good under its id, so a later
+ * attempt needs another; the message keeps its own, which nothing was stored under.
+ */
+const tellOnce = Effect.fnUntraced(function* (
+  engine: Orchestrator.OrchestratorV2["Service"],
+  command: Parameters<Orchestrator.OrchestratorV2["Service"]["dispatch"]>[0],
+) {
+  const random = yield* SecureRandom.SecureRandom;
+  yield* engine.dispatch(command).pipe(
+    Effect.catch(() =>
+      Effect.flatMap(random.uuidV4(), (attempt) =>
+        engine.dispatch({
+          ...command,
+          commandId: CommandId.make(`${command.commandId}:${attempt}`),
+        }),
+      ),
+    ),
+  );
+});
+
 /** The questions without those `closes` picks, or the same list when it picks none. */
 export const without = (
   questions: readonly BotQuestion[],
@@ -98,26 +121,27 @@ export const without = (
 ) => (questions.some(closes) ? questions.filter((question) => !closes(question)) : questions);
 
 /**
- * The questions once the bot asked something. Asked again after a reminder at `remindedAt`, it
- * stands for every question that reminder listed, and keeps their count of reminders.
+ * The questions once the bot asked something. Asked again after a `reminder`, it stands for every
+ * question that one listed, and keeps their count of reminders. Any other stays.
  */
 export function withAsked(
   questions: readonly BotQuestion[],
   { text, ...asked }: Pick<BotQuestion, "at" | "messageId" | "text">,
-  remindedAt: string | null,
+  reminder: string | null,
 ): readonly BotQuestion[] {
   if (questions.some(({ messageId }) => messageId === asked.messageId)) return questions;
-  const replaced = remindedAt === null ? [] : questions.filter(({ at }) => at < remindedAt);
+  const replaced = questions.filter((one) => reminder?.includes(listQuestions([one])));
   if (replaced.length === 0) return [...questions, { ...asked, text: questionLine(text) }];
   const reminders = replaced
     .map((one) => one.reminders ?? [])
     .reduce((most, own) => (own.length > most.length ? own : most));
+  const before = replaced.flatMap((one) => [...(one.asked ?? []), one.at]).toSorted();
   return [
     ...questions.filter((one) => !replaced.includes(one)),
     {
       ...asked,
-      text: questionLine(text, replaced.length),
-      asked: replaced.flatMap((one) => [...(one.asked ?? []), one.at]).toSorted(),
+      text: questionLine(text, before.length),
+      asked: before,
       reminders,
     },
   ];
@@ -171,17 +195,23 @@ export const startQuestions = Effect.fnUntraced(function* <E>(
   const sql = yield* SqlClient.SqlClient;
   const read = new Set<string>();
 
-  /** When the bot was reminded, if that is all its turn was about. */
-  const remindedAt = Effect.fnUntraced(function* (message: OrchestrationV2ConversationMessage) {
-    if (message.runId === null) return null;
-    const { messages } = yield* projections.getThreadRecords(message.threadId, ["messages"], {
-      messageRoles: ["user"],
-      messageRunIds: [message.runId],
-    });
-    const [reminder, ...others] = messages;
-    return reminder?.id.startsWith(QUESTION_REMINDER_PREFIX) && others.length === 0
-      ? DateTime.formatIso(reminder.createdAt)
-      : null;
+  /** The reminder a message answers, if that is all its turn was about. */
+  const reminderOf = Effect.fnUntraced(function* (message: OrchestrationV2ConversationMessage) {
+    let runId = message.runId;
+    while (runId !== null) {
+      const { messages } = yield* projections.getThreadRecords(message.threadId, ["messages"], {
+        messageRoles: ["user"],
+        messageRunIds: [runId],
+      });
+      const [only, ...others] = messages;
+      if (only === undefined || others.length > 0) return null;
+      if (only.id.startsWith(QUESTION_REMINDER_PREFIX)) return only.text;
+      // After a restart, the turn goes on in a run of its own.
+      runId = only.id.startsWith(RESTARTED_PREFIX)
+        ? RunId.make(only.id.slice(RESTARTED_PREFIX.length))
+        : null;
+    }
+    return null;
   });
 
   const open = Effect.fn("BotQuestions.open")(function* (
@@ -189,12 +219,12 @@ export const startQuestions = Effect.fnUntraced(function* <E>(
     missed: boolean,
   ) {
     const at = DateTime.formatIso(message.createdAt);
-    const reminded = yield* remindedAt(message);
+    const reminder = yield* reminderOf(message);
     yield* changeQuestions(engine, message.threadId, (questions, group) =>
       // One that was listed while a sweep read it may be closed by now.
       missed && (group.questionsReadTo ?? at) >= at
         ? questions
-        : withAsked(questions, { at, messageId: message.id, text: message.text }, reminded),
+        : withAsked(questions, { at, messageId: message.id, text: message.text }, reminder),
     );
   });
 
@@ -280,7 +310,7 @@ export const startQuestions = Effect.fnUntraced(function* <E>(
     const reminder = questionReminder(questions, minutes, DateTime.toEpochMillis(now));
     if (reminder === null) return;
     const key = `${thread.id}:${reminder.key}`;
-    yield* engine.dispatch({
+    yield* tellOnce(engine, {
       type: "message.dispatch",
       commandId: CommandId.make(`server:bot-question-reminder:${key}`),
       threadId: thread.id,
@@ -350,11 +380,11 @@ export const makeDismissQuestions = Effect.gen(function* () {
       // Told first: were only that to fail, the work would wait on a question nobody sees.
       // A message would bring back a bot the person archived.
       if (shell.settledOverride !== "settled")
-        yield* engine.dispatch({
+        yield* tellOnce(engine, {
           type: "message.dispatch",
           commandId: CommandId.make(`server:bot-question-dismissed:${key}`),
           threadId,
-          messageId: MessageId.make(`message:bot-question-dismissed:${key}`),
+          messageId: MessageId.make(`${QUESTION_DISMISSED_PREFIX}${key}`),
           text: [
             `The user dismissed ${one ? "your question" : `${dismissed.length} of your questions`} without an answer:`,
             listQuestions(dismissed),

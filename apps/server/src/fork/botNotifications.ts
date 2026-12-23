@@ -191,8 +191,6 @@ const make = Effect.gen(function* () {
   const computers = new Map<string, Policy.Computer>();
   /** Bots' own conversations as last read. Events of any other thread change nothing here. */
   let known: ReadonlySet<string> = new Set();
-  /** Notifications a phone answered, and so cleared itself: nothing needs to replace them. */
-  const answeredOnPhone = new Set<string>();
   const changed = yield* Queue.sliding<void>(1);
   const saving = yield* Semaphore.make(1);
   const tellDismissed = yield* makeDismissQuestions;
@@ -584,7 +582,6 @@ const make = Effect.gen(function* () {
       }
       case "clear": {
         // The app removes it when iOS lets it run. Until then the text says that it is settled.
-        const silent = step.quiet || answeredOnPhone.has(step.notificationId);
         const delivery = yield* push({
           requestId: digest(
             environmentId,
@@ -593,7 +590,7 @@ const make = Effect.gen(function* () {
             roundOf(step.notificationId),
           ),
           collapseId: step.notificationId,
-          alert: silent ? null : SETTLED,
+          alert: step.quiet ? null : SETTLED,
           wakeApp: true,
           sound: null,
           interruptionLevel: "passive",
@@ -606,7 +603,6 @@ const make = Effect.gen(function* () {
             deepLink: "",
           } satisfies BotPushData,
         });
-        if (delivery !== "failed") answeredOnPhone.delete(step.notificationId);
         return { delivered: delivery !== "failed", sent: null };
       }
     }
@@ -752,14 +748,16 @@ const make = Effect.gen(function* () {
     threadId: ThreadId,
     questions: ReadonlyArray<string>,
   ) {
+    const keys = questions.map(Policy.questionKey);
+    // Read while they are still open, to know which of them a page stands for.
+    const asks = yield* Effect.gen(function* () {
+      const shell = yield* projections.getThreadShell(threadId);
+      if (shell === null || !isBotGroup(shell.group)) return [];
+      return (yield* readMain(shell)).asks.filter(({ key }) => keys.includes(key));
+    }).pipe(Effect.orElseSucceed((): ReadonlyArray<Policy.Ask> => []));
     yield* tellDismissed(threadId, questions);
     const nowMs = yield* Clock.currentTimeMillis;
-    // They reacted, as an answer would: the bot may push its next questions again.
-    yield* update((current) =>
-      current.threads[threadId] === undefined
-        ? current
-        : Policy.patch(current, threadId, nowMs, { pushes: 0, reminded: false }),
-    );
+    yield* update((current) => Policy.dismissed(current, threadId, asks, nowMs));
     yield* notify;
   });
 
@@ -903,14 +901,20 @@ const make = Effect.gen(function* () {
       if (!conversation || !Policy.takesAnswer(conversation, ask, main)) return "answered";
       const { page } = conversation;
       const isPage = page !== null && ask.keys.includes(page.key);
+      const cleared = update((current) => ({
+        ...current,
+        onPhone: current.onPhone.map((shown) =>
+          shown.id === ask.notificationId ? { ...shown, answered: true } : shown,
+        ),
+      }));
       if (reply.action === "seen") {
         if (isPage) yield* acknowledge(threadId, page.at);
-        answeredOnPhone.add(ask.notificationId);
+        yield* cleared;
         return "accepted";
       }
       const text = reply.action === "reply" ? reply.text.trim() : ask.choices[reply.choice - 1];
       if (text === undefined || text === "") return "invalid";
-      answeredOnPhone.add(ask.notificationId);
+      yield* cleared;
       const deliver = threads.sendToThread({
         projectId: shell.projectId,
         threadId,

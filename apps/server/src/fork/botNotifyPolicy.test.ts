@@ -7,6 +7,7 @@ import {
   type Ask,
   type Bot,
   type Computer,
+  dismissed,
   emptyState,
   endPage,
   nextStep,
@@ -133,7 +134,8 @@ function world(options: Record<string, unknown> = {}) {
       keeps = false,
     ) => {
       const bot = botOf(id);
-      const key = (kind === "request" ? requestKey : questionKey)(`${id}@${nowMs}`);
+      // A question goes by its time, as the service names it.
+      const key = kind === "request" ? requestKey(`${id}@${nowMs}`) : questionKey(iso(nowMs));
       const before = again ? bot.asks.find((ask) => ask.kind === kind) : undefined;
       bots.set(id, {
         ...bot,
@@ -151,6 +153,21 @@ function world(options: Record<string, unknown> = {}) {
           },
         ],
       });
+      settle();
+      return self;
+    },
+    /** After a reminder, one question in place of all that were open. */
+    merge: (id: string) => {
+      const bot = botOf(id);
+      const last = bot.asks.at(-1)!;
+      const ask: Ask = {
+        ...last,
+        key: questionKey(iso(nowMs)),
+        earlier: bot.asks.flatMap(({ earlier, key }) => [...earlier, key]),
+        reminders: Math.max(...bot.asks.map(({ reminders }) => reminders)) + 1,
+        at: nowMs,
+      };
+      bots.set(id, { ...bot, asks: [ask] });
       settle();
       return self;
     },
@@ -210,6 +227,12 @@ function world(options: Record<string, unknown> = {}) {
     },
     stop: (id: string) => {
       state = endPage(state, id, nowMs, false);
+      settle();
+      return self;
+    },
+    dismiss: (id: string) => {
+      state = dismissed(state, id, botOf(id).asks, nowMs);
+      bots.set(id, { ...botOf(id), asks: [] });
       settle();
       return self;
     },
@@ -336,6 +359,25 @@ describe("questions", () => {
     expect(w.count("push a")).toBe(2);
   });
 
+  it("held back by the limit go out once the person reacts, however many wait", () => {
+    const w = world();
+    for (let minute = 0; minute < 40; minute++)
+      w.until(minute * 11).ask("a", "question", false, null, true);
+    expect(w.until(500).count("push")).toBe(3);
+    w.write("a", { aboutElse: true, fromPhone: true }).until(520);
+    expect(w.count("push")).toBe(4);
+    expect(w.until(900).count("push")).toBe(4);
+  });
+
+  it("the phone never had go out although a reminder merged them with ones it had", () => {
+    const w = world().ask("a").until(120).ask("a", "question", true).until(200);
+    expect(w.count("push")).toBe(2);
+    w.working(210).ask("a", "question", false, null, true).working(359);
+    w.merge("a").until(700);
+    expect(w.count("push")).toBe(3);
+    expect(w.ask("a", "question", true).until(900).count("push")).toBe(3);
+  });
+
   it("seen in the app before the person left are not pushed after", () => {
     const t = world().working(1).ask("a").working(3).write("a", { aboutElse: true });
     expect(t.until(60).log).toEqual([]);
@@ -449,9 +491,35 @@ describe("pages", () => {
     // Answered while the bot was still writing it.
     const quick = world().page("a", 60, "Stop the run, please?").until(0.1).write("a").until(0.2);
     expect(quick.ask("a", "question", false, "run:0").until(60).count("push")).toBe(0);
-    // Withdrawn, the page no longer stands for it.
+    // Withdrawn, it stays on the phone for the question, until that is closed.
     const withdrawn = world().page("a").until(0.5).ask("a", "question", false, "run:0").stop("a");
-    expect(withdrawn.until(60).log).toEqual(["0 page a", "0.5 clear", "0.83 push a"]);
+    expect(withdrawn.until(60).log).toEqual(["0 page a"]);
+    expect(withdrawn.takes("a")).toBe(true);
+    expect(withdrawn.drop("a", "question").log.at(-1)).toBe("60 clear");
+  });
+
+  it("nobody answered stay on the phone while their question is open", () => {
+    const w = world().ask("a").until(5).page("a", 20).until(5.5);
+    w.ask("a", "question", false, "run:300000", true).until(30);
+    w.write("a", { aboutElse: true, fromPhone: true }).until(60);
+    expect(w.log.slice(w.log.indexOf("25 give-up a"))).toEqual(["25 give-up a"]);
+    expect(w.takes("a")).toBe(true);
+    // Asked again after a reminder, the page still stands for it until the new words are out.
+    w.merge("a").until(90);
+    expect(w.log.at(-1)).toMatch(/clear quietly$/);
+    expect(w.count("clear")).toBe(w.count("clear quietly"));
+  });
+
+  it("do not cover another question asked before them in the same run", () => {
+    const w = world().ask("a", "question", false, "run:6000").until(0.1);
+    expect(w.page("a", 60, "Fail over?").until(1).log).toEqual(["0.1 page a", "0.33 push a"]);
+  });
+
+  it("end when the person dismisses the question they stand for", () => {
+    const w = world().page("a").until(0.5).ask("a", "question", false, "run:0").until(2);
+    expect(w.dismiss("a").until(120).log).toEqual(["0 page a", "1 page a", "2 clear"]);
+    const missed = world().page("a", 5).until(0.5).ask("a", "question", false, "run:0").until(20);
+    expect(missed.dismiss("a").until(120).log.slice(-2)).toEqual(["5 give-up a", "20 clear"]);
   });
 
   it("do not hold back a question about something else", () => {

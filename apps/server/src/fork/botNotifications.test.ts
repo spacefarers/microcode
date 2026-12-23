@@ -8,6 +8,7 @@ import {
   OrchestrationV2ConversationMessage,
   ProjectId,
   ProviderInstanceId,
+  RunId,
   ThreadId,
 } from "@t3tools/contracts";
 import { PAGE_ANSWER_MINUTES } from "@t3tools/contracts";
@@ -58,10 +59,10 @@ const decodePush = Schema.decodeUnknownSync(Schema.fromJsonString(RelayBotPushRe
 const HOOKS = "https://relay.example.test/v1/hooks/0123456789abcdef";
 
 const encodeMessage = Schema.encodeSync(Schema.fromJsonString(OrchestrationV2ConversationMessage));
-const asked = (text: string, now: DateTime.Utc) => ({
+const asked = (text: string, now: DateTime.Utc, runId: RunId | null = null) => ({
   id: MessageId.make(`message:asked:${DateTime.formatIso(now)}`),
   threadId,
-  runId: null,
+  runId,
   nodeId: null,
   role: "assistant" as const,
   text,
@@ -77,7 +78,7 @@ const asked = (text: string, now: DateTime.Utc) => ({
 const withBot = <A, E>(
   test: (tools: {
     /** Has the bot end a turn with these words, which the server stamps as a question. */
-    readonly ask: (text: string) => Effect.Effect<void>;
+    readonly ask: (text: string, runId?: RunId) => Effect.Effect<void>;
     /** The same, but stored while nothing listened, as around a restart. */
     readonly missed: (text: string) => Effect.Effect<void>;
     readonly pushes: Queue.Queue<RelayBotPushRequest>;
@@ -193,7 +194,7 @@ const withBot = <A, E>(
           Effect.andThen(start),
           Effect.orDie,
         ),
-        ask: Effect.fnUntraced(function* (text) {
+        ask: Effect.fnUntraced(function* (text, runId) {
           const now = yield* DateTime.now;
           yield* events.write({
             events: [
@@ -202,7 +203,7 @@ const withBot = <A, E>(
                 type: "message.updated",
                 threadId,
                 occurredAt: now,
-                payload: asked(text, now),
+                payload: asked(text, now, runId),
               },
             ],
           });
@@ -307,6 +308,8 @@ it.effect("a question reaches the phone once, and the answer from there reaches 
         ),
       ]);
       expect(yield* Queue.size(pushes)).toBe(0);
+      // The phone cleared it when it answered, and a restart before the bot closes it says no more.
+      yield* restart;
       yield* close("Deploy to production now?");
       const late = tap("tap-00000002", { action: "reply", text: "No, wait" });
       expect(yield* bots().answer(tokenOf(push), late)).toBe("answered");
@@ -466,4 +469,29 @@ it.effect(
         expect(yield* Queue.take(questions)).toEqual(["Which logo?", "Pay the bill?"]);
       }),
     ),
+);
+
+it.effect("dismissing the question a page stands for silences the page", () =>
+  withBot(({ ask, bots, page, pushes, questions }) =>
+    Effect.gen(function* () {
+      yield* TestClock.adjust("2 minutes");
+      const runId = RunId.make("run:outage");
+      yield* bots().page(threadId, runId, {
+        question: "Fail over now?",
+        why: "Production is down",
+        ifNoAnswer: "I fail over",
+        answerWithinMinutes: 30,
+      });
+      expect((yield* Queue.take(pushes)).data.kind).toBe("page");
+      yield* TestClock.adjust("1 second");
+      const at = DateTime.formatIso(yield* DateTime.now);
+      yield* ask("Question: Shall I fail over to the other region?", runId);
+      yield* bots().dismissQuestions(threadId, [at]);
+      expect(yield* Queue.take(questions)).toEqual([]);
+      expect((yield* Queue.take(pushes)).data.kind).toBe("answered");
+      yield* TestClock.adjust("40 minutes");
+      expect(yield* page).toBeUndefined();
+      expect(yield* Queue.size(pushes)).toBe(0);
+    }),
+  ),
 );
