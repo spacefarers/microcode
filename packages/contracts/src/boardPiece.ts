@@ -111,9 +111,12 @@ export const BoardPiecesUpdate = Schema.Struct({
       ...Target,
       /** Only the results that changed. */
       results: Schema.optional(BoardPiece.fields.results),
-      saved: Schema.optional(Schema.Struct({ state: Schema.Unknown, saves: Schema.Int })),
       paused: Schema.optional(Schema.Boolean),
     }),
+  ),
+  /** What the sections keep, once for all pieces of each; `added` leaves it out. */
+  saved: Schema.Array(
+    Schema.Struct({ threadId: ThreadId, state: BoardPiece.fields.state, saves: Schema.Int }),
   ),
   removed: Schema.Array(Schema.Struct(Target)),
 });
@@ -130,7 +133,7 @@ const Page = { ...Target, writtenAt: IsoDateTime };
 
 /** Only the values that changed, as other devices may be changing others. */
 export const BoardPieceSaveInput = Schema.Struct({
-  ...Page,
+  threadId: ThreadId,
   state: Schema.Record(Schema.String, Schema.Unknown),
 });
 export type BoardPieceSaveInput = typeof BoardPieceSaveInput.Type;
@@ -227,9 +230,13 @@ export const BoardCardInput = Schema.Struct({
       .check(Schema.isMaxLength(limits.accessPerPiece))
       .annotate({ description: "Your feeds `useFeed` may hear, by name. Replaces the list." }),
   ),
-  x: Schema.optional(Place.annotate({ description: "Pixels from the left of your section." })),
+  x: Schema.optional(
+    Schema.NullOr(Place).annotate({ description: "Pixels from the left of your section." }),
+  ),
   y: Schema.optional(
-    Place.annotate({ description: "Pixels from its top. Without x and y it goes below the rest." }),
+    Schema.NullOr(Place).annotate({
+      description: "Pixels from its top. With no place, or null for both, it goes below the rest.",
+    }),
   ),
   width: Schema.optional(
     Schema.Int.check(
@@ -238,7 +245,8 @@ export const BoardCardInput = Schema.Struct({
   ),
   backdrop: Schema.optional(
     Schema.Boolean.annotate({
-      description: "Lies under your other pieces, as large as the section.",
+      description:
+        "Lies under your other pieces, as large as the section: fill it with `position: fixed; inset: 0`. One per section.",
     }),
   ),
   remove: Schema.optional(Schema.Boolean),
@@ -274,10 +282,11 @@ export const BoardCardResult = Schema.Struct({
           }),
         ),
       ),
-      saved: Schema.optional(Schema.Unknown),
       code: Schema.optional(Schema.String),
     }),
   ),
+  /** What the user entered in the section, by the key of its `useSaved`. */
+  saved: Schema.optional(Schema.Unknown),
   note: Schema.optional(Schema.String),
   /** What its page complained of when it ran. */
   mistakes: Schema.optional(Schema.Array(Schema.String)),

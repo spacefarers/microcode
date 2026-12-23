@@ -71,7 +71,7 @@ function runLook({ path, pieces }: SectionLook) {
     };
     const size = sizes.get(name)!;
     const answer = (message: unknown) => frames.get(name)?.contentWindow?.postMessage(message, "*");
-    if (method === HEIGHT && !(piece.backdrop && pieces.length > 1)) {
+    if (method === HEIGHT) {
       sizes.set(name, { ...size, h: Math.ceil(params.height) });
       place();
     }

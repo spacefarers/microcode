@@ -165,6 +165,8 @@ let results: Results = {};
 let ready = false;
 let paused = false;
 let refreshed = 0;
+/** What the server said last of each, which may be older than what this page has loaded since. */
+let theirResults: Results = {};
 const lives = new Map<string, Live>();
 export const resultOf = (name: string) => results[name];
 
@@ -286,22 +288,30 @@ export function keepLive(name: string, load: () => unknown) {
   return () => {
     const live = lives.get(name);
     live?.holders.delete(holder);
-    if (live?.holders.size === 0 && !failing) lives.delete(name);
-    tellLives();
+    // Another component may take it over in this very commit, whose effects run right after these.
+    queueMicrotask(() => {
+      if (live?.holders.size === 0 && !failing && lives.get(name) === live) lives.delete(name);
+      tellLives();
+    });
   };
 }
 /** How long a drawing that works again has to say what it still reads. */
 const HOLD_MS = 1000;
+let holding: number | undefined;
 /** Whether the piece could be drawn. */
 export function setFailing(now: boolean) {
-  if (failing === now) return;
   if (now) {
+    clearTimeout(holding);
+    holding = undefined;
+    if (failing) return;
     failing = true;
     tellLives();
     return loadDue();
   }
+  if (!failing || holding !== undefined) return;
   // What it reads is only held once it is on show, a moment after it was drawn.
-  setTimeout(() => {
+  holding = window.setTimeout(() => {
+    holding = undefined;
     failing = false;
     for (const live of lives.values()) if (live.holders.size === 0) lives.delete(live.name);
     tellLives();
@@ -313,7 +323,13 @@ let saved: Record<string, unknown> = {};
 let saves = 0;
 export const savedOf = (key: string) => saved[key];
 export const hasSaved = (key: string) => Object.hasOwn(saved, key);
-export function keepSaved(key: string, value: unknown) {
+export function keepSaved(key: string, given: unknown) {
+  if (given instanceof Set || given instanceof Map)
+    throw new Error(
+      "useSaved keeps plain data: text, numbers, lists, objects. Keep a list instead.",
+    );
+  // As the server will keep it, so what is on show now is what is there after a reload.
+  const value: unknown = JSON.parse(JSON.stringify(given ?? null));
   if (hasSaved(key) && same(saved[key], value)) return;
   saved = { ...saved, [key]: value };
   // Only what changed: another device may be changing something else.
@@ -330,8 +346,6 @@ export interface Feed {
   readonly error: string | null;
 }
 const feeds = new Map<string, Feed>();
-/** The feeds the piece draws, heard yet or not. */
-export const wantedFeeds = new Set<string>();
 export const feedOf = (name: string) => feeds.get(name);
 function heard({ name, whole, samples, state, kept }: Heard) {
   const known = whole ? undefined : feeds.get(name);
@@ -372,15 +386,13 @@ export const botNow = () => bot;
 export const openThread = (id: string) => send(PIECE.open, { threadId: String(id) });
 
 /** What it began with and still waits for. */
-const waitingFor = () => [
-  ...[...lives.values()].filter((live) => live.loading).map((live) => live.name),
-  ...[...wantedFeeds].filter((name) => !feeds.has(name)),
-];
+const isLoading = () => [...lives.values()].some((live) => live.loading);
 let drawn = false;
 let settled = false;
 /** The component is there, so by now everything it asks for has been asked for. */
 export function begin() {
   drawn = true;
+  send(PIECE.drawn, {});
   settle();
 }
 /** How long nothing more must be asked for: what came may be drawn first, and ask for the next. */
@@ -391,7 +403,7 @@ function settle() {
   if (settled || !drawn) return;
   clearTimeout(settling);
   settling = window.setTimeout(() => {
-    if (asked.size > 0 || waitingFor().length > 0) return;
+    if (asked.size > 0 || isLoading()) return;
     settled = true;
     send(PIECE.settled, {});
   }, SETTLE_MS);
@@ -412,6 +424,7 @@ function hear(news: News, start: () => void) {
   if (!ready) {
     ready = true;
     results = news.results;
+    theirResults = { ...news.results };
     refreshed = news.refresh;
     start();
     setInterval(loadDue, 1000);
@@ -420,7 +433,9 @@ function hear(news: News, start: () => void) {
   }
   for (const [name, result] of Object.entries(news.results)) {
     const live = lives.get(name);
-    if (live?.loading) continue;
+    // What the server has said before is no news, though it comes along with some.
+    if (live?.loading || same(theirResults[name], result)) continue;
+    theirResults[name] = result;
     // Another device may have loaded since: then this one need not. Only the server's own times are
     // compared, as clocks differ.
     const at = Date.parse(result.checkedAt ?? "") || 0;

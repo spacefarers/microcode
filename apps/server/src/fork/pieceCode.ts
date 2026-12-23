@@ -135,12 +135,28 @@ export function codeProblem(
   return null;
 }
 
-/** What `useSaved` is given in the code, up to where a key is put together as it runs. */
-const SAVED_KEY = /\buseSaved\s*(?:<[^(]*>)?\(\s*(?:["'`]([^"'`$]*))?/g;
-/** Those of the saved keys that none of the code reads. */
-export function unreadKeys(keys: readonly string[], codes: readonly string[]): string[] {
-  const read = codes.flatMap((code) =>
-    [...code.matchAll(SAVED_KEY)].map(([, start]) => start ?? ""),
-  );
-  return keys.filter((key) => !read.some((start) => key.startsWith(start)));
+/** What `useSaved` is given in compiled code: a whole literal, or the start of a key put together as it runs. */
+const SAVED_KEY = /\buseSaved\s*\(\s*(?:(["'`])((?:\\.|(?!\1|\$\{|\\).)*)(\1\s*[,)])?)?/g;
+
+/** How sure it is that code reads a saved key: 2 names it, 1 reads keys only known as it runs, 0 does not. */
+function readsKey(key: string, compiled: string): 0 | 1 | 2 {
+  let sure: 0 | 1 | 2 = 0;
+  for (const [, , start = "", closed] of compiled.matchAll(SAVED_KEY)) {
+    if (closed !== undefined ? key === start : start !== "" && key.startsWith(start)) return 2;
+    if (closed !== undefined || start !== "") continue;
+    // A component of the bot's own may take the key, which is then written where it is used.
+    if (["'", '"', "`"].some((quote) => compiled.includes(quote + key + quote))) return 2;
+    sure = 1;
+  }
+  return sure;
+}
+/** The saved keys that a change to a section's code leaves with nothing sure to read them as before. */
+export function lostKeys(
+  keys: readonly string[],
+  before: readonly string[],
+  after: readonly string[],
+): string[] {
+  const sureIn = (codes: readonly string[], key: string) =>
+    Math.max(0, ...codes.map((compiled) => readsKey(key, compiled)));
+  return keys.filter((key) => sureIn(after, key) < sureIn(before, key));
 }

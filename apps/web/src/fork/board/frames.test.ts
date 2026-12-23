@@ -88,14 +88,23 @@ describe("layoutSection", () => {
   });
 
   it("puts pieces where the bot did, and the rest below", () => {
-    const { frames, size } = layoutSection(
-      [piece("a", 40, 40), piece("b", 300, 40), piece("c")],
-      sizes({ a: { w: 200, h: 100 }, b: { w: 200, h: 50 }, c: { w: 100, h: 20 } }),
-    );
+    const pieces = [piece("a", 40, 40), piece("b", 300, 40), piece("c")];
+    const back = piece("back", undefined, undefined, true);
+    const sizeOf = sizes({
+      a: { w: 200, h: 100 },
+      b: { w: 200, h: 50 },
+      c: { w: 100, h: 20 },
+      back: { w: 1, h: 1 },
+    });
+    const { frames, size } = layoutSection([back, ...pieces], sizeOf);
     expect(frames.get("b")).toEqual({ x: 300, y: 40, w: 200, h: 50 });
     expect(frames.get("c")).toEqual({ x: 40, y: 152, w: 100, h: 20 });
-    // The margin the bot left on one side is there on the other.
+    // The margin the bot left on one side of the backdrop is there on the other.
     expect(size).toEqual({ w: 540, h: 212 });
+    // With nothing behind them there is no margin, so a removed piece leaves no hole.
+    const bare = layoutSection(pieces, sizeOf);
+    expect(bare.frames.get("a")).toEqual({ x: 0, y: 0, w: 200, h: 100 });
+    expect(bare.size).toEqual({ w: 460, h: 132 });
   });
 
   it("lets no piece cover another as it grows, and lays a backdrop under all of them", () => {

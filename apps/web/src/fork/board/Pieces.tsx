@@ -46,6 +46,7 @@ const onVisibility = (changed: () => void) => {
   document.addEventListener("visibilitychange", changed);
   return () => document.removeEventListener("visibilitychange", changed);
 };
+const never = () => () => {};
 const isVisible = () => document.visibilityState === "visible";
 
 /** Each machine's pieces as last seen, so a window that comes back shows them while it catches up. */
@@ -61,7 +62,8 @@ export function useBotPieces(main: EnvironmentThreadShell): readonly BoardPiece[
   const live = useAtomValue(
     visible ? serverEnvironment.boardPiecesLive({ environmentId, input: {} }) : UNSEEN,
   );
-  const known = lastSeen.get(environmentId);
+  // Read at every render: what was seen last changes with no news of its own.
+  const known = useSyncExternalStore(never, () => lastSeen.get(environmentId));
   // A machine that has none to give, such as one without this feature, counts as having answered.
   const isKnown = AsyncResult.isSuccess(live) || AsyncResult.isFailure(live) || known !== undefined;
   const pieces = AsyncResult.isSuccess(live) ? live.value : (known ?? NONE);
@@ -78,17 +80,36 @@ export function useBotPieces(main: EnvironmentThreadShell): readonly BoardPiece[
 /** Tells a piece's page from the one a rewrite replaced. */
 export const piecePageId = ({ threadId, name, code }: BoardPiece) => `${threadId}:${name}:${code}`;
 
-/** The size each page last had, so a section opens again laid out as it was. */
-const knownSizes = new Map<string, Size>();
+/** The size each page last had, and the width it was given, so a section opens again laid out as it was. */
+const knownSizes = new Map<string, Size & { readonly given: number | null }>();
+/** The height each piece last had, for the page that rewritten code gets until it is drawn. */
+const lastHeights = new Map<string, number>();
+const slotOf = ({ threadId, name }: BoardPiece) => `${threadId}:${name}`;
 const FIRST_HEIGHT = 60;
-export const pieceSize = (piece: BoardPiece): Size =>
-  knownSizes.get(piecePageId(piece)) ?? {
-    w: piece.width ?? BOARD_PIECE_WIDTH,
-    h: FIRST_HEIGHT,
+export const pieceSize = (piece: BoardPiece): Size => {
+  const known = knownSizes.get(piecePageId(piece));
+  return {
+    w: known?.given === piece.width ? known.w : (piece.width ?? BOARD_PIECE_WIDTH),
+    h: known?.h ?? lastHeights.get(slotOf(piece)) ?? FIRST_HEIGHT,
   };
-/** How often a page may ask for more width. One as wide as its frame and a bit would ask forever. */
+};
+/** How often in a row a page may ask for more width: one as wide as its frame and a bit never stops. */
 const WIDENINGS = 6;
-const widened = new Map<string, number>();
+/** One that asks only because it got wider does so at once. */
+const QUIET_MS = 1500;
+const widened = new Map<string, { readonly times: number; readonly at: number }>();
+/** The width for a page that is `pixels` wider than its frame of `width`, or null to leave it. */
+export function widerPage(id: string, width: number, pixels: number): number | null {
+  const now = performance.now();
+  const last = widened.get(id);
+  const times = last && now - last.at < QUIET_MS ? last.times : 0;
+  const wider = Math.min(BOARD_PIECE_LIMITS.maxWidth, Math.ceil(width + pixels));
+  if (times >= WIDENINGS || wider <= width) return null;
+  widened.set(id, { times: times + 1, at: now });
+  return wider;
+}
+/** How long a page has to say its height once it is drawn, when it did so before and says no more. */
+const DRAWN_MS = 300;
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -117,7 +138,7 @@ export const FINE: PieceCondition = {
  * a piece's saves, so what it holds is known to be newer than the page's own once it has them all.
  */
 function useSaves(
-  { threadId, name, saves, writtenAt }: BoardPiece,
+  { threadId, saves }: BoardPiece,
   environmentId: EnvironmentId,
   /** Why it could not be saved, or null when it was. */
   onSave: (refused: string | null) => void,
@@ -141,7 +162,7 @@ function useSaves(
       next.current = null;
       const result = await save({
         environmentId,
-        input: { threadId, name, writtenAt, state: value },
+        input: { threadId, state: value },
       });
       if (AsyncResult.isSuccess(result)) last = result.value;
       onSave(AsyncResult.isSuccess(result) ? null : messageOf(squashAtomCommandFailure(result)));
@@ -204,6 +225,14 @@ export function PieceView(props: {
     switch (message.type) {
       case "save":
         return keep(message.state, message.count);
+      case "drawn": {
+        drawn.current = true;
+        // What it said before may still be so, and then it does not say it again.
+        window.setTimeout(() => {
+          if (said.current !== null) setHeight(...said.current);
+        }, DRAWN_MS);
+        return;
+      }
       case "error":
         return onCondition((known) => ({ ...known, mistake: message.message }));
       case "lives":
@@ -240,25 +269,31 @@ export function PieceView(props: {
   };
   const resize = (change: Partial<Size>) => {
     const size = { ...pieceSize(piece), ...change };
-    knownSizes.set(id, size);
+    knownSizes.set(id, { ...size, given: piece.width });
+    lastHeights.set(slotOf(piece), size.h);
     props.onSize(size);
+  };
+  /** Whether the component is on show; until then its page is as tall as nothing. */
+  const drawn = useRef(false);
+  const said = useRef<[height: number, now: number] | null>(null);
+  const setHeight = (reported: number, now: number) => {
+    said.current = null;
+    // One that keeps going up and down is held at its tallest, which it may still outgrow: its
+    // viewport does not follow its frame, so it never grows by itself.
+    const followed = follow(reported, now);
+    const h = reported < HTML_RENDER_MIN_HEIGHT ? reported : Math.max(followed, reported);
+    resize({ h: Math.ceil(h) });
   };
   useBoardFrame(frame, {
     watch: props.watch,
     onMoved: props.onMoved,
     overflow: (pixels) => {
-      const times = widened.get(id) ?? 0;
-      const w = Math.min(BOARD_PIECE_LIMITS.maxWidth, Math.ceil(pieceSize(piece).w + pixels));
-      if (times >= WIDENINGS || w <= pieceSize(piece).w) return;
-      widened.set(id, times + 1);
-      resize({ w });
+      const w = widerPage(id, pieceSize(piece).w, pixels);
+      if (w !== null) resize({ w });
     },
     height: (reported, now) => {
-      const followed = follow(reported, now);
-      // A single number is shorter than any published page.
-      const h =
-        followed === HTML_RENDER_MIN_HEIGHT && reported < followed ? Math.ceil(reported) : followed;
-      resize({ h });
+      if (drawn.current) setHeight(reported, now);
+      else said.current = [reported, now];
     },
     piece: receive,
   });
@@ -325,6 +360,9 @@ export function PieceView(props: {
         eager
         onPageLoad={() => {
           restart();
+          drawn.current = false;
+          // It starts without a mistake, and says so only when it makes one.
+          onCondition((known) => ({ ...known, mistake: null, lives: null }));
           post(pieceBot(props.bot));
           post(news());
           told.current.clear();

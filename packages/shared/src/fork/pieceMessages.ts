@@ -14,6 +14,8 @@ export const PIECE = {
   save: "board/save",
   error: "board/error",
   settled: "board/settled",
+  /** From the page: its component is on show, so its height is that of the content. */
+  drawn: "board/drawn",
   /** From the page: which of its loads are on show. */
   lives: "board/lives",
   /** From the page: open one of the bot's threads in the app. */

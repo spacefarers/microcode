@@ -218,25 +218,31 @@ it.effect("refuses a change that loses what the person entered, unless they want
   withFeeds({}, () =>
     Effect.gen(function* () {
       const section = yield* BoardPieces.BoardPieceService;
-      const one = 'export default () => <p>{useSaved("done", [])[0]}</p>;';
+      const save = (state: Record<string, unknown>) => section.save({ threadId: BOT, state });
       const both =
         'export default () => { const [a] = useSaved("done", []); const [b] = useSaved(`note ${a.length}`, ""); return <p>{b}</p>; };';
-      const [first] = yield* section.list(BOT);
-      const name = first!.name;
+      const one = 'export default () => <p>{useSaved<Array<(string | null)>>("done", [])[0]}</p>;';
+      const name = (yield* section.list(BOT))[0]!.name;
       const whole = yield* section.write(BOT, { name, code: both });
-      yield* section.save({ ...whole, state: { done: ["milk"], "note 1": "call Ann" } });
-      const part = yield* section.write(BOT, { name: "part", code: one });
-      yield* section.save({ ...part, state: { done: ["jam"] } });
+      yield* save({ done: ["milk"], "note 1": "call Ann" });
+      // Moving it is no reason to refuse what is being typed.
+      yield* section.write(BOT, { name, x: 40 });
+      yield* save({ done: ["jam"] });
+      // A similar key reads something else.
+      yield* section.write(BOT, { name: "part", code: one.replace("done", "don") });
 
-      const refused = yield* Effect.flip(section.remove(BOT, { name }));
-      assert.include(refused.message, '{"note 1":"call Ann"}');
-      const rewritten = section.write(BOT, { name, code: "export default () => null;" });
-      assert.include((yield* Effect.flip(rewritten)).message, 'useSaved("note 1", …)');
-      assert.deepStrictEqual((yield* section.list(BOT))[0]?.code, whole.code);
+      const rewritten = section.write(BOT, { name, code: one });
+      const refused = (yield* Effect.flip(rewritten)).message;
+      assert.include(refused, '{"note 1":"call Ann"}');
+      assert.include(refused, 'useSaved("note 1", …)');
+      assert.include((yield* Effect.flip(section.remove(BOT, { name }))).message, "jam");
+      assert.strictEqual((yield* section.list(BOT))[0]?.code, whole.code);
 
-      yield* section.remove(BOT, { name, forget: true });
-      const [left] = yield* section.list(BOT);
-      assert.deepStrictEqual(left?.state, { done: ["jam"] });
+      // A component of the bot's own that takes the key reads it too.
+      const Kept = "const Kept = ({ k }) => <p>{useSaved(k, [])[0]}</p>;";
+      const code = `${Kept} export default () => <Kept k="done" />;`;
+      yield* section.write(BOT, { name, code, forget: true });
+      assert.deepStrictEqual(yield* section.saved(BOT), { done: ["jam"] });
     }),
   ),
 );

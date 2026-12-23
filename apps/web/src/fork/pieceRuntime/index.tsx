@@ -11,7 +11,7 @@ import * as host from "./host";
 import { Markdown } from "./markdown";
 import { elementNames } from "./names";
 
-const { Component, useCallback, useEffect, useEffectEvent, useState, useSyncExternalStore } = React;
+const { Component, useCallback, useEffect, useEffectEvent, useMemo, useSyncExternalStore } = React;
 const useVersion = () => useSyncExternalStore(host.subscribe, host.getVersion);
 
 /**
@@ -37,11 +37,6 @@ const NONE = { history: [], times: [], status: "starting", error: null } as cons
 /** All the recent values of a feed, oldest first, and how the feed does. */
 function useFeed(name: string) {
   useVersion();
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- held while mounted: what a picture waits for
-  useEffect(() => {
-    host.wantedFeeds.add(name);
-    return () => void host.wantedFeeds.delete(name);
-  }, [name]);
   const feed = host.feedOf(name) ?? NONE;
   return { ...feed, latest: feed.history.at(-1) };
 }
@@ -49,7 +44,8 @@ function useFeed(name: string) {
 /** `useState` that is kept, and is the same on every device. */
 function useSaved<T>(key: string, initial: T) {
   useVersion();
-  const [first] = useState(initial);
+  // The same thing between drawings, and another key's own.
+  const first = useMemo(() => initial, [key]);
   const valueNow = () => (host.hasSaved(key) ? host.savedOf(key) : first) as T;
   // The same function while the key is, as that of `useState` is.
   const set = useCallback(

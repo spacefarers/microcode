@@ -2,6 +2,7 @@ import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environ
 import type { BotMarkState } from "@t3tools/client-runtime/state/bot-mark";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { EnvironmentId, ProjectId, type ScopedThreadRef, ThreadId } from "@t3tools/contracts";
+import { asShown } from "@t3tools/shared/fork/botHighlight";
 import { isBoardBot, openBotQuestion } from "@t3tools/shared/fork/threadBots";
 import { T, useGT } from "gt-react";
 import type * as DateTime from "effect/DateTime";
@@ -16,6 +17,7 @@ import {
 } from "react";
 
 import ChatMarkdown from "../../components/ChatMarkdown";
+import { Button } from "../../components/ui/button";
 import { Spinner } from "../../components/ui/spinner";
 import {
   composerMainSurfaceClassName,
@@ -26,22 +28,23 @@ import {
   composerSendButtonColorClassName,
 } from "../../components/chat/ComposerPrimaryActions";
 import { animateSentMessage, markMessageForEntrance } from "../../components/chat/sendFlight";
+import { useThreadActions } from "../../hooks/useThreadActions";
 import { cn } from "../../lib/utils";
 import { BotHighlightLabel, botHighlightClass } from "../BotHighlight";
 import { readProject } from "../../state/entities";
 import { useEnvironmentThread } from "../../state/threads";
 import { Anchor } from "./anchors";
-import { type CommentHome, type SentComment, useSendComment } from "./boardBot";
-import { answerSince, asShown, isAskedAt, isUnread, pinExchanges, withQuote } from "./boardThread";
+import { type CommentHome, type SentComment, useAddressee, useSendComment } from "./boardBot";
+import { answerSince, isAskedAt, isUnread, pinExchanges, withQuote } from "./boardThread";
 import { canvasDrag, CLICK_SLOP, followPointer, isHeld } from "./drag";
 import { READABLE, type View } from "./frames";
 import { needsPerson } from "./needs";
 import { ThreadVisual } from "./ThreadVisual";
 
 /**
- * A comment dropped with Space: on a card it keeps its offset as the card moves, on the canvas it
- * stays put. Its messages and replies live in one thread: the Board bot's, or the bot's that
- * started it.
+ * A comment dropped with Space: on a section it keeps its offset as the section moves, on the canvas
+ * it stays put. Its messages and replies live in one thread, that of the bot it was sent to or that
+ * started it, wherever it is dragged.
  */
 export const Pin = Schema.Struct({
   id: Schema.String,
@@ -117,7 +120,9 @@ export interface PinActions {
   readonly keep: (pin: Pin, stay: boolean) => void;
   readonly openThread: (thread: { environmentId: EnvironmentId; id: ThreadId }) => void;
   readonly view: () => View;
-  readonly botOf: (pin: Pin) => PinBot | undefined;
+  /** Who its next message goes to. */
+  readonly homeOf: (pin: Pin) => CommentHome;
+  readonly botOf: (home: CommentHome) => PinBot | undefined;
   /** Saves a comment a bot started, so a later reply cannot take it from under the person. */
   readonly touch: (pin: Pin) => void;
   readonly shown: React.RefObject<Map<string, ShownPin>>;
@@ -288,6 +293,17 @@ export function PinView(props: {
       handedTo ? ThreadId.make(handedTo.id) : null,
     ).data,
   );
+  const home: CommentHome = handedTo
+    ? {
+        environmentId: EnvironmentId.make(handedTo.environmentId ?? environmentId),
+        projectId: pin.projectId,
+        thread: ThreadId.make(handedTo.id),
+      }
+    : actions.homeOf(pin);
+  const addressee = useAddressee(home);
+  /** Its bot is at a request only the person can answer, and does nothing else until then. */
+  const holder = actions.botOf(home);
+  const isHeldUp = holder?.mark?.kind === "status" && needsPerson(holder.mark);
   const asking =
     last?.done === true &&
     (handedTo
@@ -386,7 +402,9 @@ export function PinView(props: {
         >
           <div className="mb-1.5 flex gap-3 text-muted-foreground text-xs">
             <p className="min-w-0 flex-1 wrap-anywhere">
-              {bot ? gt`From ${{ bot: bot.name }}` : gt`To the Board bot`}
+              {pin.from === undefined
+                ? gt`To ${{ name: addressee.name }}`
+                : gt`From ${{ name: addressee.name }}`}
             </p>
             {stays !== null ? (
               <button
@@ -414,35 +432,34 @@ export function PinView(props: {
             {exchanges.some((exchange) => !exchange.done) ? (
               <p className="mb-1 flex items-center gap-1.5 text-muted-foreground text-xs">
                 <Spinner className="size-3" />
-                <T>Bot is replying…</T>
+                {!last?.queued
+                  ? gt`${{ name: addressee.name }} is replying…`
+                  : isHeldUp
+                    ? gt`${{ name: addressee.name }} gets this once you answer what it waits for`
+                    : gt`${{ name: addressee.name }} gets this once it is done with what it is on`}
               </p>
             ) : null}
             <MessageBox
               pinId={pin.id}
               focused={opened}
-              home={
-                handedTo
-                  ? {
-                      ...pin,
-                      environmentId: EnvironmentId.make(handedTo.environmentId ?? environmentId),
-                      thread: ThreadId.make(handedTo.id),
-                    }
-                  : pin
-              }
+              home={home}
+              addressee={addressee}
               placeholder={exchanges.length === 0 ? gt`Comment…` : gt`Reply…`}
               quote={pin.quote ?? exchanges[0]?.text ?? exchanges[0]?.reply ?? null}
               onFocus={() => actions.touch(pin)}
               onSent={(sent) => actions.sent(pin, sent)}
             />
-            {thread && exchanges.length > 0 ? (
+            {thread && (exchanges.length > 0 || pin.messageIds.length > 0) ? (
               <div className="mt-1.5 flex gap-3 text-muted-foreground text-xs">
-                <button
-                  type="button"
-                  className="cursor-pointer hover:text-foreground"
-                  onClick={() => actions.openThread({ environmentId, id: thread })}
-                >
-                  <T>Open in thread</T>
-                </button>
+                {exchanges.length > 0 ? (
+                  <button
+                    type="button"
+                    className="cursor-pointer hover:text-foreground"
+                    onClick={() => actions.openThread({ environmentId, id: thread })}
+                  >
+                    <T>Open in thread</T>
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   className="cursor-pointer hover:text-foreground"
@@ -604,6 +621,7 @@ function MessageBox(props: {
   /** Takes the keyboard as it opens; a comment that opened by itself never does. */
   focused: boolean;
   home: CommentHome;
+  addressee: ReturnType<typeof useAddressee>;
   placeholder: string;
   quote: string | null;
   onFocus: () => void;
@@ -611,6 +629,8 @@ function MessageBox(props: {
 }) {
   const gt = useGT();
   const sendComment = useSendComment();
+  const { unsettleThread } = useThreadActions();
+  const { trouble, archived } = props.addressee;
   const [draft, setDraft] = useState(() => drafts.get(props.pinId) ?? "");
   const surface = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
@@ -619,7 +639,7 @@ function MessageBox(props: {
     setDraft(text);
   };
   const send = async () => {
-    if (draft.trim() === "") return;
+    if (draft.trim() === "" || trouble !== null) return;
     const flight = {};
     if (field.current) markMessageForEntrance(flight, surface.current, textStart(field.current));
     const sent = await sendComment(props.home, withQuote(props.quote, draft));
@@ -630,53 +650,65 @@ function MessageBox(props: {
     props.onSent(sent);
   };
   return (
-    <ComposerSurface.Shell>
-      <div ref={surface} className={composerMainSurfaceClassName()}>
-        <div className="flex items-end gap-2 rounded-2xl p-1.5 ps-3">
-          <textarea
-            ref={(element) => {
-              field.current = element;
-              // Plain autoFocus would scroll the canvas to bring the box into view.
-              if (element && props.focused && document.activeElement !== element)
-                element.focus({ preventScroll: true });
-            }}
-            rows={1}
-            className="field-sizing-content max-h-40 min-h-8 flex-1 resize-none self-center bg-transparent py-1.5 text-sm outline-none placeholder:text-placeholder"
-            value={draft}
-            placeholder={props.placeholder}
-            onFocus={props.onFocus}
-            onChange={(event) => write(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-                event.preventDefault();
-                void send();
-              }
-            }}
-          />
-          <button
-            type="button"
-            className={cn(
-              composerSendButtonClassName,
-              composerSendButtonColorClassName,
-              "sm:size-7",
-            )}
-            disabled={draft.trim() === ""}
-            aria-label={gt`Send`}
-            onClick={() => void send()}
-          >
-            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
-              <path
-                d="M7 11.5V2.5M7 2.5L3 6.5M7 2.5L11 6.5"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </button>
+    <>
+      {trouble === null ? null : (
+        <p className="mb-1.5 flex items-center gap-2 text-warning text-xs">
+          <span className="flex-1 wrap-anywhere">{trouble}</span>
+          {archived ? (
+            <Button size="xs" variant="outline" onClick={() => void unsettleThread(archived)}>
+              <T>Unarchive</T>
+            </Button>
+          ) : null}
+        </p>
+      )}
+      <ComposerSurface.Shell>
+        <div ref={surface} className={composerMainSurfaceClassName()}>
+          <div className="flex items-end gap-2 rounded-2xl p-1.5 ps-3">
+            <textarea
+              ref={(element) => {
+                field.current = element;
+                // Plain autoFocus would scroll the canvas to bring the box into view.
+                if (element && props.focused && document.activeElement !== element)
+                  element.focus({ preventScroll: true });
+              }}
+              rows={1}
+              className="field-sizing-content max-h-40 min-h-8 flex-1 resize-none self-center bg-transparent py-1.5 text-sm outline-none placeholder:text-placeholder"
+              value={draft}
+              placeholder={props.placeholder}
+              onFocus={props.onFocus}
+              onChange={(event) => write(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+                  event.preventDefault();
+                  void send();
+                }
+              }}
+            />
+            <button
+              type="button"
+              className={cn(
+                composerSendButtonClassName,
+                composerSendButtonColorClassName,
+                "sm:size-7",
+              )}
+              disabled={draft.trim() === "" || trouble !== null}
+              aria-label={gt`Send`}
+              onClick={() => void send()}
+            >
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+                <path
+                  d="M7 11.5V2.5M7 2.5L3 6.5M7 2.5L11 6.5"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </button>
+          </div>
         </div>
-      </div>
-    </ComposerSurface.Shell>
+      </ComposerSurface.Shell>
+    </>
   );
 }
 

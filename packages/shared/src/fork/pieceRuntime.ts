@@ -21,8 +21,14 @@ export const canRun = ({ library, uses }: Pick<BoardPiece, "library" | "uses">) 
   pieceRuntime(library) !== undefined && uses.every((name) => HAS.has(name));
 
 const NEVER = "1970-01-01T00:00:00.000Z";
-/** The piece of a bot that has written none. */
-export const defaultPiece = (threadId: ThreadId): BoardPiece => ({
+const defaults = new Map<ThreadId, BoardPiece>();
+/** The piece of a bot that has written none, the same one each time, as its page is made from it. */
+export function defaultPiece(threadId: ThreadId): BoardPiece {
+  const piece = defaults.get(threadId) ?? newDefaultPiece(threadId);
+  defaults.set(threadId, piece);
+  return piece;
+}
+const newDefaultPiece = (threadId: ThreadId): BoardPiece => ({
   threadId,
   name: "default",
   code: DEFAULT_SECTION,

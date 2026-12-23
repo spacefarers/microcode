@@ -1,5 +1,10 @@
 import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts";
-import { botHighlight, COMMENT_STAYS_KEY } from "@t3tools/shared/fork/botHighlight";
+import {
+  asShown,
+  botHighlight,
+  COMMENT_STAYS_KEY,
+  withoutBoardBlocks,
+} from "@t3tools/shared/fork/botHighlight";
 import { blockLines } from "@t3tools/shared/fork/cardLines";
 import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
 import { compactDynamicToolOutput } from "@t3tools/shared/toolOutput";
@@ -22,9 +27,6 @@ const words = (text: string) =>
 /** A message that quotes what it is about, so the thread reads the same as the Board. */
 export const withQuote = (quote: string | null, text: string) =>
   quote ? `${quote.replace(/^/gm, "> ")}\n\n${text.trim()}` : text.trim();
-
-const withoutParts = (text: string) =>
-  text.replace(/```board(?:-layout)?[ \t]*\n[\s\S]*?```/g, "").trim();
 
 /** How long a comment a bot starts stays open before it resolves itself. A bot can set its own. */
 const COMMENT_STAYS_SECONDS = 20;
@@ -89,15 +91,6 @@ function routedThreads(projection: Projection, run: { readonly id: string }, rep
   return [...new Map(ids.map((routed) => [routed.id, routed])).values()];
 }
 
-/** A finished reply as it reads on the Board: no label or card parts, and whether it asks. */
-export function asShown(text: string, final = true) {
-  const highlight = botHighlight(text, final);
-  return {
-    body: withoutParts(highlight?.body ?? text),
-    question: highlight?.kind === "question",
-  };
-}
-
 /** A thread's latest finished answer after `since` (and by `until`, epoch ms), or null while it has none. */
 export function answerSince(projection: Projection, since?: DateTime.Utc, until = Infinity) {
   const replies = lastReplies(projection);
@@ -153,7 +146,7 @@ export function latestReply(
     if (shown && quote && words(shown.text).includes(quote)) shown.botPins.push(reply.id);
     else
       shown = {
-        text: withoutParts(botHighlight(reply.text, true)?.body ?? reply.text),
+        text: withoutBoardBlocks(botHighlight(reply.text, true)?.body ?? reply.text),
         botPins: [],
       };
   }
@@ -202,9 +195,10 @@ export function pinExchanges(
           {
             messageId: opener.id,
             text: null,
-            reply: withoutParts(withoutQuote(opener.text) || opener.text),
+            reply: withoutBoardBlocks(withoutQuote(opener.text) || opener.text),
             sentAt: opener.createdAt,
             done: true,
+            queued: false,
             stays: commentStays(opener.text),
             routes: [],
           },
@@ -219,9 +213,11 @@ export function pinExchanges(
         {
           messageId,
           text: withoutQuote(sent.text) as string | null,
-          reply: reply === null ? null : withoutParts(reply),
+          reply: reply === null ? null : withoutBoardBlocks(reply),
           sentAt: sent.createdAt,
           done: run?.completedAt != null,
+          /** The bot is on something else first. */
+          queued: run?.status === "queued",
           stays: null,
           routes:
             run?.completedAt != null && reply !== null ? routedThreads(projection, run, reply) : [],

@@ -669,7 +669,6 @@ const make = Effect.gen(function* () {
           threadId,
           name,
           script: next,
-          // How often it runs is part of what the script is, so another one starts from the default.
           everyMinutes: everyMinutes === undefined ? (before?.everyMinutes ?? null) : everyMinutes,
           keep: keep ?? before?.keep ?? false,
           history: history ?? before?.history ?? LIMITS.history,

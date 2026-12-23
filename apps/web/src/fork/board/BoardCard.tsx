@@ -32,7 +32,7 @@ import { observeResize } from "../../lib/observeResize";
 import { cn } from "../../lib/utils";
 import { useEnvironmentThread } from "../../state/threads";
 import { BotMark } from "../SidebarBots";
-import { anchorPoint, partProps } from "./anchors";
+import { anchorPoint, partProps, RENDER } from "./anchors";
 import { type Pin, type PinActions, PinView } from "./BoardPins";
 import { latestReply } from "./boardThread";
 import { canvasDrag, CLICK_SLOP, followPointer, isHeld } from "./drag";
@@ -46,6 +46,7 @@ import {
   PieceView,
   useBotPieces,
   usePieceNotes,
+  widerPage,
 } from "./Pieces";
 import { RenderView, useLatestRender } from "./ThreadVisual";
 
@@ -83,8 +84,6 @@ function statusOf(mark: BotMarkState | null): PieceBotStatus {
   return mark.status === "failed" ? "failed" : "done";
 }
 
-/** A page one of the bot's threads rendered, in place of pieces it has not written. */
-const RENDER = "render";
 const NOTHING: readonly BoardPiece[] = [];
 
 /**
@@ -205,12 +204,20 @@ export function BoardCard(props: {
     (piece: BoardPiece) => (change: (condition: PieceCondition) => PieceCondition) =>
       setConditions((known) => {
         const id = piecePageId(piece);
-        return new Map(known).set(id, change(known.get(id) ?? FINE));
+        const shown = new Set(pieces.map(piecePageId));
+        return new Map([...known].filter(([page]) => shown.has(page))).set(
+          id,
+          change(known.get(id) ?? FINE),
+        );
       });
   // Only says that a size changed; the sizes themselves are kept past this section.
   const [, setResized] = useState(0);
   const resized = () => setResized((times) => times + 1);
-  const [renderWidth, setRenderWidth] = useState<number>(HTML_RENDER_COLUMN_WIDTH);
+  const [widest, setWidest] = useState<{ page: string; width: number } | null>(null);
+  const renderWidth =
+    widest !== null && widest.page === rendered?.render.attachmentId
+      ? widest.width
+      : HTML_RENDER_COLUMN_WIDTH;
   const items: readonly LaidPiece[] = pieces;
   const byName = new Map(pieces.map((piece) => [piece.name, piece]));
   const laid = layoutSection(items, (piece) => pieceSize(byName.get(piece)!));
@@ -257,15 +264,19 @@ export function BoardCard(props: {
       onMove: (dx, dy) => {
         by = travel(dx, dy);
         section.current!.style.translate = `${by.x}px ${by.y}px`;
+        // Over the pieces of others, which it would else slide under.
+        section.current!.style.zIndex = "40";
       },
       onEnd: (moved) => {
         section.current!.style.translate = "";
+        section.current!.style.zIndex = "";
         if (moved) props.onMove({ x: frame.x + by.x, y: frame.y + by.y });
       },
     });
   };
   const openMenu = (event: MouseEvent) => {
-    if (!model.bot) return;
+    // A popup's events arrive through React only.
+    if (!model.bot || !event.currentTarget.contains(event.target as Element)) return;
     event.preventDefault();
     props.onMenu(model.bot, { x: event.clientX, y: event.clientY }, contextMenuSourceOf(event));
   };
@@ -303,7 +314,10 @@ export function BoardCard(props: {
         <div className="relative" style={{ width: renderWidth }} {...partProps(RENDER)}>
           <RenderView
             found={rendered}
-            onOverflow={(pixels) => setRenderWidth((width) => Math.max(width, width + pixels))}
+            onOverflow={(pixels, page) => {
+              const width = widerPage(page, renderWidth, pixels);
+              if (width !== null) setWidest({ page, width });
+            }}
             watch={watched}
             onMoved={placePins}
           />
@@ -379,7 +393,8 @@ function SectionLabel(props: {
       className="group/label flex w-max max-w-[28rem] cursor-grab select-none items-center gap-1.5 rounded-md py-0.5 pe-1 active:cursor-grabbing"
       {...partProps("label")}
       onDoubleClick={(event) => {
-        if (!ownsInput(event.target)) props.onOpen();
+        if (event.currentTarget.contains(event.target as Element) && !ownsInput(event.target))
+          props.onOpen();
       }}
     >
       <BotMark mark={props.mark} icon={card.icon} />

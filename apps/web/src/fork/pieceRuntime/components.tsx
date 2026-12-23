@@ -3,6 +3,8 @@
 // Tailwind, so they bring their few rules along and take their colors from the theme's variables.
 import { isValidElement, type ReactNode } from "react";
 
+import { keysFrom, placeKey } from "./names";
+
 /** Tones a bot names instead of colors. */
 const TONES = {
   ok: "--success",
@@ -92,8 +94,9 @@ export function Stat({ label, value, unit }: { label?: ReactNode; value: unknown
 }
 
 export function Progress(props: { label?: ReactNode; value: unknown; max?: number; tone?: Tone }) {
-  const share = Math.min(1, Math.max(0, Number(props.value) / (props.max ?? 100))) || 0;
-  const has = props.value !== null && props.value !== undefined;
+  const part = numberOf(props.value) / (props.max ?? 100);
+  const has = Number.isFinite(part);
+  const share = has ? Math.min(1, Math.max(0, part)) : 0;
   return (
     <div>
       <div className="b-head b-quiet">
@@ -182,6 +185,7 @@ export function Chart(props: {
     lines.length === 1
       ? colorOf(props.tone, "--chart-1")
       : `var(--chart-${(index % LINE_COLORS) + 1})`;
+  const keys = keysFrom(lines.map(({ name }) => name));
   return (
     <div className="b-chart">
       <div className="b-head b-quiet">
@@ -199,15 +203,14 @@ export function Chart(props: {
         </span>
       </div>
       <svg viewBox="0 0 100 40" preserveAspectRatio="none" style={{ height }}>
-        {lines.map(({ name, points }, line) => {
+        {lines.map(({ points }, line) => {
           const width = 100 / (points.length || 1);
           return type === "bar" ? (
-            <g key={name || line}>
+            <g key={keys[line]}>
               {points.map((value, index) =>
                 Number.isFinite(value) ? (
                   <rect
-                    // oxlint-disable-next-line react/no-array-index-key -- a bar is told by where it stands
-                    key={index}
+                    key={placeKey(index)}
                     x={(index + 0.1 + (line * 0.8) / lines.length) * width}
                     width={(width * 0.8) / lines.length}
                     y={Math.min(y(value), y(0))}
@@ -219,7 +222,7 @@ export function Chart(props: {
             </g>
           ) : (
             <polyline
-              key={name || line}
+              key={keys[line]}
               // One value is a line too, across all of it.
               points={(points.length === 1 ? [points[0]!, points[0]!] : points)
                 .flatMap((value, index) =>
@@ -242,7 +245,7 @@ export function Chart(props: {
       {lines.length > 1 ? (
         <div className="b-names b-quiet">
           {lines.map(({ name }, line) => (
-            <span key={name || line}>
+            <span key={keys[line]}>
               <i
                 style={
                   line >= LINE_COLORS
@@ -271,12 +274,14 @@ export function Table(props: {
   const columns = names.map((name) =>
     typeof name === "string" ? { key: name, label: name } : name,
   );
+  // What a row is called stands first in it, so a comment stays with it when the rows change places.
+  const keys = keysFrom(rows.map((row) => row?.[columns[0]?.key ?? ""]));
   return (
     <table className="b-table">
       <thead>
         <tr>
-          {columns.map(({ key, label }) => (
-            <th key={key} className="b-quiet">
+          {columns.map(({ key, label }, column) => (
+            <th key={placeKey(column)} className="b-quiet">
               {label ?? key}
             </th>
           ))}
@@ -284,10 +289,9 @@ export function Table(props: {
       </thead>
       <tbody>
         {rows.map((row, index) => (
-          // oxlint-disable-next-line react/no-array-index-key -- rows have no name of their own
-          <tr key={index}>
+          <tr key={keys[index]}>
             {columns.map(({ key }, column) => (
-              <td key={key} className="b-num">
+              <td key={placeKey(column)} className="b-num">
                 {column === 0 ? <Link url={row?.url}>{shown(row?.[key])}</Link> : shown(row?.[key])}
               </td>
             ))}
@@ -303,11 +307,12 @@ export function StatusList({
 }: {
   items: ReadonlyArray<{ label: ReactNode; tone?: Tone; detail?: unknown; url?: string }>;
 }) {
+  const all = Array.isArray(items) ? items : [];
+  const keys = keysFrom(all.map(({ label }) => label));
   return (
     <div className="b-list">
-      {(Array.isArray(items) ? items : []).map((item, index) => (
-        // oxlint-disable-next-line react/no-array-index-key -- items have no name of their own
-        <div key={index}>
+      {all.map((item, index) => (
+        <div key={keys[index]}>
           <i style={{ background: colorOf(item.tone, "--muted-foreground") }} />
           <b>
             <Link url={item.url}>{shown(item.label)}</Link>

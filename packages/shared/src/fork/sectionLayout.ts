@@ -58,8 +58,8 @@ export interface LaidPiece {
 
 /**
  * A bot's section: every piece where the bot put it, none covering another, and as large as they
- * need. What grows into its neighbor pushes the lower one away. The space the bot left before its
- * pieces is left after them too, so a backdrop has the same margin on every side.
+ * need. What grows into its neighbor pushes the lower one away. It starts at its first piece; with a
+ * backdrop, the space the bot left before its pieces is a margin, and is left after them too.
  */
 export function layoutSection(
   pieces: readonly LaidPiece[],
@@ -87,10 +87,17 @@ export function layoutSection(
     put(name, { x, y, ...sizeOf(name) });
   }
   if (placed.length === 0) return { size: { w: 0, h: 0 }, frames };
-  const size = {
-    w: Math.max(...placed.map((frame) => frame.x + frame.w)) + least("x"),
-    h: Math.max(...placed.map((frame) => frame.y + frame.h)) + least("y"),
+  const start = { x: least("x"), y: least("y") };
+  const end = {
+    x: Math.max(...placed.map((frame) => frame.x + frame.w)),
+    y: Math.max(...placed.map((frame) => frame.y + frame.h)),
   };
+  if (items.length === pieces.length) {
+    for (const [name, frame] of frames)
+      frames.set(name, { ...frame, x: frame.x - start.x, y: frame.y - start.y });
+    return { size: { w: end.x - start.x, h: end.y - start.y }, frames };
+  }
+  const size = { w: end.x + start.x, h: end.y + start.y };
   for (const { name } of pieces) if (!frames.has(name)) frames.set(name, { x: 0, y: 0, ...size });
   return { size, frames };
 }

@@ -6,7 +6,7 @@ import {
   type RuntimeRequestId,
   type ThreadId,
 } from "@t3tools/contracts";
-import { botHighlight } from "@t3tools/shared/fork/botHighlight";
+import { asShown, botHighlight } from "@t3tools/shared/fork/botHighlight";
 import { cardLines } from "@t3tools/shared/fork/cardLines";
 import type { PieceBot, PieceBotStatus } from "@t3tools/shared/fork/pieceBot";
 import {
@@ -94,6 +94,12 @@ const isAsking = ({ latestUserAuthoredMessageAt: at, ...thread }: OrchestrationV
     ...thread,
     latestUserAuthoredMessageAt: at ? DateTime.formatIso(at) : null,
   }) !== null;
+const STATUS_LABELS: Record<PieceBotStatus, string> = {
+  working: "Working",
+  waiting: "Needs you",
+  failed: "Failed",
+  done: "Done",
+};
 /** What a bot's section can say of the bot, as far as the server knows it: enough for a picture. */
 export const botState = Effect.fn("Bots.state")(function* (
   projections: ProjectionStore.ProjectionStoreV2["Service"],
@@ -102,9 +108,23 @@ export const botState = Effect.fn("Bots.state")(function* (
   const main = yield* projections.getThreadShell(threadId);
   const group = main?.group;
   const members = group
-    ? (yield* projections.getShellSnapshot({ location: "active", groupId: group.id })).threads
+    ? (yield* projections.getShellSnapshot({
+        location: "active",
+        unsettledOnly: true,
+        groupId: group.id,
+      })).threads
     : [];
-  const { messages } = yield* projections.getThreadRecords(threadId, ["messages"]);
+  const { messages, runs } = yield* projections.getThreadRecords(threadId, ["messages", "runs"]);
+  const replies = new Map(
+    messages.flatMap(({ role, runId, text }) =>
+      role === "assistant" && runId && text.trim() !== "" ? [[runId, asShown(text)] as const] : [],
+    ),
+  );
+  // The turn that asks for this has no answer yet, and a question shows as a comment.
+  const answer = runs
+    .toSorted((a, b) => b.ordinal - a.ordinal)
+    .flatMap(({ id, completedAt }) => (completedAt === null ? [] : [replies.get(id)]))
+    .find((reply) => reply !== undefined && !reply.question && reply.body !== "");
   const statusOf = (thread: OrchestrationV2ThreadShell | null) => {
     const status: PieceBotStatus =
       thread === null
@@ -116,17 +136,16 @@ export const botState = Effect.fn("Bots.state")(function* (
             : thread.lastError
               ? "failed"
               : "done";
-    return { status, label: status };
+    return { status, label: STATUS_LABELS[status] };
   };
   return {
     name: group?.name ?? main?.title ?? "",
     ...statusOf(main),
-    answer:
-      messages.findLast(({ role, text }) => role === "assistant" && text.trim() !== "")?.text ??
-      null,
+    answer: answer?.body ?? null,
     values: cardLines(messages).map(({ key, value }) => ({ name: key, value })),
     threads: members
       .filter(({ id }) => id !== threadId)
+      .toSorted((a, b) => DateTime.toEpochMillis(b.updatedAt) - DateTime.toEpochMillis(a.updatedAt))
       .map((thread) => ({
         id: thread.id,
         title: thread.title,

@@ -516,18 +516,18 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/web/src/components/chat/TimelineAssistantRows.tsx`         | M      | Shows a bot's highlighted replies through BotHighlight.tsx                                     |
 | `apps/web/src/fork/BotHighlight.tsx`                             | A      | A bot's replies get a thin rule; a question it is waiting on stands out until answered         |
 | `apps/web/src/fork/board/BoardPage.tsx`                          | A      | Board: the canvas and its cards for bots and the Board bot's threads; Space drops a comment    |
-| `apps/web/src/fork/board/BoardPins.tsx`                          | A      | Board: comment pins and their replies, read from the thread they went to                       |
+| `apps/web/src/fork/board/BoardPins.tsx`                          | A      | Board: comment pins, whom each is with, and replies read from that bot's thread                |
 | `apps/web/src/fork/board/boardThread.ts`                         | A      | Board: card answers and parts, the Board bot's layout, pin replies and routed answers          |
 | `apps/web/src/routeTree.gen.ts`                                  | M      | Generated route tree; adds the /board route                                                    |
 | `apps/web/src/routes/_chat.board.tsx`                            | A      | The /board route                                                                               |
-| `apps/web/src/fork/board/boardBot.ts`                            | A      | Board: the hidden Board bot that answers, routes, makes bots and arranges the Board            |
+| `apps/web/src/fork/board/boardBot.ts`                            | A      | Board: who a comment goes to, a section's bot or the Board bot, which routes and makes bots    |
 | `apps/web/src/fork/board/ThreadVisual.tsx`                       | A      | Board: the latest visual a thread rendered, on its card and in the comment that asked          |
 | `apps/web/src/components/chat/ComposerPrimaryActions.tsx`        | M      | Exports the send button look for the Board's comment box                                       |
 | `apps/web/src/components/chat/HtmlRenderFrame.tsx`               | M      | Lets the Board address a rendered page's URL and frame                                         |
 | `apps/web/src/components/files/BrowserDocumentFrame.tsx`         | M      | Lets the Board load a page early or give it as text, and load no image for the latter          |
 | `apps/web/src/fork/board/BoardCard.tsx`                          | A      | Board: one section; its bot's pieces, and outside them its label, dragging, menu and comments  |
 | `apps/web/src/fork/board/ResolvedComments.tsx`                   | A      | Board: the list resolved comments can be reopened from                                         |
-| `apps/web/src/fork/board/anchors.ts`                             | A      | Board: keeps a comment on the element it was put on as a section changes                       |
+| `apps/web/src/fork/board/anchors.ts`                             | A      | Board: what a comment sits on, in words for its bot, and keeping it there as a section changes |
 | `apps/web/src/fork/board/drag.ts`                                | A      | Board: the one way cards, comments, panning and selecting follow the pointer                   |
 | `apps/web/src/fork/board/frames.ts`                              | A      | Board: placing sections so none covers another, and fitting the view                           |
 | `apps/web/src/fork/board/needs.ts`                               | A      | Board: whether work waits on the person                                                        |
@@ -588,7 +588,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `packages/source-control-github/src/server/pullRequestReads.graphql`     | M      | Reads check run titles and viewerCanMergeAsAdmin                                               |
 | `packages/source-control-github/src/server/pullRequestReads.graphql.ts`  | M      | Regenerated from pullRequestReads.graphql                                                      |
 | `packages/client-runtime/src/threadGroupEditor.ts`                       | M      | Editing a bot's group keeps it a bot, with its instructions                                    |
-| `packages/shared/src/fork/botHighlight.ts`                               | A      | Reads a bot reply's Result: or Question: label, for web and mobile                             |
+| `packages/shared/src/fork/botHighlight.ts`                               | A      | Reads a bot reply's Result: or Question: label, for web, mobile and the server                 |
 | `packages/client-runtime/src/state/botMark.ts`                           | A      | What a bot's row shows: blocking requests, its open question, its unread reply, then activity  |
 | `packages/shared/src/fork/boardFrame.ts`                                 | A      | Script that makes a rendered page part of the Board: fixed viewport, wheel and Space passed on |
 | `packages/client-runtime/src/rpc/client.ts`                              | M      | Subscribes to the code on Board cards                                                          |

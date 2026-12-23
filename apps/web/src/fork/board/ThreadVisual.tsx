@@ -72,12 +72,13 @@ export function useBoardFrame(
     const message = readBoardFrameMessage(event.data);
     if (message === null) return;
     if (message.type === "boxes") {
-      pageSaid(element, { boxes: message.boxes });
+      pageSaid(element, message.boxes);
       return on.onMoved?.();
     }
     if (message.type === "ready")
       return element.contentWindow?.postMessage(watchElements(JSON.parse(names)), "*");
-    if (message.type === "pointer") pageSaid(element, { on: message.on });
+    // Whoever asked listens for its answer.
+    if (message.type === "element") return;
     if (message.type === "width") {
       on.overflow?.(message.width - element.clientWidth);
       return;

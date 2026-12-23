@@ -10,18 +10,18 @@ const LOWEST = 0.5;
 const TALLEST = 1.25;
 /** A page with no more than this in flow, beyond its own padding, draws itself on the viewport. */
 const EMPTY_PAGE = 8;
-/** What a page as wide as its viewport spills over by, with the padding it is published with. */
-const GUTTER = 16;
 /** How often a page that keeps changing is looked at again. */
 const RECHECK_MS = 250;
 /** The longest name an element may have for comments to sit on it. */
 const NAME_CHARS = 80;
+/** How much of what an element reads a comment on it quotes. */
+const TEXT_CHARS = 160;
 /** How many comments' elements one page is asked about. */
 const NAMES_WATCHED = 50;
 /** Pixels a finger may wander and still tap. */
 const TAP_SLOP = 6;
 
-const SCRIPT = String.raw`(() => {
+const SCRIPT = String.raw`(isPiece) => {
   if (window.parent === window) return;
   const send = (params) => window.parent.postMessage({ jsonrpc: "2.0", method: "${METHOD}", params }, "*");
   const root = document.documentElement;
@@ -79,6 +79,9 @@ const SCRIPT = String.raw`(() => {
     const box = document.body.getBoundingClientRect();
     return box.top - root.getBoundingClientRect().top + document.body.scrollHeight + 8;
   };
+  /** Whether what it shows takes no room itself, such as a canvas laid over the whole page. */
+  const drawsOnViewport = () =>
+    [...document.body.querySelectorAll("*")].some((element) => /fixed|absolute/.test(getComputedStyle(element).position));
   const setRoot = (values) => {
     for (const name of ["height", "min-height", "padding-bottom"]) {
       if (values[name] === undefined) root.style.removeProperty(name);
@@ -90,7 +93,7 @@ const SCRIPT = String.raw`(() => {
     const shown = rootHeight();
     setRoot({ height: "auto", "min-height": "0" });
     const own = rootHeight();
-    empty = own <= emptyHeight();
+    empty = own <= emptyHeight() && (!isPiece || drawsOnViewport());
     fills = fills || Math.abs(shown - own) > 1;
     held = 0;
     if (!fills && !empty) return setRoot({});
@@ -109,7 +112,10 @@ const SCRIPT = String.raw`(() => {
   let told = 0;
   const tellWidth = () => {
     const needs = root.scrollWidth;
-    if (needs <= width + ${GUTTER} || needs <= told) return;
+    // A page as wide as its viewport spills over by the padding it is published with.
+    const { paddingLeft, paddingRight } = getComputedStyle(root);
+    const gutter = (parseFloat(paddingLeft) || 0) + (parseFloat(paddingRight) || 0);
+    if (needs <= width + gutter || needs <= told) return;
     told = needs;
     send({ type: "width", width: needs });
   };
@@ -212,16 +218,36 @@ const SCRIPT = String.raw`(() => {
   // are, whenever that may have changed, so a comment stays on its element however the page is
   // rearranged.
   const boxOf = (element) => {
-    const { x, y, width, height } = element.getBoundingClientRect();
+    let box = element.getBoundingClientRect();
+    if (box.width === 0 && box.height === 0) {
+      // One without a box of its own is where its contents are.
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      box = range.getBoundingClientRect();
+    }
+    const { x, y, width, height } = box;
     return { x, y, w: width, h: height };
   };
-  const namedAt = (event) => {
-    for (const node of event.composedPath()) {
-      if (!(node instanceof Element) || node === root || node === document.body) return {};
-      const name = node.id || window.elementNames?.of(node);
-      if (typeof name === "string" && name !== "" && name.length <= ${NAME_CHARS}) return { name, box: boxOf(node) };
+  /** What it reads, unless it only holds others: the pointer is then in a gap between them. */
+  const readOf = (element) => {
+    const own = [...element.childNodes].some((node) => node.nodeType === 3 && node.data.trim() !== "");
+    const text = (element.innerText ?? element.textContent).trim();
+    if (text !== "" && (own || text.length <= ${TEXT_CHARS})) return text.slice(0, ${TEXT_CHARS} + 1);
+    for (const name of ["aria-label", "alt", "placeholder", "title"]) {
+      const label = element.getAttribute(name)?.trim();
+      if (label) return label.slice(0, ${TEXT_CHARS} + 1);
     }
-    return {};
+    return "";
+  };
+  /** The named element at a point, and what it reads there: of the innermost thing that has text. */
+  const elementAt = (x, y) => {
+    let text = "";
+    for (let node = document.elementFromPoint(x, y); node && node !== root && node !== document.body; node = node.parentElement) {
+      text ||= readOf(node);
+      const name = node.id || window.elementNames?.of(node);
+      if (typeof name === "string" && name !== "" && name.length <= ${NAME_CHARS}) return { name, box: boxOf(node), text };
+    }
+    return { text };
   };
   let watched = [];
   let boxes = "";
@@ -239,6 +265,8 @@ const SCRIPT = String.raw`(() => {
   const watchBoxes = new MutationObserver(() => requestAnimationFrame(tellBoxes));
   window.addEventListener("message", (event) => {
     if (event.source !== window.parent || event.data?.method !== "${METHOD}") return;
+    const point = event.data.params?.at;
+    if (point) return send({ type: "element", id: point.id, ...elementAt(point.x, point.y) });
     const names = event.data.params?.watch;
     if (!Array.isArray(names)) return;
     watched = names.filter((name) => typeof name === "string").slice(0, ${NAMES_WATCHED});
@@ -248,6 +276,16 @@ const SCRIPT = String.raw`(() => {
     tellBoxes();
   });
   for (const type of ["resize", "transitionend", "animationend", "load"]) window.addEventListener(type, tellBoxes, true);
+  let scrolled = false;
+  const afterScroll = () => {
+    scrolled = false;
+    tellBoxes();
+  };
+  window.addEventListener("scroll", () => {
+    if (scrolled || watched.length === 0) return;
+    scrolled = true;
+    requestAnimationFrame(afterScroll);
+  }, { capture: true, passive: true });
   window.addEventListener("load", () => send({ type: "ready" }));
 
   let at = null;
@@ -266,7 +304,7 @@ const SCRIPT = String.raw`(() => {
         send({ type: "wheel", dx: -dx, dy: -dy, zoom: false, x: event.clientX, y: event.clientY });
         return;
       }
-      at = { x: event.clientX, y: event.clientY, ...namedAt(event) };
+      at = { x: event.clientX, y: event.clientY };
       if (queued) return;
       queued = true;
       requestAnimationFrame(() => {
@@ -304,7 +342,7 @@ const SCRIPT = String.raw`(() => {
   window.addEventListener("keyup", (event) => {
     if (event.key === " " && event.isTrusted) send({ type: "space", down: false, repeat: false });
   });
-})();`;
+}`;
 
 /** The page's URL for the Board; `height` is what its author asked for. */
 export function boardFrameUrl(url: string, height: number, base: string) {
@@ -313,9 +351,12 @@ export function boardFrameUrl(url: string, height: number, base: string) {
   return framed.href;
 }
 
-/** The page with the script ahead of its own, right where publishing put its theme. */
-export function withBoardFrame(html: string) {
-  const script = `<script>${SCRIPT}</script>`;
+/**
+ * The page with the script ahead of its own, right where publishing put its theme. The page of a
+ * section's piece is as tall as its content, however little that is.
+ */
+export function withBoardFrame(html: string, isPiece = false) {
+  const script = `<script>(${SCRIPT})(${isPiece});</script>`;
   const at = html.indexOf('<style id="t3-theme">');
   return at === -1 ? html + script : html.slice(0, at) + script + html.slice(at);
 }
@@ -323,6 +364,10 @@ export function withBoardFrame(html: string) {
 /** Asks the page to say where the elements of these names are, now and as they move. */
 export const watchElements = (names: readonly string[]) =>
   ({ jsonrpc: "2.0", method: METHOD, params: { watch: names } }) as const;
+
+/** Asks the page what is at a point of it, in its own pixels; the answer carries `id`. */
+export const askElement = (id: number, x: number, y: number) =>
+  ({ jsonrpc: "2.0", method: METHOD, params: { at: { id, x, y } } }) as const;
 
 /** An element's place in its page, in the page's own pixels. */
 export interface ElementBox {
@@ -340,12 +385,13 @@ export type BoardFrameMessage =
       readonly x: number;
       readonly y: number;
     }
-  /** Where the pointer is over the page, on which named element, if any. */
+  | { readonly type: "pointer"; readonly x: number; readonly y: number }
+  /** What is at a point asked for: the named element there, if any, and what it reads. */
   | {
-      readonly type: "pointer";
-      readonly x: number;
-      readonly y: number;
+      readonly type: "element";
+      readonly id: number;
       readonly on: { readonly name: string; readonly box: ElementBox } | null;
+      readonly text: string;
     }
   /** The middle button going down there. */
   | { readonly type: "press"; readonly x: number; readonly y: number }
@@ -382,14 +428,21 @@ export function readBoardFrameMessage(data: unknown): BoardFrameMessage | null {
         x: number("x"),
         y: number("y"),
       };
-    case "pointer": {
+    case "pointer":
+      return { type: "pointer", x: number("x"), y: number("y") };
+    case "element": {
       const box = boxFrom(params.box);
-      const { name } = params;
-      // It ends up in what the bot is told a comment is on, so it is a name and not a text.
+      const { name, text } = params;
+      // Both end up in what the bot is told of a comment: a name that is no text, and one short line.
       const isName =
         typeof name === "string" && name.length <= NAME_CHARS && !/[\p{Cc}\p{Cf}"]/u.test(name);
-      const on = isName && name !== "" && box ? { name, box } : null;
-      return { type: "pointer", x: number("x"), y: number("y"), on };
+      const line = typeof text === "string" ? text.replace(/[\p{Cc}\p{Cf}\s]+/gu, " ").trim() : "";
+      return {
+        type: "element",
+        id: number("id"),
+        on: isName && name !== "" && box ? { name, box } : null,
+        text: line.length > TEXT_CHARS ? `${line.slice(0, TEXT_CHARS)}…` : line,
+      };
     }
     case "press":
       return { type: "press", x: number("x"), y: number("y") };

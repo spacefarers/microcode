@@ -50,3 +50,16 @@ export function botHighlight(text: string, final = false): BotHighlight | null {
 /** Whether the thread is a bot's own conversation rather than one the bot started. */
 export const isBotConversation = (group: ThreadGroup | null | undefined) =>
   isBotGroup(group) && group.launched !== true;
+
+/** A bot's text without the blocks it writes for its section and the Board. */
+export const withoutBoardBlocks = (text: string) =>
+  text.replace(/```board(?:-layout)?[ \t]*\n[\s\S]*?```/g, "").trim();
+
+/** A finished reply as it reads on the Board: no label or blocks, and whether it asks. */
+export function asShown(text: string, final = true) {
+  const highlight = botHighlight(text, final);
+  return {
+    body: withoutBoardBlocks(highlight?.body ?? text),
+    question: highlight?.kind === "question",
+  };
+}

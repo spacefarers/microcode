@@ -101,7 +101,9 @@ const GUARD = `(() => {
 
 // Several things in a row, which is what most pieces are, stand a little apart.
 // Nothing is around or behind it that its bot did not put there.
-const STYLE = `html{padding:0;background:none}body>div{display:grid;gap:12px}${BANNED.split("|")
+const STYLE = `html{padding:0;min-height:1px;background:none}body>div{display:grid;gap:12px}${BANNED.split(
+  "|",
+)
   .map((tag) => `x-${tag}`)
   .join(",")}{display:contents}`;
 
@@ -133,7 +135,7 @@ const guarded = (page: string) =>
 
 /** A piece's whole page, for a frame's `srcdoc`. It changes only when the bot rewrites the code. */
 export function piecePage(piece: Written) {
-  const page = guarded(withBoardFrame(injectHtmlRenderBootstrap(documentOf(piece))));
+  const page = guarded(withBoardFrame(injectHtmlRenderBootstrap(documentOf(piece)), true));
   return `<!doctype html><html><head>${policy(WRAPPER_POLICY)}<style>html,body,iframe{margin:0;width:100%;height:100%;overflow:hidden}iframe{display:block;border:0}</style><script>${WRAPPER_SCRIPT}</script></head><body><iframe sandbox="allow-scripts allow-forms" srcdoc="${attribute(page)}"></iframe></body></html>`;
 }
 
@@ -223,6 +225,7 @@ export type PieceMessage =
       readonly state: Readonly<Record<string, unknown>>;
       readonly count: number;
     }
+  | { readonly type: "drawn" }
   /** What is wrong with the page now, or null once nothing is. */
   | { readonly type: "error"; readonly message: string | null }
   /** `request` is null when it makes no sense, so it can be told so instead of waiting for good. */
@@ -256,6 +259,7 @@ export function readPieceMessage(data: unknown): PieceMessage | null {
       message: typeof text === "string" ? text.slice(0, PIECE_ERROR_CHARS) : null,
     };
   }
+  if (method === PIECE.drawn) return { type: "drawn" };
   if (method === PIECE.lives && Array.isArray(params.names))
     return {
       type: "lives",

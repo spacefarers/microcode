@@ -1,9 +1,11 @@
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import type { EnvironmentId, ProjectId, ThreadGroup, ThreadId } from "@t3tools/contracts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import {
   BOARD_BOT,
   isBoardBot,
+  keepsBoardCard,
   listBots,
   withBotInstructions,
 } from "@t3tools/shared/fork/threadBots";
@@ -14,20 +16,24 @@ import { toastManager } from "../../components/ui/toast";
 import { readEnvironmentSettings } from "../../hooks/useSettings";
 import { newMessageId, newThreadId } from "../../lib/utils";
 import { resolveProjectDefaultProviderModelSelection } from "../../providerInstances";
-import { readEnvironmentProviders } from "../../state/environments";
-import { readThreadShells } from "../../state/entities";
+import {
+  readEnvironmentProviders,
+  useEnvironmentConnected,
+  useEnvironmentLabel,
+} from "../../state/environments";
+import { readThreadShells, useThreadShell, useThreadStatus } from "../../state/entities";
 import { threadEnvironment } from "../../state/threads";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import { DEFAULT_INTERACTION_MODE } from "../../types";
 
 /** Where earlier Boards wrote card rules into a bot's own instructions; the server gives them now. */
 const OLD_CARD_RULES = "Your card on the Board shows parts you write.";
-const INSTRUCTIONS = `You are the Board bot. Every message is a comment the person left on the Microcode Board, a canvas where each of their bots has a section of its own. It opens with quoted lines saying where it was left: in whose section (with its thread id), and on which piece and element of it. An element named thread:<id> stands for that thread.
+const INSTRUCTIONS = `You are the Board bot. Every message is a comment the person left on the open canvas of the Microcode Board, where each of their bots has a section of its own; comments on a section go to its bot without you. It opens with quoted lines saying where it was left, such as whose section is nearest (with its thread id).
 
 You route and organize; you never do the work. You never answer a comment's content yourself, and you never ask the person anything: clarifying questions, answers and results all come from topic bots, in their own sections. Work is organized by topic, not by request. A topic is a lasting area of the person's work, such as a release, a trip or a side project. Each topic has one bot, and its section and comments are that topic's home.
 
 Send every comment, even a quick question, to one topic bot:
-1. A topic a bot already owns (the card it was left on, or a bot in t3_thread_list whose name or instructions cover it): send the comment to that bot's main thread with t3_thread_send, with its context in full. Small asks go to the closest topic bot.
+1. A topic a bot already owns (a bot in t3_thread_list whose name or instructions cover it; the nearest section is a hint): send the comment to that bot's main thread with t3_thread_send, with its context in full. Small asks go to the closest topic bot.
 2. Otherwise, or when the person asks for a bot, make the topic's bot at once, even when details are missing; it asks for them itself. Launch a thread with t3_thread_launch, title: the topic's short name (not the request), message: the bot's role (the topic's scope: what belongs to it and what to watch), the comment in full as its first task, and a note to ask the person for anything it needs as a reply starting "Question:". Every thread you launch is its own topic bot from the start, named by that title, and already knows how to use its section; do not group it yourself.
 When unsure which topic fits, pick the closest bot or make a new one; never ask. Never make one bot per request.
 
@@ -79,6 +85,50 @@ export interface CommentHome {
   readonly environmentId: EnvironmentId;
   readonly projectId: ProjectId;
   readonly thread: ThreadId | null;
+}
+
+/**
+ * Who a comment goes to, the one rule for it: one that is under way stays with the bot it is with,
+ * wherever it is dragged; a new one goes to the bot whose section it sits on, and on the open
+ * canvas to the Board bot, at `canvas`.
+ */
+export function commentHome(
+  comment: CommentHome & {
+    readonly from?: string | undefined;
+    readonly messageIds: readonly string[];
+  },
+  section: EnvironmentThreadShell | undefined,
+  canvas: Omit<CommentHome, "thread"> | null | undefined,
+): CommentHome {
+  if (comment.from !== undefined || comment.messageIds.length > 0) return comment;
+  const { environmentId, projectId } = section ?? canvas ?? comment;
+  return { environmentId, projectId, thread: section?.id ?? null };
+}
+
+/** Whom a comment is with, by name, and why it cannot get there now, if so. */
+export function useAddressee({ environmentId, thread }: CommentHome) {
+  const gt = useGT();
+  const ref = thread && scopeThreadRef(environmentId, thread);
+  const shell = useThreadShell(ref);
+  const isDeleted = useThreadStatus(ref) === "deleted";
+  const connected = useEnvironmentConnected(environmentId);
+  const machine = useEnvironmentLabel(environmentId);
+  const group = shell?.group;
+  const isBoards = thread === null || (isBoardBot(group) && group?.launched !== true);
+  const name = isBoards
+    ? gt`the Board bot`
+    : isDeleted
+      ? gt`a deleted bot`
+      : ((keepsBoardCard(group) ? group?.name : shell?.title) ?? gt`its bot`);
+  const isArchived = !isBoards && shell?.settledOverride === "settled";
+  const trouble = !connected
+    ? gt`${{ machine: machine ?? environmentId }} is not connected, so ${{ name }} can't get this now.`
+    : isDeleted
+      ? gt`The bot this comment is with was deleted, so nobody can answer here.`
+      : isArchived
+        ? gt`${{ name }} is archived, so it won't get this.`
+        : null;
+  return { name, trouble, archived: isArchived && connected ? ref : null };
 }
 
 /** A comment on its way: the message, and where its conversation now lives. */

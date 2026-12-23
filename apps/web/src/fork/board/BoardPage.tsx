@@ -35,11 +35,13 @@ import { environmentThreadShells, useEnvironmentThread } from "../../state/threa
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { useUiStateStore } from "../../uiStateStore";
 import { useBotMenu } from "../botMenu";
-import { anchorAt as anchorOn } from "./anchors";
+import { lookAt, type Spot, spotAt, spotText } from "./anchors";
 import { useFrameFocus } from "./frameFocus";
 import {
   botCardKey,
   boardBots as listBoardBots,
+  commentHome,
+  type CommentHome,
   personBots,
   withoutOldCardRules,
 } from "./boardBot";
@@ -130,7 +132,8 @@ function hasSavedView() {
 
 /**
  * Every bot, and every thread the Board bot started, as a live card on a canvas. Space drops a
- * comment wherever the pointer is, even with no cards; the Board bot answers or routes it. Only the layout and pins stay on this device;
+ * comment wherever the pointer is: on a section it goes to that section's bot, elsewhere to the Board
+ * bot, which routes it. Only the layout and pins stay on this device;
  * everything they show is read from the threads.
  */
 export function BoardPage() {
@@ -249,13 +252,17 @@ export function BoardPage() {
     (pin) => !pin.resolved && (pin.card === null || byKey.has(pin.card)),
   );
   const known = [...layout.pins, ...(draft ? [draft] : [])];
-  const botOf = (pin: Pin): PinBot | undefined => {
+  const botOf = ({ environmentId, thread }: CommentHome): PinBot | undefined => {
     const card = cards.find(
-      ({ main }) => main.id === pin.thread && main.environmentId === pin.environmentId,
+      ({ main }) => main.id === thread && main.environmentId === environmentId,
     );
     return card && { ...card, visitedAt: visitedAt(card.main) };
   };
   const waiting = cards.filter(({ mark }) => needsPerson(mark));
+  /** Where comments on the open canvas go: the machine with a Board bot, or the default project's. */
+  const canvasHome = boardMain ?? defaultProjectRef;
+  const homeOf = (pin: Pin) =>
+    commentHome(pin, pin.card === null ? undefined : byKey.get(pin.card)?.main, canvasHome);
 
   /** Lays out the cards the person has not moved as the Board bot's latest arrangement groups them. */
   const arrange = () => {
@@ -332,6 +339,20 @@ export function BoardPage() {
           : [...current.pins, change(pin)],
       ),
     }));
+  /** Changes a comment wherever it is kept: a new one is not saved until it is sent. */
+  const changePin = (id: string, pin: Pin | null, change: (pin: Pin) => Pin) => {
+    setDraft((current) => (current?.id === id ? change(current) : current));
+    if (pin && pin.id !== draft?.id) savePin(pin, change);
+    else
+      setLayout((current) =>
+        current.pins.some((saved) => saved.id === id)
+          ? {
+              ...current,
+              pins: current.pins.map((saved) => (saved.id === id ? change(saved) : saved)),
+            }
+          : current,
+      );
+  };
   /** The last of a bot's comments read here is read everywhere, like opening its thread. */
   const markRead = (pin: Pin) => {
     const bot = pin.from === undefined ? undefined : botOf(pin);
@@ -397,6 +418,7 @@ export function BoardPage() {
       if (pin.id !== draft?.id) savePin(pin, (current) => ({ ...current, seen }));
     },
     close: closePin,
+    homeOf,
     sent: (pin, { environmentId, projectId, thread, messageId }) => {
       if (pin.id === draft?.id) setDraft(null);
       // It stays open for the answer, unless the person went on to another comment meanwhile.
@@ -404,8 +426,14 @@ export function BoardPage() {
       if (!typing || typing.getAttribute("data-board-pin") === pin.id)
         setOpen((current) => current ?? pin.id);
       savePin(pin, (current) =>
-        current.thread === null || current.thread === thread
-          ? { ...current, thread, messageIds: [...current.messageIds, messageId] }
+        current.thread === null || current.messageIds.length === 0 || current.thread === thread
+          ? {
+              ...current,
+              environmentId,
+              projectId,
+              thread,
+              messageIds: [...current.messageIds, messageId],
+            }
           : // Handed on: the conversation follows the bot that has the work.
             {
               ...current,
@@ -439,18 +467,16 @@ export function BoardPage() {
     },
     shown: shownPins,
     move: (pin, at) => {
-      const anchor = anchorAt(at);
-      if (!anchor) return;
-      const { on: _, quote, ...place } = anchor;
-      // A bot's pin keeps quoting the bot's message; a person's quotes where it now sits.
-      const moved = ({ at: __, ...current }: Pin) => ({
+      const place = placeAt(at);
+      if (!place) return;
+      changePin(pin.id, pin, ({ at: _, ...current }) => ({
         ...current,
-        ...place,
+        ...place.saved,
         placed: true,
-        ...(current.from ? {} : { quote }),
-      });
-      if (pin.id === draft?.id) setDraft(moved(pin));
-      else savePin(pin, moved);
+        // A bot's pin keeps quoting the bot's message; a person's quotes where it now sits.
+        ...(current.from ? { quote: current.quote } : { quote: whereIs(current, place) }),
+      }));
+      if (!pin.from) void refine(pin.id, place);
     },
   };
 
@@ -643,8 +669,8 @@ export function BoardPage() {
     void navigate({ to: "/board", search: {}, replace: true });
   });
 
-  /** Where a comment at this point sits: on the card under it, quoting what it is on, or on the canvas. */
-  const anchorAt = (at: { x: number; y: number }) => {
+  /** What a comment at this window point sits on: the section under it, or the canvas. */
+  const placeAt = (at: { x: number; y: number }) => {
     const box = root.current;
     const target = document.elementFromPoint(at.x, at.y);
     if (!box || !target || !box.contains(target)) return null;
@@ -653,22 +679,17 @@ export function BoardPage() {
     const card = byKey.get(cardElement?.getAttribute(CARD_ATTR) ?? "");
     if (card && cardElement) {
       const rect = cardElement.getBoundingClientRect();
-      const place = anchorOn(cardElement, target, at);
+      const spot = spotAt(cardElement, target, at);
       return {
-        on: card,
-        card: card.key,
-        quote: [
-          `On the section of "${card.name}" (thread ${card.main.id})`,
-          ...(place?.piece ? [`on its piece "${place.piece}"`] : []),
-          ...(place?.anchor.element
-            ? [
-                `on its element "${place.anchor.element}" (an id, or React keys from the outside in)`,
-              ]
-            : []),
-        ].join("\n"),
-        x: (at.x - rect.left) / zoom,
-        y: (at.y - rect.top) / zoom,
-        ...(place ? { at: place.anchor } : {}),
+        card,
+        nearest: undefined,
+        spot,
+        saved: {
+          card: card.key,
+          x: (at.x - rect.left) / zoom,
+          y: (at.y - rect.top) / zoom,
+          ...(spot ? { at: spot.anchor } : {}),
+        },
       };
     }
     const rect = box.getBoundingClientRect();
@@ -676,44 +697,54 @@ export function BoardPage() {
     const y = (at.y - rect.top - live.current.y) / zoom;
     const nearest = cards
       .map((entry) => ({ entry, d: distance(frames.get(entry.key)!, x, y) }))
-      .toSorted((first, second) => first.d - second.d)[0];
-    return {
-      on: undefined,
-      card: null,
-      quote: nearest
-        ? `On the open canvas, nearest the section of "${nearest.entry.name}" (thread ${nearest.entry.main.id})`
-        : "On the open canvas",
-      x,
-      y,
-    };
+      .toSorted((first, second) => first.d - second.d)[0]?.entry;
+    return { card: undefined, nearest, spot: undefined, saved: { card: null, x, y } };
+  };
+  type Place = NonNullable<ReturnType<typeof placeAt>>;
+  const whereIs = (pin: Pin, { card, nearest, spot }: Place, text = "") => {
+    const section = card ?? nearest;
+    return spotText({
+      section: section && { name: section.name, thread: section.main.id },
+      isOn: card !== undefined,
+      isOwn: commentHome(pin, card?.main, canvasHome).thread === card?.main.id,
+      anchor: spot?.anchor,
+      text,
+    });
+  };
+  /** Adds what only the page under a comment can say of its spot, unless it was moved on since. */
+  const refine = async (id: string, place: Place) => {
+    const found = place.spot && (await lookAt(place.spot));
+    if (!found) return;
+    const spot: Spot = { ...place.spot!, anchor: found.anchor };
+    changePin(id, null, (pin) =>
+      pin.x === place.saved.x && pin.y === place.saved.y && pin.card === place.saved.card
+        ? { ...pin, at: found.anchor, quote: whereIs(pin, { ...place, spot }, found.text) }
+        : pin,
+    );
   };
 
-  /**
-   * A new comment where the pointer is. It goes to the Board bot of the card's machine, or of the
-   * one already running a Board bot, else the default project's.
-   */
+  /** A new comment where the pointer is. */
   const dropPin = () => {
-    const anchor = anchorAt(pointer.current);
-    if (!anchor) return;
-    const { on, ...place } = anchor;
-    const home = on?.main ?? boardBots[0]?.main;
-    const environmentId = home?.environmentId ?? defaultProjectRef?.environmentId;
-    const projectId = home?.projectId ?? defaultProjectRef?.projectId;
-    if (!environmentId || !projectId) {
+    const place = placeAt(pointer.current);
+    if (!place) return;
+    const home = place.card?.main ?? canvasHome;
+    if (!home) {
       toastManager.add({ type: "error", title: gt`Add a project to comment on the Board` });
       return;
     }
-    const pin = {
+    const pin: Pin = {
       id: randomUUID(),
-      environmentId,
-      projectId,
+      environmentId: home.environmentId,
+      projectId: home.projectId,
       thread: null,
       messageIds: [],
       seen: 0,
-      ...place,
+      quote: null,
+      ...place.saved,
     };
-    setDraft(pin);
+    setDraft({ ...pin, quote: whereIs(pin, place) });
     setOpen(pin.id);
+    void refine(pin.id, place);
   };
 
   /** Pans or zooms around a window point; every wheel on the Board ends here, a visual's too. */

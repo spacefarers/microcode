@@ -22,6 +22,7 @@ import {
   SECTION_LOOK_SETTLED,
   sectionLookPage,
 } from "@t3tools/shared/fork/piecePage";
+import { layoutSection } from "@t3tools/shared/fork/sectionLayout";
 import { defaultPiece } from "@t3tools/shared/fork/pieceRuntime";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -51,7 +52,7 @@ export const BoardCardTool = Tool.make("board_section", {
     "`useFeed(name)` hears one of the feeds you list in `feeds` and gives `{ history, times, latest, status, error }`: `history` is all its recent values, oldest first, each already parsed when your script printed JSON, so draw from it and collect nothing yourself. It is empty and `latest` undefined until the first value.",
     "`useLive(name, load, { every })` gives `{ data, at, error }` and keeps data fresh: `load` is an async function, run every `every` seconds while the user has the Board open, with no model turn. The last data is kept and there at once the next time; `data` is undefined until the first. Return only what you draw, and let `load` throw when it cannot get the data, never a stand-in such as 0: the app then says so.",
     `In \`load\`, or on a click, \`await fetch(url)\` reaches the web hosts you list in \`sites\`, signed in to nothing, and \`await callTool(tool, input)\` runs one of the tools you list in \`tools\`, as you: Microcode's own that only read, such as t3_thread_list, or a connected server's, as server/tool, while you are awake and for about two minutes after. It gives the tool's result and throws when it fails. One that changes something asks the user, so call it from a click. Anything not listed is refused, and so is more than ${LIMITS.perMinute} requests a minute from one piece.`,
-    `\`useSaved(key, initial)\` is a useState that is kept, such as ticked boxes and notes: it outlives reloads and new code, shows on every device, and is the same in every piece of yours that uses the key, up to ${LIMITS.stateBytes / 1000} KB in all. Read what is \`saved\` before you rewrite, and keep its keys: a change after which nothing reads what the user entered is refused. \`useBot()\` gives what the app knows of you: \`{ name, status, answer, threads: [{ id, title, status, startedAt, activeAt }] }\`, and \`openThread(id)\` opens one on a click.`,
+    `\`useSaved(key, initial)\` is a useState that is kept, such as ticked boxes and notes: it outlives reloads and new code, shows on every device, and is the same in every piece of yours that uses the key, up to ${LIMITS.stateBytes / 1000} KB in all. Read what is \`saved\` before you rewrite, and keep its keys: a change after which nothing reads what the user entered is refused. \`useBot()\` gives what the app knows of you: \`{ name, status, label, answer, threads: [{ id, title, status, label, startedAt, activeAt }] }\`, where a status is working, waiting (on the user), failed or done and its label says so in the user's language, and \`openThread(id)\` opens one on a click.`,
     'Ready-made, from board: `<Stat label value unit />`, `<Progress label value max tone />`, `<Chart label values type="line|bar" min max height />` of numbers, or of rows such as `{ a: 1, b: 2 }` for several lines in one, `<Table rows columns />` (a row\'s url links it), `<StatusList items />` of `{ label, tone, detail, url }`, `<Markdown text />`; tones: ok, busy, warn, bad, off.',
     "The user's comments sit on elements, and follow them when you rearrange things, by their `id`, or by their React `key` in a list. So give what they may point at one that stays the same; you get its name with the comment.",
     'Example, with `sites` `["api.github.com"]` and `feeds` `["queue"]`: `import { Chart, useFeed, useLive } from "board"; export default function Section() { const queue = useFeed("queue"); const stars = useLive("stars", async () => { const r = await fetch("https://api.github.com/repos/vitejs/vite"); if (!r.ok) throw new Error("GitHub answered " + r.status); return (await r.json()).stargazers_count; }, { every: 300 }); return <div id="stars">{stars.data} stars<Chart values={queue.history.map((value) => value.waiting)} /></div>; }`.',
@@ -205,7 +206,6 @@ function shown(piece: BoardPiece, whole: boolean): BoardCardResult["pieces"][num
             data: whole ? data : preview(data),
           })),
         }),
-    ...(piece.state === null ? {} : { saved: piece.state }),
     ...(whole ? { code: piece.code } : {}),
   };
 }
@@ -287,35 +287,41 @@ const look = Effect.fn("BoardCardTool.look")(
           ).pipe(Effect.catch((error) => Effect.succeed({ error: error.message })));
         },
       }).pipe(Effect.map(encodeAnswer));
-    const { png, width, capturedHeight, consoleMessages } = yield* htmlRender.preview({
-      html: sectionLookPage(
-        pieces.map((piece) => ({
-          piece,
-          messages: [
-            pieceBot(bot),
-            pieceNews(
-              piece.results,
-              { state: piece.state, count: 0 },
-              { paused: piece.paused, refresh: 0 },
-            ),
-            ...piece.feeds.flatMap((name) => {
-              const view = views.get(name);
-              if (view === undefined) return [];
-              const { state, samples } = view;
-              return [pieceHeard(name, { whole: true, state, samples, kept: samples.length })];
-            }),
-          ],
-        })),
-        PAGE_REACH_ORIGIN,
-      ),
-      threadId,
-      width: Math.max(
-        ...pieces.map(({ at, width }) => (at?.x ?? 0) * 2 + (width ?? BOARD_PIECE_WIDTH)),
-      ),
-      localImages: false,
-      sealed: { path: SECTION_LOOK_PATH, answer, settled: SECTION_LOOK_SETTLED },
-    });
+    const { png, width, contentHeight, capturedHeight, consoleMessages } =
+      yield* htmlRender.preview({
+        html: sectionLookPage(
+          pieces.map((piece) => ({
+            piece,
+            messages: [
+              pieceBot(bot),
+              pieceNews(
+                piece.results,
+                { state: piece.state, count: 0 },
+                { paused: piece.paused, refresh: 0 },
+              ),
+              ...piece.feeds.flatMap((name) => {
+                const view = views.get(name);
+                if (view === undefined) return [];
+                const { state, samples } = view;
+                return [pieceHeard(name, { whole: true, state, samples, kept: samples.length })];
+              }),
+            ],
+          })),
+          PAGE_REACH_ORIGIN,
+        ),
+        threadId,
+        width: layoutSection(pieces, (name) => ({
+          w: pieces.find((piece) => piece.name === name)?.width ?? BOARD_PIECE_WIDTH,
+          h: 1,
+        })).size.w,
+        localImages: false,
+        sealed: { path: SECTION_LOOK_PATH, answer, settled: SECTION_LOOK_SETTLED },
+      });
+    const isCut = contentHeight > capturedHeight;
     const mistakes = [
+      ...(isCut
+        ? [`The picture shows only the top ${capturedHeight} of ${contentHeight} pixels.`]
+        : []),
       ...troubles,
       ...consoleMessages.flatMap(({ level, text }) => (level === "error" ? [text] : [])),
     ];
@@ -327,6 +333,15 @@ const look = Effect.fn("BoardCardTool.look")(
   Effect.timeout(LOOK_TIMEOUT),
   Effect.catch((cause) => Effect.succeed({ unseen: `No picture: ${cause.message}` })),
 );
+
+/** The section as the user has it: what they entered, and how it looks. */
+const sectionNow = Effect.fn("BoardCardTool.sectionNow")(function* (threadId: ThreadId) {
+  const saved = yield* (yield* BoardPieces.BoardPieceService).saved(threadId);
+  return {
+    ...(Object.keys(saved).length === 0 ? {} : { saved: preview(saved) }),
+    ...(yield* look(threadId)),
+  };
+});
 
 const failure = (message: string) =>
   new OrchestratorMcpFailure({ code: "invalid_request", message });
@@ -351,11 +366,11 @@ export const layer = McpToolAccess.toLayer(BoardCardToolkit, {
           return {
             pieces: all.map((piece) => shown(piece, false)),
             ...(written.length > 0 ? {} : { note: UNWRITTEN }),
-            ...(yield* look(threadId)),
+            ...(yield* sectionNow(threadId)),
           };
         const piece = all.find((candidate) => candidate.name === name);
         if (piece === undefined) return yield* failure(`There is no piece "${name}".`);
-        const seen = yield* look(threadId);
+        const seen = yield* sectionNow(threadId);
         const now = (yield* section.list(threadId).pipe(toFailure)).find(
           (candidate) => candidate.name === name,
         );
@@ -363,7 +378,7 @@ export const layer = McpToolAccess.toLayer(BoardCardToolkit, {
       }
       if (remove === true) {
         yield* section.remove(threadId, { name, forget: input.forget }).pipe(toFailure);
-        return { pieces: [{ name, status: "removed" as const }], ...(yield* look(threadId)) };
+        return { pieces: [{ name, status: "removed" as const }], ...(yield* sectionNow(threadId)) };
       }
       const missing = yield* (yield* PieceRequests.PieceRequests).missingTool(
         threadId,
@@ -375,7 +390,7 @@ export const layer = McpToolAccess.toLayer(BoardCardToolkit, {
       if (unknown !== undefined)
         return yield* failure(`There is no feed "${unknown}". Write it with board_feed first.`);
       const piece = yield* section.write(threadId, { name, ...input }).pipe(toFailure);
-      const seen = yield* look(threadId);
+      const seen = yield* sectionNow(threadId);
       return {
         pieces: [shown(yield* section.get(piece).pipe(toFailure), false)],
         ...(input.code !== undefined && !/\b(?:id|key)\s*=/.test(piece.code)

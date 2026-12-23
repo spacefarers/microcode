@@ -33,14 +33,13 @@ import { itemId, makeBotStore } from "./botStore.ts";
 import { cleanJson } from "./cleanJson.ts";
 import type { PieceBot } from "@t3tools/shared/fork/pieceBot";
 import { PIECE_LIBRARY } from "@t3tools/shared/fork/pieceRuntime";
-import { codeProblem, compileCode, editCode, unreadKeys, usesOf } from "./pieceCode.ts";
+import { codeProblem, compileCode, editCode, lostKeys, usesOf } from "./pieceCode.ts";
 import { pieceLimiter } from "./pieceLimits.ts";
 
 const LIMITS = BOARD_PIECE_LIMITS;
 const ERROR_CHARS = 600;
 const CREDENTIAL_IN_CODE =
   "The code holds what looks like a credential. Code in a section never has one: get signed-in data with a tool, through callTool.";
-const REWRITTEN = "The bot has rewritten this piece.";
 const TOO_MANY = `A section has at most ${LIMITS.perBot} pieces. Remove or reuse one.`;
 
 const encodeJson = Schema.encodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
@@ -71,6 +70,8 @@ export class BoardPieceService extends Context.Service<
       threadId: ThreadId,
       input: { readonly name: string; readonly forget?: boolean | undefined },
     ) => Effect.Effect<void, BoardPieceError>;
+    /** What the person entered in the section, which outlives its pieces. */
+    readonly saved: (threadId: ThreadId) => Effect.Effect<Readonly<Record<string, unknown>>>;
     readonly control: (input: BoardPieceControlInput) => Effect.Effect<void, BoardPieceError>;
     /** Keeps what a piece's code asked to, for every device that shows it. */
     readonly save: (input: BoardPieceSaveInput) => Effect.Effect<number, BoardPieceError>;
@@ -110,15 +111,14 @@ const SAVED = "saved";
 function lostBy(
   saved: SavedState["state"],
   pieces: readonly WrittenPiece[],
-  changed: { readonly name: string; readonly code: string | null },
+  changed: { readonly name: string; readonly compiled: string | null },
 ): string[] {
-  const before = pieces.map(({ code }) => code);
-  const others = pieces.filter(({ name }) => name !== changed.name).map(({ code }) => code);
-  const after = changed.code === null ? others : [...others, changed.code];
-  const keys = Object.keys(saved);
-  // Those lost before, as when the user removed a piece, are no reason to refuse this.
-  const already = new Set(unreadKeys(keys, before));
-  return unreadKeys(keys, after).filter((key) => !already.has(key));
+  const others = pieces.filter(({ name }) => name !== changed.name);
+  return lostKeys(
+    Object.keys(saved),
+    pieces.map(({ compiled }) => compiled),
+    [...others.map(({ compiled }) => compiled), ...(changed.compiled ? [changed.compiled] : [])],
+  );
 }
 const losing = (saved: SavedState["state"], lost: readonly string[]) => {
   const values = encodeJson(Object.fromEntries(lost.map((key) => [key, saved[key]])));
@@ -201,15 +201,15 @@ const make = Effect.gen(function* () {
 
   const savedBy = (threadId: ThreadId) =>
     kept.load.pipe(Effect.map((all) => all.get(itemId({ threadId, name: SAVED }))?.state ?? {}));
-  const forgetUnread = Effect.fnUntraced(function* (threadId: ThreadId) {
-    const codes = (yield* list(threadId)).map(({ code }) => code);
+  const forgetKeys = Effect.fnUntraced(function* (threadId: ThreadId, keys: readonly string[]) {
+    if (keys.length === 0) return;
     yield* kept
       .change({ threadId, name: SAVED }, (current) => {
         if (current === undefined) return undefined;
-        const unread = new Set(unreadKeys(Object.keys(current.state), codes));
-        if (unread.size === 0) return undefined;
-        const left = Object.entries(current.state).filter(([key]) => !unread.has(key));
-        return { ...current, state: Object.fromEntries(left), saves: current.saves + 1 };
+        const state = Object.fromEntries(
+          Object.entries(current.state).filter(([key]) => !keys.includes(key)),
+        );
+        return { ...current, state, saves: current.saves + 1 };
       })
       .pipe(Effect.mapError((cause) => fail("Could not forget it.", cause)));
   });
@@ -250,7 +250,7 @@ const make = Effect.gen(function* () {
 
     const now = DateTime.formatIso(yield* DateTime.now);
     const saved = yield* savedBy(threadId);
-    const outcome: { saved?: WrittenPiece; refused?: string } = {};
+    const outcome: { saved?: WrittenPiece; refused?: string; lost?: readonly string[] } = {};
     yield* change({ threadId, name }, (current, latest) => {
       if (current?.createdAt !== before?.createdAt || current?.writtenAt !== before?.writtenAt) {
         outcome.refused = "The piece was changed or removed meanwhile, so nothing was saved.";
@@ -260,11 +260,22 @@ const make = Effect.gen(function* () {
         outcome.refused = TOO_MANY;
         return undefined;
       }
-      const lost = lostBy(saved, store.ofThread(latest, threadId), { name, code });
+      const under = store
+        .ofThread(latest, threadId)
+        .find((piece) => piece.backdrop && piece.name !== name);
+      if (under !== undefined && (place.backdrop ?? current?.backdrop)) {
+        outcome.refused = `"${under.name}" is the backdrop already, and one would cover the other.`;
+        return undefined;
+      }
+      const lost = lostBy(saved, store.ofThread(latest, threadId), {
+        name,
+        compiled: compiled.success,
+      });
       if (lost.length > 0 && !forget) {
         outcome.refused = losing(saved, lost);
         return undefined;
       }
+      outcome.lost = lost;
       outcome.saved = {
         threadId,
         name,
@@ -278,7 +289,9 @@ const make = Effect.gen(function* () {
         at:
           place.x === undefined && place.y === undefined
             ? (current?.at ?? null)
-            : { x: place.x ?? current?.at?.x ?? 0, y: place.y ?? current?.at?.y ?? 0 },
+            : place.x === null && place.y === null
+              ? null
+              : { x: place.x ?? current?.at?.x ?? 0, y: place.y ?? current?.at?.y ?? 0 },
         width: place.width ?? current?.width ?? null,
         backdrop: place.backdrop ?? current?.backdrop ?? false,
         // What other code loaded may not have the shape this code draws.
@@ -291,7 +304,7 @@ const make = Effect.gen(function* () {
     });
     if (outcome.saved === undefined)
       return yield* fail(outcome.refused ?? "The piece could not be saved.");
-    if (forget) yield* forgetUnread(threadId);
+    yield* forgetKeys(threadId, outcome.lost ?? []);
     return yield* get({ threadId, name });
   });
 
@@ -301,15 +314,18 @@ const make = Effect.gen(function* () {
   ) {
     yield* get({ threadId, name });
     const saved = yield* savedBy(threadId);
-    const outcome: { refused?: string } = {};
+    const outcome: { refused?: string; lost?: readonly string[] } = {};
     yield* change({ threadId, name }, (_current, latest) => {
-      const lost = lostBy(saved, store.ofThread(latest, threadId), { name, code: null });
-      if (lost.length === 0 || forget) return null;
+      const lost = lostBy(saved, store.ofThread(latest, threadId), { name, compiled: null });
+      if (lost.length === 0 || forget) {
+        outcome.lost = lost;
+        return null;
+      }
       outcome.refused = losing(saved, lost);
       return undefined;
     });
     if (outcome.refused !== undefined) return yield* fail(outcome.refused);
-    if (forget) yield* forgetUnread(threadId);
+    yield* forgetKeys(threadId, outcome.lost ?? []);
   });
 
   const control: BoardPieceService["Service"]["control"] = Effect.fn("BoardPieces.control")(
@@ -322,18 +338,17 @@ const make = Effect.gen(function* () {
   );
 
   const save: BoardPieceService["Service"]["save"] = Effect.fn("BoardPieces.save")(function* ({
+    threadId,
     state,
-    writtenAt,
-    ...target
   }) {
-    if ((yield* get(target)).writtenAt !== writtenAt) return yield* fail(REWRITTEN);
+    // It belongs to the section, so a bot that changes the piece meanwhile is no reason to lose it.
+    if ((yield* list(threadId)).length === 0) return yield* fail("There is no such section.");
     const cleaned = cleanJson(state);
     if (Result.isFailure(cleaned)) return yield* fail(cleaned.failure);
     const values = cleaned.success;
     if (!Predicate.isObject(values)) return yield* fail("There is nothing to keep.");
     const now = DateTime.formatIso(yield* DateTime.now);
     const outcome = { saves: 0, isTooBig: false };
-    const { threadId } = target;
     yield* kept
       .change({ threadId, name: SAVED }, (current) => {
         const before = current?.state ?? {};
@@ -402,10 +417,10 @@ const make = Effect.gen(function* () {
     get,
     write,
     remove,
+    saved: savedBy,
     control,
-    save: Effect.fnUntraced(function* (input) {
-      return yield* limited(itemId(input), save(input));
-    }),
+    // The app sends one save at a time and paces them, and refusing one loses what was typed.
+    save,
     loaded: Effect.fnUntraced(function* (input) {
       return yield* limited(itemId(input), loaded(input));
     }),
