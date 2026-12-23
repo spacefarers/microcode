@@ -7,6 +7,7 @@ import {
 import { managedRelayAccountChanges, managedRelaySessionAtom } from "@t3tools/client-runtime/relay";
 import * as Clock from "effect/Clock";
 import { translatableDetail } from "@t3tools/client-runtime/errors";
+import { threadListRefreshWakeups } from "@t3tools/client-runtime/state/thread-list-refresh"; // microcode
 import { msg } from "gt-react-native";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -63,6 +64,7 @@ const layerWakeups = Wakeups.layer({
         Stream.map(() => "credentials-changed" as const),
       ),
       networkPathChanges,
+      threadListRefreshWakeups, // microcode
     ],
     { concurrency: "unbounded" },
   ),

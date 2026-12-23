@@ -192,6 +192,7 @@ import {
   type ThreadRowData,
 } from "./ThreadListRow.tsx";
 import { useSafeArea } from "../../ui/safeArea.ts";
+import { useThreadListRefreshControl } from "../../fork/threadListRefresh.ts"; // microcode
 
 type ShelfKind = "working" | "snoozed" | "settled";
 
@@ -1355,6 +1356,7 @@ function ChatsContent() {
   useLayoutEffect(() => spacing?.subscribe(), [spacing]);
   const gap = spacing === null ? 0 : shelfGap;
   const renderers = spacing?.renderers ?? chatRenderers;
+  const refreshControl = useThreadListRefreshControl(); // microcode
   const chatsList = useMemo(
     () => (
       <List
@@ -1367,10 +1369,18 @@ function ChatsContent() {
           top: 0,
           bottom: listBottomPadding,
         }}
+        refreshControl={refreshControl} // microcode
         layout={{ flex: 1 }}
       />
     ),
-    [rows, renderers, horizontalInsets.left, horizontalInsets.right, listBottomPadding],
+    [
+      rows,
+      renderers,
+      horizontalInsets.left,
+      horizontalInsets.right,
+      listBottomPadding,
+      refreshControl,
+    ],
   );
 
   const hasAnyThreads =

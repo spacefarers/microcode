@@ -400,7 +400,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/mobile/src/components/ui/ListSection.tsx`                              | M      | Console section header typography and hairline grouped cards                            |
 | `apps/mobile/src/components/ui/Chip.tsx`                                     | M      | Hairline architectural filter chips under the Microcode Console theme                   |
 | `apps/mobile/src/features/threads/useSendMotion.tsx`                         | A      | Floats a sent message from the composer into the thread                                 |
-| `apps/mobile/src/features/home/HomeScreen.tsx`                               | M      | Shows HomeBots above the thread list                                                    |
+| `apps/mobile/src/features/home/HomeScreen.tsx`                               | M      | Shows HomeBots above the thread list; pull to refresh, also when empty                  |
 | `apps/mobile/src/fork/HomeBots.tsx`                                          | A      | Lists bots and the threads they started, apart from the person's own                    |
 | `apps/mobile/src/fork/botThreads.ts`                                         | A      | Keeps bots' threads out of the main list                                                |
 | `apps/mobile/src/state/threads.ts`                                           | M      | Splits bots' threads from the main list                                                 |
@@ -427,6 +427,8 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/mobile/src/fork/botNotifications.ts`                                   | A      | What a bot's push carries, how it shows in the open app, and its buttons                |
 | `apps/mobile/src/fork/botQuestions.ts`                                       | A      | Lists a bot's earlier open questions at the end of its conversation, and dismisses them |
 | `apps/mobile/src/fork/DismissBotQuestion.tsx`                                | A      | Closes a question from its "Needs you" line                                             |
+| `apps/mobile/src/connection/platform.ts`                                     | M      | A pull to refresh wakes the connections                                                 |
+| `apps/mobile/src/fork/ThreadListRefreshControl.tsx`                          | A      | Pull to refresh for bots and threads on iPhone and iPad                                 |
 
 ### Server
 
@@ -559,7 +561,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `packages/contracts/src/environment.ts`                                  | M      | `cloudVoiceStreaming` capability                                                                |
 | `packages/contracts/src/speech.ts`                                       | M      | Cloud providers that stream, and `cloudProvider` on the voice socket                            |
 | `packages/client-runtime/README.md`                                      | M      | Lists `voice-call`                                                                              |
-| `packages/client-runtime/package.json`                                   | M      | Exports `voice-call`, `state/bot-mark` and `state/bot-order`                                    |
+| `packages/client-runtime/package.json`                                   | M      | Exports `voice-call`, `state/bot-mark`, `state/bot-order` and `state/thread-list-refresh`       |
 | `packages/client-runtime/src/voice-call/controller.ts`                   | A      | Shared call controller                                                                          |
 | `packages/client-runtime/src/voice-call/index.ts`                        | A      | Shared call controller                                                                          |
 | `packages/client-runtime/src/voice-input/environment.ts`                 | M      | Request that answers a call offer                                                               |
@@ -602,6 +604,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `packages/contracts/src/relay.ts`                                        | M      | Adds the endpoint for bots' pushes and `alert` on a published thread                            |
 | `packages/contracts/src/relayBots.ts`                                    | A      | The relay's endpoint for bots' pushes                                                           |
 | `packages/shared/src/fork/botPush.ts`                                    | A      | What server and phone agree on about a bot's push; levels and mutes                             |
+| `packages/client-runtime/src/state/threadListRefresh.ts`                 | A      | Reconnects and resyncs every thread list, and says when it is done                              |
 
 ### Other
 
@@ -653,7 +656,9 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | Path                                                           | Change | Reason                                                     |
 | -------------------------------------------------------------- | ------ | ---------------------------------------------------------- |
 | `apps/mobile-nitro/src/features/settings/environmentUpdate.ts` | M      | Nitro trial: finds the newest release on the fork's mirror |
-| `apps/mobile-nitro/src/features/home/HomeScreen.tsx`           | M      | Nitro trial: Working section lists first                   |
+| `apps/mobile-nitro/src/features/home/HomeScreen.tsx`           | M      | Nitro trial: Working section lists first; pull to refresh  |
+| `apps/mobile-nitro/src/connection/platform.ts`                 | M      | Nitro trial: a pull to refresh wakes the connections       |
+| `apps/mobile-nitro/src/fork/threadListRefresh.ts`              | A      | Nitro trial: pull to refresh for the thread list           |
 
 ### Build-time rebrand and checks
 

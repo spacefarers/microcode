@@ -1,5 +1,9 @@
 import { HomeBots } from "../../fork/HomeBots"; // microcode
 import { WorkingSectionEnd } from "../../fork/ThreadActivityRing"; // microcode
+import {
+  RefreshableEmptyList,
+  threadListRefreshControl,
+} from "../../fork/ThreadListRefreshControl"; // microcode
 import { createListedThreadGroupsCache } from "@t3tools/client-runtime/state/thread-groups";
 import { useGT, useMessages } from "gt-react-native";
 
@@ -954,7 +958,9 @@ export function HomeScreen(props: HomeScreenProps) {
       <View className={containerClassName}>
         <ScreenContent surface={sidebarSurface ? "drawer" : "screen"}>
           <View className="flex-1">
-            <View
+            {/* microcode: an empty list can be pulled too */}
+            <RefreshableEmptyList
+              topInset={emptyTopInset}
               className={cn(
                 "flex-1 items-center justify-center px-8",
                 Platform.OS !== "android" && contentBackground,
@@ -992,7 +998,7 @@ export function HomeScreen(props: HomeScreenProps) {
                   </View>
                 ) : null}
               </View>
-            </View>
+            </RefreshableEmptyList>
             {recentSearchesOverlay}
           </View>
         </ScreenContent>
@@ -1117,6 +1123,8 @@ export function HomeScreen(props: HomeScreenProps) {
                 onTouchEnd={(event) => trackListTouches(event, false)}
                 onTouchCancel={(event) => trackListTouches(event, false)}
                 renderScrollComponent={Platform.OS === "ios" ? renderHomeScrollView : undefined}
+                // microcode: the offset PullRequestsScreen uses under the same content inset
+                refreshControl={threadListRefreshControl(60)}
                 data={homeListItems}
                 renderItem={renderItem}
                 keyExtractor={keyExtractor}

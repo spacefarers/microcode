@@ -1,5 +1,6 @@
 // microcode: the app name in the header label.
 import { WorkingSectionEnd } from "../../fork/ThreadActivityRing"; // microcode
+import { threadListRefreshControl } from "../../fork/ThreadListRefreshControl"; // microcode
 import { PRODUCT_NAME } from "@t3tools/shared/productIdentity";
 import { createListedThreadGroupsCache } from "@t3tools/client-runtime/state/thread-groups";
 import { useGT, useMessages } from "gt-react-native";
@@ -863,6 +864,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
                 onLayout={shelfAnchor.sync}
                 onLoad={shelfAnchor.sync}
                 renderScrollComponent={NativeScrollView}
+                refreshControl={threadListRefreshControl()} // microcode
                 itemLayoutAnimation={THREAD_LIST_ROW_LAYOUT}
                 data={listItems}
                 drawDistance={500}
