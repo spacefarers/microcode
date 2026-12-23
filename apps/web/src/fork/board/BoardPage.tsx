@@ -133,9 +133,6 @@ function keptPins(pins: readonly Pin[]) {
   return extra <= 0 ? pins : pins.filter((pin) => !pin.resolved || extra-- <= 0);
 }
 
-const without = (of: Readonly<Record<string, string>> | undefined, card: string) =>
-  Object.fromEntries(Object.entries(of ?? {}).filter(([key]) => key !== card));
-
 /** Sizes cards had, so the Board opens again laid out as it was. */
 const knownSizes = new Map<string, Size>();
 
@@ -342,8 +339,19 @@ export function BoardPage() {
    * one that only gave way to a grown card keeps the place it goes back to.
    */
   const dropCard = (key: string, at: Point) => {
-    const next = placeCards({
+    // It is no longer in the row it is taken from, nor are those below a comment that sits on it.
+    const free = {
       ...rules,
+      late: late.filter((other) => other !== key),
+      below: Object.fromEntries(
+        Object.entries(below).filter(
+          ([other, comment]) =>
+            other !== key && known.find(({ id }) => id === comment)?.card !== key,
+        ),
+      ),
+    };
+    const next = placeCards({
+      ...free,
       saved: { ...positionsOf(frames), [key]: at },
       moved: layout.moved,
       dropped: key,
@@ -353,11 +361,13 @@ export function BoardPage() {
     const kept = Object.fromEntries(
       [...next].map(([other, frame]) => {
         const own = layout.frames[other];
-        const place = other !== key && own && same(frame, frames.get(other)) ? own : frame;
+        const isSameRow = (below[other] === undefined) === (free.below[other] === undefined);
+        const place =
+          other !== key && isSameRow && own && same(frame, frames.get(other)) ? own : frame;
         return [other, { x: place.x, y: place.y }];
       }),
     );
-    const again = placeCards({ ...rules, saved: kept, moved });
+    const again = placeCards({ ...free, saved: kept, moved });
     const saved = [...next].every(([other, frame]) => same(frame, again.get(other)))
       ? kept
       : positionsOf(next);
@@ -365,8 +375,8 @@ export function BoardPage() {
       ...current,
       frames: { ...current.frames, ...saved },
       moved,
-      late: current.late?.filter((other) => other !== key),
-      below: without(current.below, key),
+      late: free.late,
+      below: free.below,
     }));
   };
 
@@ -556,7 +566,8 @@ export function BoardPage() {
     },
     grew: (id) => {
       const box = boxOf(id);
-      if (!box) return;
+      // Not while it is dragged: its row does not come along.
+      if (!box || box.parentElement?.style.transform) return;
       const comment = onCanvas(box);
       const least = comment.y + comment.h + GAP;
       const lower = Object.entries(below).flatMap(([key, pin]) => {
@@ -776,7 +787,13 @@ export function BoardPage() {
       .filter(({ key }) => layout.frames[key] === undefined || led.has(key))
       .toSorted((a, b) => a.main.createdAt.localeCompare(b.main.createdAt));
     const isFresh = new Set(fresh.map(({ key }) => key));
-    const there = only(frames, (key) => !isFresh.has(key));
+    // As they were without the new ones, which must not shift any of them.
+    const there = placeCards({
+      ...rules,
+      groups: groups.map((group) => group.filter((key) => !isFresh.has(key))),
+      saved: layout.frames,
+      moved: layout.moved,
+    });
     const { x, y, zoom } = live.current;
     const places = placeNewCards({
       cards: fresh.map(({ key }) => {

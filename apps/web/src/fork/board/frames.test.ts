@@ -185,6 +185,18 @@ describe("late cards", () => {
     expect(covered(frames)).toEqual([]);
   });
 
+  it("stay where they are when one of their row is taken out of it", () => {
+    const frames = placeCards({
+      groups: [["a", "b"]],
+      saved: { a: { x: 500, y: 424 }, b: { x: 3000, y: 424 } },
+      sizeOf: () => ({ w: 380, h: 440 }),
+      late: ["a"],
+      below: { a: "comment" },
+      dropped: "b",
+    });
+    expect(frames.get("a")).toMatchObject({ x: 500, y: 424 });
+  });
+
   it("of one comment stay in a row when the first gets wide", () => {
     const frames = placeCards({
       groups: [["a", "b"]],

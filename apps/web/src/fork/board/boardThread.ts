@@ -67,8 +67,10 @@ export function boardLayout(projection: Projection) {
 
 const HANDS_ON = new Set(["t3_thread_send", "t3_thread_launch"]);
 
+/** What OpenCode 2 reports a whole script of tool calls as. */
+const SCRIPT_TOOL = "execute";
 const THREAD_LINK_IN = /t3-thread:\/\/v2\//;
-const THREAD_LINK = /t3-thread:\/\/v2\/[^/\s)]+\/([^\s)]+)/g;
+const THREAD_LINK = /t3-thread:\/\/v2\/([^/\s)]+)\/([^\s)]+)/g;
 
 /**
  * Threads a run handed its request to, so a comment can follow it: those it sent to or launched,
@@ -76,9 +78,11 @@ const THREAD_LINK = /t3-thread:\/\/v2\/[^/\s)]+\/([^\s)]+)/g;
  * launches that failed.
  */
 function routedThreads(projection: Projection, run: { readonly id: string }, reply: string) {
+  let isScripted = false;
   const handed = projection.visibleTurnItems.flatMap(({ item }) => {
     if (item.type !== "dynamic_tool" || item.runId !== run.id) return [];
-    if (!HANDS_ON.has(resolveT3McpToolId(item.toolName) ?? "")) return [];
+    if (item.toolName === SCRIPT_TOOL) isScripted = true;
+    else if (!HANDS_ON.has(resolveT3McpToolId(item.toolName) ?? "")) return [];
     const id = compactDynamicToolOutput(item.output)?.threadId;
     const { input } = item;
     // Work can go to a linked machine; without one named it stays on this one.
@@ -86,8 +90,13 @@ function routedThreads(projection: Projection, run: { readonly id: string }, rep
     return id ? [{ environmentId: typeof on === "string" ? on : null, id }] : [];
   });
   const all = [...new Map(handed.map((routed) => [routed.id, routed])).values()];
-  const links = new Set([...reply.matchAll(THREAD_LINK)].map(([, id]) => decodeURIComponent(id!)));
-  const linked = all.filter(({ id }) => links.has(id));
+  const links = [...reply.matchAll(THREAD_LINK)].map(([, environmentId, id]) => ({
+    environmentId: decodeURIComponent(environmentId!),
+    id: decodeURIComponent(id!),
+  }));
+  // A script's result need not say what it called, and then the link is all there is.
+  if (all.length === 0 && isScripted) return links;
+  const linked = all.filter(({ id }) => links.some((link) => link.id === id));
   return linked.length > 0 ? linked : all;
 }
 
