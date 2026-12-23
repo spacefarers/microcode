@@ -1,7 +1,7 @@
 import type { DesktopAppBranding } from "@t3tools/contracts";
 // microcode: product identity lives in one shared module.
 import { PRODUCT_NAME, RELEASE_DEFAULT_BASE_URL } from "@t3tools/shared/productIdentity";
-import { IOS_TESTFLIGHT_URL } from "./fork/mobileAppStores";
+import { IOS_TESTFLIGHT_URL } from "./fork/testflightUrl";
 import {
   formatAppDisplayName,
   resolveHostedAppChannelLabel,

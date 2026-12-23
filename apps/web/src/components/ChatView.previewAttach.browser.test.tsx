@@ -37,6 +37,7 @@ const desktop = vi.hoisted(() => {
     readArtifact: vi.fn<(id: string, maxBytes: number) => Promise<Uint8Array>>(),
     revealArtifact: vi.fn(async () => undefined),
     recording: stub(),
+    downloads: { list: async () => [], onChange: () => () => undefined }, // microcode
   };
   const bridge = new Proxy(preview, {
     get: (target, key) => (key in target ? target[key as keyof typeof target] : stub()),
