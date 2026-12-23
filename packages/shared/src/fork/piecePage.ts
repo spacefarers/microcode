@@ -1,4 +1,5 @@
 import {
+  BOARD_PIECE_LIMITS,
   type BoardFeedUpdate,
   type BoardPiece,
   type BoardPieceAnswer,
@@ -12,20 +13,8 @@ import * as Struct from "effect/Struct";
 
 import { injectHtmlRenderBootstrap } from "../htmlRender.ts";
 import { withBoardFrame } from "./boardFrame.ts";
-import { PIECE_HELPERS } from "./pieceHelpers.ts";
-import {
-  ANSWER,
-  ERROR,
-  ERROR_CHARS,
-  HEARD,
-  LOADED,
-  NEWS,
-  PIECE_LIBRARY,
-  REQUEST,
-  SAVE,
-  SETTLED,
-  WAITING,
-} from "./pieceLibrary.ts";
+import { PIECE, PIECE_ERROR_CHARS } from "./pieceMessages.ts";
+import { pieceRuntime } from "./pieceRuntime.ts";
 
 // The page reaches nothing itself: no network, no forms, no other pages. What it asks for goes to the
 // server, which checks it against what the bot declared. With the frame's sandbox, which gives it no
@@ -62,10 +51,6 @@ const BANNED_MARKUP = new RegExp(
   String.raw`<(\/?)([\w.-]+:)?(?=(?:${BANNED})(?:[\s/>]|$))|<(?=!ENTITY)|shadowroot(?=mode)`,
   "gi",
 );
-const defuse = (html: string) =>
-  html.replace(BANNED_MARKUP, (match, slash: string | undefined) =>
-    match.startsWith("<") ? `<${slash ?? ""}x-` : "x-",
-  );
 
 /** Runs before the piece's own code, which could undo anything it can reach. */
 const GUARD = `(() => {
@@ -108,22 +93,40 @@ const GUARD = `(() => {
   }, true);
 })();`;
 
-const STYLE = `body{display:grid;gap:12px}${BANNED.split("|")
+// Several things in a row, which is what most pieces are, stand a little apart.
+const STYLE = `body>div{display:grid;gap:12px}${BANNED.split("|")
   .map((tag) => `x-${tag}`)
-  .join(",")}{display:contents}${PIECE_HELPERS.map(({ css }) => css).join("")}`;
+  .join(",")}{display:contents}`;
 
 const attribute = (text: string) => text.replaceAll("&", "&amp;").replaceAll('"', "&quot;");
 const policy = (content: string) =>
   `<meta http-equiv="Content-Security-Policy" content="${content}">`;
 
-const documentOf = (code: string, head = "") =>
-  `<!doctype html><html><head><style>${STYLE}</style><script>${PIECE_LIBRARY}</script>${head}</head><body>${defuse(code)}</body></html>`;
+const { minSeconds, defaultSeconds, maxSeconds, maxBackoffSeconds } = BOARD_PIECE_LIMITS;
+/** What the library is told: it is built without the app. */
+export interface PieceSetup {
+  readonly limits: typeof LIMITS;
+  readonly feeds: readonly string[];
+}
+const LIMITS = { minSeconds, defaultSeconds, maxSeconds, maxBackoffSeconds };
+
+type Written = Pick<BoardPiece, "compiled" | "library" | "feeds">;
+/** Text that is code, safe inside a script element. */
+const inScript = (text: string) => JSON.stringify(text).replaceAll("<", "\\u003c");
+function documentOf({ compiled, library, feeds }: Written, head = "") {
+  const runtime = pieceRuntime(library);
+  const setup: PieceSetup = { limits: LIMITS, feeds };
+  // In a script of its own, so a mistake in it is one the library is there to report.
+  const code = `runPiece(function (require, module, exports) {${compiled}\n}, ${JSON.stringify(setup)})`;
+  const run = `const script = document.createElement("script"); script.text = ${inScript(code)}; document.body.append(script); script.remove();`;
+  return `<!doctype html><html><head><style>${STYLE}</style>${head}</head><body>${runtime === undefined ? "" : `<script>${runtime}</script><script>${run}</script>`}</body></html>`;
+}
 const guarded = (page: string) =>
   page.replace("<head>", () => `<head>${policy(POLICY)}<script>${GUARD}</script>`);
 
 /** A piece's whole page, for a frame's `srcdoc`. It changes only when the bot rewrites the code. */
-export function piecePage(code: string) {
-  const page = guarded(withBoardFrame(injectHtmlRenderBootstrap(documentOf(code))));
+export function piecePage(piece: Written) {
+  const page = guarded(withBoardFrame(injectHtmlRenderBootstrap(documentOf(piece))));
   return `<!doctype html><html><head>${policy(WRAPPER_POLICY)}<style>html,body,iframe{margin:0;width:100%;height:100%;overflow:hidden}iframe{display:block;border:0}</style><script>${WRAPPER_SCRIPT}</script></head><body><iframe sandbox="allow-scripts" srcdoc="${attribute(page)}"></iframe></body></html>`;
 }
 
@@ -138,7 +141,7 @@ export const pieceNews = (
   saved: { readonly state: unknown; readonly count: number } | null,
   /** A new `refresh` has it load everything again now. */
   { paused, refresh }: { readonly paused: boolean; readonly refresh: number },
-) => message(NEWS, { results, saved, paused, refresh });
+) => message(PIECE.news, { results, saved, paused, refresh });
 
 export type PieceOutcome =
   | { readonly answer: BoardPieceAnswer }
@@ -150,21 +153,13 @@ export type PieceOutcome =
       readonly declined?: boolean;
     };
 export const pieceAnswer = (id: number, outcome: PieceOutcome) =>
-  message(ANSWER, { id, ...outcome });
+  message(PIECE.answer, { id, ...outcome });
 
 /** What a feed printed, for the pages that hear it. They get values and its state, never its script. */
 export const pieceHeard = (
   name: string,
-  update: Pick<BoardFeedUpdate, "whole" | "samples" | "state">,
-  history: number,
-) =>
-  message(HEARD, {
-    name,
-    history,
-    whole: update.whole,
-    samples: update.samples,
-    state: update.state,
-  });
+  { whole, samples, state, kept }: Pick<BoardFeedUpdate, "whole" | "samples" | "state" | "kept">,
+) => message(PIECE.heard, { name, whole, samples, state, kept });
 
 /** Where the piece's page reaches the server while its bot looks at it, answered by what opened it. */
 export const PIECE_LOOK_PATH = "/board";
@@ -176,7 +171,7 @@ export const PIECE_LOOK_SETTLED = "window.pieceSettled";
  * goes over the page's one address instead of through the app. Mistakes go to the console.
  */
 export function pieceLookPage(
-  piece: Pick<BoardPiece, "code" | "results" | "state" | "paused">,
+  piece: Written & Pick<BoardPiece, "results" | "state" | "paused">,
   /** What its feeds printed lately. */
   heard: ReadonlyArray<ReturnType<typeof pieceHeard>>,
   origin: string,
@@ -191,25 +186,27 @@ export function pieceLookPage(
   ]).replaceAll("<", "\\u003c");
   const bridge = `(() => {
   const reach = fetch.bind(window);
-  let waiting = [];
   // Before the browser stops waiting, so a slow load does not pass for a blank card.
-  setTimeout(() => waiting.length && console.error("Still loading after 9 seconds: " + waiting.join(", ")), 9000);
+  setTimeout(() => {
+    const waiting = window.pieceWaiting?.() ?? [];
+    if (waiting.length) console.error("Still loading after 9 seconds: " + waiting.join(", "));
+  }, 9000);
   const post = (params) => reach("${PIECE_LOOK_PATH}", { method: "POST", body: JSON.stringify(params) }).then((response) => response.json());
   ${PIECE_LOOK_SETTLED} = new Promise((resolve) => addEventListener("message", async ({ source, data }) => {
     if (source !== window) return;
-    if (data?.method === "${ERROR}" && data.params.message) console.error(data.params.message);
-    if (data?.method === "${SETTLED}") resolve();
-    if (data?.method === "${WAITING}") waiting = data.params.open;
-    if (data?.method === "${LOADED}") {
+    if (data?.method === "${PIECE.error}" && data.params.message) console.error(data.params.message);
+    if (data?.method === "${PIECE.settled}") resolve();
+    if (data?.method === "${PIECE.loaded}") {
       if (data.params.outcome.error) console.error(data.params.live + ": " + data.params.outcome.error);
       const { error } = await post({ loaded: data.params });
       if (error) console.error(error);
     }
-    if (data?.method === "${REQUEST}") postMessage({ jsonrpc: "2.0", method: "${ANSWER}", params: { id: data.params.id, ...(await post({ request: data.params.request })) } }, "*");
+    if (data?.method === "${PIECE.request}") postMessage({ jsonrpc: "2.0", method: "${PIECE.answer}", params: { id: data.params.id, ...(await post({ request: data.params.request })) } }, "*");
   }));
-  for (const message of ${news}) postMessage(message, "*");
+  // Once the library above the piece listens, which is before the page counts as loaded.
+  addEventListener("DOMContentLoaded", () => { for (const message of ${news}) postMessage(message, "*"); });
 })()`;
-  return documentOf(piece.code).replace(
+  return documentOf(piece).replace(
     "<head>",
     () =>
       `<head>${policy(`${POLICY}; connect-src ${origin}`)}<script>${bridge}</script><script>${GUARD}</script>`,
@@ -245,24 +242,27 @@ function plain(value: unknown): unknown {
 export function readPieceMessage(data: unknown): PieceMessage | null {
   if (!Predicate.isObject(data) || !Predicate.isObject(data.params)) return null;
   const { method, params } = data;
-  if (method === ERROR) {
+  if (method === PIECE.error) {
     const text = params.message;
-    return { type: "error", message: typeof text === "string" ? text.slice(0, ERROR_CHARS) : null };
+    return {
+      type: "error",
+      message: typeof text === "string" ? text.slice(0, PIECE_ERROR_CHARS) : null,
+    };
   }
-  if (method === SAVE) {
+  if (method === PIECE.save) {
     const state = plain(params.state);
     if (state === undefined)
       return {
         type: "error",
-        message: "board.save takes plain data: text, numbers, lists, objects.",
+        message: "useSaved keeps plain data: text, numbers, lists, objects.",
       };
     return { type: "save", state, count: typeof params.count === "number" ? params.count : 0 };
   }
-  if (method === LOADED) {
+  if (method === PIECE.loaded) {
     const loaded = Option.getOrUndefined(readLoaded(plain(params)));
     return loaded ? { type: "loaded", loaded } : null;
   }
-  if (method === REQUEST && typeof params.id === "number") {
+  if (method === PIECE.request && typeof params.id === "number") {
     const request = Option.getOrNull(readRequest(plain(params.request)));
     return { type: "request", id: params.id, request };
   }

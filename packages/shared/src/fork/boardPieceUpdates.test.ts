@@ -8,7 +8,9 @@ const result = (data: unknown) => ({ data, checkedAt: AT, error: null, everySeco
 const piece = (name: string, over: Partial<BoardPiece> = {}): BoardPiece => ({
   threadId: ThreadId.make("bot"),
   name,
-  code: "<p></p>",
+  code: "export default () => null;",
+  compiled: "exports.default = () => null;",
+  library: 1,
   sites: [],
   tools: ["t3_thread_list"],
   feeds: [],

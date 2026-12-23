@@ -1,6 +1,8 @@
 import * as NodeVM from "node:vm";
 
+import { PIECE_MODULES } from "@t3tools/shared/fork/pieceRuntime";
 import * as Result from "effect/Result";
+import { transform } from "sucrase";
 
 /** The code with each edit made, or why one could not be. */
 export function editCode(
@@ -18,23 +20,77 @@ export function editCode(
   return Result.succeed(next);
 }
 
-/** Parses it; nothing runs. */
-const compile = (script: string) => new NodeVM.Script(script);
-const SCRIPT = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi;
-const FETCHED = /\bfetch\(\s*["'`]https?:\/\/([^/"'`$?#\s]+)/g;
-const CALLED = /\bboard\s*\.\s*call\(\s*(["'`])([^"'`$]+)\1/g;
+const messageOf = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
+const REQUIRED = /\brequire\(\s*(["'])([^"']+)\1\s*\)/g;
+const NAMED = /\bimport\s+(?:[\w$]+\s*,\s*)?\{([^}]*)\}\s*from\s*["']board["']/g;
+const BOARD: ReadonlySet<string> = new Set(PIECE_MODULES.board);
 
-const HEARD = /\bboard\s*\.\s*feed\(\s*(["'`])([^"'`$]+)\1/g;
+/** One TSX module as a function's body for the page to run, or what is wrong with it. */
+export function compileCode(code: string): Result.Result<string, string> {
+  if (/^\s*<!?(?:doctype|html|script|style|div)\b/i.test(code) && !/\bexport\b/.test(code))
+    return Result.fail(
+      "The code is one React component in TSX, `export default function Card() { ... }`, not an HTML page.",
+    );
+  let compiled: string;
+  try {
+    compiled = transform(code, {
+      transforms: ["typescript", "jsx", "imports"],
+      production: true,
+      jsxPragma: "React.createElement",
+      jsxFragmentPragma: "React.Fragment",
+    }).code;
+  } catch (cause) {
+    const [, what = messageOf(cause), line = "", column = ""] =
+      /^(?:Error transforming [^:]*: )?(.*?) \((\d+):(\d+)\)$/s.exec(messageOf(cause)) ?? [];
+    const text = code.split("\n")[Number(line) - 1];
+    return Result.fail(
+      text === undefined
+        ? `The code does not compile: ${what}`
+        : `The code does not compile: ${what} in line ${line}, column ${column}: ${text.trim().slice(0, 200)}`,
+    );
+  }
+  for (const [, , name = ""] of compiled.matchAll(REQUIRED))
+    if (!Object.hasOwn(PIECE_MODULES, name))
+      return Result.fail(
+        `"${name}" cannot be imported: a card has only "react" and "board" (${PIECE_MODULES.board.join(", ")}). Write what you need yourself, with SVG or canvas for drawings.`,
+      );
+  for (const [, names = ""] of code.matchAll(NAMED))
+    for (const part of names.split(",")) {
+      const [name = ""] = part.trim().split(/\s/);
+      // A type is gone once this is compiled, so its name matters to nobody.
+      if (name !== "" && name !== "type" && !BOARD.has(name))
+        return Result.fail(`"board" has no ${name}. It has ${PIECE_MODULES.board.join(", ")}.`);
+    }
+  if (!/\bexports\s*\.\s*default\b/.test(compiled))
+    return Result.fail(
+      "The code exports no component. Start it with `export default function Card() {`.",
+    );
+  try {
+    // Parsed, never run: the compiler lets some mistakes through that a browser would not.
+    void new NodeVM.Script(`(function (require, module, exports) {${compiled}\n})`);
+  } catch (cause) {
+    return Result.fail(`The code does not compile: ${messageOf(cause)}`);
+  }
+  return Result.succeed(compiled);
+}
+
+const FETCHED = /\bfetch\(\s*["'`]https?:\/\/([^/"'`$?#\s]+)/g;
+const CALLED = /\bcallTool\(\s*(["'`])([^"'`$]+)\1/g;
+const HEARD = /\buseFeed(?:<[^>(]*>)?\(\s*(["'`])([^"'`$]+)\1/g;
 
 /** What bots reach for out of habit that this page does not have, and what it has instead. */
 const MISSING: ReadonlyArray<readonly [RegExp, string]> = [
   [
     /\b(?:localStorage|sessionStorage|indexedDB)\b/,
-    "The page has no storage of its own: keep values with board.save and board.state, which work on every device.",
+    "The page has no storage of its own: keep values with useSaved, which works on every device.",
   ],
   [
     /\bnew\s+(?:XMLHttpRequest|WebSocket|EventSource)\b/,
-    "The page can only use `fetch`: load again with board.live and `every`.",
+    "The page can only use `fetch`: load again with useLive and `every`, or stream with a feed.",
+  ],
+  [
+    /\b(?:createRoot|ReactDOM)\b/,
+    "The page draws the component you export; don't render it yourself.",
   ],
 ];
 
@@ -50,18 +106,8 @@ export function codeProblem(
     readonly feeds: readonly string[];
   },
 ): string | null {
-  for (const [, attributes = "", body = ""] of code.matchAll(SCRIPT)) {
-    if (/\ssrc\s*=/i.test(attributes))
-      return "The page cannot load a script from an address. Write it inline.";
-    if (/\stype\s*=/i.test(attributes)) continue;
-    const missing = MISSING.find(([habit]) => habit.test(body));
-    if (missing) return missing[1];
-    try {
-      compile(body);
-    } catch (cause) {
-      return `A script does not parse: ${cause instanceof Error ? cause.message : String(cause)}`;
-    }
-  }
+  const missing = MISSING.find(([habit]) => habit.test(code));
+  if (missing) return missing[1];
   for (const [, host = ""] of code.matchAll(FETCHED))
     if (!may.sites.includes(host.toLowerCase()))
       return `The code fetches from ${host}, so add it to \`sites\`.`;

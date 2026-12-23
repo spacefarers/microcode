@@ -1,8 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { BoardFeedView } from "@t3tools/client-runtime/state/board-feeds";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import type { BoardFeedState, BoardPiece } from "@t3tools/contracts";
+import type { BoardFeed, BoardFeedState, BoardPiece } from "@t3tools/contracts";
 import { T, useGT, useMessages } from "gt-react";
+import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { useEffect, useEffectEvent } from "react";
 
@@ -13,37 +14,63 @@ import { useNowMinute } from "../../hooks/useNowMinute";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { formatRelativeTimeLabel } from "../../timestampFormat";
 
+const NOTHING: BoardFeedView = {
+  feed: null,
+  state: { status: "starting", error: null, leftOut: null },
+  samples: [],
+  history: {},
+  count: 0,
+};
+
 /**
  * Hears one feed for a piece. Being on screen is what keeps its script running, so a hidden window
- * drops this, and the server ends the script a while after the last viewer has.
+ * drops this, and the server ends the script a while after the last viewer has. A paused piece only
+ * asks for what there is.
  */
 export function FeedLink(props: {
   piece: BoardPiece;
   main: EnvironmentThreadShell;
   name: string;
+  /** What the card has shown of it so far, which may be from before the window was hidden. */
+  last: BoardFeedView | undefined;
   onView: (view: BoardFeedView) => void;
 }) {
-  const { piece, main, name, onView } = props;
+  const { piece, main, name, last, onView } = props;
+  const { threadId, paused } = piece;
   const heard = useAtomValue(
     serverEnvironment.boardFeedLive({
       environmentId: main.environmentId,
-      input: { threadId: piece.threadId, name, piece: piece.name },
+      input: { threadId, name, piece: piece.name, idle: paused },
     }),
   );
   const connected = useAtomValue(
     environmentPresentations.presentationsAtom,
     (all) => all.get(main.environmentId)?.connection.phase === "connected",
   );
+  const failure = AsyncResult.isFailure(heard) ? messageOf(Cause.squash(heard.cause)) : null;
   const view = AsyncResult.isSuccess(heard) ? heard.value : null;
-  const hear = useEffectEvent(onView);
+  // Only a live subscription may call its values current.
+  const status = paused
+    ? "paused"
+    : !connected
+      ? "reconnecting"
+      : failure !== null
+        ? "blocked"
+        : view === null
+          ? "starting"
+          : view.state.status;
+  const pass = useEffectEvent(
+    (heard: BoardFeedView | null, status: BoardFeedState["status"], failure: string | null) => {
+      const known = heard ?? last ?? NOTHING;
+      const error = failure ?? (heard === null ? null : known.state.error);
+      onView({ ...known, state: { ...known.state, status, error } });
+    },
+  );
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- passes what arrives on to the sandboxed page
-  useEffect(() => {
-    if (view === null) return;
-    // The last the server said was "live", which it can't take back while it is out of reach.
-    hear(connected ? view : { ...view, state: { ...view.state, status: "reconnecting" } });
-  }, [view, connected]);
+  useEffect(() => pass(view, status, failure), [view, status, failure]);
   return null;
 }
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /** States in which what a feed shows is not what is going on. */
 export const isFeedDown = ({ status }: BoardFeedState) =>
@@ -63,7 +90,13 @@ export function useFeedLine() {
         : formatRelativeTimeLabel(new Date(last.at).toISOString(), undefined, messages);
     switch (state.status) {
       case "live":
-        return state.dropping ? gt`Live · too fast, some values left out` : gt`Live`;
+        return state.leftOut === "fast"
+          ? gt`Live · too fast, some values left out`
+          : state.leftOut === "long"
+            ? gt`Live · some values are too long and left out`
+            : age === null
+              ? gt`Live`
+              : gt`Live · last value ${{ age }}`;
       case "starting":
       case "idle":
         return age === null ? gt`Starting` : gt`Starting · last value ${{ age }}`;
@@ -82,8 +115,13 @@ export function useFeedLine() {
 }
 
 /** What a feed runs, how it does, and what the person can do about it. */
-export function FeedControls(props: { view: BoardFeedView; main: EnvironmentThreadShell }) {
-  const { feed, state } = props.view;
+export function FeedControls(props: {
+  feed: BoardFeed;
+  view: BoardFeedView;
+  main: EnvironmentThreadShell;
+}) {
+  const { feed } = props;
+  const { state } = props.view;
   const gt = useGT();
   const line = useFeedLine();
   const control = useAtomCommand(serverEnvironment.controlBoardFeed, { label: "change a feed" });
@@ -99,7 +137,7 @@ export function FeedControls(props: { view: BoardFeedView; main: EnvironmentThre
         <span className="text-muted-foreground">
           {[
             line(props.view),
-            feed.everySeconds === null ? null : gt`every ${{ seconds: feed.everySeconds }} seconds`,
+            feed.everyMinutes === null ? null : gt`every ${{ minutes: feed.everyMinutes }} min`,
             feed.keep ? gt`runs all the time` : null,
           ]
             .filter(Boolean)

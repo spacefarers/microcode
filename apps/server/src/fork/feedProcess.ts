@@ -1,4 +1,3 @@
-import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
@@ -7,7 +6,7 @@ import * as Stream from "effect/Stream";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
-const ERROR_TAIL_CHARS = 2_000;
+const ERROR_CHARS = 2_000;
 const STOP_WITHIN = "3 seconds";
 const READ_WITHIN = "1 second";
 
@@ -19,18 +18,24 @@ const READ_WITHIN = "1 second";
 const WRAPPER = `exec 3<&0 </dev/null
 "$@" 3<&- &
 script=$!
-{ cat <&3; trap '' TERM; kill -s TERM 0; sleep 3; kill -s KILL 0; } >/dev/null 2>&1 &
+{ cat <&3; trap '' TERM; kill -s TERM 0; n=0
+while [ $n -lt 30 ] && kill -0 "$script"; do sleep 0.1; n=$((n+1)); done
+kill -s KILL 0; } >/dev/null 2>&1 &
 exec 3<&-
 wait "$script"`;
 
 /** What a script's first line asks to be run by, with its arguments; sh when it names nothing. */
-export function interpreterOf(script: string, windows: boolean): readonly string[] {
+export function interpreterOf(script: string): readonly string[] {
   const named = /^#!\s*(.+)/.exec(script)?.[1]?.trim().split(/\s+/);
-  if (named === undefined) return windows ? ["powershell", "-NoProfile", "-File"] : ["/bin/sh"];
+  if (named === undefined) return ["/bin/sh"];
   const [program = "", ...rest] = named;
   // `env` only finds the program, which starting it by name does too.
   return /(?:^|\/)env$/.test(program) ? rest.filter((part) => part !== "-S") : named;
 }
+
+/** Node tells a script with imports by its file's name, and takes no other. */
+const suffixOf = (script: string) =>
+  /^#!.*\bnode\b/.test(script) && /^\s*import\b/m.test(script) ? ".mjs" : "";
 
 /** Cuts text that arrives in pieces into lines, leaving out any longer than `most` bytes. */
 export function lineReader(most: number) {
@@ -63,6 +68,8 @@ export interface FeedRun {
   readonly cwd: string;
   readonly env: NodeJS.ProcessEnv;
   readonly onText: (text: string) => Effect.Effect<void>;
+  /** The newest of what it wrote as errors, in whole lines, whenever there is more. */
+  readonly onErrors?: (errors: string) => void;
 }
 
 /**
@@ -73,21 +80,17 @@ export const runFeedProcess = Effect.fn("FeedProcess.run")(function* (run: FeedR
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-  const windows = yield* HostProcess.isWindows;
-  yield* fs.makeDirectory(path.dirname(run.file), { recursive: true });
-  yield* Effect.acquireRelease(fs.writeFileString(run.file, run.script, { mode: 0o600 }), () =>
-    fs.remove(run.file, { force: true }).pipe(Effect.ignore),
+  const file = `${run.file}${suffixOf(run.script)}`;
+  yield* fs.makeDirectory(path.dirname(file), { recursive: true });
+  yield* Effect.acquireRelease(fs.writeFileString(file, run.script, { mode: 0o600 }), () =>
+    fs.remove(file, { force: true }).pipe(Effect.ignore),
   );
-  const command = [...interpreterOf(run.script, windows), run.file];
-  const [program = "", ...args] = windows
-    ? command
-    : ["/bin/sh", "-c", WRAPPER, "feed", ...command];
   const child = yield* spawner.spawn(
-    ChildProcess.make(program, args, {
+    ChildProcess.make("/bin/sh", ["-c", WRAPPER, "feed", ...interpreterOf(run.script), file], {
       cwd: run.cwd,
       env: run.env,
       extendEnv: true,
-      stdin: windows ? "ignore" : Stream.never,
+      stdin: Stream.never,
       stdout: "pipe",
       stderr: "pipe",
       forceKillAfter: STOP_WITHIN,
@@ -98,7 +101,14 @@ export const runFeedProcess = Effect.fn("FeedProcess.run")(function* (run: FeedR
     Stream.decodeText(),
     Stream.runForEach((text) =>
       Effect.sync(() => {
-        errors = (errors + text).slice(-ERROR_TAIL_CHARS);
+        errors += text;
+        if (errors.length > ERROR_CHARS) {
+          // From a whole line on, as half a secret would no longer be known as one.
+          const tail = errors.slice(-ERROR_CHARS);
+          const line = tail.indexOf("\n");
+          errors = line === -1 ? "" : tail.slice(line + 1);
+        }
+        run.onErrors?.(errors.slice(0, errors.lastIndexOf("\n") + 1));
       }),
     ),
     Effect.ignore,
@@ -107,10 +117,21 @@ export const runFeedProcess = Effect.fn("FeedProcess.run")(function* (run: FeedR
   const reading = yield* child.stdout.pipe(
     Stream.decodeText(),
     Stream.runForEach(run.onText),
+    // A last value without a line break after it is one too.
+    Effect.andThen(run.onText("\n")),
     Effect.forkScoped,
   );
-  const code = yield* child.exitCode;
+  const status = yield* child.exitStatus;
   // What it said last is read, but something it left behind that holds the pipe is not waited for.
   yield* Fiber.join(reading).pipe(Effect.timeoutOption(READ_WITHIN));
-  return { code: Number(code), errors: errors.trim() };
+  // A script that cleans up with `kill 0` ends the wrapper too, which is no failure.
+  const failure =
+    status._tag === "Exited"
+      ? status.code === 0
+        ? null
+        : `with code ${status.code}`
+      : status.signal === "SIGTERM"
+        ? null
+        : `by ${status.signal}`;
+  return { failure, errors: errors.trim() };
 }, Effect.scoped);

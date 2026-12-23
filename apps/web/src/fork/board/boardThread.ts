@@ -27,7 +27,7 @@ const withoutParts = (text: string) =>
   text.replace(/```board(?:-layout)?[ \t]*\n[\s\S]*?```/g, "").trim();
 
 /** How long a comment a bot starts stays open before it resolves itself. A bot can set its own. */
-export const COMMENT_STAYS_SECONDS = 20;
+const COMMENT_STAYS_SECONDS = 20;
 const STAYS_FOREVER = "forever";
 
 /** How many seconds a comment stays open while the person can see it, or null for as long as they like. */

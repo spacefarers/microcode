@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import type { BoardFeedView } from "@t3tools/client-runtime/state/board-feeds";
+import { type BoardFeedView, newBoardSamples } from "@t3tools/client-runtime/state/board-feeds";
 import { BOARD_PIECE_LIMITS, type BoardPiece, type EnvironmentId } from "@t3tools/contracts";
 import {
   pieceAnswer,
@@ -9,6 +9,7 @@ import {
   pieceNews,
   piecePage,
 } from "@t3tools/shared/fork/piecePage";
+import { pieceRuntime } from "@t3tools/shared/fork/pieceRuntime";
 import { HTML_RENDER_MIN_HEIGHT, htmlRenderHeightFollower } from "@t3tools/shared/htmlRender";
 import { T, useGT, useMessages } from "gt-react";
 import { AsyncResult, Atom } from "effect/reactivity";
@@ -145,8 +146,8 @@ export function PieceView(props: {
   const [refresh, setRefresh] = useState(0);
   const request = usePieceRequests(piece, main, frame);
   const [feeds, setFeeds] = useState<ReadonlyMap<string, BoardFeedView>>(new Map());
-  /** How much of each feed the page has, by the count and start it was told last. */
-  const told = useRef(new Map<string, Pick<BoardFeedView, "count" | "start">>());
+  /** What the page was told last of each feed. */
+  const told = useRef(new Map<string, BoardFeedView>());
   const keepResult = useAtomCommand(serverEnvironment.keepBoardResult, {
     label: "keep a card's data",
     reportFailure: false,
@@ -175,20 +176,15 @@ export function PieceView(props: {
     }
   };
   const tellFeed = (name: string, view: BoardFeedView) => {
-    const known = told.current.get(name);
-    const fresh = known?.start === view.start ? view.count - known.count : Infinity;
-    const whole = fresh > view.samples.length;
+    const fresh = newBoardSamples(told.current.get(name), view);
     told.current.set(name, view);
     post(
-      pieceHeard(
-        name,
-        {
-          whole,
-          state: view.state,
-          samples: whole ? view.samples : fresh === 0 ? [] : view.samples.slice(-fresh),
-        },
-        view.feed.history,
-      ),
+      pieceHeard(name, {
+        whole: fresh === null,
+        state: view.state,
+        samples: fresh ?? view.samples,
+        kept: view.samples.length,
+      }),
     );
   };
   useBoardFrame(frame, {
@@ -222,19 +218,23 @@ export function PieceView(props: {
     );
   }, [results, state, settled, saving, heard, paused, refresh]);
   const visible = useSyncExternalStore(onVisibility, isVisible);
-  const heardFeeds = piece.feeds.flatMap((name) => feeds.get(name) ?? []);
+  const heardFeeds = piece.feeds.flatMap((name) => {
+    const view = feeds.get(name);
+    return view ? [{ name, view }] : [];
+  });
   const failing =
     Object.values(results).some(({ error }) => error !== null) ||
-    heardFeeds.some(({ state: feed }) => isFeedDown(feed));
+    heardFeeds.some(({ view }) => isFeedDown(view.state));
   return (
     <div className="group/piece" {...pieceProps(piece.name)}>
-      {visible && !paused
+      {visible
         ? piece.feeds.map((name) => (
             <FeedLink
               key={name}
               piece={piece}
               main={main}
               name={name}
+              last={feeds.get(name)}
               onView={(view) => {
                 setFeeds((known) => new Map(known).set(name, view));
                 tellFeed(name, view);
@@ -249,7 +249,7 @@ export function PieceView(props: {
       >
         <HtmlRenderDocument
           src=""
-          srcDoc={piecePage(piece.code)}
+          srcDoc={piecePage(piece)}
           title={piece.name}
           threadRef={undefined}
           frameRef={frame}
@@ -284,7 +284,7 @@ function PieceLine(props: {
   mistake: string | null;
   /** Whether the last thing it wanted to keep could not be saved. */
   unsaved: boolean;
-  feeds: readonly BoardFeedView[];
+  feeds: ReadonlyArray<{ readonly name: string; readonly view: BoardFeedView }>;
   onRefresh: () => void;
 }) {
   const gt = useGT();
@@ -306,7 +306,7 @@ function PieceLine(props: {
     ...runs.flatMap((run) => (run.error ? [`${run.live}: ${run.error}`] : [])),
     ...(mistake === null ? [] : [mistake]),
   ];
-  const down = feeds.some(({ state }) => isFeedDown(state));
+  const down = feeds.some(({ view }) => isFeedDown(view.state));
   // The oldest data on the piece is the honest answer for all of it.
   const oldest = runs
     .flatMap(({ checkedAt }) => (checkedAt ? [checkedAt] : []))
@@ -341,16 +341,15 @@ function PieceLine(props: {
         )}
       >
         {[
+          pieceRuntime(piece.library) === undefined ? gt`Update the app to see this` : null,
           mistake === null ? null : gt`Its code has a mistake`,
           unsaved ? gt`Your last change was not saved` : null,
           status,
-          ...(paused && runs.length === 0 ? [gt`Paused`] : []),
+          ...(paused && runs.length === 0 && feeds.length === 0 ? [gt`Paused`] : []),
           // One feed needs no name; several do.
-          ...(paused
-            ? []
-            : feeds.map((view) =>
-                feeds.length === 1 ? feedLine(view) : `${view.feed.name}: ${feedLine(view)}`,
-              )),
+          ...feeds.map((feed) =>
+            feeds.length === 1 ? feedLine(feed.view) : `${feed.name}: ${feedLine(feed.view)}`,
+          ),
         ]
           .filter(Boolean)
           .join(" · ")}
@@ -388,9 +387,11 @@ function PieceLine(props: {
                   {gt`${{ live }}, every ${{ seconds: everySeconds }} seconds`}
                 </p>
               ))}
-              {feeds.map((view) => (
-                <FeedControls key={view.feed.name} view={view} main={main} />
-              ))}
+              {feeds.map(({ name: feed, view }) =>
+                view.feed === null ? null : (
+                  <FeedControls key={feed} feed={view.feed} view={view} main={main} />
+                ),
+              )}
               {errors.map((error) => (
                 <p key={error} className="text-warning text-xs whitespace-pre-wrap wrap-anywhere">
                   {error}

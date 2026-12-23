@@ -24,9 +24,8 @@ export const BOARD_FEED_LIMITS = {
   saveSeconds: 30,
   /** How long a feed goes on after its last viewer left, so a reload does not restart it. */
   lingerSeconds: 60,
-  /** Anything more often than this is a stream, not a new process and login each time. */
-  minEverySeconds: 60,
-  maxEverySeconds: 24 * 60 * 60,
+  /** The longest time between runs. The shortest is one minute: anything more often is a stream. */
+  maxEveryMinutes: 24 * 60,
   /** The longest wait before a feed that ended is started again. */
   maxBackoffSeconds: 60,
   /** One that ran this long starts over with short waits. */
@@ -50,7 +49,7 @@ export const BoardFeed = Schema.Struct({
   name: BoardFeedName,
   script: Schema.String,
   /** Null for one that stays up and streams; else it ends and is run again after this long. */
-  everySeconds: Schema.NullOr(Schema.Int),
+  everyMinutes: Schema.NullOr(Schema.Int),
   /** Runs with nobody looking, for the sake of its history. */
   keep: Schema.Boolean,
   history: Schema.Int,
@@ -77,8 +76,8 @@ export const BoardFeedState = Schema.Struct({
     "blocked",
   ]),
   error: Schema.NullOr(Schema.String),
-  /** Values came faster than a card can show, so some were left out. */
-  dropping: Schema.Boolean,
+  /** Why some values were left out: they came too fast, or one was over the limit for a line. */
+  leftOut: Schema.NullOr(Schema.Literals(["fast", "long"])),
 });
 export type BoardFeedState = typeof BoardFeedState.Type;
 
@@ -92,19 +91,26 @@ export type BoardFeedSample = typeof BoardFeedSample.Type;
 
 /** The first update holds the feed and its recent history; later ones only what is new. */
 export const BoardFeedUpdate = Schema.Struct({
-  /** Sent first, and again when the bot or the person changed it. */
-  feed: Schema.optional(BoardFeed),
+  /** Sent first, and again when the bot or the person changed it. Null once there is none. */
+  feed: Schema.optional(Schema.NullOr(BoardFeed)),
   /** The history starts over with `samples`. */
   whole: Schema.Boolean,
   state: BoardFeedState,
   samples: Schema.Array(BoardFeedSample),
+  /** How many of the newest values the history holds by now. */
+  kept: Schema.Int,
 });
 export type BoardFeedUpdate = typeof BoardFeedUpdate.Type;
 
 const Target = { threadId: ThreadId, name: BoardFeedName };
 
 /** `piece` is the piece that shows it: a feed is only for the pieces whose bot named it there. */
-export const BoardFeedSubscribeInput = Schema.Struct({ ...Target, piece: BoardPiece.fields.name });
+export const BoardFeedSubscribeInput = Schema.Struct({
+  ...Target,
+  piece: BoardPiece.fields.name,
+  /** Shows what the history holds without running the feed for it, as a paused piece does. */
+  idle: Schema.Boolean,
+});
 export type BoardFeedSubscribeInput = typeof BoardFeedSubscribeInput.Type;
 
 export const BoardFeedControlInput = Schema.Struct({
@@ -121,22 +127,20 @@ export const BoardFeedInput = Schema.Struct({
   ),
   script: Schema.optional(
     Schema.String.check(Schema.isMaxLength(limits.scriptChars)).annotate({
-      description:
-        "Run by sh, or by what its first line names, such as `#!/usr/bin/env python3`. Prints one value per line, JSON or text, and flushes each.",
+      description: `Run by sh, or by what its first line names, such as \`#!/usr/bin/env python3\`. Prints one value per line, JSON or text, and flushes each. A line holds at most ${limits.lineBytes} bytes.`,
     }),
   ),
-  every: Schema.optional(
-    // The minimum is the server's to refuse, with a better reason than a number.
+  everyMinutes: Schema.optional(
     Schema.NullOr(
-      Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: limits.maxEverySeconds })),
+      Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: limits.maxEveryMinutes })),
     ).annotate({
       description:
-        "Leave out for a stream, a script that stays up. Else the seconds between runs of one that ends, for what changes slowly.",
+        "Leave out for a stream, a script that stays up. Only for what changes slowly: the minutes between runs of a script that ends, passed with the script.",
     }),
   ),
   history: Schema.optional(
     Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: limits.maxHistory })).annotate({
-      description: `Recent values kept. Default ${limits.history}.`,
+      description: `Recent values kept, up to ${limits.historyBytes / 1000} KB of them. Default ${limits.history}.`,
     }),
   ),
   keep: Schema.optional(
@@ -154,7 +158,9 @@ export const BoardFeedResult = Schema.Struct({
       name: Schema.String,
       status: Schema.Union([BoardFeedState.fields.status, Schema.Literal("removed")]),
       error: Schema.optional(Schema.String),
-      every: Schema.optional(Schema.Int),
+      /** What it wrote as errors while it went on. */
+      errors: Schema.optional(Schema.String),
+      everyMinutes: Schema.optional(Schema.Int),
       keep: Schema.optional(Schema.Boolean),
       /** The newest values, oldest first. */
       recent: Schema.optional(Schema.Array(Schema.Unknown)),

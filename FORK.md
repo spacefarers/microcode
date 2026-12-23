@@ -70,7 +70,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `packages/shared/src/{connectAuth,remote,promptLinks,codexAuthHandoff,providerAuthReturnUrl}.ts`                                | M      | Fork URL schemes and no upstream hosted app                                                           |
 | `packages/shared/src/managedPolicyFile.ts`                                                                                      | M      | Managed policy paths, registry key and template names from the fork's ids, beside T3 Code's           |
 | `packages/ssh/src/{tunnel,launcherTestHarness}.ts`                                                                              | M      | Remote hosts use `~/.microcode` and `microcode`, so a remote T3 Code is untouched                     |
-| `apps/server/package.json`                                                                                                      | M      | Adds the `microcode` bin; keeps `t3`, which invocation.ts reads                                       |
+| `apps/server/package.json`                                                                                                      | M      | Adds the `microcode` bin and sucrase, which compiles cards; keeps `t3`, which invocation.ts reads     |
 | `apps/server/src/{config,os-jank,httpCors,serviceLauncher}.ts`                                                                  | M      | Port 3883, `~/.microcode`, fork desktop origins and service name                                      |
 | `apps/server/src/{binCli,cliVersion}.ts`                                                                                        | M      | The CLI is `microcode`; its feedback command records locally                                          |
 | `apps/server/src/cli/policy.ts`                                                                                                 | M      | `microcode policy` writes templates under the fork's file names                                       |
@@ -408,45 +408,50 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 
 ### Server
 
-| Path                                                        | Change | Reason                                                                                          |
-| ----------------------------------------------------------- | ------ | ----------------------------------------------------------------------------------------------- |
-| `apps/server/src/environment/ServerEnvironment.ts`          | M      | Advertises `cloudVoiceStreaming`                                                                |
-| `apps/server/src/fork/LiveCloudSpeech.ts`                   | A      | Streams dictation to OpenAI while the person speaks; uploads the recording if that fails        |
-| `apps/server/src/fork/upsampleSpeech.ts`                    | A      | 16 kHz dictation audio to the 24 kHz OpenAI's live models read                                  |
-| `apps/server/src/speech/CloudSpeech.ts`                     | M      | Exposes the saved key and transcript finishing to the fork’s live services                      |
-| `apps/server/src/speech/stream.ts`                          | M      | The voice socket can stream to a cloud provider                                                 |
-| `apps/server/src/fork/LiveCalls.ts`                         | A      | Voice calls: GPT-Live sessions, the tools they use on threads, and spoken agent replies         |
-| `apps/server/src/fork/liveCallPrompt.ts`                    | A      | Voice and backend instructions and tool definitions for calls                                   |
-| `apps/server/src/speech/http.ts`                            | M      | `POST /api/voice/calls`                                                                         |
-| `apps/server/src/fork/botCommand.ts`                        | A      | `microcode bot add` and `remove`, for bridges and scripts                                       |
-| `apps/server/src/mcp/McpInvocationContext.ts`               | M      | Offers the thread group tool to the owner's CLI, which assigns bots with it                     |
-| `apps/server/src/mcp/spawnGroup.ts`                         | M      | What a bot launches joins the bot                                                               |
-| `apps/server/src/fork/threadWakes.ts`                       | A      | `wake_me`: agents choose their next wake; the server runs their checks without a model          |
-| `apps/server/src/mcp/toolkits/orchestrator/handlers.ts`     | M      | Handles `wake_me`                                                                               |
-| `apps/server/src/mcp/toolkits/orchestrator/tools.ts`        | M      | Declares `wake_me`; `schedule_task` is for set times                                            |
-| `apps/server/src/fork/bots.ts`                              | A      | Tells a bot's main thread it is a bot, wakes it with results and its open threads, saves notes  |
-| `apps/server/src/fork/codexBotContext.ts`                   | A      | A bot's instructions as Codex context entries under its size limit                              |
-| `apps/server/src/mcp/toolkits/project/handlers.ts`          | M      | A bot hears back from threads it launches without asking to; their brief carries its notes      |
-| `apps/server/src/orchestration-v2/Adapters/CodexAdapter.ts` | M      | Sends a bot its instructions                                                                    |
-| `apps/server/src/orchestration-v2/runtimeLayer.ts`          | M      | Adds bots to the runtime policy                                                                 |
-| `apps/server/src/auth/RpcAuthorization.ts`                  | M      | Read scope for `pullRequests.checkLogs`                                                         |
-| `apps/server/src/observability/RpcInstrumentation.ts`       | M      | Traces the check log and rerun RPCs as pull request calls                                       |
-| `apps/server/src/pullRequest/PullRequestService.ts`         | M      | Advertises check logs and reruns; passes the bypass-rules merge and its permission              |
-| `apps/server/src/fork/botNotes.ts`                          | A      | A bot's notes file: given to each thread it launches, filled from their final messages          |
-| `apps/server/src/fork/botQuestions.ts`                      | A      | Wakes a bot to ask again when its question to the person sat unanswered, with backoff and a cap |
-| `apps/server/src/http.ts`                                   | M      | Serves a rendered page shown on the Board with the boardFrame.ts script                         |
-| `apps/server/src/assets/AssetAccess.ts`                     | M      | Reads rendered pages up to their own size limit for the Board                                   |
-| `apps/server/src/htmlRender/HtmlRender.ts`                  | M      | Exports the page size limit; pictures Board code, whose own policy loads nothing                |
-| `apps/server/src/feedback/scrubFeedback.ts`                 | M      | Exports the credential rules, which data and errors on Board cards go through too               |
-| `apps/server/src/mcp/McpToolAccess.ts`                      | M      | Access for `board_card`                                                                         |
-| `apps/server/src/fork/boardCardTool.ts`                     | A      | `board_card`, offered only to bots: the code on their card                                      |
-| `apps/server/src/fork/boardPieces.ts`                       | A      | Code on Board cards, what it loaded and saved last; one file per bot                            |
-| `apps/server/src/fork/pieceCode.ts`                         | A      | Small edits to a piece's code, and mistakes found before the person sees them                   |
-| `apps/server/src/fork/cardToolNotice.ts`                    | A      | Has sessions list their tools again when a thread becomes or stops being a bot                  |
-| `apps/server/src/fork/cleanJson.ts`                         | A      | Takes credentials out of the data Board cards show                                              |
-| `apps/server/src/fork/ownTools.ts`                          | A      | Lets code on a card call Microcode's own tools as its bot                                       |
-| `apps/server/src/fork/pieceRequests.ts`                     | A      | Everything code on a card gets from outside it: web hosts and tools its bot declared            |
-| `apps/server/src/htmlRender/headlessChrome.ts`              | M      | A pictured Board page may ask the server for what it declared                                   |
+| Path                                                        | Change | Reason                                                                                           |
+| ----------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------ |
+| `apps/server/src/environment/ServerEnvironment.ts`          | M      | Advertises `cloudVoiceStreaming`                                                                 |
+| `apps/server/src/fork/LiveCloudSpeech.ts`                   | A      | Streams dictation to OpenAI while the person speaks; uploads the recording if that fails         |
+| `apps/server/src/fork/upsampleSpeech.ts`                    | A      | 16 kHz dictation audio to the 24 kHz OpenAI's live models read                                   |
+| `apps/server/src/speech/CloudSpeech.ts`                     | M      | Exposes the saved key and transcript finishing to the fork’s live services                       |
+| `apps/server/src/speech/stream.ts`                          | M      | The voice socket can stream to a cloud provider                                                  |
+| `apps/server/src/fork/LiveCalls.ts`                         | A      | Voice calls: GPT-Live sessions, the tools they use on threads, and spoken agent replies          |
+| `apps/server/src/fork/liveCallPrompt.ts`                    | A      | Voice and backend instructions and tool definitions for calls                                    |
+| `apps/server/src/speech/http.ts`                            | M      | `POST /api/voice/calls`                                                                          |
+| `apps/server/src/fork/botCommand.ts`                        | A      | `microcode bot add` and `remove`, for bridges and scripts                                        |
+| `apps/server/src/mcp/McpInvocationContext.ts`               | M      | Offers the thread group tool to the owner's CLI, which assigns bots with it                      |
+| `apps/server/src/mcp/spawnGroup.ts`                         | M      | What a bot launches joins the bot                                                                |
+| `apps/server/src/fork/threadWakes.ts`                       | A      | `wake_me`: agents choose their next wake; the server runs their checks without a model           |
+| `apps/server/src/mcp/toolkits/orchestrator/handlers.ts`     | M      | Handles `wake_me`                                                                                |
+| `apps/server/src/mcp/toolkits/orchestrator/tools.ts`        | M      | Declares `wake_me`; `schedule_task` is for set times                                             |
+| `apps/server/src/fork/bots.ts`                              | A      | Tells a bot's main thread it is a bot, wakes it with results and its open threads, saves notes   |
+| `apps/server/src/fork/codexBotContext.ts`                   | A      | A bot's instructions as Codex context entries under its size limit                               |
+| `apps/server/src/mcp/toolkits/project/handlers.ts`          | M      | A bot hears back from threads it launches without asking to; their brief carries its notes       |
+| `apps/server/src/orchestration-v2/Adapters/CodexAdapter.ts` | M      | Sends a bot its instructions                                                                     |
+| `apps/server/src/orchestration-v2/runtimeLayer.ts`          | M      | Adds bots to the runtime policy                                                                  |
+| `apps/server/src/auth/RpcAuthorization.ts`                  | M      | Read scope for `pullRequests.checkLogs`                                                          |
+| `apps/server/src/observability/RpcInstrumentation.ts`       | M      | Traces the check log and rerun RPCs as pull request calls                                        |
+| `apps/server/src/pullRequest/PullRequestService.ts`         | M      | Advertises check logs and reruns; passes the bypass-rules merge and its permission               |
+| `apps/server/src/fork/botNotes.ts`                          | A      | A bot's notes file: given to each thread it launches, filled from their final messages           |
+| `apps/server/src/fork/botQuestions.ts`                      | A      | Wakes a bot to ask again when its question to the person sat unanswered, with backoff and a cap  |
+| `apps/server/src/http.ts`                                   | M      | Serves a rendered page shown on the Board with the boardFrame.ts script                          |
+| `apps/server/src/assets/AssetAccess.ts`                     | M      | Reads rendered pages up to their own size limit for the Board                                    |
+| `apps/server/src/htmlRender/HtmlRender.ts`                  | M      | Exports the page size limit; pictures Board code, whose own policy loads nothing                 |
+| `apps/server/src/feedback/scrubFeedback.ts`                 | M      | Exports the credential rules, which data and errors on Board cards go through too                |
+| `apps/server/src/mcp/McpToolAccess.ts`                      | M      | Access for `board_card`                                                                          |
+| `apps/server/src/fork/boardCardTool.ts`                     | A      | `board_card` and `board_feed`, offered only to bots: the code on their card and its feeds        |
+| `apps/server/src/fork/boardPieces.ts`                       | A      | Code on Board cards, what it loaded and saved last; one file per bot                             |
+| `apps/server/src/fork/pieceCode.ts`                         | A      | Compiles a card's component, applies small edits, and finds mistakes before the person sees them |
+| `apps/server/src/fork/cardToolNotice.ts`                    | A      | Has sessions list their tools again when a thread becomes or stops being a bot                   |
+| `apps/server/src/fork/cleanJson.ts`                         | A      | Takes credentials out of the data Board cards show                                               |
+| `apps/server/src/fork/ownTools.ts`                          | A      | Lets code on a card call Microcode's own tools as its bot                                        |
+| `apps/server/src/fork/pieceRequests.ts`                     | A      | Everything code on a card gets from outside it: web hosts and tools its bot declared             |
+| `apps/server/src/htmlRender/headlessChrome.ts`              | M      | A pictured Board page may ask the server for what it declared                                    |
+| `apps/server/src/fork/agentShellEnvironment.ts`             | A      | The environment a feed's script gets: the one its bot's own commands have                        |
+| `apps/server/src/fork/boardFeeds.ts`                        | A      | Feeds: scripts a bot writes that stream values to its card; when they run, history, limits       |
+| `apps/server/src/fork/botStore.ts`                          | A      | Saves what bots put on the Board, one file per bot                                               |
+| `apps/server/src/fork/feedProcess.ts`                       | A      | Runs a feed's script and leaves nothing it started behind, even when the server crashes          |
+| `apps/server/src/fork/pieceLimits.ts`                       | A      | How much code on a card may ask of the server at once and per minute                             |
 
 ### Web
 
@@ -530,6 +535,11 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/web/src/fork/board/CardLines.tsx`                          | A      | Board: the values a bot wrote as lines: text, progress bars, small charts                      |
 | `apps/web/src/fork/board/Pieces.tsx`                             | A      | Board: a bot's code in its page, how current its data is, and run, pause or remove             |
 | `apps/web/src/fork/board/frameFocus.ts`                          | A      | Board: a page takes the keyboard only when the person presses in it or tabs to it              |
+| `apps/web/src/fork/board/Feeds.tsx`                              | A      | Board: hears a feed while it is on screen, says how it does, and pauses or removes it          |
+| `apps/web/src/fork/board/usePieceRequests.ts`                    | A      | Board: passes a page's requests on, and asks the person before one changes something           |
+| `apps/web/src/fork/pieceRuntime/components.tsx`                  | A      | The ready-made parts of a card's component: stat, progress, chart, table, status list          |
+| `apps/web/src/fork/pieceRuntime/host.ts`                         | A      | The page's side of a card: loading, feeds, saved values and mistakes, passed to the app        |
+| `apps/web/src/fork/pieceRuntime/index.tsx`                       | A      | The React hooks a card's component uses; bundled into each card's page                         |
 
 ### Shared packages
 
@@ -586,8 +596,12 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `packages/contracts/src/boardPiece.ts`                                   | A      | Code on Board cards: every limit, the update format and the tool's input                       |
 | `packages/shared/src/fork/boardPieceUpdates.ts`                          | A      | Sends a client only what it lacks of the code on Board cards                                   |
 | `packages/shared/src/fork/cardLines.ts`                                  | A      | The `name: value` lines of a bot's replies, shorthand for a piece that only says a value       |
-| `packages/shared/src/fork/pieceHelpers.ts`                               | A      | The registry of the drawing helpers code on a card may call                                    |
-| `packages/shared/src/fork/piecePage.ts`                                  | A      | The sandboxed page code on a card runs in, and its `board` library                             |
+| `packages/shared/src/fork/piecePage.ts`                                  | A      | The sandboxed page a card's component runs in, and its messages                                |
+| `packages/client-runtime/src/state/boardFeeds.ts`                        | A      | Adds a feed's updates up to its recent history                                                 |
+| `packages/contracts/src/boardFeed.ts`                                    | A      | Feeds: every limit, their states, the update format and the tool's input                       |
+| `packages/shared/src/fork/pieceMessages.ts`                              | A      | What the app and a card's page say to each other                                               |
+| `packages/shared/src/fork/pieceRuntime.generated.ts`                     | A      | Generated from pieceRuntime (fork/generated.txt)                                               |
+| `packages/shared/src/fork/pieceRuntime.ts`                               | A      | Versions of the library cards run on, so old cards keep the one they were written for          |
 
 ### Other
 
@@ -635,5 +649,17 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | -------------------------------------------------------------- | ------ | ---------------------------------------------------------- |
 | `apps/mobile-nitro/src/features/settings/environmentUpdate.ts` | M      | Nitro trial: finds the newest release on the fork's mirror |
 | `apps/mobile-nitro/src/features/home/HomeScreen.tsx`           | M      | Nitro trial: Working section lists first                   |
+
+### Build and release scripts
+
+| Path                       | Change | Reason                                              |
+| -------------------------- | ------ | --------------------------------------------------- |
+| `scripts/check-changed.ts` | M      | Checks that the bundled library of cards is current |
+
+### Build-time rebrand and checks
+
+| Path                                     | Change | Reason                                     |
+| ---------------------------------------- | ------ | ------------------------------------------ |
+| `scripts/fork/generate-piece-runtime.ts` | A      | Bundles the library cards run on into text |
 
 <!-- ledger:end -->

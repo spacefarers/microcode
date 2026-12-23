@@ -29,13 +29,14 @@ import { redactCredentials } from "../feedback/scrubFeedback.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import { itemId, makeBotStore } from "./botStore.ts";
 import { cleanJson } from "./cleanJson.ts";
-import { codeProblem, editCode } from "./pieceCode.ts";
+import { PIECE_LIBRARY } from "@t3tools/shared/fork/pieceRuntime";
+import { codeProblem, compileCode, editCode } from "./pieceCode.ts";
 import { pieceLimiter } from "./pieceLimits.ts";
 
 const LIMITS = BOARD_PIECE_LIMITS;
 const ERROR_CHARS = 600;
 const CREDENTIAL_IN_CODE =
-  "The code holds what looks like a credential. Code on a card never has one: get signed-in data with a tool, through board.call.";
+  "The code holds what looks like a credential. Code on a card never has one: get signed-in data with a tool, through callTool.";
 const REWRITTEN = "The bot has rewritten this piece.";
 const TOO_MANY = `A card has at most ${LIMITS.perBot} pieces. Remove or reuse one.`;
 
@@ -159,6 +160,8 @@ const make = Effect.gen(function* () {
     const feeds = [...new Set(newFeeds ?? before?.feeds ?? [])];
     const problem = codeProblem(code, { sites, tools, feeds });
     if (problem !== null) return yield* fail(problem);
+    const compiled = compileCode(code);
+    if (Result.isFailure(compiled)) return yield* fail(compiled.failure);
 
     const now = DateTime.formatIso(yield* DateTime.now);
     const outcome: { saved?: BoardPiece; refused?: string } = {};
@@ -175,6 +178,8 @@ const make = Effect.gen(function* () {
         threadId,
         name,
         code,
+        compiled: compiled.success,
+        library: PIECE_LIBRARY,
         sites,
         tools,
         feeds,
@@ -253,7 +258,7 @@ const make = Effect.gen(function* () {
             !(live in current.results) &&
             Object.keys(current.results).length >= LIMITS.livesPerPiece
           ) {
-            refused = `A piece has at most ${LIMITS.livesPerPiece} board.live.`;
+            refused = `A piece has at most ${LIMITS.livesPerPiece} useLive.`;
             return undefined;
           }
           return { ...current, results: { ...current.results, [live]: result } };

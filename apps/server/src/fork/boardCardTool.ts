@@ -1,5 +1,6 @@
 import {
   BOARD_CARD_WIDTH,
+  BOARD_FEED_LIMITS,
   BOARD_PIECE_DEFAULT_NAME,
   BoardCardInput,
   BoardFeedInput,
@@ -11,7 +12,6 @@ import {
   BoardPieceResultInput,
   OrchestratorMcpFailure,
 } from "@t3tools/contracts";
-import { PIECE_HELPER_GUIDE } from "@t3tools/shared/fork/pieceHelpers";
 import {
   PIECE_LOOK_PATH,
   PIECE_LOOK_SETTLED,
@@ -40,13 +40,13 @@ const LOOK_TIMEOUT = "30 seconds";
 export const BoardCardTool = Tool.make("board_card", {
   description: [
     "Put code on your card on the Board, in named pieces you add, change or remove one at a time. What you leave out stays.",
-    "`code` is plain HTML and JavaScript for a sandboxed page as tall as its content. All of it is JavaScript, never a shell command: what needs a shell, ssh or a stream is a feed, written with board_feed.",
-    "`await fetch(url)` reaches the web hosts you list in `sites`, signed in to nothing. `await board.call(tool, input)` runs one of the tools you list in `tools`, as you: Microcode's own that only read, such as t3_thread_list, or a connected server's, as server/tool, while you are awake and for about two minutes after. It gives the tool's result and throws when it fails. One that changes something asks the user, so call it from a click. Anything not listed is refused.",
-    '`board.feed(name, ({ history, times, latest, status, error }) => ...)` hears one of the feeds you list in `feeds`: on every update, and at once when the card opens, `history` is all its recent values, oldest first, with the `times` they came. Draw from that and collect nothing yourself: `board.feed("queue", ({ history }) => board.chart("queue", { label: "Waiting", values: history.map((value) => value.waiting) }))`.',
-    "`board.live(name, { every, load, draw })` keeps data fresh: `load` is an async function, run every `every` seconds while the user has the Board open, with no model turn; `draw(data, { at, error })` gets what it returned. The last data is kept and shown at once the next time. Return only what you draw, and let `load` throw when it cannot get the data, never a stand-in such as 0: the card then says so.",
-    "`board.save(value)` keeps a small value, such as ticked boxes, and `board.state((value) => ...)` gets it now and on every change; it outlives reloads and shows on every device.",
-    `Helpers you may use, each drawing into an element or an id (added when missing) and updating it in place: ${PIECE_HELPER_GUIDE}.`,
-    'Example: `sites` `["api.github.com"]`, `code` `<script>board.live("repo", { every: 300, load: async () => { const r = await fetch("https://api.github.com/repos/vitejs/vite"); if (!r.ok) throw new Error("GitHub answered " + r.status); return (await r.json()).stargazers_count; }, draw: (stars) => board.number("stars", { label: "Stars", value: stars }) })</script>`.',
+    "`code` is one TSX module that exports a React component as default, drawn in a sandboxed page as tall as its content. It imports only from react and from board, below; beside those components, write any HTML, SVG, canvas and CSS yourself. It never holds a shell command: what needs a shell, ssh or a stream is a feed, written with board_feed.",
+    "`useFeed(name)` hears one of the feeds you list in `feeds` and gives `{ history, times, latest, status, error }`: `history` is all its recent values, oldest first, each already parsed when your script printed JSON, so draw from it and collect nothing yourself. It is empty and `latest` undefined until the first value.",
+    "`useLive(name, load, { every })` gives `{ data, at, error }` and keeps data fresh: `load` is an async function, run every `every` seconds while the user has the Board open, with no model turn. The last data is kept and there at once the next time; `data` is undefined until the first. Return only what you draw, and let `load` throw when it cannot get the data, never a stand-in such as 0: the card then says so.",
+    "In `load`, or on a click, `await fetch(url)` reaches the web hosts you list in `sites`, signed in to nothing, and `await callTool(tool, input)` runs one of the tools you list in `tools`, as you: Microcode's own that only read, such as t3_thread_list, or a connected server's, as server/tool, while you are awake and for about two minutes after. It gives the tool's result and throws when it fails. One that changes something asks the user, so call it from a click. Anything not listed is refused.",
+    "`useSaved(key, initial)` is a useState that is kept, such as ticked boxes: it outlives reloads and shows on every device.",
+    'Components, from board: `<Stat label value unit />`, `<Progress label value max tone />`, `<Chart label values type="line|bar" min max height />` of numbers, or of rows such as `{ a: 1, b: 2 }` for several lines in one, `<Table rows columns />` (a row\'s url links it), `<StatusList items />` of `{ label, tone, detail, url }`; tones: ok, busy, warn, bad, off.',
+    'Example, with `sites` `["api.github.com"]` and `feeds` `["queue"]`: `import { Chart, Stat, useFeed, useLive } from "board"; export default function Card() { const queue = useFeed("queue"); const stars = useLive("stars", async () => { const r = await fetch("https://api.github.com/repos/vitejs/vite"); if (!r.ok) throw new Error("GitHub answered " + r.status); return (await r.json()).stargazers_count; }, { every: 300 }); return <><Stat label="Stars" value={stars.data} /><Chart label="Waiting" values={queue.history.map((value) => value.waiting)} /></>; }`.',
     "Colors are theme variables: --foreground, --muted-foreground (quiet text), --muted (quiet fill), --border, --primary, --success, --warning, --destructive, --chart-1 to --chart-5. Leave the page background alone.",
     "The piece runs once now, and you get back what it loaded, any mistakes, and a picture: look at it, and fix what is missing or hard to read before you say it is done.",
     "With only `name`: that piece's code, data and picture. With nothing: everything on your card, and any error.",
@@ -70,13 +70,13 @@ export const BoardCardTool = Tool.make("board_card", {
   .annotate(Tool.Meta, { "anthropic/alwaysLoad": true })
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.onlyForBoardCards);
 
-export const BoardFeedTool = Tool.make("board_feed", {
+const BoardFeedTool = Tool.make("board_feed", {
   description: [
-    "Give the code on your card a source JavaScript cannot be: a script of yours that prints values, run by the server on your machine, in your folder, as you, with your ssh and logins. The card hears it by name with board.feed and can neither start nor change it.",
-    "`script` prints one value per line, JSON or text, for as long as it runs, and is started again when it ends. Stream: open one connection and let the far side print again and again, with a tool's own repeat option or a loop there, not a new connection each time. Of several devices, print all in one line each time.",
+    "Give the code on your card a source its page cannot be: a script of yours that prints values, run by the server on your machine, in your folder, as you, with your ssh and logins. The card hears it by name with useFeed and can neither start nor change it.",
+    "`script` prints one value per line, JSON or text, for as long as it runs, and is started again when it ends. Stream: open one connection and let the far side print again and again, with a tool's own repeat option or a loop there, as in `ssh host 'while :; do cmd; sleep 5; done'`, never a loop here that connects each time. Of several devices, print all in one line each time.",
     "It has no terminal, so a login that would ask for a password fails instead: use what works without one. Over ssh add `-o BatchMode=yes -o ServerAliveInterval=15`, so a dead connection is noticed.",
     "One process serves every card and device. It starts when someone looks and stops a minute after the last one leaves; `keep` runs it all the time, for its history.",
-    "When it cannot get a value it must fail, never print a stand-in such as 0, and never hide errors with 2>/dev/null: they come back to you and show on the card. Have it read credentials where they are stored, and never print them. You need full access.",
+    "When it cannot get a value it must fail or stay silent, never print a stand-in such as 0. Leave its errors alone: they come back to you, and the card shows them. Have it read credentials where they are stored, and never print them. You need full access.",
     "You get back the first values it printed, or its error. Then list it in `feeds` of a piece with board_card. With only `name`: that feed, its script and newest values. With nothing: all your feeds.",
   ].join(" "),
   parameters: BoardFeedInput,
@@ -101,32 +101,62 @@ export const BoardFeedToolkit = Toolkit.make(BoardFeedTool);
 /** Said where a bot is tempted to print something, anything, so the card looks right. */
 const NO_VALUES =
   "No values came. Find out why by running the script yourself, errors showing, and fix that. If it can't work, leave it failing and tell the user: the card says so too. Never print a made-up value instead.";
+/** An empty list or object, as a script prints when what it reads from failed. */
+const isBlank = (value: unknown) =>
+  value === null || (typeof value === "object" && Object.keys(value).length === 0);
 const SPREAD_OUT =
   "One JSON value is spread over several lines, and each line became a value of its own. Print each value on one line, as `jq -c` does.";
 /** How many of a feed's newest values its bot is shown. */
 const RECENT = 8;
 function feedShown(
-  { feed, state, samples }: BoardFeeds.FeedView,
+  { feed, state, samples, errors }: BoardFeeds.FeedView,
   whole: boolean,
 ): BoardFeedResult["feeds"][number] {
+  const isSpreadOut = samples.some(
+    ({ value }) => typeof value === "string" && /^\s*[{}[\]],?\s*$/.test(value),
+  );
+  const note =
+    state.leftOut === "long"
+      ? `Values over ${BOARD_FEED_LIMITS.lineBytes} bytes were left out. Print only what the card draws, or split it.`
+      : state.leftOut === "fast"
+        ? "Values come faster than a card can show, so some were left out. Print less often."
+        : isSpreadOut
+          ? SPREAD_OUT
+          : samples.every(({ value }) => isBlank(value)) && state.status !== "paused"
+            ? NO_VALUES
+            : undefined;
   return {
     name: feed.name,
     status: state.status,
     ...(state.error === null ? {} : { error: state.error }),
-    ...(feed.everySeconds === null ? {} : { every: feed.everySeconds }),
+    ...(errors === "" || state.error !== null ? {} : { errors }),
+    ...(feed.everyMinutes === null ? {} : { everyMinutes: feed.everyMinutes }),
     ...(feed.keep ? { keep: true } : {}),
     recent: samples.slice(-RECENT).map(({ value }) => preview(value)),
-    ...(samples.length === 0 && state.status !== "paused" ? { note: NO_VALUES } : {}),
-    ...(samples.some(({ value }) => typeof value === "string" && /^\s*[{}[\]],?\s*$/.test(value))
-      ? { note: SPREAD_OUT }
-      : {}),
+    ...(note === undefined ? {} : { note }),
     ...(whole ? { script: feed.script } : {}),
   };
 }
 
-function preview(data: unknown) {
-  const text = JSON.stringify(data) ?? "";
-  return text.length <= PREVIEW_CHARS ? data : `${text.slice(0, PREVIEW_CHARS)}… (cut)`;
+/** The start of long data in its own shape: cut text would pass for data that still has to be parsed. */
+function preview(data: unknown): unknown {
+  if (encodeAnswer(data).length <= PREVIEW_CHARS) return data;
+  const shorten = (value: unknown, depth: number): unknown => {
+    if (typeof value === "string")
+      return value.length <= 80 ? value : `${value.slice(0, 80)}… (${value.length} characters)`;
+    if (value === null || typeof value !== "object") return value;
+    const all = Object.entries(value);
+    const most = depth === 0 ? 8 : 4;
+    const kept =
+      depth > 3
+        ? []
+        : all.slice(0, most).map(([key, entry]) => [key, shorten(entry, depth + 1)] as const);
+    const more = `… ${all.length - kept.length} more`;
+    if (Array.isArray(value))
+      return [...kept.map(([, entry]) => entry), ...(all.length > kept.length ? [more] : [])];
+    return { ...Object.fromEntries(kept), ...(all.length > kept.length ? { "…": more } : {}) };
+  };
+  return shorten(data, 0);
 }
 
 function shown(piece: BoardPiece, whole: boolean): BoardCardResult["pieces"][number] {
@@ -182,8 +212,8 @@ const look = Effect.fn("BoardCardTool.look")(
       (feed) => feeds.peek({ threadId, name: feed }),
       { concurrency: "unbounded" },
     );
-    const heard = views.map(({ feed: { name: feed, history }, state, samples }) =>
-      pieceHeard(feed, { whole: true, state, samples }, history),
+    const heard = views.map(({ feed: { name: feed }, state, samples }) =>
+      pieceHeard(feed, { whole: true, state, samples, kept: samples.length }),
     );
     const silent = views.flatMap(({ feed, state, samples }) =>
       samples.length > 0

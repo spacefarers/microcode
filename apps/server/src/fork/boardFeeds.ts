@@ -4,13 +4,16 @@ import {
   type BoardFeedControlInput,
   type BoardFeedInput,
   BoardFeedSample,
-  type BoardFeedState,
+  BoardFeedState,
   type BoardFeedSubscribeInput,
   type BoardFeedUpdate,
   BoardPieceError,
+  type ProviderInstanceId,
+  resolveProjectProviderInstanceEnabled,
   type ThreadId,
 } from "@t3tools/contracts";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -24,12 +27,15 @@ import * as Path from "effect/Path";
 import * as PubSub from "effect/PubSub";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
+import * as Semaphore from "effect/Semaphore";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import { redactCredentials } from "../feedback/scrubFeedback.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
+import * as ManagedProviders from "../policy/managedProviders.ts";
+import { deriveProviderInstanceConfigMap } from "../provider/ProviderInstanceRegistryHydration.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as AgentSourceControlEnvironment from "../sourceControl/AgentSourceControlEnvironment.ts";
 import { projectCommandsForAgent } from "../workspace/TaskFolders.ts";
@@ -47,6 +53,8 @@ const CHECK = "5 seconds";
 const QUIET_GAPS = 5;
 const GAPS_SEEN = 40;
 const ERROR_CHARS = 600;
+/** A shorter line of a secret, such as `}`, is no secret by itself. */
+const SECRET_LINE_CHARS = 8;
 
 /** The scripts behind bots' cards, and what they print. */
 export class BoardFeedService extends Context.Service<
@@ -59,7 +67,10 @@ export class BoardFeedService extends Context.Service<
       input: Omit<BoardFeedInput, "remove"> & { readonly name: string },
     ) => Effect.Effect<FeedView, BoardPieceError>;
     readonly control: (input: BoardFeedControlInput) => Effect.Effect<void, BoardPieceError>;
-    /** Looks at a feed for as long as the stream is held, which is what keeps it running. */
+    /**
+     * Looks at a feed for as long as the stream is held, which is what keeps it running, unless the
+     * viewer is `idle` and only wants what there is.
+     */
     readonly subscribe: (
       input: BoardFeedSubscribeInput,
     ) => Stream.Stream<BoardFeedUpdate, BoardPieceError>;
@@ -74,23 +85,41 @@ export interface FeedView {
   readonly feed: BoardFeed;
   readonly state: BoardFeedState;
   readonly samples: ReadonlyArray<BoardFeedSample>;
+  /** What the script wrote as errors lately, whether or not it went on. */
+  readonly errors: string;
 }
+
+type Target = Pick<BoardFeed, "threadId" | "name">;
 
 /** What a feed is doing, kept apart from what the bot wrote. */
 interface Running {
   samples: BoardFeedSample[];
-  /** What each sample weighs, and the number of the first one kept. */
+  /** What each sample weighs. */
   sizes: number[];
   bytes: number;
-  first: number;
+  /** How many values this history had, those it no longer holds included. */
+  taken: number;
+  /** Another script starts another history. */
+  era: number;
   state: BoardFeedState;
+  errors: string;
   viewers: number;
   fiber: Fiber.Fiber<void> | null;
   unsaved: boolean;
   readonly news: PubSub.PubSub<void>;
+  /** Starting and stopping one feed take turns, as a script can take seconds to end. */
+  readonly turns: Semaphore.Semaphore;
 }
 
-const IDLE: BoardFeedState = { status: "idle", error: null, dropping: false };
+/** What a script runs as. It ends when any of this changes. */
+interface Standing {
+  readonly cwd: string;
+  readonly instanceId: ProviderInstanceId;
+  readonly account: string;
+}
+
+const IDLE: BoardFeedState = { status: "idle", error: null, leftOut: null };
+const GONE: BoardFeedState = { ...IDLE, status: "blocked", error: "Its bot has no such feed now." };
 const fail = (message: string, cause?: unknown) =>
   new BoardPieceError({ message, ...(cause === undefined ? {} : { cause }) });
 const cannotSave = Effect.mapError((cause: unknown) => fail("Could not save the feed.", cause));
@@ -116,6 +145,27 @@ export function isQuiet(times: readonly number[], now: number): boolean {
   return now - last > Math.max(LIMITS.quietSeconds * 1000, usual * QUIET_GAPS);
 }
 
+/** Takes exact secrets out of text, each line of one that has several too, the longest first. */
+export function withoutSecrets(secrets: readonly string[]) {
+  const whole = secrets.map((secret) => secret.trim());
+  const spellings = [
+    ...new Set([
+      ...whole,
+      ...whole.map((secret) => encodeText(secret).slice(1, -1)),
+      ...whole.flatMap((secret) =>
+        secret
+          .split("\n")
+          .map((line) => line.trim())
+          .filter((line) => line.length >= SECRET_LINE_CHARS),
+      ),
+    ]),
+  ]
+    .filter((spelling) => spelling !== "")
+    .toSorted((a, b) => b.length - a.length);
+  return (text: string) =>
+    spellings.reduce((kept, spelling) => kept.replaceAll(spelling, "[redacted]"), text);
+}
+
 const make = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -124,6 +174,7 @@ const make = Effect.gen(function* () {
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   const pieces = yield* BoardPieces.BoardPieceService;
   const scope = yield* Effect.scope;
+  const windows = yield* HostProcess.isWindows;
   const services = yield* Effect.context<
     FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
   >();
@@ -135,19 +186,21 @@ const make = Effect.gen(function* () {
     secrets: yield* SecretResolver.SecretResolver,
   });
 
+  /** One per feed looked at since the server started, a removed one included: others may hold it. */
   const runs = new Map<string, Running>();
-  const fileOf = ({ threadId, name }: Pick<BoardFeed, "threadId" | "name">, kind: string) =>
+  const fileOf = ({ threadId, name }: Target, kind: string) =>
     path.join(
       store.directory,
       `${encodeURIComponent(threadId)}.${encodeURIComponent(name)}.${kind}`,
     );
+  const feedOf = (target: Target) => store.load.pipe(Effect.map((all) => all.get(itemId(target))));
 
   /** The feed's run, with the history it had when the server last stopped. */
-  const runOf = Effect.fn("BoardFeeds.runOf")(function* (feed: BoardFeed) {
-    const id = itemId(feed);
+  const runOf = Effect.fn("BoardFeeds.runOf")(function* (target: Target) {
+    const id = itemId(target);
     const known = runs.get(id);
     if (known !== undefined) return known;
-    const saved = yield* fs.readFileString(fileOf(feed, "history")).pipe(
+    const saved = yield* fs.readFileString(fileOf(target, HISTORY)).pipe(
       Effect.map(decodeHistory),
       Effect.orElseSucceed(() => Option.none()),
     );
@@ -157,41 +210,44 @@ const make = Effect.gen(function* () {
       samples,
       sizes,
       bytes: sizes.reduce((sum, size) => sum + size, 0),
-      first: 0,
-      state: feed.paused ? { ...IDLE, status: "paused" } : IDLE,
+      taken: samples.length,
+      era: 0,
+      state: IDLE,
+      errors: "",
       viewers: 0,
       fiber: null,
       unsaved: false,
       news: yield* PubSub.sliding<void>(1),
+      turns: yield* Semaphore.make(1),
     };
     const raced = runs.get(id);
     if (raced !== undefined) return raced;
     runs.set(id, run);
     return run;
   });
-  const tell = (run: Running) => PubSub.publish(run.news, undefined);
   const setState = (run: Running, next: Partial<BoardFeedState>) => {
     run.state = { ...run.state, ...next };
-    return tell(run);
+    return PubSub.publish(run.news, undefined);
   };
+  const stateOf = (feed: BoardFeed | undefined, run: Running): BoardFeedState =>
+    feed === undefined ? GONE : feed.paused ? { ...IDLE, status: "paused" } : run.state;
 
   const saveHistory = Effect.fn("BoardFeeds.saveHistory")(
-    function* (feed: BoardFeed, run: Running) {
+    function* (target: Target, run: Running) {
       if (!run.unsaved) return;
       run.unsaved = false;
       yield* fs.makeDirectory(store.directory, { recursive: true });
-      yield* fs.writeFileString(fileOf(feed, "history"), encodeHistory(run.samples), {
+      yield* fs.writeFileString(fileOf(target, HISTORY), encodeHistory(run.samples), {
         mode: 0o600,
       });
     },
     Effect.catch((cause) => Effect.logWarning("A feed's history could not be saved", { cause })),
   );
 
-  const feedOf = (target: Pick<BoardFeed, "threadId" | "name">) =>
-    store.load.pipe(Effect.map((all) => all.get(itemId(target))));
-
-  /** Why the feed may not run now, or null. Asked again and again, as its bot can change. */
-  const blockedBy = Effect.fn("BoardFeeds.blockedBy")(function* (threadId: ThreadId) {
+  /** What the script would run as, or why it may not run. Asked again and again, as bots change. */
+  const standingOf = Effect.fn("BoardFeeds.standingOf")(function* (threadId: ThreadId) {
+    const no = (blocked: string): Result.Result<Standing, string> => Result.fail(blocked);
+    if (windows) return no("Feeds run on macOS and Linux.");
     const thread = yield* projections
       .getThreadShell(threadId)
       .pipe(Effect.orElseSucceed(() => null));
@@ -201,84 +257,24 @@ const make = Effect.gen(function* () {
       thread.settledOverride === "settled" ||
       !(yield* hasBoardCard(projections, threadId))
     )
-      return "Its bot is archived.";
+      return no("Its bot is archived.");
     // The server runs it itself, outside the bot's sandbox and approvals, so the bot must be one
     // that may run any command without asking.
-    return projectCommandsForAgent(
-      thread.linkOrigin,
-      thread,
-      settings.managedPolicy?.limits?.maxRuntimeMode,
-    ) === "permitted"
-      ? null
-      : "Its bot needs full access, and not be in plan mode.";
-  });
-
-  /** Adds what the script printed, within what a card can show and the server can keep. */
-  const taker = (feed: BoardFeed, run: Running, clean: (text: string) => string) => {
-    const read = lineReader(LIMITS.lineBytes);
-    let second = 0;
-    let lines = 0;
-    let bytes = 0;
-    const take = Effect.fnUntraced(function* (text: string) {
-      const now = yield* Clock.currentTimeMillis;
-      if (now - second >= 1000) {
-        // A whole second without leaving anything out, and the card stops saying so.
-        if (run.state.dropping && lines <= LIMITS.linesPerSecond && bytes <= LIMITS.bytesPerSecond)
-          run.state = { ...run.state, dropping: false };
-        second = now;
-        lines = 0;
-        bytes = 0;
-      }
-      const taken = read(text);
-      const before = run.first + run.samples.length;
-      let dropping = run.state.dropping || taken.tooLong > 0;
-      for (const line of taken.lines) {
-        if (line.trim() === "") continue;
-        const size = Buffer.byteLength(line);
-        lines += 1;
-        bytes += size;
-        if (lines > LIMITS.linesPerSecond || bytes > LIMITS.bytesPerSecond) {
-          dropping = true;
-          continue;
-        }
-        const spelled = clean(line);
-        const value = cleanJson(Option.getOrElse(parseJson(spelled), () => spelled));
-        if (Result.isFailure(value)) {
-          dropping = true;
-          continue;
-        }
-        run.samples.push({ at: now, value: value.success });
-        run.sizes.push(size);
-        run.bytes += size;
-      }
-      let extra = 0;
-      while (run.samples.length - extra > feed.history || run.bytes > LIMITS.historyBytes)
-        run.bytes -= run.sizes[extra++]!;
-      if (extra > 0) {
-        run.samples.splice(0, extra);
-        run.sizes.splice(0, extra);
-        run.first += extra;
-      }
-      const added = run.first + run.samples.length > before;
-      if (!added && dropping === run.state.dropping) return;
-      if (!added) return yield* setState(run, { dropping });
-      run.unsaved = true;
-      yield* setState(run, { status: "live", error: null, dropping });
-    });
-    return Effect.fnUntraced(function* (text: string) {
-      yield* take(text);
-      // Not reading on makes the script wait, where dropping alone would keep the server busy with it.
-      if (lines > LIMITS.linesPerSecond || bytes > LIMITS.bytesPerSecond)
-        yield* Effect.sleep(Math.max(0, second + 1000 - (yield* Clock.currentTimeMillis)));
-    });
-  };
-
-  /** One run of the script. Answers why it ended, or null when it did what it should. */
-  const runOnce = Effect.fn("BoardFeeds.runOnce")(function* (feed: BoardFeed, run: Running) {
-    const thread = yield* projections
-      .getThreadShell(feed.threadId)
-      .pipe(Effect.orElseSucceed(() => null));
-    if (thread === null) return "Its bot is gone.";
+    const { managedPolicy } = settings;
+    if (
+      projectCommandsForAgent(thread.linkOrigin, thread, managedPolicy?.limits?.maxRuntimeMode) !==
+      "permitted"
+    )
+      return no("Its bot needs full access, and not be in plan mode.");
+    const { instanceId } = thread.modelSelection;
+    const current = yield* settings.getSettings.pipe(Effect.orElseSucceed(() => null));
+    const instance = current && deriveProviderInstanceConfigMap(current)[instanceId];
+    if (
+      !instance ||
+      !resolveProjectProviderInstanceEnabled(current, thread.projectId, instanceId) ||
+      ManagedProviders.disallowedDriverReason(managedPolicy, instance.driver) !== undefined
+    )
+      return no("Its bot's provider is turned off.");
     const [project] = yield* sql<{ readonly workspace_root: string }>`
       SELECT workspace_root FROM projection_projects
       WHERE project_id = ${thread.projectId} AND deleted_at IS NULL
@@ -287,49 +283,133 @@ const make = Effect.gen(function* () {
       Effect.orElseSucceed(() => []),
     );
     const cwd = thread.worktreePath ?? project?.workspace_root;
-    if (cwd === undefined) return "Its bot's project folder could not be found.";
-    const resolved = yield* Effect.result(shellEnvironment(cwd, thread.modelSelection.instanceId));
+    if (cwd === undefined) return no("Its bot's project folder could not be found.");
+    const account = encodeAny([cwd, instanceId, instance]);
+    return Result.succeed({ cwd, instanceId, account } satisfies Standing);
+  });
+
+  /** Adds what the script printed, within what a card can show and the server can keep. */
+  const taker = (feed: BoardFeed, run: Running, clean: (text: string) => string) => {
+    const read = lineReader(LIMITS.lineBytes);
+    let second = 0;
+    let lines = 0;
+    let bytes = 0;
+    const isFast = () => lines > LIMITS.linesPerSecond || bytes > LIMITS.bytesPerSecond;
+    const take = Effect.fnUntraced(function* (text: string) {
+      const now = yield* Clock.currentTimeMillis;
+      let { leftOut } = run.state;
+      if (now - second >= 1000) {
+        // A whole second without leaving anything out, and the card stops saying so.
+        if (!isFast()) leftOut = null;
+        second = now;
+        lines = 0;
+        bytes = 0;
+      }
+      const taken = read(text);
+      if (taken.tooLong > 0) leftOut = "long";
+      const before = run.taken;
+      for (const line of taken.lines) {
+        if (line.trim() === "") continue;
+        const size = Buffer.byteLength(line);
+        lines += 1;
+        bytes += size;
+        if (isFast()) {
+          leftOut = "fast";
+          continue;
+        }
+        // Parsed first: JSON can spell a secret in ways that only match once it is read.
+        const value = cleanJson(
+          Option.getOrElse(parseJson(line), () => line),
+          clean,
+        );
+        if (Result.isFailure(value)) {
+          leftOut = "long";
+          continue;
+        }
+        run.samples.push({ at: now, value: value.success });
+        run.sizes.push(size);
+        run.bytes += size;
+        run.taken += 1;
+      }
+      let extra = 0;
+      while (run.samples.length - extra > feed.history || run.bytes > LIMITS.historyBytes)
+        run.bytes -= run.sizes[extra++]!;
+      run.samples.splice(0, extra);
+      run.sizes.splice(0, extra);
+      if (run.taken > before) run.unsaved = true;
+      else if (leftOut === run.state.leftOut) return;
+      yield* setState(run, { status: "live", error: null, leftOut });
+    });
+    return Effect.fnUntraced(function* (text: string) {
+      yield* take(text);
+      // Not reading on makes the script wait, where dropping alone would keep the server busy with it.
+      if (isFast())
+        yield* Effect.sleep(Math.max(0, second + 1000 - (yield* Clock.currentTimeMillis)));
+    });
+  };
+
+  /** One run of the script. Answers why it failed, or null when it did what it should. */
+  const runOnce = Effect.fn("BoardFeeds.runOnce")(function* (
+    feed: BoardFeed,
+    run: Running,
+    { cwd, instanceId }: Standing,
+  ) {
+    const resolved = yield* Effect.result(shellEnvironment(cwd, instanceId));
     if (Result.isFailure(resolved)) return resolved.failure;
     const { env, secrets } = resolved.success;
-    // Exact values, since a password looks like nothing in particular, the longest first.
-    const spellings = [
-      ...new Set(
-        secrets.flatMap((secret) => [secret.trim(), encodeText(secret.trim()).slice(1, -1)]),
-      ),
-    ].toSorted((a, b) => b.length - a.length);
-    const clean = (text: string) =>
-      spellings.reduce((kept, spelling) => kept.replaceAll(spelling, "[redacted]"), text);
-    const before = run.first + run.samples.length;
+    const clean = withoutSecrets(secrets);
+    const before = run.taken;
+    run.errors = "";
     const ended = yield* runFeedProcess({
       script: feed.script,
-      file: fileOf(feed, "script"),
+      file: fileOf(feed, SCRIPT),
       cwd,
       env,
       onText: taker(feed, run, clean),
+      onErrors: (errors) => {
+        run.errors = redactCredentials(clean(errors)).trim().slice(-ERROR_CHARS);
+      },
     }).pipe(Effect.provideContext(services), Effect.result);
     if (Result.isFailure(ended)) return `It could not start: ${ended.failure.message}`;
-    const { code, errors } = ended.success;
+    const { failure, errors } = ended.success;
     // A pipe hides the failure of all but its last command, so silence counts as one too.
-    const silent = run.first + run.samples.length === before;
-    if (code === 0 && !silent && feed.everySeconds !== null) return null;
-    const how = code === 0 ? "It ended" : `It ended with code ${code}`;
-    return redactCredentials(
-      clean(`${how}${silent ? " without printing a value" : ""}. ${errors}`.trim()),
-    ).slice(0, ERROR_CHARS);
+    const silent = run.taken === before;
+    if (failure === null && !silent && feed.everyMinutes !== null) return null;
+    const how = `It ended${failure === null ? "" : ` ${failure}`}`;
+    const what = !silent
+      ? ""
+      : run.state.leftOut === "long"
+        ? `: every value was over the limit of ${LIMITS.lineBytes} bytes a line`
+        : " without printing a value";
+    return redactCredentials(clean(`${how}${what}. ${errors}`.trim())).slice(0, ERROR_CHARS);
   });
 
-  const running = () => [...runs.values()].filter((run) => BUSY.has(run.state.status)).length;
+  const othersRunning = (run: Running) =>
+    [...runs.values()].filter((other) => other !== run && BUSY.has(other.state.status)).length;
 
-  /** Ends when the feed may no longer run, and meanwhile notices silence and saves its history. */
-  const watch = Effect.fn("BoardFeeds.watch")(function* (feed: BoardFeed, run: Running) {
-    let savedAt = yield* Clock.currentTimeMillis;
+  /** Ends when the script may no longer run as it does. Meanwhile it notices silence, and saves. */
+  const watch = Effect.fn("BoardFeeds.watch")(function* (
+    feed: BoardFeed,
+    run: Running,
+    standing: Standing,
+  ) {
+    const startedAt = yield* Clock.currentTimeMillis;
+    let savedAt = startedAt;
     for (;;) {
       yield* Effect.sleep(CHECK);
-      if ((yield* blockedBy(feed.threadId)) !== null) return null;
+      const next = yield* standingOf(feed.threadId);
+      if (Result.isFailure(next) || next.success.account !== standing.account) return;
       const now = yield* Clock.currentTimeMillis;
-      const times = run.samples.map((sample) => sample.at);
-      if (run.state.status === "live" && isQuiet(times, now))
-        yield* setState(run, { status: "quiet" });
+      const { status } = run.state;
+      const isSilent =
+        status === "starting"
+          ? now - startedAt > LIMITS.quietSeconds * 1000
+          : status === "live" &&
+            isQuiet(
+              run.samples.map((sample) => sample.at),
+              now,
+            );
+      if (isSilent) yield* setState(run, { status: "quiet", error: run.errors || null });
       if (now - savedAt >= LIMITS.saveSeconds * 1000) {
         savedAt = now;
         yield* saveHistory(feed, run);
@@ -344,65 +424,80 @@ const make = Effect.gen(function* () {
   ) {
     let failures = 0;
     for (;;) {
-      const blocked =
-        (yield* blockedBy(feed.threadId)) ??
-        (running() >= LIMITS.atOnce ? "Too many feeds are running. Pause one." : null);
-      if (blocked !== null) {
-        yield* setState(run, { status: "blocked", error: blocked });
+      const standing = yield* standingOf(feed.threadId);
+      const blocked = Result.isFailure(standing)
+        ? standing.failure
+        : othersRunning(run) >= LIMITS.atOnce
+          ? "Too many feeds are running. Pause one."
+          : null;
+      if (blocked !== null || Result.isFailure(standing)) {
+        if (run.state.error !== blocked)
+          yield* setState(run, { status: "blocked", error: blocked, leftOut: null });
         yield* Effect.sleep(CHECK);
         continue;
       }
       const startedAt = yield* Clock.currentTimeMillis;
-      const before = run.first + run.samples.length;
-      yield* setState(run, { status: "starting" });
-      const why = yield* Effect.raceFirst(runOnce(feed, run), watch(feed, run));
+      const before = run.taken;
+      yield* setState(run, { status: "starting", leftOut: null });
+      const why = yield* Effect.raceFirst(
+        runOnce(feed, run, standing.success),
+        watch(feed, run, standing.success),
+      );
       yield* saveHistory(feed, run);
+      if (why === undefined) continue;
       if (why === null) {
         failures = 0;
-        if (feed.everySeconds === null) continue;
         yield* setState(run, { status: "waiting", error: null });
-        yield* Effect.sleep(`${feed.everySeconds} seconds`);
+        yield* Effect.sleep(`${feed.everyMinutes ?? 1} minutes`);
         continue;
       }
       const lived = (yield* Clock.currentTimeMillis) - startedAt;
-      const worked =
-        lived >= LIMITS.settledSeconds * 1000 && run.first + run.samples.length > before;
+      const worked = lived >= LIMITS.settledSeconds * 1000 && run.taken > before;
       failures = worked ? 1 : failures + 1;
       yield* setState(run, { status: "reconnecting", error: why });
       yield* Effect.sleep(`${restartSeconds(failures)} seconds`);
     }
   });
 
-  const start = Effect.fn("BoardFeeds.start")(function* (feed: BoardFeed) {
-    const run = yield* runOf(feed);
-    if (run.fiber !== null || feed.paused) return;
+  /**
+   * One at a time per feed, and to the end even when whoever asked is gone. What it starts or stops
+   * is the feed as saved by then, which is why it reads the feed itself.
+   */
+  const inTurn = Effect.fn("BoardFeeds.inTurn")(function* <A, E>(
+    target: Target,
+    use: (run: Running, feed: BoardFeed | undefined) => Effect.Effect<A, E>,
+  ) {
+    const run = yield* runOf(target);
+    return yield* run.turns.withPermit(
+      Effect.gen(function* () {
+        return yield* use(run, yield* feedOf(target));
+      }),
+    );
+  }, Effect.uninterruptible);
+
+  const start = Effect.fn("BoardFeeds.start")(function* (
+    run: Running,
+    feed: BoardFeed | undefined,
+  ) {
+    if (run.fiber !== null || feed === undefined || feed.paused) return;
     run.fiber = yield* keepRunning(feed, run).pipe(
+      Effect.interruptible,
       Effect.catchCause((cause) => Effect.logWarning("A feed stopped", { cause })),
       Effect.forkIn(scope),
     );
   });
   /** Ends its processes before it answers. */
-  const stop = Effect.fn("BoardFeeds.stop")(function* (
-    feed: BoardFeed,
-    status: BoardFeedState["status"],
-  ) {
-    const run = yield* runOf(feed);
-    const { fiber } = run;
+  const stop = Effect.fn("BoardFeeds.stop")(function* (run: Running, target: Target) {
+    if (run.fiber !== null) yield* Fiber.interrupt(run.fiber);
     run.fiber = null;
-    if (fiber !== null) yield* Fiber.interrupt(fiber);
-    yield* saveHistory(feed, run);
-    yield* setState(run, { status, ...(status === "idle" ? {} : { error: null }) });
+    yield* saveHistory(target, run);
+    yield* setState(run, IDLE);
   });
-
-  /** Whether a piece of the bot's card names the feed; without one there is nothing to run it for. */
-  const isShown = Effect.fn("BoardFeeds.isShown")(function* (feed: BoardFeed) {
-    const card = yield* pieces.list(feed.threadId).pipe(Effect.orElseSucceed(() => []));
-    return card.some((piece) => !piece.paused && piece.feeds.includes(feed.name));
-  });
+  const isWatched = (run: Running, feed: BoardFeed) => run.viewers > 0 || feed.keep;
 
   /** Counts a viewer for as long as the scope lasts. The last one to leave is waited for a while. */
-  const viewer = Effect.fn("BoardFeeds.viewer")(function* (feed: BoardFeed) {
-    const run = yield* runOf(feed);
+  const viewer = Effect.fn("BoardFeeds.viewer")(function* (target: Target) {
+    const run = yield* runOf(target);
     yield* Effect.acquireRelease(
       Effect.sync(() => {
         run.viewers += 1;
@@ -412,46 +507,57 @@ const make = Effect.gen(function* () {
           run.viewers -= 1;
         }).pipe(
           Effect.andThen(
-            Effect.gen(function* () {
-              yield* Effect.sleep(`${LIMITS.lingerSeconds} seconds`);
-              const now = yield* feedOf(feed);
-              if (now !== undefined && !now.keep && run.viewers === 0 && run.fiber !== null)
-                yield* stop(now, "idle");
-            }).pipe(Effect.ignore, Effect.forkIn(scope)),
+            Effect.sleep(`${LIMITS.lingerSeconds} seconds`).pipe(
+              Effect.andThen(
+                inTurn(target, (_, feed) =>
+                  run.fiber !== null && !(feed && isWatched(run, feed))
+                    ? stop(run, target)
+                    : Effect.void,
+                ),
+              ),
+              Effect.ignore,
+              Effect.interruptible,
+              Effect.forkIn(scope),
+            ),
           ),
         ),
     );
-    yield* start(feed);
+    yield* inTurn(target, start).pipe(cannotSave);
     return run;
   });
 
-  const known = Effect.fn("BoardFeeds.known")(function* (
-    target: Pick<BoardFeed, "threadId" | "name">,
-  ) {
+  const known = Effect.fn("BoardFeeds.known")(function* (target: Target) {
     return (yield* feedOf(target)) ?? (yield* fail(`There is no feed "${target.name}".`));
   });
 
-  const subscribe: BoardFeedService["Service"]["subscribe"] = ({ threadId, name, piece }) =>
+  const subscribe: BoardFeedService["Service"]["subscribe"] = ({ threadId, name, piece, idle }) =>
     Stream.unwrap(
       Effect.gen(function* () {
         const { feeds } = yield* pieces.get({ threadId, name: piece });
         if (!feeds.includes(name))
           return yield* fail(`This piece may not hear "${name}": its bot did not name it.`);
-        const run = yield* viewer(yield* known({ threadId, name }));
+        const target = { threadId, name };
+        const run = yield* idle ? runOf(target) : viewer(target);
         const news = yield* PubSub.subscribe(run.news);
         const storeNews = yield* PubSub.subscribe(store.changes);
-        let sent = -1;
-        let shown: BoardFeed | null = null;
+        let had: { era: number; taken: number; state: BoardFeedState } | null = null;
+        let shown: BoardFeed | null | undefined;
+        /** What this viewer lacks by now, or null when that is nothing. */
         const lacks = Effect.gen(function* () {
-          const feed = yield* known({ threadId, name });
-          const whole = sent < run.first;
+          const feed = (yield* feedOf(target)) ?? null;
+          const state = stateOf(feed ?? undefined, run);
+          const { era, taken, samples } = run;
+          const fresh = had?.era === era ? taken - had.taken : Infinity;
+          const whole = fresh > samples.length;
+          if (had !== null && feed === shown && fresh === 0 && same(state, had.state)) return null;
           const update: BoardFeedUpdate = {
             ...(feed === shown ? {} : { feed }),
             whole,
-            state: run.state,
-            samples: run.samples.slice(whole ? 0 : sent - run.first),
+            state,
+            samples: whole ? [...samples] : samples.slice(samples.length - fresh),
+            kept: samples.length,
           };
-          sent = run.first + run.samples.length;
+          had = { era, taken, state };
           shown = feed;
           return update;
         });
@@ -463,13 +569,18 @@ const make = Effect.gen(function* () {
               Effect.sleep(`${LIMITS.batchMs} millis`).pipe(Effect.andThen(lacks)),
             ),
           ),
-        );
+        ).pipe(Stream.filter((update) => update !== null));
       }),
     );
 
   const viewOf = Effect.fn("BoardFeeds.viewOf")(function* (feed: BoardFeed) {
     const run = yield* runOf(feed);
-    return { feed, state: run.state, samples: [...run.samples] } satisfies FeedView;
+    return {
+      feed,
+      state: stateOf(feed, run),
+      samples: [...run.samples],
+      errors: run.errors,
+    } satisfies FeedView;
   });
 
   const list: BoardFeedService["Service"]["list"] = Effect.fn("BoardFeeds.list")(function* (
@@ -481,114 +592,132 @@ const make = Effect.gen(function* () {
   const peek: BoardFeedService["Service"]["peek"] = Effect.fn("BoardFeeds.peek")(function* (
     target,
   ) {
-    const feed = yield* known(target);
-    const run = yield* viewer(feed);
+    const run = yield* viewer(yield* known(target));
     const deadline = (yield* Clock.currentTimeMillis) + LIMITS.peekSeconds * 1000;
-    const ready = new Set<BoardFeedState["status"]>([
-      "live",
-      "waiting",
-      "reconnecting",
-      "paused",
-      "blocked",
-    ]);
-    while (!ready.has(run.state.status) && (yield* Clock.currentTimeMillis) < deadline)
-      yield* Effect.sleep("200 millis");
+    const isEarly = Effect.gen(function* () {
+      const { status } = stateOf(yield* known(target), run);
+      return (
+        (status === "idle" || status === "starting") && (yield* Clock.currentTimeMillis) < deadline
+      );
+    });
+    while (yield* isEarly) yield* Effect.sleep("200 millis");
     // A moment more, so several values, or one of each device, are in.
     if (run.state.status === "live") yield* Effect.sleep("1 second");
-    return yield* viewOf(feed);
+    return yield* viewOf(yield* known(target));
   }, Effect.scoped);
 
   const write: BoardFeedService["Service"]["write"] = Effect.fn("BoardFeeds.write")(function* (
     threadId,
-    { name, script, every, history, keep },
+    { name, script, everyMinutes, history, keep },
   ) {
-    const before = yield* feedOf({ threadId, name });
-    const next = script ?? before?.script;
-    if (!next?.trim()) return yield* fail(`"${name}" is new, so pass its script.`);
-    if (every !== undefined && every !== null && every < LIMITS.minEverySeconds)
-      return yield* fail(
-        `Every ${every} seconds is a stream: leave out \`every\`, and have the script stay up and print again and again by itself. Runs that end are at least ${LIMITS.minEverySeconds} seconds apart.`,
-      );
-    if (redactCredentials(next) !== next)
+    const target = { threadId, name };
+    if (script !== undefined && redactCredentials(script) !== script)
       return yield* fail(
         "The script holds what looks like a credential. Have it read one where it is stored, and never print it.",
       );
-    const blocked = yield* blockedBy(threadId);
-    if (blocked !== null) return yield* fail(blocked);
+    if (script !== undefined && HIDES_ERRORS.test(script))
+      return yield* fail(
+        "The script throws its errors away (2>/dev/null). Leave them: you get them back, and the card shows them when no values come.",
+      );
+    const standing = yield* standingOf(threadId);
+    if (Result.isFailure(standing)) return yield* fail(standing.failure);
     const now = DateTime.formatIso(yield* DateTime.now);
-    const outcome: { feed?: BoardFeed } = {};
-    yield* store
-      .change({ threadId, name }, (current, all) => {
-        if (current === undefined && store.ofThread(all, threadId).length >= LIMITS.perBot)
-          return undefined;
-        outcome.feed = {
+    yield* inTurn(target, (run, before) =>
+      Effect.gen(function* () {
+        const next = script ?? before?.script;
+        if (!next?.trim()) return yield* fail(`"${name}" is new, so pass its script.`);
+        const all = yield* store.load;
+        if (before === undefined && store.ofThread(all, threadId).length >= LIMITS.perBot)
+          return yield* fail(`A bot has at most ${LIMITS.perBot} feeds. Remove or reuse one.`);
+        const feed: BoardFeed = {
           threadId,
           name,
           script: next,
-          everySeconds: every === undefined ? (current?.everySeconds ?? null) : every,
-          keep: keep ?? current?.keep ?? false,
-          history: history ?? current?.history ?? LIMITS.history,
-          paused: current?.paused ?? false,
-          createdAt: current?.createdAt ?? now,
+          // How often it runs is part of what the script is, so another one starts from the default.
+          everyMinutes:
+            everyMinutes !== undefined
+              ? everyMinutes
+              : script === undefined
+                ? (before?.everyMinutes ?? null)
+                : null,
+          keep: keep ?? before?.keep ?? false,
+          history: history ?? before?.history ?? LIMITS.history,
+          paused: before?.paused ?? false,
+          createdAt: before?.createdAt ?? now,
           writtenAt: now,
         };
-        return outcome.feed;
-      })
-      .pipe(cannotSave);
-    const { feed } = outcome;
-    if (feed === undefined)
-      return yield* fail(`A bot has at most ${LIMITS.perBot} feeds. Remove or reuse one.`);
-    // Whoever is looking sees the new script at once; its history may not fit what it prints now.
-    const run = yield* runOf(feed);
-    yield* stop(feed, "idle");
-    if (before !== undefined && before.script !== feed.script) {
-      run.first += run.samples.length;
-      run.samples = [];
-      run.sizes = [];
-      run.bytes = 0;
-      run.unsaved = true;
-    }
-    return yield* peek(feed);
+        yield* store.change(target, () => feed).pipe(cannotSave);
+        yield* stop(run, target);
+        // What another script printed may not fit what this one does.
+        if (before?.script !== feed.script) yield* forget(run, target);
+        if (isWatched(run, feed)) yield* start(run, feed);
+      }),
+    );
+    return yield* peek(target);
+  });
+
+  /** Starts its history over. */
+  const forget = Effect.fn("BoardFeeds.forget")(function* (run: Running, target: Target) {
+    Object.assign(run, { samples: [], sizes: [], bytes: 0, taken: 0, era: run.era + 1 });
+    run.unsaved = false;
+    yield* fs.remove(fileOf(target, HISTORY), { force: true }).pipe(Effect.ignore);
+    yield* setState(run, {});
   });
 
   const control: BoardFeedService["Service"]["control"] = Effect.fn("BoardFeeds.control")(
     function* ({ action, ...target }) {
-      const feed = yield* known(target);
-      if (action === "remove") {
-        yield* stop(feed, "idle");
-        yield* store.change(target, () => null).pipe(cannotSave);
-        runs.delete(itemId(feed));
-        yield* fs.remove(fileOf(feed, "history"), { force: true }).pipe(Effect.ignore);
-        return;
-      }
-      const paused = action === "pause";
-      yield* store
-        .change(target, (current) => (current ? { ...current, paused } : undefined))
-        .pipe(cannotSave);
-      yield* stop(feed, paused ? "paused" : "idle");
-      const run = yield* runOf(feed);
-      if (!paused && (run.viewers > 0 || feed.keep)) yield* start({ ...feed, paused });
+      yield* known(target);
+      yield* inTurn(target, (run, feed) =>
+        Effect.gen(function* () {
+          if (feed === undefined) return;
+          // Saved first, so nothing that starts feeds finds it as it was.
+          if (action === "remove") {
+            yield* store.change(target, () => null).pipe(cannotSave);
+            yield* stop(run, target);
+            return yield* forget(run, target);
+          }
+          const next = { ...feed, paused: action === "pause" };
+          yield* store.change(target, () => next).pipe(cannotSave);
+          yield* stop(run, target);
+          if (isWatched(run, next)) yield* start(run, next);
+        }),
+      );
     },
   );
 
-  // Those that run for their history start with the server, and stop with the card that shows them.
-  yield* store.dropOrphans.pipe(
-    Effect.andThen(
-      Effect.forever(
+  /** Whether a piece of the bot's card names the feed; without one there is nothing to run it for. */
+  const isShown = Effect.fn("BoardFeeds.isShown")(function* (feed: BoardFeed) {
+    const card = yield* pieces.list(feed.threadId).pipe(Effect.orElseSucceed(() => []));
+    return card.some((piece) => !piece.paused && piece.feeds.includes(feed.name));
+  });
+
+  /** Those that run for their history start with the server, and stop with the card that shows them. */
+  const tend = Effect.gen(function* () {
+    for (const { keep, ...target } of (yield* store.load).values()) {
+      if (!keep) continue;
+      yield* inTurn(target, (run, feed) =>
         Effect.gen(function* () {
-          for (const feed of (yield* store.load).values()) {
-            if (!feed.keep) continue;
-            const run = yield* runOf(feed);
-            const shown = yield* isShown(feed);
-            if (shown && run.fiber === null) yield* start(feed);
-            else if (!shown && run.fiber !== null && run.viewers === 0) yield* stop(feed, "idle");
-          }
-        }).pipe(
-          Effect.catchCause((cause) => Effect.logWarning("Feeds could not be checked", { cause })),
-          Effect.andThen(Effect.sleep(CHECK)),
-        ),
-      ),
-    ),
+          if (feed === undefined || run.viewers > 0) return;
+          if (yield* isShown(feed)) return yield* start(run, feed);
+          if (run.fiber !== null) yield* stop(run, target);
+        }),
+      );
+    }
+  }).pipe(Effect.catchCause((cause) => Effect.logWarning("Feeds could not be checked", { cause })));
+
+  /** What deleted bots' feeds printed, and scripts a crash left behind. */
+  const dropFiles = Effect.gen(function* () {
+    const kept = new Set([...(yield* store.load).values()].map((feed) => fileOf(feed, HISTORY)));
+    for (const name of yield* fs.readDirectory(store.directory)) {
+      const file = path.join(store.directory, name);
+      const isOld = name.endsWith(`.${HISTORY}`) ? !kept.has(file) : name.includes(`.${SCRIPT}`);
+      if (isOld) yield* fs.remove(file, { force: true });
+    }
+  }).pipe(Effect.ignore);
+
+  yield* store.dropOrphans.pipe(
+    Effect.andThen(dropFiles),
+    Effect.andThen(Effect.forever(tend.pipe(Effect.andThen(Effect.sleep(CHECK))))),
     Effect.forkIn(scope),
   );
   yield* Effect.addFinalizer(() =>
@@ -610,7 +739,12 @@ const make = Effect.gen(function* () {
   return BoardFeedService.of({ list, write, control, subscribe, peek });
 });
 
+const HIDES_ERRORS = /(?:2|&)>+\s*\/dev\/null/;
+const HISTORY = "history";
+const SCRIPT = "script";
 const encodeText = Schema.encodeSync(Schema.fromJsonString(Schema.String));
+const encodeAny = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
+const same = Schema.toEquivalence(BoardFeedState);
 const BUSY: ReadonlySet<BoardFeedState["status"]> = new Set([
   "starting",
   "live",

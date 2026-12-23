@@ -16,7 +16,7 @@ export const BOARD_PIECE_LIMITS = {
   /** Sites, and tools, one piece may declare. */
   accessPerPiece: 12,
   livesPerPiece: 12,
-  /** What one `board.live` may load. */
+  /** What one `useLive` may load. */
   resultBytes: 64_000,
   /** What the server passes to a page in one answer. */
   responseBytes: 1_000_000,
@@ -36,7 +36,7 @@ export const BOARD_PIECE_LIMITS = {
   maxSeconds: 24 * 60 * 60,
   /** The longest wait between tries of a load that keeps failing, unless its own is longer. */
   maxBackoffSeconds: 5 * 60,
-  /** What a piece may keep with `board.save`. */
+  /** What a piece may keep with `useSaved`. */
   stateBytes: 8_000,
   /** The shortest time between two saves of one piece. */
   saveEveryMs: 500,
@@ -48,7 +48,7 @@ const Name = TrimmedNonEmptyString.check(
   Schema.isPattern(/^[^\p{Cc}"'`\\]+$/u),
 );
 
-/** What a `board.live` of a piece loaded last, kept so a card shows it at once. */
+/** What a `useLive` of a piece loaded last, kept so a card shows it at once. */
 export const BoardResult = Schema.Struct({
   data: Schema.Unknown,
   /** When it last loaded. Data is as of then. */
@@ -64,16 +64,20 @@ export const BoardPiece = Schema.Struct({
   /** The bot's main thread, which the piece's tool calls act as. */
   threadId: ThreadId,
   name: Name,
-  /** HTML with scripts, run in a sandboxed page. */
+  /** One React component in TSX, as its bot wrote it. */
   code: Schema.String,
+  /** The same as plain JavaScript, which its sandboxed page runs. */
+  compiled: Schema.String,
+  /** The version of the library it was written for. */
+  library: Schema.Int,
   /** The only sites and tools its page may reach, set with the code and never by it. */
   sites: Schema.Array(Schema.String),
   tools: Schema.Array(Schema.String),
   /** The bot's feeds its page may hear, by name. */
   feeds: Schema.Array(Schema.String),
-  /** By the name of the `board.live`. */
+  /** By the name of the `useLive`. */
   results: Schema.Record(Schema.String, BoardResult),
-  /** What the code keeps with `board.save`; null until it has. */
+  /** What the code keeps with `useSaved`; null until it has. */
   state: Schema.Unknown,
   /** How many times `state` changed, so a page knows whether it is newer than its own. */
   saves: Schema.Int,
@@ -184,7 +188,7 @@ export const BoardCardInput = Schema.Struct({
   ),
   code: Schema.optional(
     Schema.String.check(Schema.isMaxLength(limits.codeChars)).annotate({
-      description: "All of its HTML and JavaScript. Required for a new piece.",
+      description: "Its whole TSX module. Required for a new piece.",
     }),
   ),
   edits: Schema.optional(
@@ -200,12 +204,12 @@ export const BoardCardInput = Schema.Struct({
   tools: Schema.optional(
     Schema.Array(Schema.String)
       .check(Schema.isMaxLength(limits.accessPerPiece))
-      .annotate({ description: "Your tools `board.call` may use, by name. Replaces the list." }),
+      .annotate({ description: "Your tools `callTool` may use, by name. Replaces the list." }),
   ),
   feeds: Schema.optional(
     Schema.Array(Schema.String)
       .check(Schema.isMaxLength(limits.accessPerPiece))
-      .annotate({ description: "Your feeds `board.feed` may hear, by name. Replaces the list." }),
+      .annotate({ description: "Your feeds `useFeed` may hear, by name. Replaces the list." }),
   ),
   remove: Schema.optional(Schema.Boolean),
 });

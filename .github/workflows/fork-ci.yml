@@ -113,6 +113,9 @@ jobs:
       - name: Translation catalogs
         run: vp run i18n:check
 
+      - name: Library of Board pieces
+        run: vp run fork:piece-runtime --check
+
       - name: Fork tests
         run: |
           # Vitest files only; .github/scripts tests run under node --test or python upstream.

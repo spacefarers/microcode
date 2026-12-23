@@ -7,15 +7,22 @@ import { redactCredentials } from "../feedback/scrubFeedback.ts";
 const DEEPEST = 100;
 const TOO_DEEP = "It is nested too deeply.";
 
-/** The same JSON with anything shaped like a credential taken out of its text, or why it cannot be. */
-export function cleanJson(value: unknown): Result.Result<unknown, string> {
+/**
+ * The same JSON with anything shaped like a credential taken out of its text, or why it cannot be.
+ * `known` takes out the secrets it knows by value, here since JSON can spell one in many ways.
+ */
+export function cleanJson(
+  value: unknown,
+  known: (text: string) => string = (text) => text,
+): Result.Result<unknown, string> {
+  const clean = (text: string) => redactCredentials(known(text));
   const walk = (at: unknown, depth: number): unknown => {
     if (depth > DEEPEST) throw new RangeError(TOO_DEEP);
-    if (typeof at === "string") return redactCredentials(at);
+    if (typeof at === "string") return clean(at);
     if (Array.isArray(at)) return at.map((entry) => walk(entry, depth + 1));
     if (!Predicate.isObject(at)) return at;
     return Object.fromEntries(
-      Object.entries(at).map(([key, entry]) => [redactCredentials(key), walk(entry, depth + 1)]),
+      Object.entries(at).map(([key, entry]) => [clean(key), walk(entry, depth + 1)]),
     );
   };
   return Result.try({ try: () => walk(value, 0), catch: () => TOO_DEEP });

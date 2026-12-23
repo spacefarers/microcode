@@ -3,7 +3,7 @@ import { expect, it } from "vite-plus/test";
 
 import { siteHost } from "./boardPieces.ts";
 import { cleanJson } from "./cleanJson.ts";
-import { codeProblem, editCode } from "./pieceCode.ts";
+import { codeProblem, compileCode, editCode } from "./pieceCode.ts";
 import { toolTarget } from "./pieceRequests.ts";
 
 it("takes credentials out of data wherever they hide, and leaves the JSON whole", () => {
@@ -36,16 +36,34 @@ it("edits code only where the change is plain", () => {
 
 it("tells the bot what its code gets wrong before the person sees it", () => {
   const none = { sites: [], tools: [], feeds: [] };
-  const code = `<script>fetch("https://api.acme.dev/x"); board.call("t3_thread_list")</script>`;
+  const code = `fetch("https://api.acme.dev/x"); callTool("t3_thread_list")`;
   expect(codeProblem(code, none)).toContain("api.acme.dev");
   expect(codeProblem(code, { ...none, sites: ["api.acme.dev"] })).toContain("t3_thread_list");
   expect(
     codeProblem(code, { ...none, sites: ["api.acme.dev"], tools: ["t3_thread_list"] }),
   ).toBeNull();
-  expect(codeProblem(`<script>board.feed("gpu", () => {})</script>`, none)).toContain("feeds");
-  expect(codeProblem("<script>const a = ;</script>", none)).toContain("does not parse");
-  expect(codeProblem("<script>localStorage.a = 1</script>", none)).toContain("board.save");
-  expect(codeProblem(`<script src="https://cdn/x.js"></script>`, none)).toContain("inline");
+  expect(codeProblem(`useFeed<Load>("gpu")`, none)).toContain("feeds");
+  expect(codeProblem("localStorage.a = 1", none)).toContain("useSaved");
+});
+
+it("compiles one component, and says where and why it cannot", () => {
+  const card = (body: string) => `export default function Card() { ${body} }`;
+  const why = (code: string) => Result.getOrElse(Result.flip(compileCode(code)), () => "fine");
+  expect(
+    why(`import { useState } from "react";
+import { Chart, type Tone } from "board";
+type Row = { a: number };
+const pick = <T,>(rows: readonly T[]) => rows[0]!;
+${card("const [n] = useState<number>(1); return <><Chart values={[n, pick([{ a: 1 }] satisfies Row[]).a]} />&nbsp;</>;")}`),
+  ).toBe("fine");
+  expect(why(card("return <p>\n<b>hi</p>;"))).toContain("line 2");
+  expect(why(card("const a = 1; const a = 2; return a;"))).toContain("already been declared");
+  expect(why(`import { LineChart } from "recharts"; ${card("return <LineChart />;")}`)).toContain(
+    "recharts",
+  );
+  expect(why(`import { Gauge } from "board"; ${card("return null;")}`)).toContain("no Gauge");
+  expect(why("<div>hello</div>")).toContain("not an HTML page");
+  expect(why("function Card() { return null; }")).toContain("export default");
 });
 
 it("takes a site as the one host requests are checked against", () => {

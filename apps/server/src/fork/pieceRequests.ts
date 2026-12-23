@@ -10,7 +10,7 @@ import {
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import { boardPieceId } from "@t3tools/shared/fork/boardPieceUpdates";
 import { PRODUCT_NAME } from "@t3tools/shared/productIdentity";
-import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
+import { isT3McpServerName, resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -170,7 +170,7 @@ const make = Effect.gen(function* () {
     for (const name of Object.keys(request.headers))
       if (!HEADERS.has(name.toLowerCase()))
         return yield* fail(
-          `A card cannot send the header "${name}". Get signed-in data with a tool, through board.call.`,
+          `A card cannot send the header "${name}". Get signed-in data with a tool, through callTool.`,
         );
     if (request.url.length > LIMITS.urlChars)
       return yield* fail(`An address can have at most ${LIMITS.urlChars} characters.`);
@@ -300,6 +300,9 @@ const make = Effect.gen(function* () {
       failed,
     );
     const real = servers.find((name) => sameName(name, server)) ?? server;
+    // Its own tools have one way in, above, however their server or a tool of it is spelled.
+    if (isT3McpServerName(real))
+      return yield* fail(`Its bot has no tool "${tool}" a card can use.`);
     const listed = yield* tools.listTools({ providerThread, server: real }).pipe(failed);
     const found = listed.find(
       (candidate) => sameName(candidate.name, tool) && offeredToModel(candidate._meta),
