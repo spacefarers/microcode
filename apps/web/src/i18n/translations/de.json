@@ -9098,6 +9098,9 @@
   "9896f1cb326bc328": "Warum jetzt",
   "88775e85f8c5debd": "Deine Antwort konnte nicht gesendet werden",
   "b7d8d7865cf78206": "Alarm konnte nicht stummgeschaltet werden",
+  "b7210f834869fb13": "Die Frage konnte nicht verworfen werden",
+  "69c3fb88c5a40106": ["Frage verwerfen: ", ["text"]],
+  "d60ae1842e777a09": "Fragen, die noch auf dich warten",
   "98fbae839ccbf26f": ["Konnte nicht auf ", ["label"], " gespeichert werden: ", ["error"]],
   "b17960a16cc445b4": "Das Speichern ist fehlgeschlagen. Verbinde dich neu und speichere erneut.",
   "80d6f348b2263cd0": "Einstellung in einigen Umgebungen gespeichert",
@@ -19172,6 +19175,17 @@
   "b1fc079e065e4b28": "Oben anheften",
   "b3b87fb870e58948": "Lösen",
   "2a8a775041a05483": "Als gelesen markieren",
+  "a4e48fab94a32822": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "offene Frage",
+        "other": [["count"], " offene Fragen"]
+      }
+    ],
+    " verwerfen"
+  ],
   "f5d712c21ab93a66": [
     [
       "count",

@@ -2217,7 +2217,7 @@ const AssistantMessageRow = memo(function AssistantMessageRow(props: AssistantMe
     props.threadId,
     renderedText,
     showAssistantMeta,
-    message.createdAt,
+    message,
   );
   if (renderedText.trim().length === 0 && attachments.length === 0) {
     return null;

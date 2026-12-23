@@ -1,69 +1,57 @@
+import { MessageId } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 
-import { QUESTION_REMINDER_PREFIX, questionReminder } from "./botQuestions.ts";
+import { questionReminder, withAsked } from "./botQuestions.ts";
 
 const HOUR = 3_600_000;
 const T0 = Date.parse("2026-12-22T00:00:00.000Z");
 const at = (hours: number) => DateTime.formatIso(DateTime.makeUnsafe(T0 + hours * HOUR));
-const row = (id: string, role: string, hours: number, text: string | null, extra = {}) => ({
-  id,
-  role,
-  createdAt: at(hours),
-  runId: `run:${id}`,
+const question = (hours: number, text: string) => ({
+  at: at(hours),
+  messageId: MessageId.make(`message:${hours}`),
   text,
-  createdBy: "agent",
-  creationSource: role === "user" ? "server" : "provider",
-  notified: role === "user" ? 1 : 0,
-  scheduledTaskId: null,
-  idleCompaction: null,
-  ...extra,
 });
-const newestFirst = (...rows: ReturnType<typeof row>[]) => rows.toReversed();
-const asked = row("q", "assistant", 0, "Result: p50 is 120ms.\n\nShip it to prod?");
+const ship = question(0, "Ship it to prod?");
+const logo = question(1, "Which logo?");
 
 describe("questionReminder", () => {
   it("reminds after the delay, then backs off and stops at the cap", () => {
-    expect(questionReminder(newestFirst(asked), 120, T0 + 1 * HOUR)).toBeNull();
-    const first = questionReminder(newestFirst(asked), 120, T0 + 2 * HOUR);
-    expect(first?.text).toContain("Ship it to prod?");
+    expect(questionReminder([ship], 120, T0 + 1 * HOUR)).toBeNull();
+    expect(questionReminder([ship], 120, T0 + 2 * HOUR)?.text).toContain("Ship it to prod?");
 
-    const reminder = { ...row(`${QUESTION_REMINDER_PREFIX}1`, "user", 2, "remind"), runId: "r1" };
-    const reasked = { ...row("again", "assistant", 2.01, "Question: ship it?"), runId: "r1" };
-    expect(questionReminder(newestFirst(asked, reminder, reasked), 120, T0 + 5 * HOUR)).toBeNull();
-    expect(
-      questionReminder(newestFirst(asked, reminder, reasked), 120, T0 + 6 * HOUR)?.key,
-    ).toMatch(/:1$/);
+    const once = { ...ship, reminders: [at(2)] };
+    expect(questionReminder([once], 120, T0 + 5 * HOUR)).toBeNull();
+    expect(questionReminder([once], 120, T0 + 6 * HOUR)?.key).toMatch(/:1$/);
 
-    const capped = [1, 2, 3].map((n) => ({
-      ...row(`${QUESTION_REMINDER_PREFIX}${n}`, "user", n * 10, "remind"),
-      runId: `r${n}`,
-    }));
-    const reasks = [1, 2, 3].map((n) => ({
-      ...row(`again${n}`, "assistant", n * 10 + 0.1, "Question: ship it?"),
-      runId: `r${n}`,
-    }));
-    expect(
-      questionReminder(
-        newestFirst(asked, ...capped.flatMap((r, i) => [r, reasks[i]!])),
-        120,
-        T0 + 999 * HOUR,
-      ),
-    ).toBeNull();
+    const capped = { ...ship, reminders: [at(2), at(6), at(14)] };
+    expect(questionReminder([capped], 120, T0 + 60 * HOUR)).toBeNull();
   });
 
-  it("says nothing once the person answers or the bot finds nothing waits", () => {
-    const answer = row("a", "user", 1, "drop it", {
-      createdBy: "user",
-      creationSource: "web",
-      notified: 0,
-    });
-    expect(questionReminder(newestFirst(asked, answer), 120, T0 + 9 * HOUR)).toBeNull();
-
-    const reminder = { ...row(`${QUESTION_REMINDER_PREFIX}1`, "user", 2, "remind"), runId: "r1" };
-    expect(questionReminder(newestFirst(asked, reminder), 120, T0 + 9 * HOUR)).toBeNull();
-
-    const status = row("s", "assistant", 0, "I started a thread for it.");
-    expect(questionReminder(newestFirst(status), 120, T0 + 9 * HOUR)).toBeNull();
+  it("lists every open question once any of them is due, even one past its cap", () => {
+    const capped = { ...ship, reminders: [at(0.1), at(0.2), at(0.3)] };
+    const reminder = questionReminder([capped, logo], 120, T0 + 3 * HOUR);
+    expect(reminder?.key).toBe(`${logo.at}:0`);
+    expect(reminder?.text).toMatch(/Ship it to prod\?[^]*Which logo\?/);
   });
+});
+
+it("adds each question, and lets one asked after a reminder stand for those it listed", () => {
+  const both = withAsked([ship], logo, null);
+  expect(both).toEqual([ship, logo]);
+  expect(withAsked(both, logo, null)).toBe(both);
+
+  const reminded = both.map((one) => ({ ...one, reminders: [at(2)] }));
+  const later = question(2.5, "Pay the bill?");
+  const again = withAsked([...reminded, later], question(3, "Ship it, and which logo?"), at(2));
+  expect(again).toEqual([
+    later,
+    {
+      ...question(3, "Ship it, and which logo?"),
+      asked: [ship.at, logo.at],
+      reminders: [at(2)],
+    },
+  ]);
+  expect(questionReminder(again.slice(1), 120, T0 + 5 * HOUR)).toBeNull();
+  expect(questionReminder(again.slice(1), 120, T0 + 6 * HOUR)?.key).toMatch(/:1$/);
 });

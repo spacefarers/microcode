@@ -1,4 +1,9 @@
-import { BOT_INSTRUCTIONS_MAX_LENGTH, type BotPage, type ThreadGroup } from "@t3tools/contracts";
+import {
+  BOT_INSTRUCTIONS_MAX_LENGTH,
+  type BotPage,
+  type BotQuestion,
+  type ThreadGroup,
+} from "@t3tools/contracts";
 
 const ID_MAX_LENGTH = 64;
 const NAME_MAX_LENGTH = 80;
@@ -60,12 +65,10 @@ export function botMain<T extends Grouped & { readonly createdAt: string }>(
 /** The group of a thread the bot starts. The bot's instructions are for its main thread alone. */
 export const launchedByBot = ({
   instructions: _,
-  askedAt: __,
-  adoptedAt: ___,
-  page: ____,
+  adoptedAt: __,
   ...bot
 }: ThreadGroup): ThreadGroup => ({
-  ...bot,
+  ...withBotStampsOf(bot, null),
   launched: true,
 });
 
@@ -75,6 +78,8 @@ export const botDetails = ({
   instructions,
   launched,
   askedAt,
+  questions,
+  questionsReadTo,
   adoptedAt,
   page,
 }: ThreadGroup) => ({
@@ -82,22 +87,48 @@ export const botDetails = ({
   ...(instructions ? { instructions } : {}),
   ...(launched ? { launched } : {}),
   ...(askedAt ? { askedAt } : {}),
+  ...(questions ? { questions } : {}),
+  ...(questionsReadTo ? { questionsReadTo } : {}),
   ...(adoptedAt ? { adoptedAt } : {}),
   ...(page ? { page } : {}),
 });
 
-/**
- * When the bot's open question was asked, or null when nothing waits on the person. Their reply
- * clears it at once; the server clears it for good when the bot's next reply asks nothing.
- */
-export function openBotQuestion(main: {
+type Asking = {
   readonly group?: ThreadGroup | null | undefined;
   readonly latestUserAuthoredMessageAt?: string | null | undefined;
-}): string | null {
-  const askedAt = main.group?.askedAt;
-  if (!askedAt) return null;
+};
+
+/**
+ * The questions a bot still waits on the person for, oldest first. Nothing said later closes one:
+ * the person often writes about something else first. The bot closes it, or the person dismisses it.
+ */
+export const openBotQuestions = (main: Asking): readonly BotQuestion[] =>
+  main.group?.questions ?? [];
+
+/** When the bot last asked, while any question is open. It stays the same as others close. */
+export function openBotQuestion(main: Asking): string | null {
+  const { askedAt, questions } = main.group ?? {};
+  if (!askedAt || questions !== undefined) return questions?.length ? (askedAt ?? null) : null;
+  // An older server stamps only its latest question, and any message from the person answers that.
   const answeredAt = main.latestUserAuthoredMessageAt;
   return answeredAt && Date.parse(answeredAt) >= Date.parse(askedAt) ? null : askedAt;
+}
+
+/** The bot with these open questions. An empty list says that none is open, unlike no list. */
+export function withBotQuestions(
+  { askedAt: _, ...group }: ThreadGroup,
+  questions: readonly BotQuestion[],
+): ThreadGroup {
+  const questionsReadTo = questions.reduce(
+    (latest, { at }) => (at > latest ? at : latest),
+    group.questionsReadTo ?? "",
+  );
+  return {
+    ...group,
+    questions: [...questions],
+    ...(questionsReadTo === "" ? {} : { questionsReadTo }),
+    ...(questions.length === 0 ? {} : { askedAt: questionsReadTo }),
+  };
 }
 
 /**
@@ -114,14 +145,32 @@ export function openBotPage(main: {
   return answeredAt && Date.parse(answeredAt) >= Date.parse(page.at) ? null : page;
 }
 
-/** Commands that only change a bot's page. They fail when a stamp changed since it was read. */
-export const BOT_PAGE_COMMAND = "server:bot-page:";
+/** Commands that change a bot's stamps. They fail when a stamp changed since it was read. */
+export const BOT_STAMP_COMMAND = "server:bot-stamp:";
 
-/** Whether two versions of a group carry the same question and page, which the server stamps. */
+/** Whether two versions of a group carry the same questions and page, which the server stamps. */
 export const sameBotStamps = (
   a: ThreadGroup | null | undefined,
   b: ThreadGroup | null | undefined,
-) => a?.askedAt === b?.askedAt && JSON.stringify(a?.page) === JSON.stringify(b?.page);
+) =>
+  a?.askedAt === b?.askedAt &&
+  JSON.stringify(a?.questions) === JSON.stringify(b?.questions) &&
+  JSON.stringify(a?.page) === JSON.stringify(b?.page);
+
+/** `group` with the stamps `current` carries, whatever a client wrote back from an older read. */
+export function withBotStampsOf(
+  { askedAt: _, questions: __, questionsReadTo: ___, page: ____, ...group }: ThreadGroup,
+  current: ThreadGroup | null | undefined,
+): ThreadGroup {
+  const { askedAt, questions, questionsReadTo, page } = current ?? {};
+  return {
+    ...group,
+    ...(askedAt ? { askedAt } : {}),
+    ...(questions ? { questions } : {}),
+    ...(questionsReadTo ? { questionsReadTo } : {}),
+    ...(page ? { page } : {}),
+  };
+}
 
 export type ListedBot<T> = {
   readonly group: ThreadGroup;
@@ -200,6 +249,7 @@ export type BotMenuAction =
   | "unpin"
   | "mark-read"
   | "mark-unread"
+  | "dismiss-questions"
   | "archive-finished"
   | "archive"
   | "unarchive"
@@ -209,7 +259,7 @@ export type BotMenuAction =
 /**
  * A bot's right-click menu, most used first, in sections. `finished` counts the threads it
  * started that are no longer running; `read` is whether its last reply was read, or null while
- * it has none. Each action's reverse sits in the same place.
+ * it has none. An older server keeps no list of questions, so it has none to dismiss. Each action's reverse sits in the same place.
  */
 export function botMenu(
   bot: ListedBot<{ readonly pinnedAt?: string | null | undefined }>,
@@ -225,6 +275,7 @@ export function botMenu(
       ...(read === null ? [] : [read ? ("mark-unread" as const) : ("mark-read" as const)]),
     ],
     [
+      ...((bot.group.questions?.length ?? 0) > 0 ? ["dismiss-questions" as const] : []),
       ...(finished > 0 ? ["archive-finished" as const] : []),
       bot.archived ? "unarchive" : "archive",
     ],

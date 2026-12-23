@@ -20,6 +20,7 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+import { withOpenQuestions } from "../fork/openQuestionsNote.ts"; // microcode
 import * as McpAppModelContext from "../mcpApps/McpAppModelContext.ts";
 import * as EventSink from "./EventSink.ts";
 import { isLaunchCompletion, withMessageReferences } from "./NotificationMailbox.ts";
@@ -436,6 +437,7 @@ export const layer: Layer.Layer<
             mcpAppModelContext,
             input.threadId,
           );
+          const shell = yield* projections.getThreadShell(input.threadId); // microcode
           yield* loaded.session.value
             .steerTurn({
               threadId: input.threadId,
@@ -449,12 +451,17 @@ export const layer: Layer.Layer<
               ...(isLaunchCompletion(storedMessage) ? { requeuedIfUnread: true } : {}),
               message: {
                 messageId: message.id,
-                text: withMessageSenderNote(
+                // microcode: names a bot's open questions
+                text: withOpenQuestions(
+                  withMessageSenderNote(
+                    message,
+                    projectComposerContextForProvider({
+                      text: message.text,
+                      records: message.context?.records ?? [],
+                    }),
+                  ),
                   message,
-                  projectComposerContextForProvider({
-                    text: message.text,
-                    records: message.context?.records ?? [],
-                  }),
+                  shell?.group,
                 ),
                 attachments: message.attachments,
                 createdBy: message.createdBy,

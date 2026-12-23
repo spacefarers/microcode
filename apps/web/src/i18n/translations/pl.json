@@ -9990,6 +9990,9 @@
   "9896f1cb326bc328": "Dlaczego teraz",
   "88775e85f8c5debd": "Nie udało się wysłać odpowiedzi",
   "b7d8d7865cf78206": "Nie udało się wyciszyć tego alarmu",
+  "b7210f834869fb13": "Nie udało się odrzucić pytania",
+  "69c3fb88c5a40106": ["Odrzuć pytanie: ", ["text"]],
+  "d60ae1842e777a09": "Pytania, które nadal czekają na Ciebie",
   "98fbae839ccbf26f": ["Nie udało się zapisać na ", ["label"], ": ", ["error"]],
   "b17960a16cc445b4": "Zapis nie powiódł się. Spróbuj ponownie połączyć się i zapisać.",
   "80d6f348b2263cd0": "Ustawienie zapisane na części środowisk",
@@ -20603,6 +20606,19 @@
   "b1fc079e065e4b28": "Przypnij na górze",
   "b3b87fb870e58948": "Odepnij",
   "2a8a775041a05483": "Oznacz jako przeczytane",
+  "a4e48fab94a32822": [
+    "Odrzuć ",
+    [
+      "count",
+      "plural",
+      {
+        "one": "otwarte pytanie",
+        "few": [["count"], " otwarte pytania"],
+        "many": [["count"], " otwartych pytań"],
+        "other": [["count"], " otwartego pytania"]
+      }
+    ]
+  ],
   "f5d712c21ab93a66": [
     [
       "count",

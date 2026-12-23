@@ -45,6 +45,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.pullRequestsRerunChecks]: AuthSourceControlWriteScope, // microcode
   [WS_METHODS.botsReportPresence]: AuthOrchestrationOperateScope, // microcode
   [WS_METHODS.botsAcknowledgePage]: AuthOrchestrationOperateScope, // microcode
+  [WS_METHODS.botsDismissQuestions]: AuthOrchestrationOperateScope, // microcode
   [WS_METHODS.pullRequestsUpdateComment]: AuthSourceControlWriteScope,
   [WS_METHODS.pullRequestsSubmitReview]: AuthSourceControlWriteScope,
   [WS_METHODS.pullRequestsReplyToThread]: AuthSourceControlWriteScope,

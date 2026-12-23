@@ -102,6 +102,7 @@ import * as ThreadMetadataMcpService from "./ThreadMetadataMcpService.ts";
 import * as McpSessionRegistry from "./McpSessionRegistry.ts";
 import * as PreviewAutomationBroker from "./PreviewAutomationBroker.ts";
 import * as OrchestratorHandlers from "./toolkits/orchestrator/handlers.ts";
+import * as CloseQuestion from "../fork/closeQuestion.ts"; // microcode
 import * as PageUser from "../fork/pageUser.ts"; // microcode
 import { OrchestratorToolkit } from "./toolkits/orchestrator/tools.ts";
 import * as PreviewHandlers from "./toolkits/preview/handlers.ts";
@@ -1652,6 +1653,11 @@ export const layerPageUserToolkit = servedToolkitRegistration(
   PageUser.PageUserToolkit,
   PageUser.layer,
 );
+// microcode
+export const layerCloseQuestionToolkit = servedToolkitRegistration(
+  CloseQuestion.CloseQuestionToolkit,
+  CloseQuestion.layer,
+);
 
 const layerWorktreeToolkitRegistration = servedToolkitRegistration(
   WorktreeToolkit,
@@ -1776,6 +1782,7 @@ export const layerTools = Layer.mergeAll(
   layerHtmlToolkit,
   layerMessageToolkit,
   layerPageUserToolkit, // microcode
+  layerCloseQuestionToolkit, // microcode
 );
 
 const enabledWhenFallbackClient = {

@@ -9011,6 +9011,9 @@
   "9896f1cb326bc328": "Por qué ahora",
   "88775e85f8c5debd": "No se pudo enviar tu respuesta",
   "b7d8d7865cf78206": "No se pudo silenciar la alarma",
+  "b7210f834869fb13": "No se pudo descartar la pregunta",
+  "69c3fb88c5a40106": ["Descartar la pregunta: ", ["text"]],
+  "d60ae1842e777a09": "Preguntas que aún esperan tu respuesta",
   "98fbae839ccbf26f": ["No se pudo guardar en ", ["label"], ": ", ["error"]],
   "b17960a16cc445b4": "Falló el guardado. Prueba a volver a conectar y guardar de nuevo.",
   "80d6f348b2263cd0": "Ajuste guardado en algunos entornos",
@@ -19107,6 +19110,17 @@
   "b1fc079e065e4b28": "Fijar arriba",
   "b3b87fb870e58948": "Desfijar",
   "2a8a775041a05483": "Marcar como leído",
+  "a4e48fab94a32822": [
+    "Descartar ",
+    [
+      "count",
+      "plural",
+      {
+        "one": "pregunta abierta",
+        "other": [["count"], " preguntas abiertas"]
+      }
+    ]
+  ],
   "f5d712c21ab93a66": [
     [
       "count",

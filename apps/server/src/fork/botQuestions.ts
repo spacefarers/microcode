@@ -1,121 +1,283 @@
-import { CommandId, MessageId, type OrchestrationV2ThreadShell } from "@t3tools/contracts";
-import { asksQuestion, questionText } from "@t3tools/shared/fork/botHighlight";
-import { botMain, isBotGroup } from "@t3tools/shared/fork/threadBots";
+import {
+  type BotQuestion,
+  BotQuestionsError,
+  CommandId,
+  MessageId,
+  type OrchestrationV2ConversationMessage,
+  type OrchestrationV2ThreadShell,
+  type ThreadGroup,
+  type ThreadId,
+} from "@t3tools/contracts";
+import { asksQuestion, isBotConversation, questionLine } from "@t3tools/shared/fork/botHighlight";
+import {
+  BOT_STAMP_COMMAND,
+  isBotGroup,
+  openBotQuestion,
+  openBotQuestions,
+  withBotQuestions,
+} from "@t3tools/shared/fork/threadBots";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Schedule from "effect/Schedule";
+import * as Stream from "effect/Stream";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
+import { forkParked } from "../serverActivation.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import { listQuestions } from "./openQuestionsNote.ts";
+
+// A bot's open questions live on its main thread's group, so every client shows the same list. A
+// later message closes none of them: neither the bot's nor the person's says which one it settles.
+// Only the bot can tell, so each message that reaches it names what is open, and it closes those.
 
 /** Reminders double their wait each time and stop after this many, so a bot never nags. */
 const REMINDERS_MAX = 3;
-/** Older questions belong to work the person has moved on from. */
-const QUESTION_MAX_AGE_HOURS = 72;
-const QUESTION_SNIPPET_CHARS = 300;
+/** Older questions stay open, but belong to work the person has moved on from. */
+const REMIND_MAX_AGE_MS = 72 * 3_600_000;
 export const QUESTION_REMINDER_PREFIX = "message:bot-question-reminder:";
-
-type Row = {
-  readonly id: string;
-  readonly role: string;
-  readonly createdAt: string;
-  readonly runId: string | null;
-  readonly text: string | null;
-  readonly createdBy: string | null;
-  readonly creationSource: string | null;
-  readonly notified: number;
-  readonly scheduledTaskId: string | null;
-  readonly idleCompaction: string | null;
-};
-
-/** Anything the person or a bridge sent counts as an answer, even "drop it". Automation does not. */
-const answers = (row: Row) =>
-  row.role === "user" &&
-  !row.id.startsWith(QUESTION_REMINDER_PREFIX) &&
-  row.notified === 0 &&
-  row.scheduledTaskId === null &&
-  row.idleCompaction === null &&
-  row.creationSource !== "server";
+/** Messages this server has read, so a question closed since is not opened by a late update. */
+const READ_KEPT = 1_000;
+/** How far back a sweep looks for a question that a restart or an error kept off the list. */
+const MISSED_MAX_AGE_MS = 24 * 3_600_000;
 
 const ago = (ms: number) => {
   const minutes = Math.round(ms / 60_000);
   return minutes < 90 ? `${minutes} minutes` : `${Math.round(minutes / 60)} hours`;
 };
 
+type Threads<E, F> = {
+  readonly getThreadShell: (
+    threadId: ThreadId,
+  ) => Effect.Effect<OrchestrationV2ThreadShell | null, E>;
+  readonly dispatch: (command: {
+    readonly type: "thread.group.set";
+    readonly commandId: CommandId;
+    readonly threadId: ThreadId;
+    readonly group: ThreadGroup;
+    readonly expectedGroup: ThreadGroup;
+  }) => Effect.Effect<unknown, F>;
+};
+
+/** Changes a bot's open questions, again when another stamp got in between. Returns what is open. */
+export const changeQuestions = Effect.fn("BotQuestions.change")(function* <E, F>(
+  threads: Threads<E, F>,
+  threadId: ThreadId,
+  change: (questions: readonly BotQuestion[], group: ThreadGroup) => readonly BotQuestion[],
+  /** Up to when every message was read, for a bot that has asked nothing yet. */
+  readTo?: string,
+) {
+  const random = yield* SecureRandom.SecureRandom;
+  return yield* Effect.gen(function* () {
+    const shell = yield* threads.getThreadShell(threadId);
+    const group = shell?.group;
+    if (!isBotConversation(group) || !group) return [];
+    const open = openBotQuestions({ group });
+    const next = change(open, group);
+    if (next === open) return open;
+    yield* threads.dispatch({
+      type: "thread.group.set",
+      commandId: CommandId.make(`${BOT_STAMP_COMMAND}${yield* random.uuidV4()}`),
+      threadId,
+      group: withBotQuestions(
+        readTo === undefined ? group : { ...group, questionsReadTo: readTo },
+        next,
+      ),
+      expectedGroup: group,
+    });
+    return next;
+  }).pipe(Effect.retry({ times: 5 }));
+});
+
+/** The questions without those `closes` picks, or the same list when it picks none. */
+export const without = (
+  questions: readonly BotQuestion[],
+  closes: (question: BotQuestion) => boolean,
+) => (questions.some(closes) ? questions.filter((question) => !closes(question)) : questions);
+
+/**
+ * The questions once the bot asked something. Asked again after a reminder at `remindedAt`, it
+ * stands for every question that reminder listed, and keeps their count of reminders.
+ */
+export function withAsked(
+  questions: readonly BotQuestion[],
+  { text, ...asked }: Pick<BotQuestion, "at" | "messageId" | "text">,
+  remindedAt: string | null,
+): readonly BotQuestion[] {
+  if (questions.some(({ messageId }) => messageId === asked.messageId)) return questions;
+  const replaced = remindedAt === null ? [] : questions.filter(({ at }) => at < remindedAt);
+  if (replaced.length === 0) return [...questions, { ...asked, text: questionLine(text) }];
+  const reminders = replaced
+    .map((one) => one.reminders ?? [])
+    .reduce((most, own) => (own.length > most.length ? own : most));
+  return [
+    ...questions.filter((one) => !replaced.includes(one)),
+    {
+      ...asked,
+      text: questionLine(text, replaced.length),
+      asked: replaced.flatMap((one) => [...(one.asked ?? []), one.at]).toSorted(),
+      reminders,
+    },
+  ];
+}
+
+const firstAskedAt = ({ at, asked = [] }: BotQuestion) => Date.parse(asked[0] ?? at);
+
 /**
  * What a bot's unanswered questions need next: nothing, or a reminder that wakes the bot to ask
- * again. Read from the thread itself each time, so restarts and answers need no stored state.
+ * again.
  */
-export function questionReminder(rows: ReadonlyArray<Row>, minutes: number, nowMs: number) {
-  const pending: Row[] = [];
-  for (const row of rows) {
-    if (answers(row)) break;
-    pending.push(row);
-  }
-  const reminders = pending.filter((row) => row.id.startsWith(QUESTION_REMINDER_PREFIX));
-  const reminderRuns = new Set(reminders.flatMap((row) => (row.runId === null ? [] : [row.runId])));
-  const questions = pending.filter(
-    (row) => row.role === "assistant" && row.text !== null && asksQuestion(row.text),
-  );
-  const open = questions.filter((row) => row.runId === null || !reminderRuns.has(row.runId));
-  const count = reminders.length;
-  if (open.length === 0 || count >= REMINDERS_MAX) return null;
-  const latest = reminders[0];
-  // A reminder the bot answered without asking again means nothing waits on the person now.
-  if (latest !== undefined && !questions.some((row) => row.createdAt > latest.createdAt))
-    return null;
-  const oldest = open.at(-1)!;
-  const since = Date.parse(latest?.createdAt ?? oldest.createdAt);
-  if (nowMs < since + minutes * 60_000 * 2 ** count) return null;
-  const asked = open
-    .toReversed()
-    .map((row) => `- ${questionText(row.text!).slice(0, QUESTION_SNIPPET_CHARS)}`);
-  const one = open.length === 1;
+export function questionReminder(
+  questions: readonly BotQuestion[],
+  minutes: number,
+  nowMs: number,
+) {
+  const due = questions.find((question) => {
+    const { reminders = [] } = question;
+    const askedAt = firstAskedAt(question);
+    const last = reminders.length === 0 ? askedAt : Date.parse(reminders.at(-1)!);
+    return (
+      reminders.length < REMINDERS_MAX &&
+      askedAt >= nowMs - REMIND_MAX_AGE_MS &&
+      nowMs >= last + minutes * 60_000 * 2 ** reminders.length
+    );
+  });
+  if (due === undefined) return null;
+  const count = due.reminders?.length ?? 0;
+  const oldest = Math.min(...questions.map(firstAskedAt));
+  const one = questions.length === 1;
   return {
-    key: `${oldest.id}:${count}`,
+    key: `${due.at}:${count}`,
     text: [
-      `${one ? "Your question" : `Your ${open.length} questions`} to the user ${one ? "has" : "have"} gone unanswered for ${ago(nowMs - Date.parse(oldest.createdAt))}:`,
-      asked.join("\n"),
-      `You own the work that waits on ${one ? "it" : "them"}. If it still waits, ask again now in one short message that starts with \`Question:\`, every open question together, each in a line with the link to the thread that waits. If nothing waits any more, end your turn without a message. This is reminder ${count + 1} of ${REMINDERS_MAX}.`,
+      `${one ? "Your question" : `Your ${questions.length} questions`} to the user ${one ? "has" : "have"} gone unanswered for ${ago(nowMs - oldest)}:`,
+      listQuestions(questions),
+      `You own the work that waits on ${one ? "it" : "them"}. First close with \`close_question\` whatever the user has answered or no longer matters. If any still waits, ask again now in one short message that starts with \`Question:\`, each in a line with the link to the thread that waits. That message takes the place of ${one ? "the one" : "all those"} above, so leave none out that still waits. If nothing does, end your turn without a message. This is reminder ${count + 1} of ${REMINDERS_MAX}.`,
     ].join("\n\n"),
   };
 }
 
-/** Wakes a bot whose question to the person sat unanswered, so its blocked work moves again. */
-export const startQuestionReminders = Effect.gen(function* () {
+/**
+ * Keeps bots' questions: opens one for each message a bot asks in, and wakes a bot whose questions
+ * sat unanswered, so its blocked work moves again.
+ */
+export const startQuestions = Effect.fnUntraced(function* <E>(
+  isBotMain: (thread: OrchestrationV2ThreadShell) => Effect.Effect<boolean, E>,
+) {
   const engine = yield* Orchestrator.OrchestratorV2;
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   const settings = yield* ServerSettings.ServerSettingsService;
   const sql = yield* SqlClient.SqlClient;
+  const read = new Set<string>();
+
+  /** When the bot was reminded, if that is all its turn was about. */
+  const remindedAt = Effect.fnUntraced(function* (message: OrchestrationV2ConversationMessage) {
+    if (message.runId === null) return null;
+    const { messages } = yield* projections.getThreadRecords(message.threadId, ["messages"], {
+      messageRoles: ["user"],
+      messageRunIds: [message.runId],
+    });
+    const [reminder, ...others] = messages;
+    return reminder?.id.startsWith(QUESTION_REMINDER_PREFIX) && others.length === 0
+      ? DateTime.formatIso(reminder.createdAt)
+      : null;
+  });
+
+  const open = Effect.fn("BotQuestions.open")(function* (
+    message: OrchestrationV2ConversationMessage,
+    missed: boolean,
+  ) {
+    const at = DateTime.formatIso(message.createdAt);
+    const reminded = yield* remindedAt(message);
+    yield* changeQuestions(engine, message.threadId, (questions, group) =>
+      // One that was listed while a sweep read it may be closed by now.
+      missed && (group.questionsReadTo ?? at) >= at
+        ? questions
+        : withAsked(questions, { at, messageId: message.id, text: message.text }, reminded),
+    );
+  });
+
+  // Imported history was asked, and maybe answered, somewhere else.
+  const asks = (message: OrchestrationV2ConversationMessage) =>
+    message.role === "assistant" &&
+    message.creationSource === "provider" &&
+    !message.streaming &&
+    asksQuestion(message.text);
+
+  const readMessage = Effect.fn("BotQuestions.readMessage")(
+    function* (message: OrchestrationV2ConversationMessage) {
+      const thread = yield* projections.getThreadShell(message.threadId);
+      if (thread !== null && (yield* isBotMain(thread))) yield* open(message, false);
+    },
+    (effect, { threadId }) =>
+      effect.pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning("Could not keep a bot's questions", { threadId, cause }),
+        ),
+      ),
+  );
+
+  yield* forkParked(
+    Stream.runForEach(engine.streamDomainEvents, (event) => {
+      if (event.type !== "message.updated") return Effect.void;
+      const message = event.payload;
+      if (!asks(message) || read.has(message.id)) return Effect.void;
+      read.add(message.id);
+      if (read.size > READ_KEPT) read.delete(read.values().next().value!);
+      return readMessage(message);
+    }).pipe(
+      Effect.catchCause((cause) => Effect.logWarning("Bot question stream failed", { cause })),
+    ),
+  );
+
+  /** Lists what the stream missed, or the one question an older version stamped by its time. */
+  const catchUp = Effect.fn("BotQuestions.catchUp")(function* (
+    thread: OrchestrationV2ThreadShell,
+    now: DateTime.Utc,
+  ) {
+    const { questions, questionsReadTo } = thread.group ?? {};
+    const askedAt =
+      questions === undefined
+        ? openBotQuestion({
+            group: thread.group,
+            latestUserAuthoredMessageAt: thread.latestUserAuthoredMessageAt
+              ? DateTime.formatIso(thread.latestUserAuthoredMessageAt)
+              : null,
+          })
+        : null;
+    if (askedAt === null && questionsReadTo === undefined) {
+      // From here on, what is newer was missed. What is older belongs to the older version's rule.
+      yield* changeQuestions(engine, thread.id, (open) => [...open], DateTime.formatIso(now));
+      return;
+    }
+    const oldest = DateTime.formatIso(DateTime.subtract(now, { milliseconds: MISSED_MAX_AGE_MS }));
+    const rows = yield* sql<{ readonly id: MessageId }>`
+      SELECT message_id AS "id"
+      FROM orchestration_v2_projection_messages
+      WHERE thread_id = ${thread.id} AND role = 'assistant' AND streaming = 0
+        AND ${
+          askedAt === null
+            ? sql`created_at > ${questionsReadTo!} AND created_at >= ${oldest}`
+            : sql`created_at = ${askedAt}`
+        }
+      ORDER BY created_at, message_id
+    `;
+    if (rows.length === 0) return;
+    const { messages } = yield* projections.getThreadRecords(thread.id, ["messages"], {
+      messageIds: rows.map(({ id }) => id),
+    });
+    for (const message of messages)
+      if (asks(message)) yield* open(message, questionsReadTo !== undefined);
+  });
 
   const remind = Effect.fn("BotQuestions.remind")(function* (
     thread: OrchestrationV2ThreadShell,
     minutes: number,
-    nowMs: number,
+    now: DateTime.Utc,
   ) {
-    const since = DateTime.formatIso(
-      DateTime.makeUnsafe(nowMs - QUESTION_MAX_AGE_HOURS * 3_600_000),
-    );
-    const rows = yield* sql<Row>`
-        SELECT
-          message_id AS "id",
-          role,
-          created_at AS "createdAt",
-          run_id AS "runId",
-          json_extract(payload_json, '$.text') AS "text",
-          json_extract(payload_json, '$.createdBy') AS "createdBy",
-          json_extract(payload_json, '$.creationSource') AS "creationSource",
-          json_type(payload_json, '$.notification') IS NOT NULL AS "notified",
-          json_extract(payload_json, '$.scheduledTaskId') AS "scheduledTaskId",
-          json_extract(payload_json, '$.idleCompaction') AS "idleCompaction"
-        FROM orchestration_v2_projection_messages
-        WHERE thread_id = ${thread.id} AND streaming = 0 AND created_at >= ${since}
-        ORDER BY created_at DESC, message_id DESC
-        LIMIT 500
-      `;
-    const reminder = questionReminder(rows, minutes, nowMs);
+    const questions = openBotQuestions({ group: thread.group });
+    const reminder = questionReminder(questions, minutes, DateTime.toEpochMillis(now));
     if (reminder === null) return;
     const key = `${thread.id}:${reminder.key}`;
     yield* engine.dispatch({
@@ -134,31 +296,33 @@ export const startQuestionReminders = Effect.gen(function* () {
       createdBy: "agent",
       creationSource: "server",
     });
+    const reminded = new Set(questions.map(({ at }) => at));
+    yield* changeQuestions(engine, thread.id, (open) =>
+      open.map((question) =>
+        reminded.has(question.at)
+          ? { ...question, reminders: [...(question.reminders ?? []), DateTime.formatIso(now)] }
+          : question,
+      ),
+    );
   });
 
   const sweep = Effect.gen(function* () {
     const minutes = (yield* settings.getSettings).botQuestionReminderMinutes;
-    if (minutes === null) return;
-    const nowMs = DateTime.toEpochMillis(yield* DateTime.now);
+    const now = yield* DateTime.now;
     const { threads } = yield* projections.getShellSnapshot({ location: "active" });
-    const groups = new Map<string, OrchestrationV2ThreadShell[]>();
-    for (const thread of threads)
-      if (isBotGroup(thread.group) && thread.archivedAt === null)
-        groups.set(thread.group.id, [...(groups.get(thread.group.id) ?? []), thread]);
-    for (const members of groups.values()) {
-      const main = botMain(
-        members.map((member) => ({
-          id: member.id,
-          group: member.group,
-          createdAt: DateTime.formatIso(member.createdAt),
-        })),
-      );
-      const thread = members.find((member) => member.id === main?.id);
-      // A busy bot is already working; its question waits until it is idle again.
-      if (thread === undefined || thread.activeRunId !== null) continue;
-      yield* remind(thread, minutes, nowMs).pipe(
+    for (const thread of threads) {
+      if (!isBotGroup(thread.group) || thread.group.launched === true || thread.archivedAt !== null)
+        continue;
+      yield* Effect.gen(function* () {
+        if (!(yield* isBotMain(thread))) return;
+        yield* catchUp(thread, now);
+        // A busy bot is already working, and a message would bring back one the person archived.
+        if (minutes === null || thread.activeRunId !== null || thread.settledOverride === "settled")
+          return;
+        yield* remind(thread, minutes, now);
+      }).pipe(
         Effect.catchCause((cause) =>
-          Effect.logWarning("Could not remind a bot of its question", {
+          Effect.logWarning("Could not go through a bot's questions", {
             threadId: thread.id,
             cause,
           }),
@@ -167,5 +331,56 @@ export const startQuestionReminders = Effect.gen(function* () {
     }
   }).pipe(Effect.catchCause((cause) => Effect.logWarning("Bot question sweep failed", { cause })));
 
-  yield* sweep.pipe(Effect.repeat(Schedule.spaced("5 minutes")));
+  yield* forkParked(sweep.pipe(Effect.repeat(Schedule.spaced("5 minutes"))));
+});
+
+/** The person will not answer these. The bot hears it, since it owns the work that waited. */
+export const makeDismissQuestions = Effect.gen(function* () {
+  const engine = yield* Orchestrator.OrchestratorV2;
+  const random = yield* SecureRandom.SecureRandom;
+  return Effect.fn("BotQuestions.dismiss")(
+    function* (threadId: ThreadId, questions: ReadonlyArray<string>) {
+      const shell = yield* engine.getThreadShell(threadId);
+      const dismissed = openBotQuestions({ group: shell?.group }).filter(({ at }) =>
+        questions.includes(at),
+      );
+      if (shell === null || dismissed.length === 0) return;
+      const key = `${threadId}:${dismissed.map(({ at }) => at).join(",")}`;
+      const one = dismissed.length === 1;
+      // Told first: were only that to fail, the work would wait on a question nobody sees.
+      // A message would bring back a bot the person archived.
+      if (shell.settledOverride !== "settled")
+        yield* engine.dispatch({
+          type: "message.dispatch",
+          commandId: CommandId.make(`server:bot-question-dismissed:${key}`),
+          threadId,
+          messageId: MessageId.make(`message:bot-question-dismissed:${key}`),
+          text: [
+            `The user dismissed ${one ? "your question" : `${dismissed.length} of your questions`} without an answer:`,
+            listQuestions(dismissed),
+            `Don't ask ${one ? "it" : "them"} again. Drop the work that waited on ${one ? "it" : "them"}, or go on without the answer where that is safe. End your turn without a message unless the user must know something.`,
+          ].join("\n\n"),
+          notification: {
+            source: { kind: "system" },
+            outcome: "updated",
+            summary: one ? "Question dismissed" : "Questions dismissed",
+          },
+          attachments: [],
+          dispatchMode: { type: "queue_after_active" },
+          createdBy: "agent",
+          creationSource: "server",
+        });
+      yield* changeQuestions(engine, threadId, (open) =>
+        without(open, ({ at }) => questions.includes(at)),
+      );
+    },
+    (effect, threadId) =>
+      effect.pipe(
+        Effect.provideService(SecureRandom.SecureRandom, random),
+        Effect.tapCause((cause) =>
+          Effect.logWarning("Could not dismiss a bot's question", { threadId, cause }),
+        ),
+        Effect.mapError(() => new BotQuestionsError({ threadId })),
+      ),
+  );
 });

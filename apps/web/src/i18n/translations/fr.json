@@ -9068,6 +9068,9 @@
   "9896f1cb326bc328": "Pourquoi maintenant",
   "88775e85f8c5debd": "Impossible d’envoyer votre réponse",
   "b7d8d7865cf78206": "Impossible d’arrêter cette alarme",
+  "b7210f834869fb13": "Impossible d’ignorer la question",
+  "69c3fb88c5a40106": ["Ignorer la question : ", ["text"]],
+  "d60ae1842e777a09": "Questions qui attendent encore votre réponse",
   "98fbae839ccbf26f": ["Impossible d’enregistrer sur ", ["label"], " : ", ["error"]],
   "b17960a16cc445b4": "L’enregistrement a échoué. Essayez de vous reconnecter puis d’enregistrer à nouveau.",
   "80d6f348b2263cd0": "Paramètre enregistré sur certains environnements",
@@ -19217,6 +19220,17 @@
   "b1fc079e065e4b28": "Épingler en haut",
   "b3b87fb870e58948": "Désépingler",
   "2a8a775041a05483": "Marquer comme lu",
+  "a4e48fab94a32822": [
+    "Ignorer ",
+    [
+      "count",
+      "plural",
+      {
+        "one": "la question ouverte",
+        "other": [["count"], " questions ouvertes"]
+      }
+    ]
+  ],
   "f5d712c21ab93a66": [
     [
       "count",

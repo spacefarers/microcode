@@ -29,6 +29,7 @@ import {
   runBotNotificationAction,
   supportsBotNotifications,
 } from "./botNotificationActions";
+import { useDismissBotQuestions } from "./botQuestions";
 
 type Thread = EnvironmentThreadShell;
 type Bot = ListedBot<Thread>;
@@ -45,6 +46,8 @@ const membersOf = (groupId: string) =>
 const finishedOf = (bot: Bot) =>
   bot.others.filter((thread) => threadRuntimeCanArchive(thread.runtime));
 
+const questionsOf = (bot: Bot) => (bot.group.questions ?? []).map(({ at }) => at);
+
 /** Whether the person read the bot's last reply, or null while it has none to read. */
 const replyRead = (main: Thread) =>
   main.latestRun?.completedAt ? !hasUnseenCompletion(main) : null;
@@ -59,6 +62,7 @@ export function useBotMenu() {
   const serverConfigs = useAtomValue(environmentServerConfigsAtom);
   const markUnread = useAtomCommand(threadEnvironment.markUnread, { reportFailure: false });
   const reorderActive = useAtomCommand(threadEnvironment.reorderActive);
+  const dismissQuestions = useDismissBotQuestions();
 
   /** `bots` is the list the bot is in, for its Move up and Move down. */
   const menu = (bot: Bot, bots: readonly Bot[]): MenuAction[] => {
@@ -103,6 +107,17 @@ export function useBotMenu() {
           return base(gt`Mark read`, "checkmark.circle");
         case "mark-unread":
           return base(gt`Mark unread`, "envelope.badge");
+        case "dismiss-questions":
+          return base(
+            gt`Dismiss ${plural(
+              { count: questionsOf(bot).length },
+              {
+                one: part`open question`,
+                other: part`${{ count: questionsOf(bot).length }} open questions`,
+              },
+            )}`,
+            "xmark.circle",
+          );
         case "archive-finished":
           return base(
             gt`Archive ${plural(
@@ -194,6 +209,9 @@ export function useBotMenu() {
           environmentId: bot.main.environmentId,
           input: { threadId: bot.main.id },
         });
+        return;
+      case "dismiss-questions":
+        void dismissQuestions(bot.main.environmentId, bot.main.id, questionsOf(bot));
         return;
       case "archive-finished":
         void actions.settleThreads(finishedOf(bot));

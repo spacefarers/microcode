@@ -1,23 +1,30 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
-import { botHighlight, isBotConversation } from "@t3tools/shared/fork/botHighlight";
+import type { BotQuestion, EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { botHighlight, isBotConversation, openQuestionOf } from "@t3tools/shared/fork/botHighlight";
 import { useGT } from "gt-react-native";
 import { View } from "react-native";
 
 import { AppText as Text } from "../components/ui/AppText";
 import { SymbolView } from "../components/ui/AppSymbol";
 import { environmentThreadShells } from "../state/threads";
+import { DismissBotQuestion } from "./DismissBotQuestion";
 
 type Shown = {
   /** A reply the person reads for an answer, and whether it still waits on them. */
   readonly mark: "reply" | "asking" | null;
   readonly text: string;
+  /** The question on the server's list, which the person can dismiss. */
+  readonly listed?: {
+    readonly environmentId: EnvironmentId;
+    readonly threadId: ThreadId;
+    readonly question: BotQuestion;
+  };
 };
 
 /**
  * In a bot's own conversation, each turn's last reply (or one labeled "Result:" or "Question:")
- * gets a thin rule, and a question nobody has answered yet stands out until the person replies.
+ * gets a thin rule, and a question stands out for as long as it waits on the person.
  * Nothing steps back. Every other thread shows text as it is.
  */
 export function useBotHighlight(
@@ -25,20 +32,23 @@ export function useBotHighlight(
   threadId: ThreadId,
   text: string,
   final: boolean,
-  createdAt: string,
+  message: { readonly id: string; readonly createdAt: string },
 ): Shown {
-  const answeredAt = useAtomValue(
+  const waits = useAtomValue(
     environmentThreadShells.quietThreadShellAtom(scopeThreadRef(environmentId, threadId)),
     (shell) =>
-      isBotConversation(shell?.group) ? (shell?.latestUserAuthoredMessageAt ?? "") : null,
+      shell && isBotConversation(shell.group) ? openQuestionOf(shell, message) : undefined,
   );
-  if (answeredAt === null) return { mark: null, text };
+  if (waits === undefined) return { mark: null, text };
   const highlight = botHighlight(text, final);
   if (highlight === null) return { mark: null, text };
-  const open =
-    highlight.kind === "question" &&
-    (!answeredAt || Date.parse(createdAt) > Date.parse(answeredAt));
-  return { mark: open ? "asking" : "reply", text: highlight.body };
+  if (highlight.kind !== "question" || waits === null)
+    return { mark: "reply", text: highlight.body };
+  return {
+    mark: "asking",
+    text: highlight.body,
+    ...(waits === true ? {} : { listed: { environmentId, threadId, question: waits } }),
+  };
 }
 
 export const botHighlightClassName = (shown: Shown) =>
@@ -61,6 +71,7 @@ export function BotHighlightLabel({ shown }: { shown: Shown }) {
       <Text className="font-chrome text-2xs uppercase tracking-[0.8px] text-primary-text">
         {gt`Needs you`}
       </Text>
+      {shown.listed ? <DismissBotQuestion {...shown.listed} /> : null}
     </View>
   );
 }

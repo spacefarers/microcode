@@ -352,6 +352,7 @@ it.layer(layerAdvertisedTools)("AgentContextBudget", (it) => {
           ["request_secret", { "anthropic/alwaysLoad": true }],
           ["send_to_user", { "anthropic/alwaysLoad": true }],
           ["page_user", { "anthropic/alwaysLoad": true }], // microcode: bots alone are offered it
+          ["close_question", { "anthropic/alwaysLoad": true }], // microcode: and this one
         ]);
       }),
   );

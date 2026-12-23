@@ -128,9 +128,13 @@ const newConversation = (nowMs: number): Conversation => ({
 export interface Ask {
   readonly kind: "question" | "request" | "page";
   readonly key: string;
+  /** The keys of the same question as it was asked before, until a reminder. */
+  readonly earlier: ReadonlyArray<string>;
+  /** Reminders the bot had of it. */
+  readonly reminders: number;
   readonly text: string;
   readonly at: number;
-  /** Asked because the server told the bot to ask again. */
+  /** Asked in a run that began with nobody answering a page. */
   readonly repeated: boolean;
   /** The run a question was asked in. */
   readonly runId: string | null;
@@ -140,10 +144,12 @@ export interface Ask {
 export interface Bot {
   readonly threadId: string;
   readonly botId: string;
-  /** Its open question and any request that blocks it. Pages are in the state. */
+  /** Its open questions and any request that blocks it. Pages are in the state. */
   readonly asks: ReadonlyArray<Ask>;
   /** When the person last wrote in it. */
   readonly answeredAt: number | null;
+  /** The same, but only with the conversation in front of them: not from a notification. */
+  readonly readAt: number | null;
   /** The person archived it. Nothing more goes out, but it still hears how its page ended. */
   readonly archived: boolean;
 }
@@ -168,11 +174,13 @@ export interface DueAsk extends Ask {
 }
 
 export type Step =
-  /** The person wrote: what was sent for this conversation no longer counts. */
+  /** The person wrote: only what is about the asks still `pending` counts from here on. */
   | {
       readonly type: "answered";
       readonly threadId: string;
       readonly pending: ReadonlyArray<string>;
+      /** The notifications that stay. */
+      readonly sent: ReadonlyArray<SentAsk>;
     }
   | { readonly type: "forget"; readonly threadId: string }
   /** Not to be sent: a limit or the one-reminder rule holds it back for good. */
@@ -193,6 +201,7 @@ const pageKey = (at: string) => `page:${at}`;
 export const questionKey = (askedAt: string) => `asked:${askedAt}`;
 export const requestKey = (id: string) => `request:${id}`;
 const isQuestionKey = (key: string) => key.startsWith("asked:");
+const askedAtOf = (key: string) => Date.parse(key.slice("asked:".length));
 
 const words = (text: string) =>
   text
@@ -202,7 +211,7 @@ const words = (text: string) =>
 const sameQuestion = (a: string, b: string) => words(a) === words(b);
 
 /** Whether a question only repeats what the bot paged about in the same run. */
-export const repeatsPage = ({ pagedRuns }: Conversation, { runId, text }: Ask) =>
+const repeatsPage = ({ pagedRuns }: Conversation, { runId, text }: Ask) =>
   pagedRuns.some(
     (paged) => paged.runId === runId && (!paged.answered || sameQuestion(paged.question, text)),
   );
@@ -251,13 +260,15 @@ export function maySound(
 /** Whether the conversation still waits on something this notification shows. */
 function stillWaits(conversation: Conversation, sent: SentAsk, bot: Bot): boolean {
   const { page, missed } = conversation;
-  const open = new Set(bot.asks.map(({ key }) => key));
+  const wentOut = (key: string) =>
+    conversation.keys.includes(key) && conversation.sent.some(({ keys }) => keys.includes(key));
+  // The bot asked again, and until the new words go out, the old ones stand.
+  const open = new Set(
+    bot.asks.flatMap(({ key, earlier }) => (wentOut(key) ? [key] : [key, ...earlier])),
+  );
   if (page !== null) open.add(page.key);
   if (missed !== null) open.add(missed.key);
-  if (sent.keys.some((key) => open.has(key))) return true;
-  // The bot reworded its question, and the new words did not go out: the old ones still stand.
-  const newest = conversation.sent.findLast(({ keys }) => keys.some(isQuestionKey));
-  return newest === sent && bot.asks.some(({ kind }) => kind === "question");
+  return sent.keys.some((key) => open.has(key));
 }
 
 /** Whether an answer to a notification still answers something. `bot` must be read just now. */
@@ -290,9 +301,11 @@ export function nextStep(world: World): Step {
     const startedAt =
       conversation.page === null ? conversation.since : Date.parse(conversation.page.at);
     if (bot.answeredAt !== null && bot.answeredAt >= startedAt) {
-      // A message does not decide a request, so one that was sent already stays sent.
-      const pending = bot.asks.filter(({ kind }) => kind === "request").map(({ key }) => key);
-      return { type: "answered", threadId, pending };
+      // A message decides no request and may not be about a question, so what was sent stays sent.
+      const pending = bot.asks.flatMap(({ key, earlier }) => [key, ...earlier]);
+      const rest = { ...conversation, page: null, missed: null };
+      const sent = conversation.sent.filter((one) => stillWaits(rest, one, bot));
+      return { type: "answered", threadId, pending, sent };
     }
     if (
       conversation.page === null &&
@@ -335,6 +348,8 @@ export function nextStep(world: World): Step {
         softPages.push({
           kind: "page",
           key: page.key,
+          earlier: [],
+          reminders: 0,
           text: page.question,
           at: Date.parse(page.at),
           repeated: false,
@@ -377,11 +392,18 @@ export function nextStep(world: World): Step {
     }
     const quiet =
       maybe ||
-      threadIds.some(
-        (threadId) =>
-          (bots.get(threadId)?.asks.length ?? 0) > 0 ||
-          (state.threads[threadId]?.page ?? null) !== null,
-      );
+      threadIds.some((threadId) => {
+        const bot = bots.get(threadId);
+        const conversation = state.threads[threadId];
+        const shown = conversation?.sent.find(({ notificationId }) => notificationId === id);
+        // A bot that is archived, deleted or on another machine may well have it open still, and
+        // one that asked again waits all the same.
+        return (
+          bot === undefined ||
+          bot.asks.some(({ earlier }) => earlier.some((key) => shown?.keys.includes(key))) ||
+          (conversation?.page ?? null) !== null
+        );
+      });
     return { type: "clear", notificationId: id, quiet };
   }
 
@@ -393,6 +415,15 @@ export function nextStep(world: World): Step {
       if (conversation?.keys.includes(ask.key)) continue;
       if (ask.kind === "question") {
         if (conversation && repeatsPage(conversation, ask)) continue;
+        // They wrote here after it was asked, so they have seen it.
+        const paged = conversation?.pagedRuns.some(({ runId }) => runId === ask.runId) === true;
+        const seenAt = (paged ? bot.answeredAt : bot.readAt) ?? -Infinity;
+        if (seenAt >= ask.at) continue;
+        // They hear of it twice, once from a reminder, and not again after a page they missed.
+        const told = (key: string) =>
+          conversation?.keys.includes(key) === true || seenAt >= askedAtOf(key);
+        if (ask.reminders > 0 && conversation?.reminded === true) continue;
+        if (ask.reminders > 1 && ask.earlier.filter(told).length > 1) continue;
       }
       if (bot.archived) continue;
       if (botNotifyLevel(settings, bot.botId, nowMs) === "nothing") {
@@ -602,9 +633,7 @@ export function record(
         // The bot may still be writing the question that its page was answered for.
         pagedRuns,
         keys: (before?.keys ?? []).filter((key) => step.pending.includes(key)),
-        sent: (before?.sent ?? []).filter(({ keys }) =>
-          keys.some((key) => step.pending.includes(key)),
-        ),
+        sent: step.sent,
         // Strictly after the message, so it is not read as an answer again.
         since: nowMs + 1,
       });
@@ -655,12 +684,16 @@ export function record(
         pushFailures: 0,
         pushRetryAt: null,
       };
+      const counted = new Set<string>();
       for (const ask of step.asks) {
         const before = next.threads[ask.threadId] ?? newConversation(nowMs);
+        // Several questions in one push are one push.
+        const counts = ask.kind === "question" && !counted.has(ask.threadId);
+        if (counts) counted.add(ask.threadId);
         next = patch(next, ask.threadId, nowMs, {
           keys: withKeys(before.keys, ask.key),
           // A request is a new thing each time, and deciding it is not a message that resets this.
-          pushes: before.pushes + (ask.kind === "question" ? 1 : 0),
+          pushes: before.pushes + (counts ? 1 : 0),
           softPages: before.softPages + (ask.kind === "page" ? 1 : 0),
           reminded: before.reminded || ask.repeated,
           ...(before.page?.key === ask.key ? { page: { ...before.page, soft: true } } : {}),

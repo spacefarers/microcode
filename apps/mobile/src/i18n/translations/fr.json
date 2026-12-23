@@ -10765,6 +10765,17 @@
   "b1fc079e065e4b28": "Épingler en haut",
   "b3b87fb870e58948": "Désépingler",
   "2a8a775041a05483": "Marquer comme lu",
+  "a4e48fab94a32822": [
+    "Ignorer ",
+    [
+      "count",
+      "plural",
+      {
+        "one": "la question ouverte",
+        "other": [["count"], " questions ouvertes"]
+      }
+    ]
+  ],
   "f5d712c21ab93a66": [
     [
       "count",
@@ -10800,6 +10811,10 @@
   "5fbcdf20798556a7": "Envoyer",
   "2809aeaf6482b9b8": "Votre réponse",
   "705aaa4a18457cd2": "Compris",
+  "b7210f834869fb13": "Impossible d’ignorer la question",
+  "a2a4bd50fa3d5353": ["En attente de votre réponse : ", ["text"]],
+  "26ea1bc60a71e117": "En attente de votre réponse",
+  "69c3fb88c5a40106": ["Ignorer la question : ", ["text"]],
   "c5da1f708037dc57": "Impossible de modifier le réveil",
   "6f86690345b0dd7f": ["Se réveille dans ", ["time"], " : ", ["title"]],
   "a60718d62a16a793": ["N’est plus surveillé : ", ["title"]],

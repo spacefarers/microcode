@@ -5,6 +5,7 @@ import {
   MessageId,
   ThreadId,
   type BotPage,
+  type BotQuestionsError,
   type ComputerPresence,
   type EnvironmentId,
   type OrchestrationV2ThreadShell,
@@ -13,21 +14,23 @@ import {
   type ServerSettings as Settings,
 } from "@t3tools/contracts";
 import { RELAY_BOT_PUSH_BODY_MAX, type RelayBotPushRequest } from "@t3tools/contracts/relay";
-import { questionText } from "@t3tools/shared/fork/botHighlight";
+import { askedText, plainLine } from "@t3tools/shared/fork/botHighlight";
 import {
   BOT_REPLY_HOOK,
   botNotifyLevel,
   botPushCategory,
   PAGE_SOUND,
+  QUOTED_ANSWER,
   quotedAnswer,
   type BotPushData,
   type BotPushKind,
 } from "@t3tools/shared/fork/botPush";
 import {
-  BOT_PAGE_COMMAND,
+  BOT_STAMP_COMMAND,
   botMain,
   isBotGroup,
   openBotQuestion,
+  openBotQuestions,
   sameBotStamps,
 } from "@t3tools/shared/fork/threadBots";
 import * as Clock from "effect/Clock";
@@ -57,13 +60,15 @@ import { ScheduledTaskWebhookOrigin } from "../scheduledTasks/ScheduledTaskServi
 import { forkParked } from "../serverActivation.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as Policy from "./botNotifyPolicy.ts";
-import { QUESTION_REMINDER_PREFIX } from "./botQuestions.ts";
+import { makeDismissQuestions } from "./botQuestions.ts";
 import { isBotMain } from "./bots.ts";
 
 const PAGE_UNANSWERED_PREFIX = "message:bot-page-unanswered:";
-const SETTLED = { title: "Settled", body: "Nothing is waiting on you here any more." };
+/** Only about what it replaces: something else may still wait. */
+const SETTLED = { title: "Settled", body: "This was answered or closed." };
 const STATE_SECRET = "bot-notifications";
 const TOKEN_KEY_SECRET = "bot-notifications-key";
+const quotedAnswerLike = `${QUOTED_ANSWER}%`;
 const RELAY_TIMEOUT = "10 seconds";
 const PUSH_TTL_SECONDS = 24 * 3_600;
 const REPLY_MAX_CHARS = 10_000;
@@ -108,6 +113,11 @@ interface BotNotificationsShape {
   readonly reportPresence: (computer: ComputerPresence) => Effect.Effect<void>;
   /** Silences the page the bot opened at `at`. */
   readonly acknowledge: (threadId: ThreadId, at: string) => Effect.Effect<void>;
+  /** Closes questions the person will not answer, named by when each was asked. */
+  readonly dismissQuestions: (
+    threadId: ThreadId,
+    questions: ReadonlyArray<string>,
+  ) => Effect.Effect<void, BotQuestionsError>;
   readonly page: (
     threadId: ThreadId,
     /** The run that calls it: the question it asks next is about the same. */
@@ -126,6 +136,7 @@ export class BotNotifications extends Context.Reference<BotNotificationsShape>(
     defaultValue: () => ({
       reportPresence: () => Effect.void,
       acknowledge: () => Effect.void,
+      dismissQuestions: () => Effect.void,
       page: () => Effect.succeed({ status: "not_sent" as const, message: UNAVAILABLE }),
       answer: () => Effect.succeed("unknown" as const),
     }),
@@ -139,17 +150,6 @@ const isPushRefused = Schema.is(PushRefused);
 
 const digest = (...parts: ReadonlyArray<string>) =>
   NodeCrypto.createHash("sha256").update(JSON.stringify(parts)).digest("base64url");
-
-const QUESTION_LABEL = /^[\s>#*_]*question[*_]*\s*:[\s*_]*/i;
-
-const plain = (text: string, max: number) => {
-  const line = text
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replaceAll(/[*_`#>]+/g, "")
-    .replaceAll(/\s+/g, " ")
-    .trim();
-  return line.length > max ? `${line.slice(0, max - 1).trimEnd()}…` : line;
-};
 
 const spell = (ms: number) => {
   const minutes = Math.max(1, Math.round(ms / 60_000));
@@ -195,6 +195,7 @@ const make = Effect.gen(function* () {
   const answeredOnPhone = new Set<string>();
   const changed = yield* Queue.sliding<void>(1);
   const saving = yield* Semaphore.make(1);
+  const tellDismissed = yield* makeDismissQuestions;
   let state: Policy.NotifyState = yield* secrets.get(STATE_SECRET).pipe(
     Effect.map((bytes) =>
       Option.flatMap(bytes, (saved) => decodeState(new TextDecoder().decode(saved))),
@@ -258,8 +259,8 @@ const make = Effect.gen(function* () {
       ),
   );
 
-  /** The words a bot asked with, its run, and whether the server had told it to ask again. */
-  const readQuestion = Effect.fnUntraced(function* (threadId: ThreadId, askedAt: string) {
+  /** The words a bot asked with, its run, and whether that run began with a missed page. */
+  const readQuestion = Effect.fnUntraced(function* (threadId: ThreadId, messageId: MessageId) {
     const rows = yield* sql<{
       readonly text: string | null;
       readonly runId: string | null;
@@ -271,57 +272,67 @@ const make = Effect.gen(function* () {
         EXISTS (
           SELECT 1 FROM orchestration_v2_projection_messages AS sent
           WHERE sent.thread_id = message.thread_id AND sent.run_id = message.run_id
-            AND (
-              substr(sent.message_id, 1, ${QUESTION_REMINDER_PREFIX.length}) = ${QUESTION_REMINDER_PREFIX}
-              OR substr(sent.message_id, 1, ${PAGE_UNANSWERED_PREFIX.length}) = ${PAGE_UNANSWERED_PREFIX}
-            )
+            AND substr(sent.message_id, 1, ${PAGE_UNANSWERED_PREFIX.length}) = ${PAGE_UNANSWERED_PREFIX}
         ) AS "repeated"
       FROM orchestration_v2_projection_messages AS message
-      WHERE message.thread_id = ${threadId} AND message.role = 'assistant'
-        AND message.created_at = ${askedAt}
-      LIMIT 1
+      WHERE message.thread_id = ${threadId} AND message.message_id = ${messageId}
     `;
     const [row] = rows;
     return { text: row?.text ?? "", runId: row?.runId ?? null, repeated: row?.repeated === 1 };
   });
 
   /** By when it was written: a later edit of an old message is not an answer. */
-  const readAnsweredAt = Effect.fnUntraced(function* (threadId: ThreadId) {
-    const rows = yield* sql<{ readonly at: string }>`
-      SELECT created_at AS "at"
+  const readAnswered = Effect.fnUntraced(function* (threadId: ThreadId) {
+    const rows = yield* sql<{ readonly at: string | null; readonly readAt: string | null }>`
+      SELECT
+        MAX(created_at) AS "at",
+        MAX(CASE WHEN json_extract(payload_json, '$.text') NOT LIKE ${quotedAnswerLike} THEN created_at END) AS "readAt"
       FROM orchestration_v2_projection_messages
       WHERE thread_id = ${threadId} AND role = 'user'
         AND json_extract(payload_json, '$.createdBy') = 'user'
         AND json_extract(payload_json, '$.scheduledTaskId') IS NULL
-      ORDER BY created_at DESC, message_id DESC
-      LIMIT 1
     `;
-    return rows[0] === undefined ? null : Date.parse(rows[0].at);
+    const ms = (at: string | null | undefined) => (at ? Date.parse(at) : null);
+    return { answeredAt: ms(rows[0]?.at), readAt: ms(rows[0]?.readAt) };
   });
 
   const readMain = Effect.fnUntraced(function* (shell: OrchestrationV2ThreadShell) {
-    const askedAt = openBotQuestion({
-      group: shell.group,
-      latestUserAuthoredMessageAt: shell.latestUserAuthoredMessageAt
-        ? DateTime.formatIso(shell.latestUserAuthoredMessageAt)
-        : null,
-    });
+    const plain = { earlier: [], reminders: 0, repeated: false, runId: null };
     const request = shell.pendingRuntimeRequest;
     const asks: Policy.Ask[] = [];
     if (request !== null && request.kind !== "auth_refresh") {
       const key = Policy.requestKey(request.id);
       const at = DateTime.toEpochMillis(request.createdAt);
       const text = REQUEST_TEXT[request.kind === "user_input" ? "question" : "approval"];
-      asks.push({ kind: "request", key, text, at, repeated: false, runId: null });
+      asks.push({ ...plain, kind: "request", key, text, at });
     }
-    if (askedAt !== null) {
-      const key = Policy.questionKey(askedAt);
-      const { text, repeated, runId } = yield* readQuestion(shell.id, askedAt);
+    // Until the first sweep lists it, one that an older version stamped by its time alone.
+    const stamped =
+      shell.group?.questions === undefined
+        ? openBotQuestion({
+            group: shell.group,
+            latestUserAuthoredMessageAt: shell.latestUserAuthoredMessageAt
+              ? DateTime.formatIso(shell.latestUserAuthoredMessageAt)
+              : null,
+          })
+        : null;
+    if (stamped !== null)
+      asks.push({
+        ...plain,
+        kind: "question",
+        key: Policy.questionKey(stamped),
+        text: "",
+        at: Date.parse(stamped),
+      });
+    for (const question of openBotQuestions({ group: shell.group })) {
+      const { text, repeated, runId } = yield* readQuestion(shell.id, question.messageId);
       asks.push({
         kind: "question",
-        key,
-        text: questionText(text).replace(QUESTION_LABEL, ""),
-        at: Date.parse(askedAt),
+        key: Policy.questionKey(question.at),
+        earlier: (question.asked ?? []).map(Policy.questionKey),
+        reminders: question.reminders?.length ?? 0,
+        text: askedText(text) || question.text,
+        at: Date.parse(question.at),
         repeated,
         runId,
       });
@@ -332,7 +343,7 @@ const make = Effect.gen(function* () {
       threadId: shell.id,
       botId: shell.group!.id,
       name: shell.group!.name,
-      answeredAt: relevant ? yield* readAnsweredAt(shell.id) : null,
+      ...(relevant ? yield* readAnswered(shell.id) : { answeredAt: null, readAt: null }),
       archived: shell.settledOverride === "settled",
       asks,
     } satisfies Main;
@@ -471,7 +482,7 @@ const make = Effect.gen(function* () {
         title: bots === 1 ? "A bot needs answers" : `${bots} bots need an answer`,
         body: hideDetails
           ? "Open Microcode to see them."
-          : lines.map(({ main, text }) => `${main.name}: ${plain(text, 140)}`).join("\n"),
+          : lines.map(({ main, text }) => `${main.name}: ${plainLine(text, 140)}`).join("\n"),
         choices: [],
         answerable: false,
         ttlSeconds: PUSH_TTL_SECONDS,
@@ -488,7 +499,7 @@ const make = Effect.gen(function* () {
         ? "Open Microcode to see it."
         : page !== null
           ? pageText(page, false, untilText(page, nowMs))
-          : plain(text, 600) || "Has a question for you.",
+          : plainLine(text, 600) || "Has a question for you.",
       choices: hideDetails ? [] : (page?.choices ?? []),
       answerable: ask.kind !== "request",
       ttlSeconds: PUSH_TTL_SECONDS,
@@ -511,7 +522,7 @@ const make = Effect.gen(function* () {
               ? "It reached their phone as an ordinary push, without the page sound."
               : "It did not reach their phone, so they may not know.",
         `Take the safe step you named: ${page.ifNoAnswer}`,
-        "Then tell the user in one line what you did. If the answer still matters, repeat your `Question:` after it, so it stays open for when they are back. Don't page about this again.",
+        "Then tell the user in one line what you did. A `Question:` you asked about it stays open for when they are back; close it with `close_question` if the answer no longer matters. Don't page about this again.",
       ].join("\n\n"),
       notification: {
         source: { kind: "system" },
@@ -624,7 +635,7 @@ const make = Effect.gen(function* () {
       if (sameBotStamps(group, current.group)) return;
       yield* engine.dispatch({
         type: "thread.group.set",
-        commandId: CommandId.make(`${BOT_PAGE_COMMAND}${yield* random.uuidV4()}`),
+        commandId: CommandId.make(`${BOT_STAMP_COMMAND}${yield* random.uuidV4()}`),
         threadId,
         group,
         expectedGroup: current.group,
@@ -736,6 +747,21 @@ const make = Effect.gen(function* () {
         Effect.andThen(notify),
       ),
   );
+
+  const dismissQuestions = Effect.fn("BotNotifications.dismissQuestions")(function* (
+    threadId: ThreadId,
+    questions: ReadonlyArray<string>,
+  ) {
+    yield* tellDismissed(threadId, questions);
+    const nowMs = yield* Clock.currentTimeMillis;
+    // They reacted, as an answer would: the bot may push its next questions again.
+    yield* update((current) =>
+      current.threads[threadId] === undefined
+        ? current
+        : Policy.patch(current, threadId, nowMs, { pushes: 0, reminded: false }),
+    );
+    yield* notify;
+  });
 
   const page = Effect.fn("BotNotifications.page")(
     function* (threadId: ThreadId, callerRunId: string | null, input: PageUserInput) {
@@ -884,21 +910,13 @@ const make = Effect.gen(function* () {
       }
       const text = reply.action === "reply" ? reply.text.trim() : ask.choices[reply.choice - 1];
       if (text === undefined || text === "") return "invalid";
-      // A message from the person closes whatever the bot asked last, also when it answers another.
-      const other = main.asks.find(
-        ({ key, kind, repeated }) => kind === "question" && !repeated && !ask.keys.includes(key),
-      );
-      const closes =
-        other !== undefined && !Policy.repeatsPage(conversation, other)
-          ? `\n\nThis does not answer your other question: "${plain(other.text, 300)}". Ask it again if it still matters.`
-          : "";
       answeredOnPhone.add(ask.notificationId);
       const deliver = threads.sendToThread({
         projectId: shell.projectId,
         threadId,
         commandId,
         messageId: MessageId.make(`message:${commandId}`),
-        text: quotedAnswer(plain(ask.text, 300), text) + closes,
+        text: quotedAnswer(plainLine(ask.text, 300), text),
         attachments: [],
         mode: "auto",
         createdBy: "user",
@@ -952,7 +970,7 @@ const make = Effect.gen(function* () {
   yield* forkParked(Stream.runForEach(settings.streamChanges, () => notify));
   yield* forkParked(run);
 
-  return BotNotifications.of({ reportPresence, acknowledge, page, answer });
+  return BotNotifications.of({ reportPresence, acknowledge, dismissQuestions, page, answer });
 });
 
 export const layer = Layer.effect(BotNotifications, make);

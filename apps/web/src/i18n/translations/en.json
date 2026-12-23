@@ -8869,6 +8869,9 @@
   "9896f1cb326bc328": "Why now",
   "88775e85f8c5debd": "Could not send your answer",
   "b7d8d7865cf78206": "Could not silence this",
+  "b7210f834869fb13": "Could not dismiss the question",
+  "69c3fb88c5a40106": ["Dismiss the question: ", ["text"]],
+  "d60ae1842e777a09": "Questions still waiting on you",
   "98fbae839ccbf26f": ["Could not save on ", ["label"], ": ", ["error"]],
   "b17960a16cc445b4": "The save failed. Try reconnecting and saving again.",
   "80d6f348b2263cd0": "Setting saved on some environments",
@@ -18890,6 +18893,17 @@
   "b1fc079e065e4b28": "Pin to top",
   "b3b87fb870e58948": "Unpin",
   "2a8a775041a05483": "Mark read",
+  "a4e48fab94a32822": [
+    "Dismiss ",
+    [
+      "count",
+      "plural",
+      {
+        "one": "open question",
+        "other": [["count"], " open questions"]
+      }
+    ]
+  ],
   "f5d712c21ab93a66": [
     "Archive ",
     [

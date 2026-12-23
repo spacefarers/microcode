@@ -34,6 +34,7 @@ import { readEnvironmentScope } from "../state/session";
 import { useUiStateStore } from "../uiStateStore";
 import { openBotInstructions } from "./BotInstructionsDialog";
 import { openBotNotifications } from "./BotNotificationSettings";
+import { useDismissBotQuestions } from "./BotQuestions";
 
 type Thread = EnvironmentThreadShell;
 type Bot = ListedBot<Thread>;
@@ -47,6 +48,8 @@ const membersOf = (bot: Bot) =>
 /** Threads the bot started that are done, so archiving them stops nothing. */
 const finishedOf = (bot: Bot) =>
   bot.others.filter((thread) => threadRuntimeCanArchive(thread.runtime));
+
+const questionsOf = (bot: Bot) => (bot.group.questions ?? []).map(({ at }) => at);
 
 /** Whether the person read the bot's last reply, or null while it has none to read. */
 function replyRead(main: Thread): boolean | null {
@@ -70,6 +73,7 @@ export function useBotMenu() {
   } = useThreadActions();
   const markThreadVisited = useMarkThreadVisited();
   const setThreadGroups = useSetThreadGroups();
+  const dismissQuestions = useDismissBotQuestions();
 
   const fail = async (title: string, run: () => Promise<AtomCommandResult<unknown, unknown>>) => {
     const result = await run();
@@ -104,6 +108,19 @@ export function useBotMenu() {
           return { label: m(msg("Mark read")), icon: "circle-check" };
         case "mark-unread":
           return { label: m(msg("Mark unread")), icon: "mail-open" };
+        case "dismiss-questions":
+          return {
+            label: m(
+              msg`Dismiss ${plural(
+                { count: questionsOf(bot).length },
+                {
+                  one: part`open question`,
+                  other: part`${{ count: questionsOf(bot).length }} open questions`,
+                },
+              )}`,
+            ),
+            icon: "check",
+          };
         case "archive-finished":
           return {
             label: m(
@@ -160,6 +177,8 @@ export function useBotMenu() {
       case "mark-unread":
         markThreadUnread(main);
         return;
+      case "dismiss-questions":
+        return dismissQuestions(main, questionsOf(bot));
       case "archive-finished":
         for (const thread of finishedOf(bot))
           await fail(m(msg("Failed to archive thread")), () => settleThread(refOf(thread)));

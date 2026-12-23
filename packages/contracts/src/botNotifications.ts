@@ -1,7 +1,7 @@
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
-import { IsoDateTime, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { IsoDateTime, MessageId, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
 
 /** How far a bot may go to reach the person: only in the app, one push, or a page that repeats. */
 export const BotNotifyLevel = Schema.Literals(["nothing", "push", "page"]);
@@ -135,6 +135,51 @@ export const ComputerPresence = Schema.Struct({
   locked: Schema.Boolean,
 });
 export type ComputerPresence = typeof ComputerPresence.Type;
+
+/** Something a bot asked and still waits on, stamped on its main thread's group for every client. */
+export const BotQuestion = Schema.Struct({
+  /** When it was asked, which also names it. */
+  at: IsoDateTime,
+  /** The message that asks it. */
+  messageId: MessageId,
+  /** One plain line of it, cut to fit a list. */
+  text: Schema.String,
+  /** When it was asked before, oldest first, once a reminder had the bot ask again. */
+  asked: Schema.optional(Schema.mutable(Schema.Array(IsoDateTime))),
+  /** When the bot was reminded of it, oldest first. */
+  reminders: Schema.optional(Schema.mutable(Schema.Array(IsoDateTime))),
+});
+export type BotQuestion = typeof BotQuestion.Type;
+
+export const DismissBotQuestionsInput = Schema.Struct({
+  threadId: ThreadId,
+  /** The questions the person will not answer, by when each was asked. */
+  questions: Schema.Array(IsoDateTime),
+});
+
+export class BotQuestionsError extends Schema.TaggedError<BotQuestionsError>()(
+  "BotQuestionsError",
+  { threadId: ThreadId },
+) {
+  override get message() {
+    return `The questions of bot ${this.threadId} could not be changed.`;
+  }
+}
+
+const QuestionId = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(64));
+export const CloseQuestionInput = Schema.Struct({
+  ids: Schema.optional(
+    Schema.Array(QuestionId).annotate({
+      description: "The questions to close. Leave out to only list what is open.",
+    }),
+  ),
+});
+export type CloseQuestionInput = typeof CloseQuestionInput.Type;
+
+export const CloseQuestionResult = Schema.Struct({
+  open: Schema.Array(Schema.Struct({ id: Schema.String, question: Schema.String })),
+});
+export type CloseQuestionResult = typeof CloseQuestionResult.Type;
 
 export const AcknowledgeBotPageInput = Schema.Struct({
   threadId: ThreadId,

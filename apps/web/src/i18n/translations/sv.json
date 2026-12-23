@@ -8966,6 +8966,9 @@
   "9896f1cb326bc328": "Varför nu",
   "88775e85f8c5debd": "Det gick inte att skicka ditt svar",
   "b7d8d7865cf78206": "Det gick inte att tysta larmet",
+  "b7210f834869fb13": "Det gick inte att avfärda frågan",
+  "69c3fb88c5a40106": ["Avfärda frågan: ", ["text"]],
+  "d60ae1842e777a09": "Frågor som fortfarande väntar på dig",
   "98fbae839ccbf26f": ["Kunde inte spara på ", ["label"], ": ", ["error"]],
   "b17960a16cc445b4": "Det gick inte att spara. Försök att återansluta och spara igen.",
   "80d6f348b2263cd0": "Inställningen sparades i vissa miljöer",
@@ -19000,6 +19003,17 @@
   "b1fc079e065e4b28": "Fäst överst",
   "b3b87fb870e58948": "Lossa",
   "2a8a775041a05483": "Markera som läst",
+  "a4e48fab94a32822": [
+    "Avfärda ",
+    [
+      "count",
+      "plural",
+      {
+        "one": "öppen fråga",
+        "other": [["count"], " öppna frågor"]
+      }
+    ]
+  ],
   "f5d712c21ab93a66": [
     [
       "count",

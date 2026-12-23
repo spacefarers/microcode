@@ -1,5 +1,7 @@
+import { MessageId } from "@t3tools/contracts";
 import { expect, it } from "vite-plus/test";
 
+import { openQuestionOf } from "./botHighlight.ts";
 import {
   asBotGroup,
   asPlainGroup,
@@ -9,7 +11,10 @@ import {
   launchedByBot,
   listBots,
   openBotQuestion,
+  openBotQuestions,
   withBotInstructions,
+  withBotQuestions,
+  withBotStampsOf,
 } from "./threadBots.ts";
 
 it("names one bot per name and lists its launched threads under the first", () => {
@@ -94,4 +99,25 @@ it("keeps a bot's question open until the person replies, and off the threads it
     openBotQuestion({ group, latestUserAuthoredMessageAt: "2026-01-02T10:05:00.000Z" }),
   ).toBeNull();
   expect(launchedByBot(group).askedAt).toBeUndefined();
+});
+
+it("keeps every listed question open whatever is said later, and only the server's stamps", () => {
+  const asked = (at: string, text: string) => ({ at, messageId: MessageId.make(text), text });
+  const logo = asked("2026-01-02T10:00:00.000Z", "Which logo?");
+  const deploy = asked("2026-01-02T11:00:00.000Z", "Deploy?");
+  const group = withBotQuestions(botGroup("Slack")!, [logo, deploy]);
+  const later = { group, latestUserAuthoredMessageAt: "2026-01-02T12:00:00.000Z" };
+  expect(openBotQuestions(later)).toEqual([logo, deploy]);
+  expect(openQuestionOf(later, { id: "Which logo?", createdAt: logo.at })).toBe(logo);
+
+  const oneLeft = withBotQuestions(group, [logo]);
+  expect(openBotQuestion({ group: oneLeft })).toBe(openBotQuestion({ group }));
+  expect(openBotQuestions({ group: withBotQuestions(group, []) })).toEqual([]);
+  expect(
+    openQuestionOf({ group: withBotQuestions(group, []) }, { id: "Deploy?", createdAt: deploy.at }),
+  ).toBeNull();
+
+  const renamed = { ...botGroup("Slack bot")!, id: group.id };
+  expect(withBotStampsOf(renamed, group)).toEqual({ ...group, name: "Slack bot" });
+  expect(launchedByBot(group)).not.toHaveProperty("questions");
 });

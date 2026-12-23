@@ -1,9 +1,11 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import {
+  type BotQuestion,
   CommandId,
   EventId,
   MessageId,
+  OrchestrationV2ConversationMessage,
   ProjectId,
   ProviderInstanceId,
   ThreadId,
@@ -20,6 +22,7 @@ import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
@@ -41,6 +44,7 @@ import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import { ScheduledTaskWebhookOrigin } from "../scheduledTasks/ScheduledTaskService.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as BotNotifications from "./botNotifications.ts";
+import { changeQuestions, startQuestions, without } from "./botQuestions.ts";
 
 const START = "2026-12-22T09:00:00.000Z";
 const threadId = ThreadId.make("thread:ops-bot");
@@ -53,17 +57,41 @@ const group = { id: "bot-ops", name: "Ops", bot: true } as const;
 const decodePush = Schema.decodeUnknownSync(Schema.fromJsonString(RelayBotPushRequest));
 const HOOKS = "https://relay.example.test/v1/hooks/0123456789abcdef";
 
+const encodeMessage = Schema.encodeSync(Schema.fromJsonString(OrchestrationV2ConversationMessage));
+const asked = (text: string, now: DateTime.Utc) => ({
+  id: MessageId.make(`message:asked:${DateTime.formatIso(now)}`),
+  threadId,
+  runId: null,
+  nodeId: null,
+  role: "assistant" as const,
+  text,
+  attachments: [],
+  streaming: false,
+  createdBy: "agent" as const,
+  creationSource: "provider" as const,
+  createdAt: now,
+  updatedAt: now,
+});
+
 /** A bot conversation in the real event store, with the relay replaced by `pushes`. */
 const withBot = <A, E>(
   test: (tools: {
     /** Has the bot end a turn with these words, which the server stamps as a question. */
     readonly ask: (text: string) => Effect.Effect<void>;
+    /** The same, but stored while nothing listened, as around a restart. */
+    readonly missed: (text: string) => Effect.Effect<void>;
     readonly pushes: Queue.Queue<RelayBotPushRequest>;
     readonly turns: Effect.Effect<ReadonlyArray<string>>;
     /** What the server itself said to the bot. */
     readonly told: Queue.Queue<string>;
     /** The page every client reads from the thread, once the server has put it there. */
     readonly page: Effect.Effect<unknown>;
+    /** What every client lists as open, each time it changes. `ask` takes its own change. */
+    readonly questions: Queue.Queue<ReadonlyArray<string>>;
+    /** What the bot does with `close_question`, once it has read an answer. */
+    readonly close: (text: string) => Effect.Effect<void>;
+    /** The person writes in the bot's thread, from the app, and the bot's turn runs to its end. */
+    readonly write: (text: string) => Effect.Effect<void>;
     readonly bots: () => (typeof BotNotifications.BotNotifications)["Service"];
     /** Stops the service and starts it again on what it saved. */
     readonly restart: Effect.Effect<void>;
@@ -89,6 +117,7 @@ const withBot = <A, E>(
       const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
       const engine = yield* Orchestrator.OrchestratorV2;
       const secrets = yield* ServerSecretStore.ServerSecretStore;
+      const random = yield* SecureRandom.SecureRandom;
       const createdAt = DateTime.makeUnsafe(START);
       yield* secrets.set(RELAY_URL_SECRET, new TextEncoder().encode("https://relay.example.test"));
       yield* secrets.set(RELAY_ENVIRONMENT_CREDENTIAL_SECRET, new TextEncoder().encode("key"));
@@ -118,7 +147,34 @@ const withBot = <A, E>(
           yield* Effect.context<Layer.Services<typeof BotNotifications.layer>>(),
         ),
       );
+      yield* startQuestions(() => Effect.succeed(true));
       yield* start;
+      const questions = yield* Queue.unbounded<ReadonlyArray<string>>();
+      const listed = yield* Ref.make<ReadonlyArray<BotQuestion>>([]);
+      yield* engine.streamDomainEvents.pipe(
+        Stream.runForEach((event) =>
+          Effect.gen(function* () {
+            if (event.type !== "thread.tags-updated") return;
+            const next = event.payload.group?.questions ?? [];
+            const before = yield* Ref.getAndSet(listed, next);
+            if (JSON.stringify(before) !== JSON.stringify(next))
+              yield* Queue.offer(
+                questions,
+                next.map(({ text }) => text),
+              );
+          }),
+        ),
+        Effect.forkScoped({ startImmediately: true }),
+      );
+      const ended = yield* Queue.unbounded<void>();
+      yield* engine.streamDomainEvents.pipe(
+        Stream.runForEach((event) =>
+          event.type === "run.updated" && event.payload.status === "completed"
+            ? Queue.offer(ended, undefined)
+            : Effect.void,
+        ),
+        Effect.forkScoped({ startImmediately: true }),
+      );
       const told = yield* Queue.unbounded<string>();
       yield* engine.streamDomainEvents.pipe(
         Stream.runForEach((event) =>
@@ -146,29 +202,43 @@ const withBot = <A, E>(
                 type: "message.updated",
                 threadId,
                 occurredAt: now,
-                payload: {
-                  id: MessageId.make(`message:asked:${DateTime.formatIso(now)}`),
-                  threadId,
-                  runId: null,
-                  nodeId: null,
-                  role: "assistant",
-                  text,
-                  attachments: [],
-                  streaming: false,
-                  createdBy: "agent",
-                  creationSource: "provider",
-                  createdAt: now,
-                  updatedAt: now,
-                },
+                payload: asked(text, now),
               },
             ],
           });
+          yield* Queue.take(questions);
+        }, Effect.orDie),
+        missed: Effect.fnUntraced(function* (text) {
+          const now = yield* DateTime.now;
+          const at = DateTime.formatIso(now);
+          const message = asked(text, now);
+          yield* sql`
+            INSERT INTO orchestration_v2_projection_messages
+              (message_id, thread_id, role, streaming, created_at, updated_at, payload_json)
+            VALUES (${message.id}, ${threadId}, 'assistant', 0, ${at}, ${at},
+              ${encodeMessage(message)})
+          `;
+        }, Effect.orDie),
+        questions,
+        close: (text) =>
+          changeQuestions(engine, threadId, (open) =>
+            without(open, (question) => question.text === text),
+          ).pipe(Effect.provideService(SecureRandom.SecureRandom, random), Effect.orDie),
+        write: Effect.fnUntraced(function* (text) {
+          const now = DateTime.formatIso(yield* DateTime.now);
           yield* engine.dispatch({
-            type: "thread.group.set",
-            commandId: CommandId.make(`asked:${DateTime.formatIso(now)}`),
+            type: "message.dispatch",
+            commandId: CommandId.make(`wrote:${now}`),
             threadId,
-            group: { ...group, askedAt: DateTime.formatIso(now) },
+            messageId: MessageId.make(`message:wrote:${now}`),
+            text,
+            attachments: [],
+            dispatchMode: { type: "queue_after_active" },
+            createdBy: "user",
+            creationSource: "web",
           });
+          yield* worker.drain();
+          yield* Queue.take(ended);
         }, Effect.orDie),
         page: engine.getThreadShell(threadId).pipe(
           Effect.orDie,
@@ -210,7 +280,7 @@ const tokenOf = (push: RelayBotPushRequest) =>
 const tap = (id: string, reply: Record<string, unknown>) => JSON.stringify({ id, ...reply });
 
 it.effect("a question reaches the phone once, and the answer from there reaches the bot", () =>
-  withBot(({ ask, bots, pushes, restart, turns }) =>
+  withBot(({ ask, bots, close, pushes, restart, turns }) =>
     Effect.gen(function* () {
       yield* ask("Question: Deploy to **production** now?");
       yield* TestClock.adjust("2 minutes");
@@ -231,9 +301,15 @@ it.effect("a question reaches the phone once, and the answer from there reaches 
       expect(yield* bots().answer(tokenOf(push), yes)).toBe("accepted");
       // The phone heard nothing back and tries again.
       expect(yield* bots().answer(tokenOf(push), yes)).toBe("accepted");
+      expect(yield* turns).toEqual([
+        expect.stringMatching(
+          /^My answer to "Deploy to production now\?": Yes, go\n\n<open_questions>/,
+        ),
+      ]);
+      expect(yield* Queue.size(pushes)).toBe(0);
+      yield* close("Deploy to production now?");
       const late = tap("tap-00000002", { action: "reply", text: "No, wait" });
       expect(yield* bots().answer(tokenOf(push), late)).toBe("answered");
-      expect(yield* turns).toEqual(['My answer to "Deploy to production now?": Yes, go']);
 
       // The phone cleared its own notification, so this only wakes the app on any other one.
       expect(yield* Queue.take(pushes)).toMatchObject({
@@ -249,7 +325,7 @@ it.effect("a question reaches the phone once, and the answer from there reaches 
 it.effect(
   "an answer to an older question names it, and leaves the page that came after it open",
   () =>
-    withBot(({ ask, bots, page, pushes, turns }) =>
+    withBot(({ ask, bots, close, page, pushes, turns }) =>
       Effect.gen(function* () {
         yield* ask("Question: Which logo do you like?");
         yield* TestClock.adjust("2 minutes");
@@ -264,7 +340,10 @@ it.effect(
         yield* TestClock.adjust("30 seconds");
         const blue = tap("tap-00000009", { action: "reply", text: "The blue one" });
         expect(yield* bots().answer(tokenOf(logo), blue)).toBe("accepted");
-        expect(yield* turns).toEqual(['My answer to "Which logo do you like?": The blue one']);
+        expect((yield* turns)[0]).toMatch(
+          /^My answer to "Which logo do you like\?": The blue one\n/,
+        );
+        yield* close("Which logo do you like?");
         const kinds = [(yield* Queue.take(pushes)).data.kind];
         yield* TestClock.adjust("40 seconds");
         kinds.push((yield* Queue.take(pushes)).data.kind);
@@ -323,6 +402,68 @@ it.effect(
         expect(yield* Queue.take(told)).toMatch(
           /not answered your page[^]*have seen it[^]*I pause it/,
         );
+      }),
+    ),
+);
+
+it.effect(
+  "a question stays open, and on the phone, until the bot closes it or the person dismisses it",
+  () =>
+    withBot(({ ask, bots, close, pushes, questions, told, turns, write }) =>
+      Effect.gen(function* () {
+        yield* ask("Question: Deploy to **production** now?");
+        yield* TestClock.adjust("2 minutes");
+        const deploy = yield* Queue.take(pushes);
+        yield* write("How is the build going?");
+        expect((yield* turns)[0]).toMatch(
+          /^How is the build going\?\n\n<open_questions>[^]*Deploy to production/,
+        );
+        yield* TestClock.adjust("1 minute");
+        yield* ask("Result: The build is green.\n\nDelete the old one?");
+        yield* close("Delete the old one?");
+        expect(yield* Queue.take(questions)).toEqual(["Deploy to production now?"]);
+
+        yield* TestClock.adjust("1 hour");
+        expect(yield* Queue.size(pushes)).toBe(0);
+        yield* bots().dismissQuestions(threadId, [START]);
+        expect(yield* Queue.take(questions)).toEqual([]);
+        expect(yield* Queue.take(told)).toMatch(/dismissed your question[^]*Deploy to production/);
+        expect(yield* Queue.take(pushes)).toMatchObject({
+          collapseId: deploy.collapseId,
+          data: { kind: "answered" },
+        });
+      }),
+    ),
+);
+
+it.effect(
+  "a page answered on the phone leaves its question to the bot, and a restart loses none",
+  () =>
+    withBot(({ ask, bots, close, missed, pushes, questions, turns }) =>
+      Effect.gen(function* () {
+        yield* ask("Question: Which logo?");
+        yield* TestClock.adjust("1 second");
+        yield* bots().page(threadId, null, {
+          question: "Fail over now?",
+          why: "Production is down",
+          ifNoAnswer: "I fail over",
+          answerWithinMinutes: 30,
+        });
+        yield* ask("Question: Fail over now?");
+        yield* TestClock.adjust("2 minutes");
+        const page = yield* Queue.take(pushes);
+        expect(page.data.kind).toBe("page");
+        const yes = tap("tap-00000005", { action: "reply", text: "Yes" });
+        expect(yield* bots().answer(tokenOf(page), yes)).toBe("accepted");
+        expect((yield* turns)[0]).toMatch(/": Yes[^]*Which logo\?[^]*Fail over now\?/);
+        yield* close("Fail over now?");
+        expect(yield* Queue.take(questions)).toEqual(["Which logo?"]);
+
+        yield* missed("Status: still working.");
+        yield* TestClock.adjust("1 second");
+        yield* missed("Question: Pay the bill?");
+        yield* TestClock.adjust("5 minutes");
+        expect(yield* Queue.take(questions)).toEqual(["Which logo?", "Pay the bill?"]);
       }),
     ),
 );

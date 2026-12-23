@@ -476,6 +476,7 @@ import { useDraftEnvironmentRouting } from "./chat/useDraftEnvironmentRouting";
 import { branchMismatchBannerItem, extensionStatusBannerItem } from "./chat/ThreadActivityBanners";
 import { ThreadNow, ThreadNowLine, ThreadSyncStatus } from "./chat/ThreadNow"; // microcode: ThreadNowLine
 import { useThreadWake } from "../fork/useThreadWake"; // microcode
+import { EarlierBotQuestions, useEarlierBotQuestions } from "../fork/BotQuestions"; // microcode
 import { LiveTaskSteps, liveTaskList } from "../fork/LiveTaskSteps"; // microcode
 import { threadRuntimeIsActive, type ThreadStructure } from "@t3tools/client-runtime/state/shell";
 import { resolveUnstartedThreadModelSelection } from "@t3tools/client-runtime/state/unstarted-thread-model";
@@ -3959,7 +3960,13 @@ export default function ChatView(props: ChatViewProps) {
     isWorking,
   });
   const wakeNow = useThreadWake(environmentId, isServerThread ? activeThreadRef : null); // microcode
+  // microcode: a bot's open questions that are not its last message
+  const earlierQuestions = useEarlierBotQuestions(
+    isServerThread ? activeThreadRef : null,
+    serverProjection?.messages.at(-1)?.id,
+  );
   const timelineFooter =
+    earlierQuestions.length === 0 && // microcode
     liveSteps === null && // microcode
     wakeNow === null && // microcode
     !hasThreadNow &&
@@ -3974,6 +3981,9 @@ export default function ChatView(props: ChatViewProps) {
         {liveSteps ? <LiveTaskSteps plan={liveSteps} /> : null}
         <ThreadNow key={routeThreadKey} attention={attentionNow} work={workNow} goal={goalNow} />
         {wakeNow ? <ThreadNowLine item={wakeNow} /> : null /* microcode */}
+        {earlierQuestions.length > 0 && activeThreadRef /* microcode */ ? (
+          <EarlierBotQuestions threadRef={activeThreadRef} questions={earlierQuestions} />
+        ) : null}
         {threadStatusLine}
         {pendingGuestMessageCount > 0 && isServerThread && activeThread ? (
           <GuestPendingMessages

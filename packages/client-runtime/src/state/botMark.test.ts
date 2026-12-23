@@ -1,5 +1,5 @@
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
-import { botGroup } from "@t3tools/shared/fork/threadBots";
+import { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts";
+import { botGroup, withBotQuestions } from "@t3tools/shared/fork/threadBots";
 import { expect, it } from "vite-plus/test";
 
 import { resolveBotMark } from "./botMark.ts";
@@ -39,4 +39,17 @@ it("ranks a blocking request over an open question over an unread reply", () => 
   const asking = shell("main", { completedAt: AFTER, askedAt: AFTER });
   expect(mark([asking])).toBe("question");
   expect(mark([asking, shell("child", { input: true })])).toBe("status");
+});
+
+it("keeps showing an open question whatever the person writes and the bot does meanwhile", () => {
+  const main = shell("main");
+  const question = { at: VISITED, messageId: MessageId.make("asked"), text: "Ship it?" };
+  const running = { status: "running", activeRunId: "run" } as never;
+  const wrote = { ...main, runtime: running, latestUserAuthoredMessageAt: AFTER };
+  const asking = (questions: readonly (typeof question)[]) => ({
+    ...wrote,
+    group: withBotQuestions(main.group!, questions),
+  });
+  expect(mark([asking([question])])).toBe("question");
+  expect(mark([asking([])])).toBe("status");
 });

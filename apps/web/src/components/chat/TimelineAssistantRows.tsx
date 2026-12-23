@@ -52,7 +52,7 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
     ctx.threadRef,
     emptyResponse && !row.suppressEmptyResponse ? gt`(empty response)` : text,
     row.showAssistantMeta && !emptyResponse, // microcode
-    row.message.createdAt, // microcode
+    row.message, // microcode
   );
   const messageText = shown.text; // microcode
 

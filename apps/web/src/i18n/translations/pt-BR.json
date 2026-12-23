@@ -9049,6 +9049,9 @@
   "9896f1cb326bc328": "Por que agora",
   "88775e85f8c5debd": "Não foi possível enviar sua resposta",
   "b7d8d7865cf78206": "Não foi possível silenciar o alarme",
+  "b7210f834869fb13": "Não foi possível dispensar a pergunta",
+  "69c3fb88c5a40106": ["Dispensar a pergunta: ", ["text"]],
+  "d60ae1842e777a09": "Perguntas que ainda aguardam você",
   "98fbae839ccbf26f": ["Não foi possível salvar em ", ["label"], ": ", ["error"]],
   "b17960a16cc445b4": "Falha ao salvar. Tente reconectar e salvar novamente.",
   "80d6f348b2263cd0": "Configuração salva em alguns ambientes",
@@ -19139,6 +19142,17 @@
   "b1fc079e065e4b28": "Fixar no topo",
   "b3b87fb870e58948": "Desafixar",
   "2a8a775041a05483": "Marcar como lido",
+  "a4e48fab94a32822": [
+    "Dispensar ",
+    [
+      "count",
+      "plural",
+      {
+        "one": "pergunta aberta",
+        "other": [["count"], " perguntas abertas"]
+      }
+    ]
+  ],
   "f5d712c21ab93a66": [
     [
       "count",

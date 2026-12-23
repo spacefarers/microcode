@@ -9,7 +9,12 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 
 import { isBotConversation } from "@t3tools/shared/fork/botHighlight";
-import { botMain, isBotGroup, launchedByBot } from "@t3tools/shared/fork/threadBots";
+import {
+  botMain,
+  isBotGroup,
+  launchedByBot,
+  withBotStampsOf,
+} from "@t3tools/shared/fork/threadBots";
 import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import { unavailable } from "../mcp/threadAccess.ts";
 import type * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
@@ -41,18 +46,32 @@ const releases = new Map<ThreadId, { readonly groupId: string; readonly at: numb
 const RELEASES_KEPT = 1_000;
 
 /**
- * The one rule for filing a thread under a bot, from a drag, a bot's tool or the CLI: it joins as
- * a thread the bot launched, stamped `adoptedAt` unless it is the bot's launch, and a bot's
- * conversation joins no other bot.
- * `moved` runs once the change is stored. Undefined when the change involves no bot.
+ * The one rule for filing a thread under a bot: it joins as launched, stamped `adoptedAt` unless it
+ * is the bot's launch, and a bot's conversation joins no other bot. One that stays put keeps its
+ * questions and page, unless the server `stamps` it. `moved` runs once the change is stored.
+ * Undefined when the change involves no bot.
  */
 export const fileUnderBot = Effect.fn("Bots.fileUnderBot")(function* <E>(
   shells: Shells<E>,
   threadId: ThreadId,
   group: ThreadGroup | null,
+  stamps = false,
 ) {
   const thread = yield* shells.getThreadShell(threadId);
-  if (thread === null || thread.group?.id === group?.id) return undefined;
+  if (thread === null) return undefined;
+  const current = yield* DateTime.now;
+  if (thread.group?.id === group?.id) {
+    const before = thread.group;
+    if (stamps || !group || !before || !(isBotGroup(before) || isBotGroup(group))) return undefined;
+    const kept = withBotStampsOf(group, before);
+    // What it asked as a regular group was never a bot's question.
+    const returns = isBotGroup(group) && !isBotGroup(before) && kept.questions !== undefined;
+    return {
+      group: returns ? { ...kept, questionsReadTo: DateTime.formatIso(current) } : kept,
+      joinsKnownBot: true,
+      moved: () => {},
+    };
+  }
   const left = isBotGroup(thread.group) ? thread.group.id : undefined;
   const release = (at: number) => () => {
     releases.delete(threadId);
@@ -64,7 +83,6 @@ export const fileUnderBot = Effect.fn("Bots.fileUnderBot")(function* <E>(
       ? { threads: [] }
       : yield* shells.getShellSnapshot({ location: "active", groupId: group.id });
   const members = threads.filter((member) => member.id !== threadId && isBotGroup(member.group));
-  const current = yield* DateTime.now;
   const now = DateTime.toEpochMillis(current);
   if (group === null || (members.length === 0 && !isBotGroup(group)))
     return left === undefined ? undefined : { group, moved: release(now) };
@@ -147,7 +165,9 @@ export const agentGroupMove = Effect.fn("Bots.agentGroupMove")(function* (
     );
   }
   if (group === undefined) return undefined;
-  const filed = yield* fileUnderBot(threads, thread.id, group).pipe(Effect.mapError(unavailable));
+  const filed = yield* fileUnderBot(threads, thread.id, group, true).pipe(
+    Effect.mapError(unavailable),
+  );
   if (filed === undefined) return undefined;
   if ("refused" in filed) return yield* refuse(filed.refused);
   if (filed.joinsKnownBot === undefined || filed.group === null) return undefined;

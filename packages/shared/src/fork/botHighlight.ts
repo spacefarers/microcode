@@ -1,6 +1,6 @@
-import type { ThreadGroup } from "@t3tools/contracts";
+import type { BotQuestion, ThreadGroup } from "@t3tools/contracts";
 
-import { isBotGroup } from "./threadBots.ts";
+import { isBotGroup, type openBotQuestion } from "./threadBots.ts";
 
 /** What a bot marks for the person: an answer it has, or a decision it needs from them. */
 export type BotHighlightKind = "result" | "question";
@@ -23,12 +23,46 @@ export function asksQuestion(text: string): boolean {
 }
 
 /** The part of a message that asks: its "Question:" paragraph, or else its last line. */
-export function questionText(text: string): string {
+function questionText(text: string): string {
   const prose = text.replaceAll(FENCED, "").trim();
   const paragraph = QUESTION_PARAGRAPH.exec(`\n${prose}`);
   return paragraph === null
     ? (prose.split("\n").at(-1) ?? "").trim()
     : `\n${prose}`.slice(paragraph.index).trim();
+}
+
+const QUESTION_LABEL = /^[\s>#*_]*question[*_]*\s*:[\s*_]*/i;
+const LINE_MAX = 300;
+
+/** Markdown as one plain line of at most `max` characters. */
+export function plainLine(text: string, max: number): string {
+  const line = text
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replaceAll(/[*_`#>]+/g, "")
+    .replaceAll(/\s+/g, " ")
+    .trim();
+  return line.length > max ? `${line.slice(0, max - 1).trimEnd()}…` : line;
+}
+
+/** What a message asks, without its label. */
+export const askedText = (text: string) => questionText(text).replace(QUESTION_LABEL, "");
+
+/** What a message asks, as the line that lists it and that an answer quotes. */
+export const questionLine = (text: string, asked = 1) =>
+  plainLine(askedText(text), LINE_MAX * asked);
+
+/**
+ * The open question a message asks, or null when it does not wait on the person. True when it does
+ * but an older server keeps no list to find it in.
+ */
+export function openQuestionOf(
+  main: Parameters<typeof openBotQuestion>[0],
+  message: { readonly id: string; readonly createdAt: string },
+): BotQuestion | true | null {
+  if (main.group?.questions !== undefined)
+    return main.group.questions.find(({ messageId }) => messageId === message.id) ?? null;
+  const answeredAt = main.latestUserAuthoredMessageAt;
+  return !answeredAt || Date.parse(message.createdAt) > Date.parse(answeredAt) ? true : null;
 }
 
 /**

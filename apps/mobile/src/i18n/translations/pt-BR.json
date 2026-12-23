@@ -10704,6 +10704,17 @@
   "b1fc079e065e4b28": "Fixar no topo",
   "b3b87fb870e58948": "Desafixar",
   "2a8a775041a05483": "Marcar como lido",
+  "a4e48fab94a32822": [
+    "Dispensar ",
+    [
+      "count",
+      "plural",
+      {
+        "one": "pergunta aberta",
+        "other": [["count"], " perguntas abertas"]
+      }
+    ]
+  ],
   "f5d712c21ab93a66": [
     [
       "count",
@@ -10739,6 +10750,10 @@
   "5fbcdf20798556a7": "Enviar",
   "2809aeaf6482b9b8": "Sua resposta",
   "705aaa4a18457cd2": "Entendi",
+  "b7210f834869fb13": "Não foi possível dispensar a pergunta",
+  "a2a4bd50fa3d5353": ["Aguardando você: ", ["text"]],
+  "26ea1bc60a71e117": "Aguardando você",
+  "69c3fb88c5a40106": ["Dispensar a pergunta: ", ["text"]],
   "c5da1f708037dc57": "Não foi possível alterar o despertar",
   "6f86690345b0dd7f": ["Desperta em ", ["time"], ": ", ["title"]],
   "a60718d62a16a793": ["Não está mais observando: ", ["title"]],

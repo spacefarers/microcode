@@ -61,7 +61,7 @@ const OrchestratorMcpTitle = TrimmedNonEmptyString.check(Schema.isMaxLength(512)
 
 // microcode: a bot's stamps are the server's to set, and stay out of agents' tool schemas.
 export const OrchestratorMcpThreadGroup = StoredThreadGroup.mapFields(
-  Struct.omit(["askedAt", "adoptedAt", "page"]),
+  Struct.omit(["askedAt", "questions", "questionsReadTo", "adoptedAt", "page"]),
 );
 const ThreadGroup = OrchestratorMcpThreadGroup;
 

@@ -6,7 +6,6 @@ import {
   type RuntimeRequestId,
   type ThreadId,
 } from "@t3tools/contracts";
-import { botHighlight } from "@t3tools/shared/fork/botHighlight";
 import { botMain, isBotGroup } from "@t3tools/shared/fork/threadBots";
 import { formatThreadLink } from "@t3tools/shared/threadLinks";
 import * as DateTime from "effect/DateTime";
@@ -24,7 +23,7 @@ import * as RuntimePolicy from "../orchestration-v2/RuntimePolicy.ts";
 import { forkParked } from "../serverActivation.ts";
 import { recordBotNotes } from "./botNotes.ts";
 import { reportRecipients } from "./botThreadMoves.ts";
-import { QUESTION_REMINDER_PREFIX, startQuestionReminders } from "./botQuestions.ts";
+import { QUESTION_REMINDER_PREFIX, startQuestions } from "./botQuestions.ts";
 import { threadWakeId } from "./threadWakes.ts";
 
 const ENDED: ReadonlySet<OrchestrationV2Run["status"]> = new Set([
@@ -446,70 +445,20 @@ const makeReports = Effect.gen(function* () {
   return { report, reportQuestion, reportMissed };
 });
 
-/**
- * Stamps a bot's main thread with when its reply asked the person something, and clears it when a
- * later reply asks nothing. The stamp rides on the thread's group, so every client shows it.
- */
-const makeMarkAsking = Effect.gen(function* () {
-  const engine = yield* Orchestrator.OrchestratorV2;
-  const projections = yield* ProjectionStore.ProjectionStoreV2;
-  return Effect.fn("Bots.markAsking")(
-    function* (threadId: ThreadId, run: OrchestrationV2Run) {
-      const thread = yield* projections.getThreadShell(threadId);
-      if (thread === null || !isBotGroup(thread.group)) return;
-      if (!(yield* isBotMain(projections, thread))) return;
-      const { messages } = yield* projections.getThreadRecords(threadId, ["messages"], {
-        messageRoles: ["assistant"],
-        messageRunIds: [run.id],
-      });
-      const last = messages.findLast((message) => message.text.trim() !== "");
-      // A run that said nothing, such as a quiet wake, leaves an open question open.
-      if (last === undefined) return;
-      const askedAt =
-        botHighlight(last.text, true)?.kind === "question"
-          ? DateTime.formatIso(last.createdAt)
-          : undefined;
-      const { askedAt: current, ...group } = thread.group;
-      if (askedAt === current) return;
-      yield* engine.dispatch({
-        type: "thread.group.set",
-        commandId: CommandId.make(`server:bot-asking:${threadId}:${run.id}`),
-        threadId,
-        group: askedAt === undefined ? group : { ...group, askedAt },
-        expectedGroup: thread.group,
-      });
-    },
-    (effect, threadId) =>
-      effect.pipe(
-        Effect.catchCause((cause) =>
-          Effect.logWarning("Could not mark whether a bot asked a question", { threadId, cause }),
-        ),
-      ),
-  );
-});
-
 export const startReports = Effect.gen(function* () {
   const engine = yield* Orchestrator.OrchestratorV2;
+  const projections = yield* ProjectionStore.ProjectionStoreV2;
   const { report, reportQuestion, reportMissed } = yield* makeReports;
-  const markAsking = yield* makeMarkAsking;
   yield* forkParked(
     // Not awaited: one slow read must not hold up the others.
     Stream.runForEach(engine.streamDomainEvents, (event) => {
       if (event.type === "run.updated" && ENDED.has(event.payload.status))
-        return Effect.forkChild(
-          Effect.all(
-            [report(event.threadId, event.payload), markAsking(event.threadId, event.payload)],
-            {
-              concurrency: "unbounded",
-              discard: true,
-            },
-          ),
-        );
+        return Effect.forkChild(report(event.threadId, event.payload));
       if (event.type === "runtime-request.updated" && event.payload.status === "pending")
         return Effect.forkChild(reportQuestion(event.threadId, event.payload.id));
       return Effect.void;
     }).pipe(Effect.catchCause((cause) => Effect.logWarning("Bot report stream failed", { cause }))),
   );
   yield* forkParked(reportMissed);
-  yield* forkParked(startQuestionReminders);
+  yield* startQuestions((thread) => isBotMain(projections, thread));
 });

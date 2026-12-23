@@ -10748,6 +10748,17 @@
   "b1fc079e065e4b28": "Oben anheften",
   "b3b87fb870e58948": "Lösen",
   "2a8a775041a05483": "Als gelesen markieren",
+  "a4e48fab94a32822": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "offene Frage",
+        "other": [["count"], " offene Fragen"]
+      }
+    ],
+    " verwerfen"
+  ],
   "f5d712c21ab93a66": [
     [
       "count",
@@ -10783,6 +10794,10 @@
   "5fbcdf20798556a7": "Senden",
   "2809aeaf6482b9b8": "Deine Antwort",
   "705aaa4a18457cd2": "Verstanden",
+  "b7210f834869fb13": "Die Frage konnte nicht verworfen werden",
+  "a2a4bd50fa3d5353": ["Wartet auf dich: ", ["text"]],
+  "26ea1bc60a71e117": "Wartet auf dich",
+  "69c3fb88c5a40106": ["Frage verwerfen: ", ["text"]],
   "c5da1f708037dc57": "Der Wecktermin konnte nicht geändert werden",
   "6f86690345b0dd7f": ["Wacht in ", ["time"], " auf: ", ["title"]],
   "a60718d62a16a793": ["Wird nicht mehr beobachtet: ", ["title"]],

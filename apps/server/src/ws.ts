@@ -4506,6 +4506,8 @@ const layerWsRpc = (
           [WS_METHODS.botsReportPresence]: (computer) => botNotifications.reportPresence(computer),
           [WS_METHODS.botsAcknowledgePage]: ({ threadId, at }) =>
             botNotifications.acknowledge(threadId, at),
+          [WS_METHODS.botsDismissQuestions]: ({ threadId, questions }) =>
+            botNotifications.dismissQuestions(threadId, questions),
           [WS_METHODS.pullRequestsUpdateComment]: (input) =>
             withPullRequestViewer(input, pullRequests.updateComment(input)),
           [WS_METHODS.pullRequestsSubmitReview]: (input) =>

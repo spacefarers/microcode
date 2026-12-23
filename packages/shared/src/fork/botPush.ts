@@ -56,12 +56,14 @@ export const muteUntil = {
   always: () => MUTED_FOREVER,
 } as const;
 
+export const QUOTED_ANSWER = 'My answer to "';
+
 /**
  * An answer given outside the thread, with its question: the bot may have asked something else
  * since, and must not take a bare "Yes" for the answer to that.
  */
 export const quotedAnswer = (question: string, text: string) =>
-  `My answer to "${question.replaceAll(/\s+/g, " ").trim()}": ${text}`;
+  `${QUOTED_ANSWER}${question.replaceAll(/\s+/g, " ").trim()}": ${text}`;
 
 const mutedAt = (mutedUntil: string | null | undefined, nowMs: number) =>
   mutedUntil != null && Date.parse(mutedUntil) > nowMs;

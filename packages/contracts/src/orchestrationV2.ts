@@ -93,7 +93,7 @@ import {
 import { ProviderDriverKind, ProviderInstanceId } from "./providerInstance.ts";
 import { OrchestrationProjectShell } from "./orchestrationProject.ts";
 import { PROJECT_TRACKED_FOLDERS_MAX, ProjectIconOverride } from "./project.ts";
-import { BotPage } from "./botNotifications.ts"; // microcode
+import { BotPage, BotQuestion } from "./botNotifications.ts"; // microcode
 import {
   TurnTokenUsage,
   ToolActivitySurface,
@@ -596,8 +596,12 @@ export const ThreadGroup = Schema.Struct({
   ),
   /** microcode: the bot started this thread, so it is not the bot's main one. */
   launched: Schema.optional(Schema.Literal(true)),
-  /** microcode: when the bot's last reply asked the person something, on its main thread only. */
+  /** microcode: when the bot last asked, while a question is open. Older apps read only this. */
   askedAt: Schema.optional(Schema.String),
+  /** microcode: the bot's open questions, oldest first, on its main thread only. */
+  questions: Schema.optional(Schema.mutable(Schema.Array(BotQuestion))),
+  /** microcode: when the last question the server listed was asked, open or not. */
+  questionsReadTo: Schema.optional(Schema.String),
   /** microcode: when this thread, which the bot did not start, was moved under it. */
   adoptedAt: Schema.optional(Schema.String),
   /** microcode: the bot's open urgent ask, on its main thread only. */

@@ -14,6 +14,7 @@ import {
 import { AsyncResult, Atom } from "effect/reactivity";
 import * as Dialog from "../../components/ui/Dialog";
 import { useThreadWake } from "../../fork/useThreadWake"; // microcode
+import { useEarlierBotQuestions } from "../../fork/botQuestions"; // microcode
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { mobilePreferencesAtom } from "../../state/preferences";
 import { parseThreadKey, threadKey } from "@t3tools/client-runtime/state/entities";
@@ -961,7 +962,16 @@ function ThreadDetailBody(
     };
   })();
   const wakeLine = useThreadWake(props.environmentId, props.selectedThread.id, lifecycleNow); // microcode
-  const statusLines = [userActionLine, wakeLine, lifecycleLine].filter((line) => line !== null); // microcode: wakeLine
+  // microcode: a bot's open questions that are not its last message
+  const questionLines = useEarlierBotQuestions(
+    props.environmentId,
+    props.selectedThread.id,
+    props.selectedThreadDetailRef,
+  );
+  // microcode: wakeLine and questionLines
+  const statusLines = [userActionLine, wakeLine, ...questionLines, lifecycleLine].filter(
+    (line) => line !== null,
+  );
   const goalPresentation =
     props.selectedThread.goal !== null && contentPresentationKind === "ready"
       ? presentProviderGoal(props.selectedThread.goal, props.activeThreadBusy, messages)

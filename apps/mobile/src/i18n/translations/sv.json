@@ -10631,6 +10631,17 @@
   "b1fc079e065e4b28": "Fäst överst",
   "b3b87fb870e58948": "Lossa",
   "2a8a775041a05483": "Markera som läst",
+  "a4e48fab94a32822": [
+    "Avfärda ",
+    [
+      "count",
+      "plural",
+      {
+        "one": "öppen fråga",
+        "other": [["count"], " öppna frågor"]
+      }
+    ]
+  ],
   "f5d712c21ab93a66": [
     [
       "count",
@@ -10666,6 +10677,10 @@
   "5fbcdf20798556a7": "Skicka",
   "2809aeaf6482b9b8": "Ditt svar",
   "705aaa4a18457cd2": "Uppfattat",
+  "b7210f834869fb13": "Det gick inte att avfärda frågan",
+  "a2a4bd50fa3d5353": ["Väntar på dig: ", ["text"]],
+  "26ea1bc60a71e117": "Väntar på dig",
+  "69c3fb88c5a40106": ["Avfärda frågan: ", ["text"]],
   "c5da1f708037dc57": "Det gick inte att ändra väckningen",
   "6f86690345b0dd7f": ["Vaknar om ", ["time"], ": ", ["title"]],
   "a60718d62a16a793": ["Bevakar inte längre: ", ["title"]],

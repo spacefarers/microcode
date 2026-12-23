@@ -11504,6 +11504,19 @@
   "b1fc079e065e4b28": "Przypnij na górze",
   "b3b87fb870e58948": "Odepnij",
   "2a8a775041a05483": "Oznacz jako przeczytane",
+  "a4e48fab94a32822": [
+    "Odrzuć ",
+    [
+      "count",
+      "plural",
+      {
+        "one": "otwarte pytanie",
+        "few": [["count"], " otwarte pytania"],
+        "many": [["count"], " otwartych pytań"],
+        "other": [["count"], " otwartego pytania"]
+      }
+    ]
+  ],
   "f5d712c21ab93a66": [
     [
       "count",
@@ -11541,6 +11554,10 @@
   "5fbcdf20798556a7": "Wyślij",
   "2809aeaf6482b9b8": "Twoja odpowiedź",
   "705aaa4a18457cd2": "Rozumiem",
+  "b7210f834869fb13": "Nie udało się odrzucić pytania",
+  "a2a4bd50fa3d5353": ["Czeka na Ciebie: ", ["text"]],
+  "26ea1bc60a71e117": "Czeka na Ciebie",
+  "69c3fb88c5a40106": ["Odrzuć pytanie: ", ["text"]],
   "c5da1f708037dc57": "Nie udało się zmienić wybudzenia",
   "6f86690345b0dd7f": ["Wybudzi się za ", ["time"], ": ", ["title"]],
   "a60718d62a16a793": ["Już nie obserwuje: ", ["title"]],

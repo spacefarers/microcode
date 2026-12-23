@@ -1617,7 +1617,11 @@ it.effect(
           launched: yield* issueFor("launched", { ...bot, launched: true }),
         };
         const serverLayer = McpHttpServer.layerMcpTransport(
-          Layer.merge(McpHttpServer.layerThreadToolkit, McpHttpServer.layerPageUserToolkit),
+          Layer.mergeAll(
+            McpHttpServer.layerThreadToolkit,
+            McpHttpServer.layerPageUserToolkit,
+            McpHttpServer.layerCloseQuestionToolkit,
+          ),
         ).pipe(
           Layer.provide(Layer.succeedContext(registryContext)),
           Layer.provide(Layer.succeedContext(supportContext)),
@@ -1660,7 +1664,7 @@ it.effect(
         expect(plain).not.toContain("t3_thread_group");
         expect(yield* listedTools(tokens.launched)).toEqual(plain);
         const botTools = yield* listedTools(tokens.bot);
-        const own = ["t3_thread_group", "page_user"];
+        const own = ["t3_thread_group", "page_user", "close_question"];
         expect(botTools.filter((name) => own.includes(name))).toEqual(own);
         expect(botTools.filter((name) => !own.includes(name))).toEqual(plain);
       }),

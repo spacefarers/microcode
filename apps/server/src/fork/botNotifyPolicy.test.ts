@@ -83,7 +83,14 @@ function world(options: Record<string, unknown> = {}) {
     throw new Error("The policy never settled.");
   };
   const botOf = (id: string): Bot =>
-    bots.get(id) ?? { threadId: id, botId: id, asks: [], answeredAt: null, archived: false };
+    bots.get(id) ?? {
+      threadId: id,
+      botId: id,
+      asks: [],
+      answeredAt: null,
+      readAt: null,
+      archived: false,
+    };
   const self = {
     log,
     /** Moves to `minute`, stopping whenever the policy asked to be woken. */
@@ -119,20 +126,27 @@ function world(options: Record<string, unknown> = {}) {
     ask: (
       id: string,
       kind: Ask["kind"] = "question",
-      repeated = false,
+      /** After a reminder, in place of the question before it. */
+      again = false,
       runId: string | null = null,
+      /** Beside the question before it. */
+      keeps = false,
     ) => {
       const bot = botOf(id);
+      const key = (kind === "request" ? requestKey : questionKey)(`${id}@${nowMs}`);
+      const before = again ? bot.asks.find((ask) => ask.kind === kind) : undefined;
       bots.set(id, {
         ...bot,
         asks: [
-          ...bot.asks.filter((ask) => ask.kind !== kind),
+          ...bot.asks.filter((ask) => ask !== before && (keeps || ask.kind !== kind)),
           {
             kind,
-            key: (kind === "request" ? requestKey : questionKey)(`${id}@${nowMs}`),
+            key,
+            earlier: before ? [...before.earlier, before.key] : [],
+            reminders: before ? before.reminders + 1 : 0,
             text: "Stop the run, please?",
             at: nowMs,
-            repeated,
+            repeated: false,
             runId,
           },
         ],
@@ -140,16 +154,24 @@ function world(options: Record<string, unknown> = {}) {
       settle();
       return self;
     },
-    /** The person writes in the bot's thread, which does not decide a request. */
-    write: (id: string, options?: { readonly exceptPage: boolean }) => {
+    /** The person answers in the bot's thread, which does not decide a request. */
+    write: (
+      id: string,
+      options?: {
+        readonly exceptPage?: boolean;
+        readonly aboutElse?: boolean;
+        readonly fromPhone?: boolean;
+      },
+    ) => {
       const bot = botOf(id);
       const page = state.threads[id]?.page;
       if (options?.exceptPage && page)
         state = patch(state, id, nowMs, { page: { ...page, at: iso(nowMs + 1) } });
       bots.set(id, {
         ...bot,
-        asks: bot.asks.filter(({ kind }) => kind === "request"),
+        asks: options?.aboutElse ? bot.asks : bot.asks.filter(({ kind }) => kind === "request"),
         answeredAt: nowMs,
+        ...(options?.fromPhone ? {} : { readAt: nowMs }),
       });
       settle();
       return self;
@@ -276,6 +298,49 @@ describe("questions", () => {
     expect(w.write("a").until(420).ask("a").until(440).count("push")).toBe(4);
   });
 
+  it("outlive a message about something else, on the phone and without another push", () => {
+    const t = world().ask("a").until(10).write("a", { aboutElse: true }).until(60);
+    expect(t.log).toEqual(["0.33 push a"]);
+    expect(t.takes("a")).toBe(true);
+    t.ask("a", "question", true).until(80).write("a", { aboutElse: true });
+    t.ask("a", "question", true).until(120);
+    expect(t.count("push")).toBe(2);
+    expect(t.drop("a", "question").log.at(-1)).toBe("120 clear");
+  });
+
+  it("leave one notification on the phone however often the bot asks again", () => {
+    // Asked at the computer, so the first words to go out were a reminder's.
+    const w = world().working(5).ask("a").working(121).ask("a", "question", true).until(360);
+    expect(w.log).toEqual(["125 push a"]);
+    w.ask("a", "question", true).until(840).ask("a", "question", true).until(900);
+    expect(w.log.slice(1)).toEqual(["360.33 push a", "360.33 clear quietly"]);
+    expect(w.takes("a")).toBe(true);
+    // Once the new words are out, the old ones go.
+    const twice = world().ask("a").until(120).ask("a", "question", true).until(200);
+    expect(twice.log).toEqual(["0.33 push a", "120.33 push a", "120.33 clear quietly"]);
+  });
+
+  it("asked again keep their old notification until the new one arrives", () => {
+    const w = world().ask("a").until(120).phone(false).ask("a", "question", true);
+    w.until(155).phone(true).until(300);
+    expect(w.log.filter((line) => !line.includes("failed"))).toEqual([
+      "0.33 push a",
+      expect.stringMatching(/ push a$/),
+      expect.stringMatching(/ clear quietly$/),
+    ]);
+  });
+
+  it("reach the phone although the person answered another one from there", () => {
+    const w = world().ask("a").until(2).ask("a", "question", false, null, true);
+    w.until(3).write("a", { aboutElse: true, fromPhone: true }).until(60);
+    expect(w.count("push a")).toBe(2);
+  });
+
+  it("seen in the app before the person left are not pushed after", () => {
+    const t = world().working(1).ask("a").working(3).write("a", { aboutElse: true });
+    expect(t.until(60).log).toEqual([]);
+  });
+
   it("wait out a mute, and never go out for a bot set to nothing", () => {
     const mutedUntil = iso(60 * MINUTE);
     expect(world({ mutedUntil }).ask("a").until(90).log).toEqual(["60 push a"]);
@@ -311,7 +376,7 @@ describe("questions", () => {
 
   it("are not pushed again once a request that came between is decided", () => {
     const w = world().ask("a").until(20).ask("a", "request").until(40).drop("a", "request");
-    expect(w.until(90).log).toEqual(["0.33 push a", "20.33 push a:request", "40 clear quietly"]);
+    expect(w.until(90).log).toEqual(["0.33 push a", "20.33 push a:request", "40 clear"]);
   });
 
   it("keep coming after any number of decided requests, each pushed once", () => {
@@ -386,7 +451,7 @@ describe("pages", () => {
     expect(quick.ask("a", "question", false, "run:0").until(60).count("push")).toBe(0);
     // Withdrawn, the page no longer stands for it.
     const withdrawn = world().page("a").until(0.5).ask("a", "question", false, "run:0").stop("a");
-    expect(withdrawn.until(60).log).toEqual(["0 page a", "0.5 clear quietly", "0.83 push a"]);
+    expect(withdrawn.until(60).log).toEqual(["0 page a", "0.5 clear", "0.83 push a"]);
   });
 
   it("do not hold back a question about something else", () => {
@@ -486,7 +551,7 @@ describe("pages", () => {
 
   it("that never arrived leave the bot a push, whatever it sent before", () => {
     const w = world().ask("a").until(120).ask("a", "question", true).until(200).phone(false);
-    w.page("a", 20).until(221).phone(true).ask("a", "question", true).until(600);
+    w.page("a", 20).until(221).phone(true).ask("a").until(600);
     expect(w.log.filter((line) => /^221.* push a$/.test(line))).toHaveLength(1);
   });
 

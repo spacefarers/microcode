@@ -118,7 +118,12 @@ import { outputRequestProblem } from "./runOutput.ts";
 import { userFacingDispatchErrorMessage } from "./UserFacingErrors.ts";
 import * as WorktreeSetupTracker from "../project/WorktreeSetupTracker.ts";
 import { withoutParentSpan } from "../serverActivation.ts";
-import { BOT_PAGE_COMMAND, isBotGroup, sameBotStamps } from "@t3tools/shared/fork/threadBots"; // microcode
+import {
+  BOT_STAMP_COMMAND,
+  isBotGroup,
+  sameBotStamps,
+  withBotStampsOf,
+} from "@t3tools/shared/fork/threadBots"; // microcode
 import { fileUnderBot } from "../fork/botThreadMoves.ts"; // microcode
 import { recordThreadOpen } from "@t3tools/shared/paletteSearch";
 import { isSlashCommand } from "@t3tools/shared/composerTrigger";
@@ -4802,7 +4807,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       command.group !== undefined &&
       (isBotGroup(command.group) || // microcode
         (yield* serverSettings.getSettings.pipe(Effect.orDie)).threadGroupsEnabled)
-        ? command.group
+        ? withBotStampsOf(command.group, null) // microcode: a copied group is not asking anything
         : undefined;
     const thread: OrchestrationV2AppThread = {
       createdBy: command.createdBy,
@@ -5322,7 +5327,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         command.expectedGroup !== undefined &&
         (!sameGroup(command.expectedGroup) ||
           // microcode: writing back a group read too early would drop the bot's open question
-          (command.commandId.startsWith(BOT_PAGE_COMMAND) &&
+          (command.commandId.startsWith(BOT_STAMP_COMMAND) &&
             !sameBotStamps(command.expectedGroup, thread.group)))
       ) {
         return yield* new OrchestratorDispatchError({
@@ -5343,7 +5348,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       }
       if (
         sameThreadGroup(command.group, thread.group) &&
-        sameBotStamps(command.group, thread.group) // microcode
+        // microcode: only the server's own commands change the stamps
+        (!command.commandId.startsWith(BOT_STAMP_COMMAND) ||
+          sameBotStamps(command.group, thread.group))
       )
         return;
     }
@@ -18863,9 +18870,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         break;
       case "thread.group.set": {
         // microcode: one rule files a thread under a bot, from every client and tool
-        const filed = yield* fileUnderBot(projectionStore, command.threadId, command.group).pipe(
-          mapDispatchError(command),
-        );
+        const filed = yield* fileUnderBot(
+          projectionStore,
+          command.threadId,
+          command.group,
+          command.commandId.startsWith(BOT_STAMP_COMMAND),
+        ).pipe(mapDispatchError(command));
         if (filed !== undefined && "refused" in filed)
           return yield* new OrchestratorDispatchError({
             commandId: command.commandId,

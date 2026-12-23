@@ -260,7 +260,12 @@ import {
   PullRequestCheckRerun,
   PullRequestRerunChecksInput,
 } from "./pullRequestCheckActions.ts"; // microcode
-import { AcknowledgeBotPageInput, ComputerPresence } from "./botNotifications.ts"; // microcode
+import {
+  AcknowledgeBotPageInput,
+  BotQuestionsError,
+  ComputerPresence,
+  DismissBotQuestionsInput,
+} from "./botNotifications.ts"; // microcode
 import {
   PullRequestActionInput,
   PullRequestActivity,
@@ -709,6 +714,7 @@ export const WS_METHODS = {
   serverReportClientActivity: "server.reportClientActivity",
   botsReportPresence: "bots.reportPresence", // microcode
   botsAcknowledgePage: "bots.acknowledgePage", // microcode
+  botsDismissQuestions: "bots.dismissQuestions", // microcode
   serverGetUsageSummary: "server.getUsageSummary",
   serverRefreshUsageRates: "server.refreshUsageRates",
 
@@ -1399,6 +1405,11 @@ const WsBotsReportPresenceRpc = Rpc.make(WS_METHODS.botsReportPresence, {
 const WsBotsAcknowledgePageRpc = Rpc.make(WS_METHODS.botsAcknowledgePage, {
   payload: AcknowledgeBotPageInput,
   error: EnvironmentAuthorizationError,
+});
+
+const WsBotsDismissQuestionsRpc = Rpc.make(WS_METHODS.botsDismissQuestions, {
+  payload: DismissBotQuestionsInput,
+  error: Schema.Union([BotQuestionsError, EnvironmentAuthorizationError]),
 });
 
 const PullRequestRpcError = Schema.Union([
@@ -2955,6 +2966,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsPullRequestsRerunChecksRpc, // microcode
   WsBotsReportPresenceRpc, // microcode
   WsBotsAcknowledgePageRpc, // microcode
+  WsBotsDismissQuestionsRpc, // microcode
   WsPullRequestsUpdateCommentRpc,
   WsPullRequestsSubmitReviewRpc,
   WsPullRequestsReplyToThreadRpc,
