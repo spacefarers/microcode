@@ -17,7 +17,11 @@ import {
 } from "@t3tools/shared/fork/piecePage";
 import type { PieceBot } from "@t3tools/shared/fork/pieceBot";
 import { canRun } from "@t3tools/shared/fork/pieceRuntime";
-import { HTML_RENDER_MIN_HEIGHT, htmlRenderHeightFollower } from "@t3tools/shared/htmlRender";
+import {
+  HTML_RENDER_MAX_FIT_HEIGHT,
+  HTML_RENDER_MIN_HEIGHT,
+  htmlRenderHeightFollower,
+} from "@t3tools/shared/htmlRender";
 import type { Frame, Size } from "@t3tools/shared/fork/sectionLayout";
 import { T, useGT, useMessages } from "gt-react";
 import { AsyncResult, Atom } from "effect/reactivity";
@@ -278,10 +282,12 @@ export function PieceView(props: {
   const said = useRef<[height: number, now: number] | null>(null);
   const setHeight = (reported: number, now: number) => {
     said.current = null;
-    // One that keeps going up and down is held at its tallest, which it may still outgrow: its
-    // viewport does not follow its frame, so it never grows by itself.
+    // One that keeps going up and down is held at its tallest, which it may still outgrow.
     const followed = follow(reported, now);
-    const h = reported < HTML_RENDER_MIN_HEIGHT ? reported : Math.max(followed, reported);
+    const h =
+      reported < HTML_RENDER_MIN_HEIGHT
+        ? reported
+        : Math.max(followed, Math.min(reported, HTML_RENDER_MAX_FIT_HEIGHT));
     resize({ h: Math.ceil(h) });
   };
   useBoardFrame(frame, {
@@ -504,6 +510,7 @@ export function PieceControls(props: {
             onClick={() =>
               void sendComment(
                 { environmentId, projectId: main.projectId, thread: threadId },
+                null,
                 // The errors stay out: they can quote outside text, and this is sent as the person.
                 `"${name}" in your section of the Board is failing. Read that piece and fix the cause. If its data is really gone, say so and ask me; don't show a made-up value instead.`,
               )

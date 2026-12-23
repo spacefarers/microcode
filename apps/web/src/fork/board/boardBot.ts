@@ -5,8 +5,10 @@ import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import {
   BOARD_BOT,
   isBoardBot,
+  isBoardRouter,
   keepsBoardCard,
   listBots,
+  openBotQuestion,
   withBotInstructions,
 } from "@t3tools/shared/fork/threadBots";
 import { useGT } from "gt-react";
@@ -25,6 +27,7 @@ import { readThreadShells, useThreadShell, useThreadStatus } from "../../state/e
 import { threadEnvironment } from "../../state/threads";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import { DEFAULT_INTERACTION_MODE } from "../../types";
+import { withQuote } from "./boardThread";
 
 /** Where earlier Boards wrote card rules into a bot's own instructions; the server gives them now. */
 const OLD_CARD_RULES = "Your card on the Board shows parts you write.";
@@ -40,6 +43,10 @@ When unsure which topic fits, pick the closest bot or make a new one; never ask.
 Never archive in the same turn a result arrives, and never archive a bot or thread whose results the person has not opened. Keep the Board tidy: when asked, or when topic bots go stale or overlap, merge them (send the old bot's open work and notes to the bot that stays) and archive the stale ones with t3_thread_organize (action "archive"); archived threads leave the Board once the person has seen them. To arrange the sections, put a fenced code block tagged board-layout in your reply: one line per group that belongs together, bot names comma-separated, most important group first. Your latest block replaces earlier ones; those the person moved stay where they put them.
 
 Act first: every comment needs a t3_thread_send or t3_thread_launch call in the same turn. Then your whole reply is one line: "→ " and a markdown link to the topic bot's main thread, like [<topic>](t3-thread://v2/<environment>/<thread id>). Nothing else, except a board-layout block when you arrange. When a bot's result or update wakes you, write nothing for the person: reply only "ok".`;
+
+/** Said with a comment on something else than what the bot waits to know. */
+const STILL_OPEN =
+  "This does not answer your open question. If you still need the answer, ask it again at the end of your reply.";
 
 /** The bot without the card rules an earlier Board added to its instructions, or null when it has none. */
 export function withoutOldCardRules(group: ThreadGroup) {
@@ -114,7 +121,7 @@ export function useAddressee({ environmentId, thread }: CommentHome) {
   const connected = useEnvironmentConnected(environmentId);
   const machine = useEnvironmentLabel(environmentId);
   const group = shell?.group;
-  const isBoards = thread === null || (isBoardBot(group) && group?.launched !== true);
+  const isBoards = thread === null || isBoardRouter(group);
   const name = isBoards
     ? gt`the Board bot`
     : isDeleted
@@ -145,13 +152,22 @@ export function useSendComment() {
   const startTurn = useOrchestrationCommand(threadEnvironment.startTurn);
   const setGroups = useSetThreadGroups();
   const gt = useGT();
-  return async (home: CommentHome, text: string): Promise<SentComment | null> => {
+  return async (
+    home: CommentHome,
+    quote: string | null,
+    comment: string,
+    /** It says what the bot asked to know, or goes on from there. */
+    answers = false,
+  ): Promise<SentComment | null> => {
     const { environmentId, projectId } = home;
-    const message = { messageId: newMessageId(), role: "user" as const, text, attachments: [] };
     const shells = readThreadShells();
     const target = home.thread
       ? shells.find((shell) => shell.environmentId === environmentId && shell.id === home.thread)
       : boardBotIn(shells, environmentId)?.main;
+    // Any message of the person's counts as their answer, so the bot has to ask again.
+    const isOpen = target !== undefined && !answers && openBotQuestion(target) !== null;
+    const text = withQuote([quote, isOpen ? STILL_OPEN : null].filter(Boolean).join("\n"), comment);
+    const message = { messageId: newMessageId(), role: "user" as const, text, attachments: [] };
     if (target) {
       // A Board bot made by an older Board learns the current role before its next comment.
       const group = target.group;

@@ -3,6 +3,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, it } from "@effect/vitest";
 import {
   type BoardFeedSample,
+  type BoardPiecesUpdate,
   EventId,
   ProviderDriverKind,
   ProviderInstanceId,
@@ -220,11 +221,20 @@ it.effect("refuses a change that loses what the person entered, unless they want
       const section = yield* BoardPieces.BoardPieceService;
       const save = (state: Record<string, unknown>) => section.save({ threadId: BOT, state });
       const both =
-        'export default () => { const [a] = useSaved("done", []); const [b] = useSaved(`note ${a.length}`, ""); return <p>{b}</p>; };';
+        'import { useSaved } from "board"; export default () => { const [a] = useSaved("done", []); const [b] = useSaved(`note ${a.length}`, ""); return <p>{b}</p>; };';
       const one = 'export default () => <p>{useSaved<Array<(string | null)>>("done", [])[0]}</p>;';
       const name = (yield* section.list(BOT))[0]!.name;
       const whole = yield* section.write(BOT, { name, code: both });
+      const updates = yield* Queue.unbounded<BoardPiecesUpdate>();
+      yield* section.subscribe().pipe(
+        Stream.runForEach((update) => Queue.offer(updates, update)),
+        Effect.forkScoped,
+      );
+      yield* Queue.take(updates);
       yield* save({ done: ["milk"], "note 1": "call Ann" });
+      // Other devices, and the section's other pieces, hear of it though no piece changed.
+      const { saved } = yield* Queue.take(updates);
+      assert.deepStrictEqual(saved[0]?.state, { done: ["milk"], "note 1": "call Ann" });
       // Moving it is no reason to refuse what is being typed.
       yield* section.write(BOT, { name, x: 40 });
       yield* save({ done: ["jam"] });
@@ -243,6 +253,13 @@ it.effect("refuses a change that loses what the person entered, unless they want
       const code = `${Kept} export default () => <Kept k="done" />;`;
       yield* section.write(BOT, { name, code, forget: true });
       assert.deepStrictEqual(yield* section.saved(BOT), { done: ["jam"] });
+
+      // What the person took away themselves is not in the way later, and can be cleared.
+      yield* section.control({ threadId: BOT, name, action: "remove" });
+      yield* section.write(BOT, { name: "part", x: 9 });
+      assert.deepStrictEqual(yield* section.saved(BOT), { done: ["jam"] });
+      yield* section.write(BOT, { name: "part", forget: true });
+      assert.deepStrictEqual(yield* section.saved(BOT), {});
     }),
   ),
 );

@@ -25,8 +25,8 @@ const words = (text: string) =>
     .toLowerCase();
 
 /** A message that quotes what it is about, so the thread reads the same as the Board. */
-export const withQuote = (quote: string | null, text: string) =>
-  quote ? `${quote.replace(/^/gm, "> ")}\n\n${text.trim()}` : text.trim();
+export const withQuote = (quote: string, text: string) =>
+  quote !== "" ? `${quote.replace(/^/gm, "> ")}\n\n${text.trim()}` : text.trim();
 
 /** How long a comment a bot starts stays open before it resolves itself. A bot can set its own. */
 const COMMENT_STAYS_SECONDS = 20;
@@ -168,16 +168,25 @@ export const isAskedAt = (projection: Projection, messageId: string, askedAt: st
       id === messageId && DateTime.toEpochMillis(createdAt) === Date.parse(askedAt),
   );
 
-/** Whether the person has yet to read this message: they neither opened the thread nor wrote in it since. */
+/**
+ * Whether the person has yet to read this message: they neither opened the thread nor wrote in it
+ * since, other than in the comments of `elsewhere`.
+ */
 export function isUnread(
   projection: Projection,
   messageId: string,
-  readAt: readonly (string | null | undefined)[],
+  visitedAt: string | null | undefined,
+  elsewhere: ReadonlySet<string>,
 ) {
-  const message = projection.messages.find(({ id }) => id === messageId);
+  const at = projection.messages.findIndex(({ id }) => id === messageId);
+  const message = projection.messages[at];
   if (!message) return false;
-  const sent = DateTime.toEpochMillis(message.createdAt);
-  return readAt.every((at) => !at || Date.parse(at) < sent);
+  const wrote = projection.messages
+    .slice(at + 1)
+    .some(({ id, createdBy }) => createdBy === "user" && !elsewhere.has(id));
+  return (
+    !wrote && !(visitedAt && Date.parse(visitedAt) >= DateTime.toEpochMillis(message.createdAt))
+  );
 }
 
 /** A pin's exchanges, read live: the bot's opening comment if it started it, then each message sent and its turn's reply. */

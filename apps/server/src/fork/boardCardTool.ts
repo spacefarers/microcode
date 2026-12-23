@@ -223,6 +223,17 @@ const decodeAsked = Schema.decodeUnknownOption(
 );
 const UNNAMED =
   "No element of it has an `id` or a `key`, so the user's comments sit on the piece as a whole and lose their place when you rearrange it. Give what they may point at an `id` that stays the same.";
+const UNKEPT =
+  "The user can enter something here, and it is gone when the page loads again: useState forgets. Keep it with useSaved.";
+/** What a bot would only learn from the user missing it later. */
+const slipsIn = (code: string) => [
+  ...(/\b(?:id|key)\s*=/.test(code) ? [] : [UNNAMED]),
+  ...(/<(?:input|textarea|select)\b|contentEditable|role="checkbox"/.test(code) &&
+  !/\buseSaved\b/.test(code)
+    ? [UNKEPT]
+    : []),
+];
+const noted = (notes: readonly string[]) => (notes.length === 0 ? {} : { note: notes.join(" ") });
 const UNWRITTEN =
   "You have written nothing yet, so your section shows this. It goes once you add a piece, and you may take its code as a start.";
 const encodeAnswer = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
@@ -393,9 +404,7 @@ export const layer = McpToolAccess.toLayer(BoardCardToolkit, {
       const seen = yield* sectionNow(threadId);
       return {
         pieces: [shown(yield* section.get(piece).pipe(toFailure), false)],
-        ...(input.code !== undefined && !/\b(?:id|key)\s*=/.test(piece.code)
-          ? { note: UNNAMED }
-          : {}),
+        ...noted(input.code === undefined ? [] : slipsIn(piece.code)),
         ...seen,
       };
     }),

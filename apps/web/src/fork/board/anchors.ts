@@ -92,8 +92,17 @@ export function lookAt({ anchor, frame }: Spot) {
       if (message?.type !== "element" || message.id !== id) return;
       const { on, text } = message;
       if (on === null) return finish({ anchor, text });
+      // Whatever the page says, the comment stays within the element, and that within its frame.
+      const shareOf = (at: number, start: number, size: number, room: number) => {
+        const from = Math.min(room, Math.max(0, start));
+        const to = Math.min(room, Math.max(0, start + size));
+        return to > from ? Math.min(1, Math.max(0, (at - from) / (to - from))) : 0;
+      };
       const { box } = on;
-      const within = { x: (x - box.x) / (box.w || 1), y: (y - box.y) / (box.h || 1) };
+      const within = {
+        x: shareOf(x, box.x, box.w, frame.offsetWidth),
+        y: shareOf(y, box.y, box.h, frame.offsetHeight),
+      };
       const fallback = { x: anchor.x, y: anchor.y };
       finish({ anchor: { part: anchor.part, element: on.name, ...within, fallback }, text });
     };

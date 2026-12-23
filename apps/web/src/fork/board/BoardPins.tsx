@@ -3,7 +3,7 @@ import type { BotMarkState } from "@t3tools/client-runtime/state/bot-mark";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { EnvironmentId, ProjectId, type ScopedThreadRef, ThreadId } from "@t3tools/contracts";
 import { asShown } from "@t3tools/shared/fork/botHighlight";
-import { isBoardBot, openBotQuestion } from "@t3tools/shared/fork/threadBots";
+import { isBoardRouter, openBotQuestion } from "@t3tools/shared/fork/threadBots";
 import { T, useGT } from "gt-react";
 import type * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
@@ -35,7 +35,7 @@ import { readProject } from "../../state/entities";
 import { useEnvironmentThread } from "../../state/threads";
 import { Anchor } from "./anchors";
 import { type CommentHome, type SentComment, useAddressee, useSendComment } from "./boardBot";
-import { answerSince, isAskedAt, isUnread, pinExchanges, withQuote } from "./boardThread";
+import { answerSince, isAskedAt, isUnread, pinExchanges } from "./boardThread";
 import { canvasDrag, CLICK_SLOP, followPointer, isHeld } from "./drag";
 import { READABLE, type View } from "./frames";
 import { needsPerson } from "./needs";
@@ -97,6 +97,8 @@ export interface PinBot {
   readonly name: string;
   readonly main: EnvironmentThreadShell;
   readonly mark: BotMarkState | null;
+  /** That of its main thread alone, which gets the comments. */
+  readonly ownMark: BotMarkState | null;
   readonly visitedAt: string | null | undefined;
 }
 
@@ -122,6 +124,8 @@ export interface PinActions {
   readonly view: () => View;
   /** Who its next message goes to. */
   readonly homeOf: (pin: Pin) => CommentHome;
+  /** The messages sent in other comments. */
+  readonly sentElsewhere: (pin: Pin) => ReadonlySet<string>;
   readonly botOf: (home: CommentHome) => PinBot | undefined;
   /** Saves a comment a bot started, so a later reply cannot take it from under the person. */
   readonly touch: (pin: Pin) => void;
@@ -277,7 +281,7 @@ export function PinView(props: {
     pin.from !== undefined &&
     projection !== undefined &&
     bot !== undefined &&
-    isUnread(projection, pin.from, [bot.visitedAt, bot.main.latestUserAuthoredMessageAt]);
+    isUnread(projection, pin.from, bot.visitedAt, actions.sentElsewhere(pin));
   // Its text shows until the person has read it, and for good while the bot waits on them.
   const open =
     opened ||
@@ -286,7 +290,7 @@ export function PinView(props: {
   // are to its own work, and answers stay with the bot.
   const last = exchanges.at(-1);
   const routing = projection?.thread.group;
-  const handedTo = routing && isBoardBot(routing) ? (last?.routes[0] ?? null) : null;
+  const handedTo = isBoardRouter(routing) ? (last?.routes[0] ?? null) : null;
   const handed = Option.getOrUndefined(
     useEnvironmentThread(
       handedTo ? EnvironmentId.make(handedTo.environmentId ?? environmentId) : null,
@@ -302,8 +306,8 @@ export function PinView(props: {
     : actions.homeOf(pin);
   const addressee = useAddressee(home);
   /** Its bot is at a request only the person can answer, and does nothing else until then. */
-  const holder = actions.botOf(home);
-  const isHeldUp = holder?.mark?.kind === "status" && needsPerson(holder.mark);
+  const own = actions.botOf(home)?.ownMark;
+  const isHeldUp = own?.kind === "status" && needsPerson(own);
   const asking =
     last?.done === true &&
     (handedTo
@@ -444,12 +448,13 @@ export function PinView(props: {
               focused={opened}
               home={home}
               addressee={addressee}
+              answers={question || asking}
               placeholder={exchanges.length === 0 ? gt`Comment…` : gt`Reply…`}
               quote={pin.quote ?? exchanges[0]?.text ?? exchanges[0]?.reply ?? null}
               onFocus={() => actions.touch(pin)}
               onSent={(sent) => actions.sent(pin, sent)}
             />
-            {thread && (exchanges.length > 0 || pin.messageIds.length > 0) ? (
+            {thread ? (
               <div className="mt-1.5 flex gap-3 text-muted-foreground text-xs">
                 {exchanges.length > 0 ? (
                   <button
@@ -622,6 +627,7 @@ function MessageBox(props: {
   focused: boolean;
   home: CommentHome;
   addressee: ReturnType<typeof useAddressee>;
+  answers: boolean;
   placeholder: string;
   quote: string | null;
   onFocus: () => void;
@@ -642,7 +648,7 @@ function MessageBox(props: {
     if (draft.trim() === "" || trouble !== null) return;
     const flight = {};
     if (field.current) markMessageForEntrance(flight, surface.current, textStart(field.current));
-    const sent = await sendComment(props.home, withQuote(props.quote, draft));
+    const sent = await sendComment(props.home, props.quote, draft, props.answers);
     if (!sent) return;
     flights.set(sent.messageId, flight);
     drafts.delete(props.pinId);

@@ -140,7 +140,9 @@ const SCRIPT = String.raw`(isPiece) => {
       waiting = false;
       fixStyles();
       if (width > 0 && document.body) {
-        if (empty ? contentBottom() > emptyHeight() : held > 0 && contentBottom() > held + 1) settleHeight();
+        // A piece is drawn only after its page has loaded, so how it takes its height shows later.
+        if (empty ? contentBottom() > emptyHeight() : held > 0 ? contentBottom() > held + 1 : isPiece && !fills)
+          settleHeight();
         tellWidth();
       }
       changes.takeRecords();
@@ -435,7 +437,9 @@ export function readBoardFrameMessage(data: unknown): BoardFrameMessage | null {
       const { name, text } = params;
       // Both end up in what the bot is told of a comment: a name that is no text, and one short line.
       const isName =
-        typeof name === "string" && name.length <= NAME_CHARS && !/[\p{Cc}\p{Cf}"]/u.test(name);
+        typeof name === "string" &&
+        name.length <= NAME_CHARS &&
+        !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}"]/u.test(name);
       const line = typeof text === "string" ? text.replace(/[\p{Cc}\p{Cf}\s]+/gu, " ").trim() : "";
       return {
         type: "element",

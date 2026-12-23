@@ -33,7 +33,7 @@ import { itemId, makeBotStore } from "./botStore.ts";
 import { cleanJson } from "./cleanJson.ts";
 import type { PieceBot } from "@t3tools/shared/fork/pieceBot";
 import { PIECE_LIBRARY } from "@t3tools/shared/fork/pieceRuntime";
-import { codeProblem, compileCode, editCode, lostKeys, usesOf } from "./pieceCode.ts";
+import { codeProblem, compileCode, editCode, lostKeys, unreadKeys, usesOf } from "./pieceCode.ts";
 import { pieceLimiter } from "./pieceLimits.ts";
 
 const LIMITS = BOARD_PIECE_LIMITS;
@@ -182,9 +182,8 @@ const make = Effect.gen(function* () {
           Stream.fromEffect(lacks),
           news.pipe(
             Stream.mapEffect(() => lacks),
-            Stream.filter(
-              ({ added, changed, removed }) =>
-                added.length > 0 || changed.length > 0 || removed.length > 0,
+            Stream.filter(({ added, changed, saved, removed }) =>
+              [added, changed, saved, removed].some((part) => part.length > 0),
             ),
           ),
         );
@@ -201,13 +200,16 @@ const make = Effect.gen(function* () {
 
   const savedBy = (threadId: ThreadId) =>
     kept.load.pipe(Effect.map((all) => all.get(itemId({ threadId, name: SAVED }))?.state ?? {}));
-  const forgetKeys = Effect.fnUntraced(function* (threadId: ThreadId, keys: readonly string[]) {
-    if (keys.length === 0) return;
+  /** Drops what the change left unread, and what nothing read before it either. */
+  const forgetLost = Effect.fnUntraced(function* (threadId: ThreadId, lost: readonly string[]) {
+    const codes = (yield* list(threadId)).map(({ compiled }) => compiled);
     yield* kept
       .change({ threadId, name: SAVED }, (current) => {
         if (current === undefined) return undefined;
+        const gone = new Set([...lost, ...unreadKeys(Object.keys(current.state), codes)]);
+        if (gone.size === 0) return undefined;
         const state = Object.fromEntries(
-          Object.entries(current.state).filter(([key]) => !keys.includes(key)),
+          Object.entries(current.state).filter(([key]) => !gone.has(key)),
         );
         return { ...current, state, saves: current.saves + 1 };
       })
@@ -304,7 +306,7 @@ const make = Effect.gen(function* () {
     });
     if (outcome.saved === undefined)
       return yield* fail(outcome.refused ?? "The piece could not be saved.");
-    yield* forgetKeys(threadId, outcome.lost ?? []);
+    if (forget) yield* forgetLost(threadId, outcome.lost ?? []);
     return yield* get({ threadId, name });
   });
 
@@ -325,7 +327,7 @@ const make = Effect.gen(function* () {
       return undefined;
     });
     if (outcome.refused !== undefined) return yield* fail(outcome.refused);
-    yield* forgetKeys(threadId, outcome.lost ?? []);
+    if (forget) yield* forgetLost(threadId, outcome.lost ?? []);
   });
 
   const control: BoardPieceService["Service"]["control"] = Effect.fn("BoardPieces.control")(

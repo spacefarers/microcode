@@ -31,6 +31,7 @@ import {
 import { useMarkThreadVisited, useThreadActions } from "../../hooks/useThreadActions";
 import { randomUUID } from "../../lib/utils";
 import { workspaceAreaProps } from "../../lib/workspaceFocus";
+import { useConnectedEnvironmentIds } from "../../state/environments";
 import { environmentThreadShells, useEnvironmentThread } from "../../state/threads";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { useUiStateStore } from "../../uiStateStore";
@@ -150,6 +151,10 @@ export function BoardPage() {
     writeLocalStorageValue(VIEW_KEY, next, FIRST_VIEW, View);
   };
   const [draft, setDraft] = useState<Pin | null>(null);
+  const latestDraft = useRef(draft);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a send that ends later saves the comment as it is by then
+  useEffect(() => void (latestDraft.current = draft), [draft]);
+  const connected = useConnectedEnvironmentIds();
   const [open, setOpen] = useState<string | null>(null);
   /** Each card's measured size, which its content decides. */
   const [sizes, setSizes] = useState<ReadonlyMap<string, Size>>(() => new Map(knownSizes));
@@ -256,11 +261,14 @@ export function BoardPage() {
     const card = cards.find(
       ({ main }) => main.id === thread && main.environmentId === environmentId,
     );
-    return card && { ...card, visitedAt: visitedAt(card.main) };
+    return card && { ...card, ownMark: markOf(card.main), visitedAt: visitedAt(card.main) };
   };
   const waiting = cards.filter(({ mark }) => needsPerson(mark));
   /** Where comments on the open canvas go: the machine with a Board bot, or the default project's. */
-  const canvasHome = boardMain ?? defaultProjectRef;
+  const canvasHome =
+    boardBots.find((bot) => connected.includes(bot.main.environmentId))?.main ??
+    boardMain ??
+    defaultProjectRef;
   const homeOf = (pin: Pin) =>
     commentHome(pin, pin.card === null ? undefined : byKey.get(pin.card)?.main, canvasHome);
 
@@ -419,7 +427,11 @@ export function BoardPage() {
     },
     close: closePin,
     homeOf,
-    sent: (pin, { environmentId, projectId, thread, messageId }) => {
+    sentElsewhere: (pin) =>
+      new Set(known.flatMap(({ id, messageIds }) => (id === pin.id ? [] : messageIds))),
+    sent: (was, { environmentId, projectId, thread, messageId }) => {
+      // It may have been moved while it was on its way.
+      const pin = latestDraft.current?.id === was.id ? latestDraft.current : was;
       if (pin.id === draft?.id) setDraft(null);
       // It stays open for the answer, unless the person went on to another comment meanwhile.
       const typing = document.activeElement?.closest("[data-board-pin]");
@@ -474,9 +486,9 @@ export function BoardPage() {
         ...place.saved,
         placed: true,
         // A bot's pin keeps quoting the bot's message; a person's quotes where it now sits.
-        ...(current.from ? { quote: current.quote } : { quote: whereIs(current, place) }),
+        ...(current.from ? {} : { quote: whereIs(current, place) }),
       }));
-      if (!pin.from) void refine(pin.id, place);
+      void refine(pin.id, place);
     },
   };
 
@@ -718,7 +730,11 @@ export function BoardPage() {
     const spot: Spot = { ...place.spot!, anchor: found.anchor };
     changePin(id, null, (pin) =>
       pin.x === place.saved.x && pin.y === place.saved.y && pin.card === place.saved.card
-        ? { ...pin, at: found.anchor, quote: whereIs(pin, { ...place, spot }, found.text) }
+        ? {
+            ...pin,
+            at: found.anchor,
+            ...(pin.from ? {} : { quote: whereIs(pin, { ...place, spot }, found.text) }),
+          }
         : pin,
     );
   };

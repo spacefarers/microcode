@@ -50,6 +50,10 @@ export function botGroup(name: string, icon?: ThreadGroup["icon"]): ThreadGroup 
 export const BOARD_BOT = botGroup("Board bot")!;
 export const isBoardBot = (group: ThreadGroup | null | undefined) => group?.id === BOARD_BOT.id;
 
+/** Whether a thread in this group is the Board bot itself, which hands on, and not one it started. */
+export const isBoardRouter = (group: ThreadGroup | null | undefined) =>
+  isBoardBot(group) && group?.launched !== true;
+
 /** Whether a thread in this group is a bot's own, with a card on the Board and the tool for it. */
 export const keepsBoardCard = (group: ThreadGroup | null | undefined) =>
   isBotGroup(group) && group.launched !== true && !isBoardBot(group);
