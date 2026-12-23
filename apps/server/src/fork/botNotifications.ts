@@ -956,6 +956,8 @@ const make = Effect.gen(function* () {
           return isBotGroup(event.payload.group) || known.has(event.threadId)
             ? notify
             : Effect.void;
+        // Also how a move to another machine ends, and a failed one leaves its questions here.
+        case "thread.metadata-updated":
         case "thread.archived":
         case "thread.unarchived":
         case "thread.deleted":
