@@ -1,41 +1,55 @@
-import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { BotMarkState } from "@t3tools/client-runtime/state/bot-mark";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import type { ContextMenuSource, ThreadGroup } from "@t3tools/contracts";
+import type { BoardPiece, ContextMenuSource, ThreadGroup } from "@t3tools/contracts";
 import { cardLines } from "@t3tools/shared/fork/cardLines";
-import { type ListedBot, openBotQuestion } from "@t3tools/shared/fork/threadBots";
-import { T, useGT, useMessages } from "gt-react";
-import * as Option from "effect/Option";
-import { type PointerEvent, useLayoutEffect, useRef, useState } from "react";
-
-import { contextMenuSourceOf } from "../../contextMenuSource";
-import ChatMarkdown from "../../components/ChatMarkdown";
-import { Spinner } from "../../components/ui/spinner";
-import { observeResize } from "../../lib/observeResize";
-import { cn } from "../../lib/utils";
-import { readProject } from "../../state/entities";
-import { useEnvironmentThread } from "../../state/threads";
-import { formatRelativeTimeLabel } from "../../timestampFormat";
-import { BotMark, useBotMark } from "../SidebarBots";
-import { anchorPoint, partProps } from "./anchors";
-import { type Pin, type PinActions, PinView } from "./BoardPins";
-import { answerSince, latestReply } from "./boardThread";
-import { CardLines } from "./CardLines";
-import { CardVisual, useNewestRender } from "./CardVisual";
-import { canvasDrag, CLICK_SLOP, followPointer, isHeld } from "./drag";
+import type { PieceBot, PieceBotStatus } from "@t3tools/shared/fork/pieceBot";
+import { defaultPiece } from "@t3tools/shared/fork/pieceRuntime";
 import {
-  CARD_COLUMNS,
-  cardColumns,
-  columnsWide,
   type Frame,
+  type LaidPiece,
+  layoutSection,
   type Point,
   type Size,
-} from "./frames";
-import { needsPerson } from "./needs";
-import { ThreadVisual } from "./ThreadVisual";
-import { piecePageId, PieceView, useBotPieces } from "./Pieces";
+} from "@t3tools/shared/fork/sectionLayout";
+import { type ListedBot, openBotQuestion } from "@t3tools/shared/fork/threadBots";
+import { HTML_RENDER_COLUMN_WIDTH } from "@t3tools/shared/htmlRender";
+import { useGT } from "gt-react";
+import * as Option from "effect/Option";
+import { EllipsisIcon } from "lucide-react";
+import {
+  Fragment,
+  type MouseEvent,
+  type PointerEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
-/** A card: a bot with the threads it runs, or a thread the Board bot started. */
+import { contextMenuSourceOf } from "../../contextMenuSource";
+import { Button } from "../../components/ui/button";
+import { Popover, PopoverPopup, PopoverTrigger } from "../../components/ui/popover";
+import { observeResize } from "../../lib/observeResize";
+import { cn } from "../../lib/utils";
+import { useEnvironmentThread } from "../../state/threads";
+import { BotMark } from "../SidebarBots";
+import { anchorPoint, partProps } from "./anchors";
+import { type Pin, type PinActions, PinView } from "./BoardPins";
+import { latestReply } from "./boardThread";
+import { canvasDrag, CLICK_SLOP, followPointer, isHeld } from "./drag";
+import { NEEDS_PERSON, needsPerson } from "./needs";
+import {
+  FINE,
+  PieceControls,
+  type PieceCondition,
+  piecePageId,
+  pieceSize,
+  PieceView,
+  useBotPieces,
+  usePieceNotes,
+} from "./Pieces";
+import { RenderView, useLatestRender } from "./ThreadVisual";
+
+/** A section of the canvas: a bot with the threads it runs, or a thread the Board bot started. */
 export interface Card {
   readonly key: string;
   readonly name: string;
@@ -47,8 +61,6 @@ export interface Card {
 }
 
 export const CARD_ATTR = "data-board-card";
-export const ROW_ATTR = "data-board-thread";
-const SHOWN_THREADS = 3;
 
 const activityAt = (thread: EnvironmentThreadShell) =>
   thread.latestRun?.completedAt ?? thread.updatedAt;
@@ -57,24 +69,29 @@ export const ownsInput = (target: EventTarget | null, controls = "button, a, ") 
   target instanceof Element &&
   target.closest(`${controls}input, textarea, select, [contenteditable]`) !== null;
 
-/** Each card's columns and the content they fit, so one that opens again starts as it was. */
-const knownColumns = new Map<string, { content: string; columns: number }>();
-/** The card width each visual's page first asked for; asking again would let one grow without end. */
-const renderWidths = new Map<string, number>();
-
-/** The card width its widest table needs, when one is wider than the card. */
-function tableWidth(box: HTMLElement) {
-  let needed = 0;
-  for (const table of box.querySelectorAll("table")) {
-    const spill = table.offsetWidth - table.parentElement!.clientWidth;
-    if (spill > 1) needed = Math.max(needed, box.offsetWidth + spill);
-  }
-  return needed;
+const WORKING: ReadonlySet<string> = new Set([
+  "working",
+  "preparing",
+  "connecting",
+  "reconnecting",
+]);
+function statusOf(mark: BotMarkState | null): PieceBotStatus {
+  if (mark?.kind === "question") return "waiting";
+  if (mark?.kind !== "status") return "done";
+  if (NEEDS_PERSON.has(mark.status)) return "waiting";
+  if (WORKING.has(mark.status)) return "working";
+  return mark.status === "failed" ? "failed" : "done";
 }
 
+/** A page one of the bot's threads rendered, in place of pieces it has not written. */
+const RENDER = "render";
+const NOTHING: readonly BoardPiece[] = [];
+
 /**
- * A bot's card: what the bot wrote, all of it, straight on the canvas. The content sets the size;
- * the person only moves it.
+ * A bot's section of the canvas. What is in it, where, how large and on what background is the
+ * bot's: its pieces run in sandboxed pages the app only puts in place. The app adds what the person
+ * handles the section by, all of it outside those pages, where no code of a bot can draw: the name
+ * with how the bot does, dragging, the menu and comments.
  */
 export function BoardCard(props: {
   card: Card;
@@ -82,7 +99,7 @@ export function BoardCard(props: {
   frame: Frame;
   onMove: (to: Point) => void;
   onSize: (size: Size) => void;
-  /** The comments that show; this card has the ones on it. */
+  /** The comments that show; this section has the ones on it. */
   pins: readonly Pin[];
   /** Every comment, resolved ones too, so a bot's is started once and its answers stay in theirs. */
   known: readonly Pin[];
@@ -95,16 +112,14 @@ export function BoardCard(props: {
     source: ContextMenuSource,
   ) => void;
 }) {
-  const messages = useMessages();
-  const { card: model, frame, actions } = props;
-  const { main, key } = model;
-  const card = useRef<HTMLElement>(null);
-  const content = useRef<HTMLDivElement>(null);
-  const [columns, setColumns] = useState(() => knownColumns.get(key)?.columns ?? 1);
+  const gt = useGT();
+  const { card: model, frame, actions, markOf } = props;
+  const { main, key, name } = model;
+  const section = useRef<HTMLElement>(null);
   const others = model.others.toSorted(
     (a, b) => Date.parse(activityAt(b)) - Date.parse(activityAt(a)),
   );
-  const rendered = useNewestRender(main, others);
+  const newest = useLatestRender({ environmentId: main.environmentId, threadId: main.id });
   const projection = Option.getOrUndefined(useEnvironmentThread(main.environmentId, main.id).data);
   const reply = projection
     ? latestReply(
@@ -119,19 +134,40 @@ export function BoardCard(props: {
         openBotQuestion(main),
       )
     : null;
-  // A bot that writes its card gets that; one that does not shows its latest answer.
-  const pieces = useBotPieces(main);
-  // A page rendered in a thread stands in until the bot writes code after it.
-  const codeSince = Math.max(0, ...pieces.map(({ writtenAt }) => Date.parse(writtenAt)));
-  const found = rendered && rendered.at > codeSince ? rendered : null;
-  const lines = projection
-    ? cardLines(projection.messages, new Set(pieces.map(({ name }) => name)))
-    : [];
-  const written = lines.length > 0 || pieces.length > 0;
-  // A bot's pins start on its card; one saved anywhere is shown where it was saved.
+  const written = useBotPieces(main);
+  const rendered = written?.length === 0 ? newest : null;
+  const isDefault = written?.length === 0 && rendered === null;
+  const pieces = isDefault ? [defaultPiece(main.id)] : (written ?? NOTHING);
+  const statuses: Record<PieceBotStatus, string> = {
+    working: gt`Working`,
+    waiting: gt`Needs you`,
+    failed: gt`Failed`,
+    done: gt`Done`,
+  };
+  const statusWith = (mark: BotMarkState | null) => {
+    const status = statusOf(mark);
+    return { status, label: statuses[status] };
+  };
+  const bot: PieceBot = {
+    name,
+    ...statusWith(props.mark),
+    answer: reply?.text ?? null,
+    values: projection
+      ? cardLines(projection.messages).map((line) => ({ name: line.key, value: line.value }))
+      : [],
+    threads: others.map((thread) => ({
+      id: thread.id,
+      title: thread.title,
+      ...statusWith(markOf(thread)),
+      startedAt: thread.createdAt,
+      activeAt: activityAt(thread),
+    })),
+  };
+
+  // A bot's pins start in its section; one saved anywhere is shown where it was saved.
   const starts = new Set([
     ...(reply?.botPins ?? []),
-    ...(written ? (reply?.told ?? []) : []),
+    ...(isDefault ? [] : (reply?.told ?? [])),
     ...(reply?.asking ? [reply.asking] : []),
   ]);
   const started = [...starts].flatMap((messageId): Pin[] => {
@@ -160,23 +196,28 @@ export function BoardCard(props: {
   const incoming = shown
     .filter((pin) => pin.from && !pin.placed)
     .toSorted((a, b) => order.indexOf(a.from!) - order.indexOf(b.from!));
-  /** The pages on the card, by what tells one from another. */
-  const pages = [found?.render.attachmentId ?? "", ...pieces.map(piecePageId)];
-  /** What the card shows; while it is the same the card only gets wider, so it cannot flip. */
-  const shows = JSON.stringify([
-    found?.render.attachmentId,
-    pieces.map(({ name, code }) => [name, code]),
-    written ? lines.map(({ key: name, value }) => [name, value]) : reply?.text,
-  ]);
-  const markdown = {
-    cwd: readProject(scopeProjectRef(main.environmentId, main.projectId))?.workspaceRoot,
-    environmentId: main.environmentId,
-    threadRef: scopeThreadRef(main.environmentId, main.id),
-  };
+  /** The elements comments sit on. Every piece is asked, as the bot may move one to another. */
+  const watched = placed.flatMap(({ at }) => (at?.element ? [at.element] : []));
 
-  // Comments on a component follow it: the browser lays the card out, then they are put in place.
+  const [conditions, setConditions] = useState<ReadonlyMap<string, PieceCondition>>(new Map());
+  const conditionOf = (piece: BoardPiece) => conditions.get(piecePageId(piece)) ?? FINE;
+  const changeCondition =
+    (piece: BoardPiece) => (change: (condition: PieceCondition) => PieceCondition) =>
+      setConditions((known) => {
+        const id = piecePageId(piece);
+        return new Map(known).set(id, change(known.get(id) ?? FINE));
+      });
+  // Only says that a size changed; the sizes themselves are kept past this section.
+  const [, setResized] = useState(0);
+  const resized = () => setResized((times) => times + 1);
+  const [renderWidth, setRenderWidth] = useState<number>(HTML_RENDER_COLUMN_WIDTH);
+  const items: readonly LaidPiece[] = pieces;
+  const byName = new Map(pieces.map((piece) => [piece.name, piece]));
+  const laid = layoutSection(items, (piece) => pieceSize(byName.get(piece)!));
+
+  // Comments follow what they are on: the browser lays the section out, then they are put in place.
   const placePins = () => {
-    const element = card.current;
+    const element = section.current;
     if (!element) return;
     for (const pin of placed) {
       const point = pin.at && anchorPoint(element, pin.at);
@@ -190,136 +231,102 @@ export function BoardCard(props: {
       view.style.top = `${y}px`;
     }
   };
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a comment's place comes from the laid-out card, after every render that may have moved its component
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a comment's place comes from the laid-out section, after every render that may have moved what it is on
   useLayoutEffect(placePins);
-  const fitColumns = () => {
-    const box = content.current;
-    if (!box) return;
-    const fits = cardColumns(
-      columns,
-      { w: box.offsetWidth, h: box.offsetHeight },
-      Math.max(tableWidth(box), ...pages.map((page) => renderWidths.get(page) ?? 0)),
-    );
-    const next = knownColumns.get(key)?.content === shows ? Math.max(columns, fits) : fits;
-    knownColumns.set(key, { content: shows, columns: next });
-    setColumns(next);
-  };
-  /** Makes room for a page wider than its frame. */
-  const widen = (pixels: number, page: string) => {
-    if (renderWidths.has(page)) return;
-    renderWidths.set(page, card.current!.offsetWidth + pixels);
-    fitColumns();
-  };
-  const observeCard = (element: HTMLElement) => {
-    card.current = element;
-    return observeResize([element, content.current!], () => {
-      fitColumns();
+  const observeSection = (element: HTMLElement) => {
+    section.current = element;
+    return observeResize([element], () => {
       placePins();
       props.onSize({ w: element.offsetWidth, h: element.offsetHeight });
     });
   };
 
-  const move = (event: PointerEvent) => {
-    // Held Space pans from anywhere, cards included.
+  const isSelected = props.selected.has(key);
+  const move = (event: PointerEvent<HTMLElement>) => {
+    const target = event.target as Element;
+    // Held Space pans from anywhere, sections included. A popup's press arrives through React only.
     if (event.button !== 0 || isHeld(event.currentTarget)) return;
+    if (!event.currentTarget.contains(target) || target.closest("[data-board-pin]")) return;
     event.stopPropagation();
     const travel = canvasDrag(event, actions.view);
     let by = { x: 0, y: 0 };
     followPointer(event, {
-      // The name drags the card too, and a click on it still opens the thread.
+      // The name drags the section too, and a click on it still opens the thread.
       threshold: CLICK_SLOP,
       // Painted as a transform, so a drag never lays the canvas out again.
       onMove: (dx, dy) => {
         by = travel(dx, dy);
-        card.current!.style.translate = `${by.x}px ${by.y}px`;
+        section.current!.style.translate = `${by.x}px ${by.y}px`;
       },
       onEnd: (moved) => {
-        card.current!.style.translate = "";
+        section.current!.style.translate = "";
         if (moved) props.onMove({ x: frame.x + by.x, y: frame.y + by.y });
       },
     });
   };
+  const openMenu = (event: MouseEvent) => {
+    if (!model.bot) return;
+    event.preventDefault();
+    props.onMenu(model.bot, { x: event.clientX, y: event.clientY }, contextMenuSourceOf(event));
+  };
+  const openThread = (threadId: string) => {
+    const thread = model.others.find(({ id }) => id === threadId);
+    if (thread) actions.openThread(thread);
+  };
 
   return (
     <article
-      ref={observeCard}
+      ref={observeSection}
       {...{ [CARD_ATTR]: key }}
       className={cn(
-        // No z-index, so comments lie over every card and not only their own.
-        "absolute rounded-xl bg-background transition-shadow duration-700",
+        // No z-index, so comments lie over every section and not only their own.
+        "absolute w-max rounded-lg transition-shadow duration-700",
         "hover:ring-1 hover:ring-border",
         needsPerson(props.mark) && "ring-2 ring-primary hover:ring-2 hover:ring-primary",
-        props.selected.has(key) &&
-          "ring-2 ring-primary ring-offset-2 ring-offset-background hover:ring-2 hover:ring-primary",
+        // A selected section can be dragged from anywhere, however interactive its pages are.
+        isSelected &&
+          "cursor-grab ring-2 ring-primary ring-offset-2 ring-offset-background hover:ring-2 hover:ring-primary [&_iframe]:pointer-events-none",
       )}
-      style={{ left: frame.x, top: frame.y, width: columnsWide(columns) }}
+      style={{ left: frame.x, top: frame.y }}
+      onPointerDown={move}
+      onContextMenu={openMenu}
     >
-      <header
-        className="flex cursor-grab select-none items-start gap-2 px-3.5 pt-3 pb-1 active:cursor-grabbing"
-        {...partProps("header")}
-        onPointerDown={move}
-        onDoubleClick={(event) => {
-          if (!ownsInput(event.target)) actions.openThread(main);
-        }}
-        onContextMenu={(event) => {
-          if (!model.bot) return;
-          event.preventDefault();
-          props.onMenu(
-            model.bot,
-            { x: event.clientX, y: event.clientY },
-            contextMenuSourceOf(event),
-          );
-        }}
-      >
-        <span className="flex h-6 items-center">
-          <BotMark mark={props.mark} icon={model.icon} />
-        </span>
-        <button
-          type="button"
-          className="min-w-0 cursor-pointer text-left font-medium wrap-anywhere hover:underline"
-          onClick={() => actions.openThread(main)}
-        >
-          {model.name}
-        </button>
-        <span className="ms-auto shrink-0 text-muted-foreground text-xs leading-6">
-          {formatRelativeTimeLabel(activityAt(main), undefined, messages)}
-        </span>
-      </header>
-      <div
-        ref={content}
-        // Everything shows: code wraps instead of scrolling.
-        className={cn(
-          "px-3.5 pb-3 text-sm [&_pre]:whitespace-pre-wrap! [&_pre_*]:whitespace-pre-wrap! [&_pre]:wrap-anywhere",
-          // A table wider than the widest card wraps inside its cells.
-          columns === CARD_COLUMNS && "[&_td]:wrap-anywhere [&_th]:wrap-anywhere",
-        )}
-      >
-        {pieces.map((piece) => (
-          <PieceView key={piecePageId(piece)} piece={piece} main={main} onOverflow={widen} />
-        ))}
-        <CardVisual
-          main={main}
-          found={found}
-          others={others}
-          markOf={props.markOf}
-          activityAt={activityAt}
-          written={written}
-          onOverflow={widen}
-        >
-          {lines.length > 0 ? (
-            <CardLines lines={lines} markdown={markdown} />
-          ) : reply?.text && !written ? (
-            <div {...partProps("answer")}>
-              <ChatMarkdown text={reply.text} {...markdown} />
-            </div>
-          ) : projection === undefined ? (
-            <Spinner className="my-3 size-4" />
-          ) : null}
-        </CardVisual>
-      </div>
-      {model.others.length > 0 ? (
-        <BotThreads threads={model.others} onOpen={actions.openThread} />
-      ) : null}
+      <SectionLabel
+        card={model}
+        mark={props.mark}
+        pieces={isDefault ? NOTHING : pieces}
+        conditionOf={conditionOf}
+        onCondition={changeCondition}
+        onOpen={() => actions.openThread(main)}
+      />
+      {rendered ? (
+        <div className="relative" style={{ width: renderWidth }} {...partProps(RENDER)}>
+          <RenderView
+            found={rendered}
+            onOverflow={(pixels) => setRenderWidth((width) => Math.max(width, width + pixels))}
+            watch={watched}
+            onMoved={placePins}
+          />
+        </div>
+      ) : (
+        <div className="relative" style={{ width: laid.size.w, height: laid.size.h }}>
+          {pieces.map((piece) => (
+            <PieceView
+              key={piecePageId(piece)}
+              piece={piece}
+              main={main}
+              bot={bot}
+              frame={laid.frames.get(piece.name)!}
+              condition={conditionOf(piece)}
+              onCondition={changeCondition(piece)}
+              onSize={resized}
+              watch={watched}
+              onMoved={placePins}
+              onOpenThread={openThread}
+            />
+          ))}
+        </div>
+      )}
       {placed.map((pin) => (
         <PinView
           key={pin.id}
@@ -330,9 +337,9 @@ export function BoardCard(props: {
         />
       ))}
       {incoming.length > 0 ? (
-        // A bot's comments have no point of their own until moved; they line up down the card's
+        // A bot's comments have no point of their own until moved; they line up down the section's
         // edge, each below the last however long it is. The column itself is never what is pointed at.
-        <div className="pointer-events-none absolute top-3 left-full flex flex-col gap-2 *:pointer-events-auto">
+        <div className="pointer-events-none absolute top-1 left-full flex flex-col gap-2 *:pointer-events-auto">
           {incoming.map((pin) => (
             <PinView
               key={pin.id}
@@ -347,93 +354,76 @@ export function BoardCard(props: {
   );
 }
 
-function BotThreads(props: {
-  threads: readonly EnvironmentThreadShell[];
-  onOpen: (thread: EnvironmentThreadShell) => void;
+/** What the person handles a section by, above it: its name, how it does, and what runs in it. */
+function SectionLabel(props: {
+  card: Card;
+  mark: BotMarkState | null;
+  pieces: readonly BoardPiece[];
+  conditionOf: (piece: BoardPiece) => PieceCondition;
+  onCondition: (
+    piece: BoardPiece,
+  ) => (change: (condition: PieceCondition) => PieceCondition) => void;
+  onOpen: () => void;
 }) {
   const gt = useGT();
-  const [all, setAll] = useState(false);
-  const more = all ? 0 : Math.max(0, props.threads.length - SHOWN_THREADS);
+  const { card, pieces } = props;
+  const { name } = card;
+  const notesOf = usePieceNotes();
+  const trouble = pieces.flatMap((piece) => {
+    const texts = notesOf(piece, props.conditionOf(piece)).trouble;
+    if (texts.length === 0) return [];
+    return [`${pieces.length > 1 ? `${piece.name}: ` : ""}${texts.join(" · ")}`];
+  });
   return (
-    <ul className="px-1.5 pb-1.5 text-muted-foreground text-xs">
-      {props.threads.slice(0, all ? undefined : SHOWN_THREADS).map((thread) => (
-        <BotThreadLine key={thread.id} thread={thread} onOpen={props.onOpen} />
-      ))}
-      {more > 0 ? (
-        <li>
-          <button
-            type="button"
-            className="w-full cursor-pointer rounded-md px-2 py-1 text-left hover:bg-accent/50 hover:text-foreground"
-            onClick={() => setAll(true)}
-          >
-            {gt`${{ count: more }} more`}
-          </button>
-        </li>
-      ) : null}
-    </ul>
-  );
-}
-
-function BotThreadLine(props: {
-  thread: EnvironmentThreadShell;
-  onOpen: (thread: EnvironmentThreadShell) => void;
-}) {
-  const messages = useMessages();
-  const { thread } = props;
-  const mark = useBotMark([thread], thread);
-  const [open, setOpen] = useState(false);
-  return (
-    <li className="relative" {...partProps(`thread:${thread.id}`)}>
+    <header
+      className="group/label flex w-max max-w-[28rem] cursor-grab select-none items-center gap-1.5 rounded-md py-0.5 pe-1 active:cursor-grabbing"
+      {...partProps("label")}
+      onDoubleClick={(event) => {
+        if (!ownsInput(event.target)) props.onOpen();
+      }}
+    >
+      <BotMark mark={props.mark} icon={card.icon} />
       <button
         type="button"
-        aria-expanded={open}
-        {...{ [ROW_ATTR]: thread.id }}
-        className="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-left hover:bg-accent/50 hover:text-foreground"
-        onClick={() => setOpen(!open)}
+        className="min-w-0 cursor-pointer truncate text-left font-medium text-xs hover:underline"
+        onClick={props.onOpen}
       >
-        <BotMark mark={mark} />
-        <span className="min-w-0 flex-1 wrap-anywhere" dir="auto">
-          {thread.title}
-        </span>
-        <span className="shrink-0 font-mono text-3xs">
-          {formatRelativeTimeLabel(activityAt(thread), undefined, messages)}
-        </span>
+        {name}
       </button>
-      {open ? <ThreadAnswer thread={thread} onOpen={props.onOpen} /> : null}
-    </li>
-  );
-}
-
-/** A thread's latest answer and visual, read in place so its result never needs the thread. */
-function ThreadAnswer(props: {
-  thread: EnvironmentThreadShell;
-  onOpen: (thread: EnvironmentThreadShell) => void;
-}) {
-  const { thread } = props;
-  const projection = Option.getOrUndefined(
-    useEnvironmentThread(thread.environmentId, thread.id).data,
-  );
-  const answer = projection ? answerSince(projection) : null;
-  return (
-    <div className="ms-6 mb-1 border-s-2 ps-2 text-foreground">
-      <ThreadVisual environmentId={thread.environmentId} threadId={thread.id} />
-      {answer !== null ? (
-        <ChatMarkdown
-          text={answer.body}
-          cwd={undefined}
-          environmentId={thread.environmentId}
-          threadRef={scopeThreadRef(thread.environmentId, thread.id)}
-        />
-      ) : projection === undefined ? (
-        <Spinner className="my-1 size-3" />
+      {needsPerson(props.mark) ? (
+        <span className="shrink-0 rounded-full bg-primary px-1.5 text-3xs text-primary-foreground leading-4">
+          {gt`Needs you`}
+        </span>
       ) : null}
-      <button
-        type="button"
-        className="cursor-pointer text-muted-foreground hover:text-foreground"
-        onClick={() => props.onOpen(thread)}
-      >
-        <T>Open in thread</T>
-      </button>
-    </div>
+      {trouble.length > 0 ? (
+        <span className="min-w-0 text-2xs text-warning wrap-anywhere">{trouble.join(" · ")}</span>
+      ) : null}
+      {pieces.length > 0 ? (
+        <span className="opacity-0 transition-opacity focus-within:opacity-100 group-hover/label:opacity-100 has-aria-expanded:opacity-100 pointer-coarse:opacity-100">
+          <Popover>
+            <PopoverTrigger
+              render={<Button size="icon-xs" variant="ghost" aria-label={gt`About ${{ name }}`} />}
+            >
+              <EllipsisIcon className="size-3.5" />
+            </PopoverTrigger>
+            <PopoverPopup side="bottom" align="start" width="lg" padding="compact">
+              <div className="flex max-h-[60vh] flex-col gap-3 overflow-y-auto">
+                {pieces.map((piece, index) => (
+                  <Fragment key={piece.name}>
+                    {index > 0 ? <hr className="border-border" /> : null}
+                    <PieceControls
+                      piece={piece}
+                      main={card.main}
+                      condition={props.conditionOf(piece)}
+                      onCondition={props.onCondition(piece)}
+                    />
+                  </Fragment>
+                ))}
+              </div>
+            </PopoverPopup>
+          </Popover>
+        </span>
+      ) : null}
+    </header>
   );
 }

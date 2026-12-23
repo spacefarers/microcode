@@ -954,7 +954,7 @@ interface ImageToolResult {
         readonly width: number;
         readonly height: number;
       }
-    | undefined; // microcode: board_card may have none
+    | undefined; // microcode: board_section may have none
   readonly [key: string]: unknown;
 }
 
@@ -1059,7 +1059,7 @@ const registerImageTool = Effect.fn("McpHttpServer.registerImageTool")(function*
             onFailure: imageToolFailure(tool.name, operation, failureText),
             onSuccess: ({ encodedResult }) => {
               const { screenshot, ...rest } = encodedResult as ImageToolResult;
-              // microcode: board_card answers without a picture when there is nothing to look at
+              // microcode: board_section answers without a picture when there is nothing to look at
               if (screenshot === undefined) {
                 return Effect.succeed(
                   new McpSchema.CallToolResult({
@@ -1390,7 +1390,7 @@ const SCREENSHOT_TOOLS: ReadonlySet<string> = new Set([
   "preview_snapshot",
   "device_screenshot",
   "html_preview",
-  "board_card", // microcode
+  "board_section", // microcode
 ]);
 
 /** A screenshot tool's images and details, in the shape an MCP result takes on a tool item. */
@@ -1707,7 +1707,7 @@ const registerBoardCard = Effect.fn("McpHttpServer.registerBoardCard")(function*
     BoardCardTool.BoardCardTool,
     (payload) =>
       built
-        .handle("board_card", payload)
+        .handle("board_section", payload)
         .pipe(Stream.unwrap, Stream.run(Sink.last()), Effect.flatMap(Effect.fromOption)),
     (effect) =>
       effect.pipe(

@@ -1,4 +1,8 @@
-import { PIECE_RUNTIME } from "./pieceRuntime.generated.ts";
+import type { BoardPiece, ThreadId } from "@t3tools/contracts";
+
+import { DEFAULT_SECTION } from "./defaultSection.ts";
+import { PIECE_MODULES } from "./pieceModules.ts";
+import { DEFAULT_SECTION_COMPILED, PIECE_RUNTIME } from "./pieceRuntime.generated.ts";
 
 /**
  * The library a piece is written for, kept with it. Additions stay in the same version. A change that
@@ -11,18 +15,30 @@ const RUNTIMES: Readonly<Record<number, string>> = { [PIECE_LIBRARY]: PIECE_RUNT
 /** Undefined for a piece from a server newer than this app. */
 export const pieceRuntime = (library: number): string | undefined => RUNTIMES[library];
 
-/** What a piece may import, by module. */
-export const PIECE_MODULES = {
-  react: null,
-  board: [
-    "Chart",
-    "Progress",
-    "Stat",
-    "StatusList",
-    "Table",
-    "callTool",
-    "useFeed",
-    "useLive",
-    "useSaved",
-  ],
-} as const satisfies Record<string, readonly string[] | null>;
+const HAS: ReadonlySet<string> = new Set(PIECE_MODULES.board);
+/** Whether this app has all of the library the piece needs. One from a newer server may need more. */
+export const canRun = ({ library, uses }: Pick<BoardPiece, "library" | "uses">) =>
+  pieceRuntime(library) !== undefined && uses.every((name) => HAS.has(name));
+
+const NEVER = "1970-01-01T00:00:00.000Z";
+/** The piece of a bot that has written none. */
+export const defaultPiece = (threadId: ThreadId): BoardPiece => ({
+  threadId,
+  name: "default",
+  code: DEFAULT_SECTION,
+  compiled: DEFAULT_SECTION_COMPILED,
+  library: PIECE_LIBRARY,
+  uses: [],
+  sites: [],
+  tools: [],
+  feeds: [],
+  at: null,
+  width: null,
+  backdrop: false,
+  results: {},
+  state: null,
+  saves: 0,
+  paused: false,
+  createdAt: NEVER,
+  writtenAt: NEVER,
+});

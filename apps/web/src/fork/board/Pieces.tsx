@@ -1,24 +1,31 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { type BoardFeedView, newBoardSamples } from "@t3tools/client-runtime/state/board-feeds";
-import { BOARD_PIECE_LIMITS, type BoardPiece, type EnvironmentId } from "@t3tools/contracts";
+import {
+  BOARD_PIECE_LIMITS,
+  BOARD_PIECE_WIDTH,
+  type BoardPiece,
+  type EnvironmentId,
+} from "@t3tools/contracts";
 import {
   pieceAnswer,
+  pieceBot,
   pieceHeard,
   type PieceMessage,
   pieceNews,
   piecePage,
 } from "@t3tools/shared/fork/piecePage";
-import { pieceRuntime } from "@t3tools/shared/fork/pieceRuntime";
+import type { PieceBot } from "@t3tools/shared/fork/pieceBot";
+import { canRun } from "@t3tools/shared/fork/pieceRuntime";
 import { HTML_RENDER_MIN_HEIGHT, htmlRenderHeightFollower } from "@t3tools/shared/htmlRender";
+import type { Frame, Size } from "@t3tools/shared/fork/sectionLayout";
 import { T, useGT, useMessages } from "gt-react";
 import { AsyncResult, Atom } from "effect/reactivity";
-import { EllipsisIcon } from "lucide-react";
+import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { HtmlRenderDocument } from "../../components/files/BrowserDocumentFrame";
 import { Button } from "../../components/ui/button";
-import { Popover, PopoverPopup, PopoverTrigger } from "../../components/ui/popover";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { cn } from "../../lib/utils";
 import { serverEnvironment } from "../../state/server";
@@ -26,9 +33,9 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { pieceProps } from "./anchors";
 import { useSendComment } from "./boardBot";
-import { FeedControls, FeedLink, isFeedDown, useFeedLine } from "./Feeds";
+import { FeedControls, FeedLink, isFeedDown, isFeedOld, useFeedLine } from "./Feeds";
 import { useBoardFrame } from "./ThreadVisual";
-import { usePieceRequests } from "./usePieceRequests";
+import { isPressedIn, usePieceRequests } from "./usePieceRequests";
 
 const NONE: ReadonlyMap<string, BoardPiece> = new Map();
 const UNSEEN = Atom.make(AsyncResult.initial<ReadonlyMap<string, BoardPiece>, never>());
@@ -45,20 +52,24 @@ const isVisible = () => document.visibilityState === "visible";
 const lastSeen = new Map<EnvironmentId, ReadonlyMap<string, BoardPiece>>();
 
 /**
- * The pieces of the bot's card, oldest first. A hidden window lets go of them, and their pages load
- * nothing until it is back.
+ * The pieces of the bot's section, oldest first, or null until they are known. A hidden window lets
+ * go of them, and their pages load nothing until it is back.
  */
-export function useBotPieces(main: EnvironmentThreadShell): readonly BoardPiece[] {
+export function useBotPieces(main: EnvironmentThreadShell): readonly BoardPiece[] | null {
   const { environmentId } = main;
   const visible = useSyncExternalStore(onVisibility, isVisible);
   const live = useAtomValue(
     visible ? serverEnvironment.boardPiecesLive({ environmentId, input: {} }) : UNSEEN,
   );
-  const pieces = AsyncResult.isSuccess(live) ? live.value : (lastSeen.get(environmentId) ?? NONE);
+  const known = lastSeen.get(environmentId);
+  // A machine that has none to give, such as one without this feature, counts as having answered.
+  const isKnown = AsyncResult.isSuccess(live) || AsyncResult.isFailure(live) || known !== undefined;
+  const pieces = AsyncResult.isSuccess(live) ? live.value : (known ?? NONE);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- remembers them past the subscription, which ends with the window's visibility
   useEffect(() => {
-    lastSeen.set(environmentId, pieces);
-  }, [environmentId, pieces]);
+    if (isKnown) lastSeen.set(environmentId, pieces);
+  }, [environmentId, pieces, isKnown]);
+  if (!isKnown) return null;
   return [...pieces.values()]
     .filter((piece) => piece.threadId === main.id)
     .toSorted((a, b) => a.createdAt.localeCompare(b.createdAt));
@@ -67,9 +78,39 @@ export function useBotPieces(main: EnvironmentThreadShell): readonly BoardPiece[
 /** Tells a piece's page from the one a rewrite replaced. */
 export const piecePageId = ({ threadId, name, code }: BoardPiece) => `${threadId}:${name}:${code}`;
 
-/** Pages report their height as they load; the last one keeps a card from jumping when it returns. */
-const heights = new Map<string, number>();
+/** The size each page last had, so a section opens again laid out as it was. */
+const knownSizes = new Map<string, Size>();
 const FIRST_HEIGHT = 60;
+export const pieceSize = (piece: BoardPiece): Size =>
+  knownSizes.get(piecePageId(piece)) ?? {
+    w: piece.width ?? BOARD_PIECE_WIDTH,
+    h: FIRST_HEIGHT,
+  };
+/** How often a page may ask for more width. One as wide as its frame and a bit would ask forever. */
+const WIDENINGS = 6;
+const widened = new Map<string, number>();
+
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+/** What the app knows of how a piece does, beyond what the server keeps. */
+export interface PieceCondition {
+  /** What went wrong in its code, if anything did. */
+  readonly mistake: string | null;
+  /** Why the last thing it wanted to keep could not be saved, if so. */
+  readonly unsaved: string | null;
+  /** The loads on show, or null until its page says. */
+  readonly lives: ReadonlySet<string> | null;
+  readonly feeds: ReadonlyMap<string, BoardFeedView>;
+  /** Another number has it load everything again. */
+  readonly refresh: number;
+}
+export const FINE: PieceCondition = {
+  mistake: null,
+  unsaved: null,
+  lives: null,
+  feeds: new Map(),
+  refresh: 0,
+};
 
 /**
  * Passes on what the code saves, one save at a time and only the last of a burst. The server counts
@@ -78,13 +119,14 @@ const FIRST_HEIGHT = 60;
 function useSaves(
   { threadId, name, saves, writtenAt }: BoardPiece,
   environmentId: EnvironmentId,
-  onSave: (saved: boolean) => void,
+  /** Why it could not be saved, or null when it was. */
+  onSave: (refused: string | null) => void,
 ) {
   const save = useAtomCommand(serverEnvironment.saveBoardPiece, {
     label: "save a card's state",
     reportFailure: false,
   });
-  const next = useRef<{ state: unknown } | null>(null);
+  const next = useRef<Readonly<Record<string, unknown>> | null>(null);
   const saving = useRef(false);
   /** The page's saves so far. */
   const heard = useRef(0);
@@ -99,10 +141,10 @@ function useSaves(
       next.current = null;
       const result = await save({
         environmentId,
-        input: { threadId, name, writtenAt, state: value.state },
+        input: { threadId, name, writtenAt, state: value },
       });
       if (AsyncResult.isSuccess(result)) last = result.value;
-      onSave(AsyncResult.isSuccess(result));
+      onSave(AsyncResult.isSuccess(result) ? null : messageOf(squashAtomCommandFailure(result)));
       await new Promise((resolve) => setTimeout(resolve, BOARD_PIECE_LIMITS.saveEveryMs));
     }
     saving.current = false;
@@ -113,9 +155,9 @@ function useSaves(
     settled: reached !== null && saves >= reached,
     saving,
     heard,
-    keep: (value: unknown, count: number) => {
+    keep: (value: Readonly<Record<string, unknown>>, count: number) => {
       heard.current = count;
-      next.current = { state: value };
+      next.current = { ...next.current, ...value };
       setReached(null);
       void flush();
     },
@@ -126,26 +168,31 @@ function useSaves(
   };
 }
 
-/** One piece: the bot's code in its page, what it asks for, and how current its data is. */
+/** One piece: the bot's code in its page, and what it asks for. The app draws nothing on it. */
 export function PieceView(props: {
   piece: BoardPiece;
   main: EnvironmentThreadShell;
-  onOverflow: (pixels: number, page: string) => void;
+  bot: PieceBot;
+  /** Its place in the section. */
+  frame: Frame;
+  condition: PieceCondition;
+  onCondition: (change: (condition: PieceCondition) => PieceCondition) => void;
+  onSize: (size: Size) => void;
+  /** The elements comments sit on. */
+  watch: readonly string[];
+  onMoved: () => void;
+  onOpenThread: (threadId: string) => void;
 }) {
-  const { piece, main } = props;
+  const { piece, main, condition, onCondition, frame: box } = props;
   const { results, state, paused } = piece;
-  const id = `${piece.threadId}:${piece.name}`;
+  const { refresh, feeds } = condition;
+  const id = piecePageId(piece);
   const frame = useRef<HTMLIFrameElement>(null);
-  const [height, setHeight] = useState(() => heights.get(id) ?? FIRST_HEIGHT);
   const [follow] = useState(htmlRenderHeightFollower);
-  const [mistake, setMistake] = useState<string | null>(null);
-  const [unsaved, setUnsaved] = useState(false);
-  const { settled, saving, heard, keep, restart } = useSaves(piece, main.environmentId, (kept) =>
-    setUnsaved(!kept),
+  const { settled, saving, heard, keep, restart } = useSaves(piece, main.environmentId, (unsaved) =>
+    onCondition((known) => ({ ...known, unsaved })),
   );
-  const [refresh, setRefresh] = useState(0);
   const request = usePieceRequests(piece, main, frame);
-  const [feeds, setFeeds] = useState<ReadonlyMap<string, BoardFeedView>>(new Map());
   /** What the page was told last of each feed. */
   const told = useRef(new Map<string, BoardFeedView>());
   const keepResult = useAtomCommand(serverEnvironment.keepBoardResult, {
@@ -158,7 +205,11 @@ export function PieceView(props: {
       case "save":
         return keep(message.state, message.count);
       case "error":
-        return setMistake(message.message);
+        return onCondition((known) => ({ ...known, mistake: message.message }));
+      case "lives":
+        return onCondition((known) => ({ ...known, lives: message.names }));
+      case "open":
+        return isPressedIn(frame.current) ? props.onOpenThread(message.threadId) : undefined;
       case "loaded":
         return void keepResult({
           environmentId: main.environmentId,
@@ -187,26 +238,36 @@ export function PieceView(props: {
       }),
     );
   };
+  const resize = (change: Partial<Size>) => {
+    const size = { ...pieceSize(piece), ...change };
+    knownSizes.set(id, size);
+    props.onSize(size);
+  };
   useBoardFrame(frame, {
-    overflow: (pixels) => props.onOverflow(pixels, piecePageId(piece)),
+    watch: props.watch,
+    onMoved: props.onMoved,
+    overflow: (pixels) => {
+      const times = widened.get(id) ?? 0;
+      const w = Math.min(BOARD_PIECE_LIMITS.maxWidth, Math.ceil(pieceSize(piece).w + pixels));
+      if (times >= WIDENINGS || w <= pieceSize(piece).w) return;
+      widened.set(id, times + 1);
+      resize({ w });
+    },
     height: (reported, now) => {
       const followed = follow(reported, now);
       // A single number is shorter than any published page.
-      const next =
+      const h =
         followed === HTML_RENDER_MIN_HEIGHT && reported < followed ? Math.ceil(reported) : followed;
-      heights.set(id, next);
-      setHeight(next);
+      resize({ h });
     },
     piece: receive,
   });
   // Only the piece can be in the frame: the page around it lets it go nowhere else.
-  const tell = () =>
-    post(
-      pieceNews(results, settled && !saving.current ? { state, count: heard.current } : null, {
-        paused,
-        refresh,
-      }),
-    );
+  const news = () =>
+    pieceNews(results, settled && !saving.current ? { state, count: heard.current } : null, {
+      paused,
+      refresh,
+    });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- hands what changed to the sandboxed page, which updates in place
   useEffect(() => {
     frame.current?.contentWindow?.postMessage(
@@ -217,16 +278,24 @@ export function PieceView(props: {
       "*",
     );
   }, [results, state, settled, saving, heard, paused, refresh]);
+  const bot = JSON.stringify(props.bot);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- hands what the app knows of the bot to the sandboxed page
+  useEffect(() => {
+    frame.current?.contentWindow?.postMessage(pieceBot(JSON.parse(bot)), "*");
+  }, [bot]);
   const visible = useSyncExternalStore(onVisibility, isVisible);
-  const heardFeeds = piece.feeds.flatMap((name) => {
-    const view = feeds.get(name);
-    return view ? [{ name, view }] : [];
-  });
-  const failing =
-    Object.values(results).some(({ error }) => error !== null) ||
-    heardFeeds.some(({ view }) => isFeedDown(view.state));
+  const isOld =
+    onShow(piece, condition).some(({ error }) => error !== null) ||
+    piece.feeds.some((name) => {
+      const view = feeds.get(name);
+      return view !== undefined && isFeedDown(view.state);
+    });
   return (
-    <div className="group/piece" {...pieceProps(piece.name)}>
+    <div
+      className={cn("absolute", piece.backdrop ? null : "z-[1]", isOld && "opacity-60")}
+      style={{ left: box.x, top: box.y, width: box.w, height: box.h }}
+      {...pieceProps(piece.name)}
+    >
       {visible
         ? piece.feeds.map((name) => (
             <FeedLink
@@ -236,206 +305,193 @@ export function PieceView(props: {
               name={name}
               last={feeds.get(name)}
               onView={(view) => {
-                setFeeds((known) => new Map(known).set(name, view));
+                onCondition((known) => ({
+                  ...known,
+                  feeds: new Map(known.feeds).set(name, view),
+                }));
                 tellFeed(name, view);
               }}
             />
           ))
         : null}
-      <div
-        // The page brings its own 8px gutter, so its content lines up with the card's text.
-        className={cn("relative -mx-2", failing && "opacity-60")}
-        style={{ height }}
-      >
-        <HtmlRenderDocument
-          src=""
-          srcDoc={piecePage(piece)}
-          title={piece.name}
-          threadRef={undefined}
-          frameRef={frame}
-          className="block size-full"
-          containScroll
-          eager
-          onPageLoad={() => {
-            restart();
-            tell();
-            told.current.clear();
-            for (const [name, view] of feeds) tellFeed(name, view);
-          }}
-        />
-      </div>
-      <PieceLine
-        piece={piece}
-        main={main}
-        mistake={mistake}
-        unsaved={unsaved}
-        feeds={heardFeeds}
-        onRefresh={() => setRefresh(refresh + 1)}
+      <HtmlRenderDocument
+        src=""
+        srcDoc={piecePage(piece)}
+        title={piece.name}
+        threadRef={undefined}
+        frameRef={frame}
+        className="block size-full"
+        containScroll
+        eager
+        onPageLoad={() => {
+          restart();
+          post(pieceBot(props.bot));
+          post(news());
+          told.current.clear();
+          for (const [name, view] of feeds) tellFeed(name, view);
+        }}
       />
     </div>
   );
 }
 
-/** How current the piece's data is, from its real runs, and what the person can do about it. */
-function PieceLine(props: {
-  piece: BoardPiece;
-  main: EnvironmentThreadShell;
-  /** What went wrong in its code, if anything did. */
-  mistake: string | null;
-  /** Whether the last thing it wanted to keep could not be saved. */
-  unsaved: boolean;
-  feeds: ReadonlyArray<{ readonly name: string; readonly view: BoardFeedView }>;
-  onRefresh: () => void;
-}) {
+/** What it loaded last, of what it still shows: another tab of it may have loaded other things. */
+const onShow = ({ results }: BoardPiece, { lives }: PieceCondition) =>
+  Object.entries(results).flatMap(([live, result]) =>
+    lives === null || lives.has(live) ? [{ live, ...result }] : [],
+  );
+
+/** What there is to say about a piece: what is wrong with it, and how current its data is. */
+export function usePieceNotes() {
   const gt = useGT();
   const messages = useMessages();
-  const { piece, main, mistake, unsaved, feeds } = props;
-  const { environmentId } = main;
-  const { name, threadId, paused, sites, tools, results } = piece;
   const now = Date.parse(`${useNowMinute()}Z`);
-  const control = useAtomCommand(serverEnvironment.controlBoardPiece, {
-    label: "change a card",
-  });
-  const sendComment = useSendComment();
   const feedLine = useFeedLine();
-  const act = (action: "pause" | "resume" | "remove") =>
-    void control({ environmentId, input: { threadId, name, action } });
-  const runs = Object.entries(results).map(([live, result]) => ({ live, ...result }));
-  const reaches = [...sites, ...tools];
-  const errors = [
-    ...runs.flatMap((run) => (run.error ? [`${run.live}: ${run.error}`] : [])),
-    ...(mistake === null ? [] : [mistake]),
-  ];
-  const down = feeds.some(({ view }) => isFeedDown(view.state));
-  // The oldest data on the piece is the honest answer for all of it.
-  const oldest = runs
-    .flatMap(({ checkedAt }) => (checkedAt ? [checkedAt] : []))
-    .toSorted((a, b) => Date.parse(a) - Date.parse(b))[0];
-  const age = oldest === undefined ? null : formatRelativeTimeLabel(oldest, undefined, messages);
-  const late = runs.some(
-    ({ checkedAt, everySeconds }) =>
-      checkedAt &&
-      now - Date.parse(checkedAt) >
-        (everySeconds * STALE_RUNS + BOARD_PIECE_LIMITS.timeoutSeconds) * 1000,
-  );
-  const status =
-    runs.length === 0
-      ? null
-      : paused
-        ? age === null
-          ? gt`Paused`
-          : gt`Paused · data from ${{ age }}`
+  return (piece: BoardPiece, condition: PieceCondition) => {
+    const { mistake, unsaved, feeds } = condition;
+    const { paused } = piece;
+    const runs = onShow(piece, condition);
+    const heard = piece.feeds.flatMap((name) => {
+      const view = feeds.get(name);
+      return view ? [{ name, view }] : [];
+    });
+    const errors = [
+      ...runs.flatMap((run) => (run.error ? [`${run.live}: ${run.error}`] : [])),
+      ...(mistake === null ? [] : [mistake]),
+      ...(unsaved === null ? [] : [unsaved]),
+    ];
+    // The oldest data on the piece is the honest answer for all of it.
+    const oldest = runs
+      .flatMap(({ checkedAt }) => (checkedAt ? [checkedAt] : []))
+      .toSorted((a, b) => Date.parse(a) - Date.parse(b))[0];
+    const age = oldest === undefined ? null : formatRelativeTimeLabel(oldest, undefined, messages);
+    const late = runs.some(
+      ({ checkedAt, everySeconds }) =>
+        checkedAt &&
+        now - Date.parse(checkedAt) >
+          (everySeconds * STALE_RUNS + BOARD_PIECE_LIMITS.timeoutSeconds) * 1000,
+    );
+    // One feed needs no name; several do.
+    const feedText = ({ name, view }: (typeof heard)[number]) =>
+      heard.length === 1 ? feedLine(view) : `${name}: ${feedLine(view)}`;
+    const isBad = errors.length > 0 || heard.some(({ view }) => isFeedDown(view.state));
+    /** What the person should know without asking. */
+    const trouble = [
+      !canRun(piece) ? gt`Update the app to see this` : null,
+      mistake === null ? null : gt`Its code has a mistake`,
+      unsaved !== null ? gt`Your last change was not saved` : null,
+      paused
+        ? gt`Paused`
         : runs.some((run) => run.error)
           ? age === null
             ? gt`Not updating`
             : gt`Not updating · data from ${{ age }}`
           : late
             ? gt`Old data, from ${{ age: age ?? "" }}`
-            : gt`Updated ${{ age: age ?? "" }}`;
+            : null,
+      ...heard.filter(({ view }) => !paused && isFeedOld(view.state)).map(feedText),
+    ].filter((text) => text !== null);
+    const fine = [
+      paused || age === null || trouble.length > 0 ? null : gt`Updated ${{ age }}`,
+      ...heard.filter(({ view }) => paused || !isFeedOld(view.state)).map(feedText),
+    ].filter((text) => text !== null);
+    return { runs, heard, errors, isBad, trouble, fine };
+  };
+}
+
+/** What a piece may reach and how it does, and what the person can do about it. */
+export function PieceControls(props: {
+  piece: BoardPiece;
+  main: EnvironmentThreadShell;
+  condition: PieceCondition;
+  onCondition: (change: (condition: PieceCondition) => PieceCondition) => void;
+}) {
+  const gt = useGT();
+  const { piece, main, condition } = props;
+  const { environmentId } = main;
+  const { name, threadId, paused, sites, tools } = piece;
+  const { runs, heard, errors, isBad, trouble, fine } = usePieceNotes()(piece, condition);
+  const control = useAtomCommand(serverEnvironment.controlBoardPiece, {
+    label: "change a card",
+  });
+  const sendComment = useSendComment();
+  const act = (action: "pause" | "resume" | "remove") =>
+    void control({ environmentId, input: { threadId, name, action } });
+  const reaches = [...sites, ...tools];
   return (
-    <div className="flex items-center gap-2 text-2xs text-muted-foreground">
-      <p
-        className={cn(
-          "min-w-0 flex-1 wrap-anywhere",
-          (errors.length > 0 || down) && "text-warning",
-        )}
-      >
-        {[
-          pieceRuntime(piece.library) === undefined ? gt`Update the app to see this` : null,
-          mistake === null ? null : gt`Its code has a mistake`,
-          unsaved ? gt`Your last change was not saved` : null,
-          status,
-          ...(paused && runs.length === 0 && feeds.length === 0 ? [gt`Paused`] : []),
-          // One feed needs no name; several do.
-          ...feeds.map((feed) =>
-            feeds.length === 1 ? feedLine(feed.view) : `${feed.name}: ${feedLine(feed.view)}`,
-          ),
-        ]
-          .filter(Boolean)
-          .join(" · ")}
+    <section className="flex flex-col gap-2 text-sm">
+      <p className="wrap-anywhere">
+        <span className="font-medium">{name}</span>{" "}
+        <span className={cn("text-xs", isBad ? "text-warning" : "text-muted-foreground")}>
+          {[...trouble, ...fine].join(" · ")}
+        </span>
       </p>
-      <div className="opacity-0 transition-opacity focus-within:opacity-100 group-hover/piece:opacity-100 has-aria-expanded:opacity-100 pointer-coarse:opacity-100">
-        <Popover>
-          <PopoverTrigger
-            render={<Button size="icon-xs" variant="ghost" aria-label={gt`About ${{ name }}`} />}
+      {reaches.length === 0 ? null : (
+        <>
+          <p className="text-muted-foreground text-xs">
+            <T>While a Board is open, its code may reach only these:</T>
+          </p>
+          <ul className="flex flex-wrap gap-1.5 font-mono text-xs">
+            {reaches.map((reach) => (
+              <li key={reach} className="rounded-md bg-muted px-1.5 py-0.5 wrap-anywhere">
+                {reach}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {runs.map(({ live, everySeconds }) => (
+        <p key={live} className="text-muted-foreground text-xs">
+          {gt`${{ live }}, every ${{ seconds: everySeconds }} seconds`}
+        </p>
+      ))}
+      {heard.map(({ name: feed, view }) =>
+        view.feed === null ? (
+          <p key={feed} className="text-warning text-xs wrap-anywhere">
+            {feed}: {view.state.error}
+          </p>
+        ) : (
+          <FeedControls key={feed} feed={view.feed} view={view} main={main} idle={paused} />
+        ),
+      )}
+      {errors.map((error) => (
+        <p key={error} className="text-warning text-xs whitespace-pre-wrap wrap-anywhere">
+          {error}
+        </p>
+      ))}
+      <div className="flex flex-wrap gap-2">
+        {isBad ? (
+          <Button
+            size="xs"
+            onClick={() =>
+              void sendComment(
+                { environmentId, projectId: main.projectId, thread: threadId },
+                // The errors stay out: they can quote outside text, and this is sent as the person.
+                `"${name}" in your section of the Board is failing. Read that piece and fix the cause. If its data is really gone, say so and ask me; don't show a made-up value instead.`,
+              )
+            }
           >
-            <EllipsisIcon className="size-3.5" />
-          </PopoverTrigger>
-          <PopoverPopup side="bottom" align="end" width="lg" padding="compact">
-            <div className="flex flex-col gap-2 text-sm">
-              <p className="font-medium wrap-anywhere">{name}</p>
-              <p className="text-muted-foreground text-xs">
-                {reaches.length === 0 ? (
-                  piece.feeds.length > 0 ? null : (
-                    <T>It reaches nothing outside this card.</T>
-                  )
-                ) : (
-                  <T>While a Board is open, its code may reach only these:</T>
-                )}
-              </p>
-              {reaches.length === 0 ? null : (
-                <ul className="flex flex-wrap gap-1.5 font-mono text-xs">
-                  {reaches.map((reach) => (
-                    <li key={reach} className="rounded-md bg-muted px-1.5 py-0.5 wrap-anywhere">
-                      {reach}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {runs.map(({ live, everySeconds }) => (
-                <p key={live} className="text-muted-foreground text-xs">
-                  {gt`${{ live }}, every ${{ seconds: everySeconds }} seconds`}
-                </p>
-              ))}
-              {feeds.map(({ name: feed, view }) =>
-                view.feed === null ? null : (
-                  <FeedControls key={feed} feed={view.feed} view={view} main={main} />
-                ),
-              )}
-              {errors.map((error) => (
-                <p key={error} className="text-warning text-xs whitespace-pre-wrap wrap-anywhere">
-                  {error}
-                </p>
-              ))}
-              <div className="flex flex-wrap gap-2">
-                {errors.length > 0 || down ? (
-                  <Button
-                    size="xs"
-                    onClick={() =>
-                      void sendComment(
-                        { environmentId, projectId: main.projectId, thread: threadId },
-                        // The errors stay out: they can quote outside text, and this is sent as the person.
-                        `"${name}" on your card is failing. Read that piece and fix the cause. If its data is really gone, say so and ask me; don't show a made-up value instead.`,
-                      )
-                    }
-                  >
-                    <T>Ask the bot to fix it</T>
-                  </Button>
-                ) : null}
-                {runs.length === 0 && piece.feeds.length === 0 ? null : (
-                  <>
-                    {paused || runs.length === 0 ? null : (
-                      <Button size="xs" variant="outline" onClick={props.onRefresh}>
-                        <T>Run now</T>
-                      </Button>
-                    )}
-                    <Button
-                      size="xs"
-                      variant="outline"
-                      onClick={() => act(paused ? "resume" : "pause")}
-                    >
-                      {paused ? <T>Resume</T> : <T>Pause</T>}
-                    </Button>
-                  </>
-                )}
-                <Button size="xs" variant="outline" onClick={() => act("remove")}>
-                  <T>Remove</T>
-                </Button>
-              </div>
-            </div>
-          </PopoverPopup>
-        </Popover>
+            <T>Ask the bot to fix it</T>
+          </Button>
+        ) : null}
+        {paused || runs.length === 0 ? null : (
+          <Button
+            size="xs"
+            variant="outline"
+            onClick={() => props.onCondition((known) => ({ ...known, refresh: known.refresh + 1 }))}
+          >
+            <T>Run now</T>
+          </Button>
+        )}
+        {paused || runs.length > 0 || piece.feeds.length > 0 ? (
+          <Button size="xs" variant="outline" onClick={() => act(paused ? "resume" : "pause")}>
+            {paused ? <T>Resume</T> : <T>Pause</T>}
+          </Button>
+        ) : null}
+        <Button size="xs" variant="outline" onClick={() => act("remove")}>
+          <T>Remove</T>
+        </Button>
       </div>
-    </div>
+    </section>
   );
 }

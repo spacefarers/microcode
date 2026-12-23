@@ -9,6 +9,12 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { useEffect, useEffectEvent, useRef, useState, type PointerEvent } from "react";
 
+import {
+  type Frame,
+  type Point,
+  SECTION_GAP as GAP,
+  type Size,
+} from "@t3tools/shared/fork/sectionLayout";
 import { isElectron } from "~/env";
 import { resolveThreadLastVisitedAt } from "../../components/Sidebar.logic";
 import { useSetThreadGroups } from "../../components/ThreadGroupDialog";
@@ -29,7 +35,7 @@ import { environmentThreadShells, useEnvironmentThread } from "../../state/threa
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { useUiStateStore } from "../../uiStateStore";
 import { useBotMenu } from "../botMenu";
-import { anchorAt as anchorOn, pieceAt } from "./anchors";
+import { anchorAt as anchorOn } from "./anchors";
 import { useFrameFocus } from "./frameFocus";
 import {
   botCardKey,
@@ -37,21 +43,11 @@ import {
   personBots,
   withoutOldCardRules,
 } from "./boardBot";
-import { BoardCard, type Card, CARD_ATTR, ownsInput, ROW_ATTR } from "./BoardCard";
+import { BoardCard, type Card, CARD_ATTR, ownsInput } from "./BoardCard";
 import { hasDraft, Pin, type PinActions, type PinBot, PinView, type ShownPin } from "./BoardPins";
 import { boardLayout } from "./boardThread";
 import { BOARD_ATTR, CLICK_SLOP, followPointer, holdBoard, scrollsInside } from "./drag";
-import {
-  type Frame,
-  fitView,
-  GAP,
-  placeCards,
-  type Point,
-  READABLE,
-  type Size,
-  UNMEASURED_SIZE,
-  ZOOM,
-} from "./frames";
+import { fitView, placeCards, READABLE, UNMEASURED_SIZE, ZOOM } from "./frames";
 import { needsPerson } from "./needs";
 import { ResolvedComments } from "./ResolvedComments";
 import { BoardInput } from "./ThreadVisual";
@@ -657,24 +653,22 @@ export function BoardPage() {
     const card = byKey.get(cardElement?.getAttribute(CARD_ATTR) ?? "");
     if (card && cardElement) {
       const rect = cardElement.getBoundingClientRect();
-      const component = anchorOn(cardElement, target, at);
-      const rowId = target.closest(`[${ROW_ATTR}]`)?.getAttribute(ROW_ATTR);
-      const row = card.others.find((thread) => thread.id === rowId);
-      const text = target.closest("p, li, tr, pre, h1, h2, h3, h4, h5, h6")?.textContent ?? "";
-      const piece = pieceAt(target);
-      const quoted = text.replace(/\s+/g, " ").trim().slice(0, 280);
+      const place = anchorOn(cardElement, target, at);
       return {
         on: card,
         card: card.key,
         quote: [
-          `On the card "${card.name}" (thread ${card.main.id})`,
-          ...(row ? [`on its thread row "${row.title}" (thread ${row.id})`] : []),
-          ...(piece ? [`on its piece "${piece}"`] : []),
-          ...(quoted && !row ? [quoted] : []),
+          `On the section of "${card.name}" (thread ${card.main.id})`,
+          ...(place?.piece ? [`on its piece "${place.piece}"`] : []),
+          ...(place?.anchor.element
+            ? [
+                `on its element "${place.anchor.element}" (an id, or React keys from the outside in)`,
+              ]
+            : []),
         ].join("\n"),
         x: (at.x - rect.left) / zoom,
         y: (at.y - rect.top) / zoom,
-        ...(component ? { at: component } : {}),
+        ...(place ? { at: place.anchor } : {}),
       };
     }
     const rect = box.getBoundingClientRect();
@@ -687,7 +681,7 @@ export function BoardPage() {
       on: undefined,
       card: null,
       quote: nearest
-        ? `On the open canvas, nearest the card "${nearest.entry.name}" (thread ${nearest.entry.main.id})`
+        ? `On the open canvas, nearest the section of "${nearest.entry.name}" (thread ${nearest.entry.main.id})`
         : "On the open canvas",
       x,
       y,

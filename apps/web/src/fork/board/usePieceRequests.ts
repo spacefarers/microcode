@@ -21,6 +21,12 @@ const plainly = (text: string) =>
   );
 const isBoardPieceError = Schema.is(BoardPieceError);
 
+/** Whether the person has just pressed inside this very page, which no page can bring about itself. */
+export const isPressedIn = (frame: Element | null) =>
+  frame !== null &&
+  document.activeElement === frame &&
+  navigator.userActivation?.isActive !== false;
+
 /**
  * Passes a page's requests to the server, which decides whether its bot declared them. What would
  * change something is put to the person first, in a dialog of the app that no page can draw or press,
@@ -42,8 +48,7 @@ export function usePieceRequests(
     if (request === null) return { error: gt`That is not something a card can ask for.` };
     if (document.visibilityState !== "visible")
       return { error: gt`The Board is not on screen.`, notNow: true };
-    const pressed =
-      document.activeElement === frame.current && navigator.userActivation?.isActive !== false;
+    const pressed = isPressedIn(frame.current);
     const ask = async (confirmed: boolean): Promise<PieceOutcome> => {
       const result = await send({
         environmentId: main.environmentId,

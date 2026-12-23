@@ -1,3 +1,6 @@
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- a name for a file, worked out where nothing can wait
+import * as NodeCrypto from "node:crypto";
+
 import {
   BOARD_FEED_LIMITS,
   BoardFeed,
@@ -138,7 +141,8 @@ export function isQuiet(times: readonly number[], now: number): boolean {
   const last = times.at(-1);
   if (last === undefined) return false;
   // The middle one, as a single long gap, such as a night without viewers, says nothing.
-  const gaps = times
+  // Values printed together came once.
+  const gaps = [...new Set(times)]
     .slice(-GAPS_SEEN)
     .map((time, index, recent) => time - (recent[index - 1] ?? time));
   const usual = gaps.slice(1).toSorted((a, b) => a - b)[Math.floor((gaps.length - 1) / 2)] ?? 0;
@@ -188,11 +192,11 @@ const make = Effect.gen(function* () {
 
   /** One per feed looked at since the server started, a removed one included: others may hold it. */
   const runs = new Map<string, Running>();
-  const fileOf = ({ threadId, name }: Target, kind: string) =>
-    path.join(
-      store.directory,
-      `${encodeURIComponent(threadId)}.${encodeURIComponent(name)}.${kind}`,
-    );
+  // A name can be longer than a file's may be, once it is spelled in what those allow.
+  const fileOf = (target: Target, kind: string) => {
+    const hash = NodeCrypto.createHash("sha256").update(itemId(target)).digest("hex").slice(0, 32);
+    return path.join(store.directory, `${hash}.${kind}`);
+  };
   const feedOf = (target: Target) => store.load.pipe(Effect.map((all) => all.get(itemId(target))));
 
   /** The feed's run, with the history it had when the server last stopped. */
@@ -284,7 +288,7 @@ const make = Effect.gen(function* () {
     );
     const cwd = thread.worktreePath ?? project?.workspace_root;
     if (cwd === undefined) return no("Its bot's project folder could not be found.");
-    const account = encodeAny([cwd, instanceId, instance]);
+    const account = encodeAny([cwd, instanceId, instance, current?.sourceControlHosts]);
     return Result.succeed({ cwd, instanceId, account } satisfies Standing);
   });
 
@@ -294,6 +298,7 @@ const make = Effect.gen(function* () {
     let second = 0;
     let lines = 0;
     let bytes = 0;
+    let wasTooLong = false;
     const isFast = () => lines > LIMITS.linesPerSecond || bytes > LIMITS.bytesPerSecond;
     const take = Effect.fnUntraced(function* (text: string) {
       const now = yield* Clock.currentTimeMillis;
@@ -307,6 +312,7 @@ const make = Effect.gen(function* () {
       }
       const taken = read(text);
       if (taken.tooLong > 0) leftOut = "long";
+      wasTooLong ||= taken.tooLong > 0;
       const before = run.taken;
       for (const line of taken.lines) {
         if (line.trim() === "") continue;
@@ -318,10 +324,14 @@ const make = Effect.gen(function* () {
           continue;
         }
         // Parsed first: JSON can spell a secret in ways that only match once it is read.
-        const value = cleanJson(
-          Option.getOrElse(parseJson(line), () => line),
-          clean,
-        );
+        const parsed = Option.getOrElse(parseJson(line), () => line);
+        // A long number loses digits as it is read, so what is known of the line counts too.
+        const hides = clean(line) !== line;
+        const cleaned = cleanJson(parsed, clean);
+        const value =
+          hides && Result.isSuccess(cleaned) && encodeAny(cleaned.success) === encodeAny(parsed)
+            ? Result.succeed<unknown>(clean(line))
+            : cleaned;
         if (Result.isFailure(value)) {
           leftOut = "long";
           continue;
@@ -340,12 +350,16 @@ const make = Effect.gen(function* () {
       else if (leftOut === run.state.leftOut) return;
       yield* setState(run, { status: "live", error: null, leftOut });
     });
-    return Effect.fnUntraced(function* (text: string) {
-      yield* take(text);
-      // Not reading on makes the script wait, where dropping alone would keep the server busy with it.
-      if (isFast())
-        yield* Effect.sleep(Math.max(0, second + 1000 - (yield* Clock.currentTimeMillis)));
-    });
+    return {
+      /** Whether any line of this run was over the limit. */
+      wasTooLong: () => wasTooLong,
+      onText: Effect.fnUntraced(function* (text: string) {
+        yield* take(text);
+        // Not reading on makes the script wait, where dropping alone would keep the server busy with it.
+        if (isFast())
+          yield* Effect.sleep(Math.max(0, second + 1000 - (yield* Clock.currentTimeMillis)));
+      }),
+    };
   };
 
   /** One run of the script. Answers why it failed, or null when it did what it should. */
@@ -360,16 +374,33 @@ const make = Effect.gen(function* () {
     const clean = withoutSecrets(secrets);
     const before = run.taken;
     run.errors = "";
-    const ended = yield* runFeedProcess({
+    const taking = taker(feed, run, clean);
+    const running = runFeedProcess({
       script: feed.script,
       file: fileOf(feed, SCRIPT),
       cwd,
       env,
-      onText: taker(feed, run, clean),
+      onText: taking.onText,
       onErrors: (errors) => {
         run.errors = redactCredentials(clean(errors)).trim().slice(-ERROR_CHARS);
       },
-    }).pipe(Effect.provideContext(services), Effect.result);
+    });
+    const { everyMinutes } = feed;
+    const ended = yield* (
+      everyMinutes === null
+        ? running
+        : // A run that hangs would keep the next from ever starting.
+          running.pipe(
+            Effect.timeoutOrElse({
+              duration: `${everyMinutes} minutes`,
+              orElse: () =>
+                Effect.succeed({
+                  failure: `after running for ${everyMinutes} minutes`,
+                  errors: "",
+                }),
+            }),
+          )
+    ).pipe(Effect.provideContext(services), Effect.result);
     if (Result.isFailure(ended)) return `It could not start: ${ended.failure.message}`;
     const { failure, errors } = ended.success;
     // A pipe hides the failure of all but its last command, so silence counts as one too.
@@ -378,7 +409,7 @@ const make = Effect.gen(function* () {
     const how = `It ended${failure === null ? "" : ` ${failure}`}`;
     const what = !silent
       ? ""
-      : run.state.leftOut === "long"
+      : taking.wasTooLong()
         ? `: every value was over the limit of ${LIMITS.lineBytes} bytes a line`
         : " without printing a value";
     return redactCredentials(clean(`${how}${what}. ${errors}`.trim())).slice(0, ERROR_CHARS);
@@ -431,14 +462,19 @@ const make = Effect.gen(function* () {
           ? "Too many feeds are running. Pause one."
           : null;
       if (blocked !== null || Result.isFailure(standing)) {
-        if (run.state.error !== blocked)
+        if (run.state.status !== "blocked" || run.state.error !== blocked)
           yield* setState(run, { status: "blocked", error: blocked, leftOut: null });
         yield* Effect.sleep(CHECK);
         continue;
       }
       const startedAt = yield* Clock.currentTimeMillis;
       const before = run.taken;
-      yield* setState(run, { status: "starting", leftOut: null });
+      const isBlocked = run.state.status === "blocked";
+      yield* setState(run, {
+        status: "starting",
+        leftOut: null,
+        ...(isBlocked ? { error: null } : {}),
+      });
       const why = yield* Effect.raceFirst(
         runOnce(feed, run, standing.success),
         watch(feed, run, standing.success),
@@ -617,7 +653,7 @@ const make = Effect.gen(function* () {
       );
     if (script !== undefined && HIDES_ERRORS.test(script))
       return yield* fail(
-        "The script throws its errors away (2>/dev/null). Leave them: you get them back, and the card shows them when no values come.",
+        "The script throws its errors away (2>/dev/null). Leave them: you get them back, and your section shows them when no values come.",
       );
     const standing = yield* standingOf(threadId);
     if (Result.isFailure(standing)) return yield* fail(standing.failure);
@@ -634,12 +670,7 @@ const make = Effect.gen(function* () {
           name,
           script: next,
           // How often it runs is part of what the script is, so another one starts from the default.
-          everyMinutes:
-            everyMinutes !== undefined
-              ? everyMinutes
-              : script === undefined
-                ? (before?.everyMinutes ?? null)
-                : null,
+          everyMinutes: everyMinutes === undefined ? (before?.everyMinutes ?? null) : everyMinutes,
           keep: keep ?? before?.keep ?? false,
           history: history ?? before?.history ?? LIMITS.history,
           paused: before?.paused ?? false,
@@ -672,14 +703,17 @@ const make = Effect.gen(function* () {
           if (feed === undefined) return;
           // Saved first, so nothing that starts feeds finds it as it was.
           if (action === "remove") {
-            yield* store.change(target, () => null).pipe(cannotSave);
+            const saved = yield* Effect.exit(store.change(target, () => null).pipe(cannotSave));
+            // Even when that failed: what the person ended must not go on.
             yield* stop(run, target);
-            return yield* forget(run, target);
+            yield* forget(run, target);
+            return yield* saved;
           }
           const next = { ...feed, paused: action === "pause" };
-          yield* store.change(target, () => next).pipe(cannotSave);
+          const saved = yield* Effect.exit(store.change(target, () => next).pipe(cannotSave));
           yield* stop(run, target);
           if (isWatched(run, next)) yield* start(run, next);
+          return yield* saved;
         }),
       );
     },

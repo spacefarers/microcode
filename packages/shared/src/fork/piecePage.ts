@@ -1,5 +1,6 @@
 import {
   BOARD_PIECE_LIMITS,
+  BOARD_PIECE_WIDTH,
   type BoardFeedUpdate,
   type BoardPiece,
   type BoardPieceAnswer,
@@ -12,9 +13,13 @@ import * as Schema from "effect/Schema";
 import * as Struct from "effect/Struct";
 
 import { injectHtmlRenderBootstrap } from "../htmlRender.ts";
+import { HOST_CONTEXT_CHANGED_METHOD as THEME } from "../htmlRender/protocol.ts";
 import { withBoardFrame } from "./boardFrame.ts";
 import { PIECE, PIECE_ERROR_CHARS } from "./pieceMessages.ts";
-import { pieceRuntime } from "./pieceRuntime.ts";
+import type { PieceBot } from "./pieceBot.ts";
+import { SECTION_LOOK_RUNTIME } from "./pieceRuntime.generated.ts";
+import { canRun, pieceRuntime } from "./pieceRuntime.ts";
+import type { LaidPiece } from "./sectionLayout.ts";
 
 // The page reaches nothing itself: no network, no forms, no other pages. What it asks for goes to the
 // server, which checks it against what the bot declared. With the frame's sandbox, which gives it no
@@ -39,6 +44,8 @@ const WRAPPER_POLICY =
   "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; media-src data:; frame-src 'none'; base-uri 'none'; form-action 'none'";
 const WRAPPER_SCRIPT = `addEventListener("message", (event) => {
   const page = document.querySelector("iframe");
+  // A page in another color scheme than the one around it gets a background of its own.
+  if (event.source === parent && event.data?.method === "${THEME}") document.documentElement.style.colorScheme = event.data.params?.theme === "light" ? "light" : "dark";
   if (event.source === page.contentWindow) parent.postMessage(event.data, "*");
   else if (event.source === parent) page.contentWindow.postMessage(event.data, "*");
 });`;
@@ -88,13 +95,13 @@ const GUARD = `(() => {
     const href = event.composedPath().find((node) => node.matches?.("a[href]"))?.getAttribute("href");
     if (href === undefined || /^https?:\\/\\//i.test(href)) return;
     event.preventDefault();
-    event.stopImmediatePropagation();
     if (href.startsWith("#")) document.getElementById(href.slice(1))?.scrollIntoView();
   }, true);
 })();`;
 
 // Several things in a row, which is what most pieces are, stand a little apart.
-const STYLE = `body>div{display:grid;gap:12px}${BANNED.split("|")
+// Nothing is around or behind it that its bot did not put there.
+const STYLE = `html{padding:0;background:none}body>div{display:grid;gap:12px}${BANNED.split("|")
   .map((tag) => `x-${tag}`)
   .join(",")}{display:contents}`;
 
@@ -102,19 +109,19 @@ const attribute = (text: string) => text.replaceAll("&", "&amp;").replaceAll('"'
 const policy = (content: string) =>
   `<meta http-equiv="Content-Security-Policy" content="${content}">`;
 
-const { minSeconds, defaultSeconds, maxSeconds, maxBackoffSeconds } = BOARD_PIECE_LIMITS;
+const { minSeconds, defaultSeconds, maxSeconds, maxBackoffSeconds, nameChars } = BOARD_PIECE_LIMITS;
 /** What the library is told: it is built without the app. */
 export interface PieceSetup {
   readonly limits: typeof LIMITS;
   readonly feeds: readonly string[];
 }
-const LIMITS = { minSeconds, defaultSeconds, maxSeconds, maxBackoffSeconds };
+const LIMITS = { minSeconds, defaultSeconds, maxSeconds, maxBackoffSeconds, nameChars };
 
-type Written = Pick<BoardPiece, "compiled" | "library" | "feeds">;
+type Written = Pick<BoardPiece, "compiled" | "library" | "uses" | "feeds">;
 /** Text that is code, safe inside a script element. */
 const inScript = (text: string) => JSON.stringify(text).replaceAll("<", "\\u003c");
-function documentOf({ compiled, library, feeds }: Written, head = "") {
-  const runtime = pieceRuntime(library);
+function documentOf({ compiled, library, uses, feeds }: Written, head = "") {
+  const runtime = canRun({ library, uses }) ? pieceRuntime(library) : undefined;
   const setup: PieceSetup = { limits: LIMITS, feeds };
   // In a script of its own, so a mistake in it is one the library is there to report.
   const code = `runPiece(function (require, module, exports) {${compiled}\n}, ${JSON.stringify(setup)})`;
@@ -127,7 +134,7 @@ const guarded = (page: string) =>
 /** A piece's whole page, for a frame's `srcdoc`. It changes only when the bot rewrites the code. */
 export function piecePage(piece: Written) {
   const page = guarded(withBoardFrame(injectHtmlRenderBootstrap(documentOf(piece))));
-  return `<!doctype html><html><head>${policy(WRAPPER_POLICY)}<style>html,body,iframe{margin:0;width:100%;height:100%;overflow:hidden}iframe{display:block;border:0}</style><script>${WRAPPER_SCRIPT}</script></head><body><iframe sandbox="allow-scripts" srcdoc="${attribute(page)}"></iframe></body></html>`;
+  return `<!doctype html><html><head>${policy(WRAPPER_POLICY)}<style>html,body,iframe{margin:0;width:100%;height:100%;overflow:hidden}iframe{display:block;border:0}</style><script>${WRAPPER_SCRIPT}</script></head><body><iframe sandbox="allow-scripts allow-forms" srcdoc="${attribute(page)}"></iframe></body></html>`;
 }
 
 const message = <P>(method: string, params: P) => ({ jsonrpc: "2.0", method, params }) as const;
@@ -161,61 +168,61 @@ export const pieceHeard = (
   { whole, samples, state, kept }: Pick<BoardFeedUpdate, "whole" | "samples" | "state" | "kept">,
 ) => message(PIECE.heard, { name, whole, samples, state, kept });
 
-/** Where the piece's page reaches the server while its bot looks at it, answered by what opened it. */
-export const PIECE_LOOK_PATH = "/board";
-/** Done once the page's first loads are. */
-export const PIECE_LOOK_SETTLED = "window.pieceSettled";
+/** What the app knows of the bot, for `useBot`. */
+export const pieceBot = (bot: PieceBot) => message(PIECE.bot, bot);
 
-/**
- * The piece on its own, for its bot to look at. It runs as it will on the Board, but what it asks for
- * goes over the page's one address instead of through the app. Mistakes go to the console.
- */
-export function pieceLookPage(
-  piece: Written & Pick<BoardPiece, "results" | "state" | "paused">,
-  /** What its feeds printed lately. */
-  heard: ReadonlyArray<ReturnType<typeof pieceHeard>>,
+/** Where a section's picture reaches the server from, answered by what opened it. */
+export const SECTION_LOOK_PATH = "/board";
+/** Done once the first loads of all its pieces are. */
+export const SECTION_LOOK_SETTLED = "window.pieceSettled";
+
+/** What the page of a section's picture is made from (apps/web/src/fork/pieceRuntime/look.ts). */
+export interface SectionLook {
+  readonly path: string;
+  readonly pieces: ReadonlyArray<
+    LaidPiece & {
+      readonly width: number;
+      readonly maxWidth: number;
+      readonly page: string;
+      /** What the app would tell it as it opens. */
+      readonly messages: readonly unknown[];
+    }
+  >;
+}
+
+/** A bot's whole section, for the bot to look at: its pieces run and lie as they will on the Board. */
+export function sectionLookPage(
+  pieces: ReadonlyArray<{
+    readonly piece: BoardPiece;
+    readonly messages: readonly unknown[];
+  }>,
   origin: string,
 ) {
-  const news = JSON.stringify([
-    pieceNews(
-      piece.results,
-      { state: piece.state, count: 0 },
-      { paused: piece.paused, refresh: 0 },
-    ),
-    ...heard,
-  ]).replaceAll("<", "\\u003c");
-  const bridge = `(() => {
-  const reach = fetch.bind(window);
-  // Before the browser stops waiting, so a slow load does not pass for a blank card.
-  setTimeout(() => {
-    const waiting = window.pieceWaiting?.() ?? [];
-    if (waiting.length) console.error("Still loading after 9 seconds: " + waiting.join(", "));
-  }, 9000);
-  const post = (params) => reach("${PIECE_LOOK_PATH}", { method: "POST", body: JSON.stringify(params) }).then((response) => response.json());
-  ${PIECE_LOOK_SETTLED} = new Promise((resolve) => addEventListener("message", async ({ source, data }) => {
-    if (source !== window) return;
-    if (data?.method === "${PIECE.error}" && data.params.message) console.error(data.params.message);
-    if (data?.method === "${PIECE.settled}") resolve();
-    if (data?.method === "${PIECE.loaded}") {
-      if (data.params.outcome.error) console.error(data.params.live + ": " + data.params.outcome.error);
-      const { error } = await post({ loaded: data.params });
-      if (error) console.error(error);
-    }
-    if (data?.method === "${PIECE.request}") postMessage({ jsonrpc: "2.0", method: "${PIECE.answer}", params: { id: data.params.id, ...(await post({ request: data.params.request })) } }, "*");
-  }));
-  // Once the library above the piece listens, which is before the page counts as loaded.
-  addEventListener("DOMContentLoaded", () => { for (const message of ${news}) postMessage(message, "*"); });
-})()`;
-  return documentOf(piece).replace(
-    "<head>",
-    () =>
-      `<head>${policy(`${POLICY}; connect-src ${origin}`)}<script>${bridge}</script><script>${GUARD}</script>`,
-  );
+  const look: SectionLook = {
+    path: SECTION_LOOK_PATH,
+    pieces: pieces.map(({ piece, messages }) => ({
+      name: piece.name,
+      at: piece.at,
+      backdrop: piece.backdrop,
+      width: piece.width ?? BOARD_PIECE_WIDTH,
+      maxWidth: BOARD_PIECE_LIMITS.maxWidth,
+      page: piecePage(piece),
+      messages,
+    })),
+  };
+  return `<!doctype html><html><head>${policy(`default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data:; connect-src ${origin}; base-uri 'none'; form-action 'none'`)}</head><body><script>${SECTION_LOOK_RUNTIME}</script><script>runLook(${JSON.stringify(look).replaceAll("<", "\\u003c")})</script></body></html>`;
 }
 
 export type PieceMessage =
-  /** `count` is how many saves this page made, this one included. */
-  | { readonly type: "save"; readonly state: unknown; readonly count: number }
+  | { readonly type: "lives"; readonly names: ReadonlySet<string> }
+  /** The person pressed something that leads to one of the bot's threads. */
+  | { readonly type: "open"; readonly threadId: string }
+  /** The values that changed; `count` is how many saves this page made, this one included. */
+  | {
+      readonly type: "save";
+      readonly state: Readonly<Record<string, unknown>>;
+      readonly count: number;
+    }
   /** What is wrong with the page now, or null once nothing is. */
   | { readonly type: "error"; readonly message: string | null }
   /** `request` is null when it makes no sense, so it can be told so instead of waiting for good. */
@@ -249,9 +256,16 @@ export function readPieceMessage(data: unknown): PieceMessage | null {
       message: typeof text === "string" ? text.slice(0, PIECE_ERROR_CHARS) : null,
     };
   }
+  if (method === PIECE.lives && Array.isArray(params.names))
+    return {
+      type: "lives",
+      names: new Set(params.names.filter((name) => typeof name === "string")),
+    };
+  if (method === PIECE.open && typeof params.threadId === "string")
+    return { type: "open", threadId: params.threadId };
   if (method === PIECE.save) {
     const state = plain(params.state);
-    if (state === undefined)
+    if (!Predicate.isObject(state))
       return {
         type: "error",
         message: "useSaved keeps plain data: text, numbers, lists, objects.",

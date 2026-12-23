@@ -75,6 +75,9 @@ const messageOf = (error: unknown) => (error instanceof Error ? error.message : 
 /** States in which what a feed shows is not what is going on. */
 export const isFeedDown = ({ status }: BoardFeedState) =>
   status === "reconnecting" || status === "blocked";
+/** States in which a section shows older values, whatever its own code says of them. */
+export const isFeedOld = (state: BoardFeedState) =>
+  isFeedDown(state) || state.status === "paused" || state.status === "quiet";
 
 /** A feed's state in a few words, with the age of its last value wherever that is not "now". */
 export function useFeedLine() {
@@ -119,6 +122,8 @@ export function FeedControls(props: {
   feed: BoardFeed;
   view: BoardFeedView;
   main: EnvironmentThreadShell;
+  /** The piece that hears it is paused, so nothing it did would show. */
+  idle: boolean;
 }) {
   const { feed } = props;
   const { state } = props.view;
@@ -154,7 +159,7 @@ export function FeedControls(props: {
         <p className="text-warning text-xs whitespace-pre-wrap wrap-anywhere">{state.error}</p>
       )}
       <div className="flex flex-wrap gap-2">
-        {feed.paused ? null : (
+        {feed.paused || props.idle ? null : (
           <Button size="xs" variant="outline" onClick={() => act("restart")}>
             <T>Start again</T>
           </Button>

@@ -135,7 +135,7 @@ export const BoardFeedInput = Schema.Struct({
       Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: limits.maxEveryMinutes })),
     ).annotate({
       description:
-        "Leave out for a stream, a script that stays up. Only for what changes slowly: the minutes between runs of a script that ends, passed with the script.",
+        "Leave out for a stream, a script that stays up. Only for what changes slowly: the minutes between runs of a script that ends. Null makes it a stream again.",
     }),
   ),
   history: Schema.optional(
@@ -164,6 +164,8 @@ export const BoardFeedResult = Schema.Struct({
       keep: Schema.optional(Schema.Boolean),
       /** The newest values, oldest first. */
       recent: Schema.optional(Schema.Array(Schema.Unknown)),
+      /** When the newest of them came. */
+      newest: Schema.optional(Schema.String),
       note: Schema.optional(Schema.String),
       script: Schema.optional(Schema.String),
     }),

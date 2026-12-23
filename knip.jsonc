@@ -125,6 +125,8 @@
         "src/epubPreviewMain.tsx!",
         "scripts/warm-dep-cache.ts",
         "test/fixtures/**/*.mjs",
+        // microcode: scripts/fork/generate-piece-runtime.ts bundles these into text.
+        "src/fork/pieceRuntime/{index.tsx,look.ts}",
         // microcode: upstream's CI and release workflows, which the fork deletes, ran these by path.
         "scripts/verify-{built-boot,eager-chunks}.ts",
       ],

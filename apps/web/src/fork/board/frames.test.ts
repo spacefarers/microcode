@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { cardColumns, columnsWide, fitView, type Frame, placeCards, type Size } from "./frames";
+import { type Frame, layoutSection, type Size } from "@t3tools/shared/fork/sectionLayout";
+
+import { fitView, placeCards } from "./frames";
 
 const covers = (a: Frame, b: Frame) =>
   a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
@@ -64,7 +66,7 @@ describe("placeCards", () => {
     const of = Object.fromEntries(
       keys.map((key, index) => [
         key,
-        { w: columnsWide(1 + (index % 3)), h: 120 + ((index * 397) % 900) },
+        { w: 380 * (1 + (index % 3)), h: 120 + ((index * 397) % 900) },
       ]),
     );
     const frames = placeCards({
@@ -78,20 +80,31 @@ describe("placeCards", () => {
   });
 });
 
-describe("cardColumns", () => {
-  it("widens a tall strip once and does not flip back", () => {
-    const area = 380 * 900;
-    let columns = 1;
-    for (let pass = 0; pass < 4; pass++) {
-      const w = columnsWide(columns);
-      columns = cardColumns(columns, { w, h: area / w });
-    }
-    expect(columns).toBe(2);
-    expect(cardColumns(2, { w: columnsWide(2), h: 60 })).toBe(1);
+describe("layoutSection", () => {
+  const piece = (name: string, x?: number, y?: number, backdrop = false) => ({
+    name,
+    at: x === undefined ? null : { x, y: y ?? 0 },
+    backdrop,
   });
 
-  it("makes room for a page with a width of its own", () => {
-    expect(cardColumns(1, { w: columnsWide(1), h: 200 }, 928)).toBe(3);
+  it("puts pieces where the bot did, and the rest below", () => {
+    const { frames, size } = layoutSection(
+      [piece("a", 40, 40), piece("b", 300, 40), piece("c")],
+      sizes({ a: { w: 200, h: 100 }, b: { w: 200, h: 50 }, c: { w: 100, h: 20 } }),
+    );
+    expect(frames.get("b")).toEqual({ x: 300, y: 40, w: 200, h: 50 });
+    expect(frames.get("c")).toEqual({ x: 40, y: 152, w: 100, h: 20 });
+    // The margin the bot left on one side is there on the other.
+    expect(size).toEqual({ w: 540, h: 212 });
+  });
+
+  it("lets no piece cover another as it grows, and lays a backdrop under all of them", () => {
+    const { frames, size } = layoutSection(
+      [piece("back", undefined, undefined, true), piece("a", 0, 0), piece("b", 0, 60)],
+      sizes({ back: { w: 1, h: 1 }, a: { w: 200, h: 100 }, b: { w: 200, h: 50 } }),
+    );
+    expect(frames.get("b")).toEqual({ x: 0, y: 112, w: 200, h: 50 });
+    expect(frames.get("back")).toEqual({ x: 0, y: 0, ...size });
   });
 });
 

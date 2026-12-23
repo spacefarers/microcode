@@ -8,12 +8,16 @@ const METHOD = "board/frame";
 /** The fixed viewport height, as shares of its width. */
 const LOWEST = 0.5;
 const TALLEST = 1.25;
-/** A page with nothing but its own padding in flow draws itself on the viewport. */
-const EMPTY_PAGE = 24;
+/** A page with no more than this in flow, beyond its own padding, draws itself on the viewport. */
+const EMPTY_PAGE = 8;
 /** What a page as wide as its viewport spills over by, with the padding it is published with. */
 const GUTTER = 16;
 /** How often a page that keeps changing is looked at again. */
 const RECHECK_MS = 250;
+/** The longest name an element may have for comments to sit on it. */
+const NAME_CHARS = 80;
+/** How many comments' elements one page is asked about. */
+const NAMES_WATCHED = 50;
 /** Pixels a finger may wander and still tap. */
 const TAP_SLOP = 6;
 
@@ -64,6 +68,10 @@ const SCRIPT = String.raw`(() => {
   let held = 0;
   let fills = false;
   let empty = false;
+  const emptyHeight = () => {
+    const { paddingTop, paddingBottom } = getComputedStyle(root);
+    return (parseFloat(paddingTop) || 0) + (parseFloat(paddingBottom) || 0) + ${EMPTY_PAGE};
+  };
   const rootHeight = () => root.getBoundingClientRect().height;
   const contentBottom = () => {
     const { overflowY } = getComputedStyle(document.body);
@@ -82,7 +90,7 @@ const SCRIPT = String.raw`(() => {
     const shown = rootHeight();
     setRoot({ height: "auto", "min-height": "0" });
     const own = rootHeight();
-    empty = own <= ${EMPTY_PAGE};
+    empty = own <= emptyHeight();
     fills = fills || Math.abs(shown - own) > 1;
     held = 0;
     if (!fills && !empty) return setRoot({});
@@ -126,7 +134,7 @@ const SCRIPT = String.raw`(() => {
       waiting = false;
       fixStyles();
       if (width > 0 && document.body) {
-        if (empty ? contentBottom() > ${EMPTY_PAGE} : held > 0 && contentBottom() > held + 1) settleHeight();
+        if (empty ? contentBottom() > emptyHeight() : held > 0 && contentBottom() > held + 1) settleHeight();
         tellWidth();
       }
       changes.takeRecords();
@@ -199,6 +207,49 @@ const SCRIPT = String.raw`(() => {
     { passive: false },
   );
 
+  // Any element with a name is a place comments can sit on: its id, or what the page's own library
+  // knows it by. The page says where the ones asked for
+  // are, whenever that may have changed, so a comment stays on its element however the page is
+  // rearranged.
+  const boxOf = (element) => {
+    const { x, y, width, height } = element.getBoundingClientRect();
+    return { x, y, w: width, h: height };
+  };
+  const namedAt = (event) => {
+    for (const node of event.composedPath()) {
+      if (!(node instanceof Element) || node === root || node === document.body) return {};
+      const name = node.id || window.elementNames?.of(node);
+      if (typeof name === "string" && name !== "" && name.length <= ${NAME_CHARS}) return { name, box: boxOf(node) };
+    }
+    return {};
+  };
+  let watched = [];
+  let boxes = "";
+  const tellBoxes = () => {
+    if (watched.length === 0) return;
+    const now = {};
+    for (const name of watched) {
+      const element = document.getElementById(name) ?? window.elementNames?.find(name);
+      if (element) now[name] = boxOf(element);
+    }
+    const next = JSON.stringify(now);
+    if (next !== boxes) send({ type: "boxes", boxes: now });
+    boxes = next;
+  };
+  const watchBoxes = new MutationObserver(() => requestAnimationFrame(tellBoxes));
+  window.addEventListener("message", (event) => {
+    if (event.source !== window.parent || event.data?.method !== "${METHOD}") return;
+    const names = event.data.params?.watch;
+    if (!Array.isArray(names)) return;
+    watched = names.filter((name) => typeof name === "string").slice(0, ${NAMES_WATCHED});
+    boxes = "";
+    watchBoxes.disconnect();
+    if (watched.length > 0) watchBoxes.observe(root, { childList: true, subtree: true, characterData: true, attributes: true });
+    tellBoxes();
+  });
+  for (const type of ["resize", "transitionend", "animationend", "load"]) window.addEventListener(type, tellBoxes, true);
+  window.addEventListener("load", () => send({ type: "ready" }));
+
   let at = null;
   let queued = false;
   /** A finger on the page: it pans the canvas once it has clearly moved, as anywhere else. */
@@ -215,7 +266,7 @@ const SCRIPT = String.raw`(() => {
         send({ type: "wheel", dx: -dx, dy: -dy, zoom: false, x: event.clientX, y: event.clientY });
         return;
       }
-      at = { x: event.clientX, y: event.clientY };
+      at = { x: event.clientX, y: event.clientY, ...namedAt(event) };
       if (queued) return;
       queued = true;
       requestAnimationFrame(() => {
@@ -269,6 +320,17 @@ export function withBoardFrame(html: string) {
   return at === -1 ? html + script : html.slice(0, at) + script + html.slice(at);
 }
 
+/** Asks the page to say where the elements of these names are, now and as they move. */
+export const watchElements = (names: readonly string[]) =>
+  ({ jsonrpc: "2.0", method: METHOD, params: { watch: names } }) as const;
+
+/** An element's place in its page, in the page's own pixels. */
+export interface ElementBox {
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+}
 export type BoardFrameMessage =
   | {
       readonly type: "wheel";
@@ -278,8 +340,19 @@ export type BoardFrameMessage =
       readonly x: number;
       readonly y: number;
     }
-  /** Where the pointer is over the page, and the middle button going down there. */
-  | { readonly type: "pointer" | "press"; readonly x: number; readonly y: number }
+  /** Where the pointer is over the page, on which named element, if any. */
+  | {
+      readonly type: "pointer";
+      readonly x: number;
+      readonly y: number;
+      readonly on: { readonly name: string; readonly box: ElementBox } | null;
+    }
+  /** The middle button going down there. */
+  | { readonly type: "press"; readonly x: number; readonly y: number }
+  /** Where the elements asked for are; one that is not there is left out. */
+  | { readonly type: "boxes"; readonly boxes: ReadonlyMap<string, ElementBox> }
+  /** The page is there, and can be asked. */
+  | { readonly type: "ready" }
   | { readonly type: "space"; readonly down: boolean; readonly repeat: boolean }
   | { readonly type: "width"; readonly width: number };
 
@@ -292,6 +365,13 @@ export function readBoardFrameMessage(data: unknown): BoardFrameMessage | null {
     const value = params[key];
     return typeof value === "number" && Number.isFinite(value) ? value : 0;
   };
+  const boxFrom = (value: unknown): ElementBox | null => {
+    if (!Predicate.isObject(value)) return null;
+    const { x, y, w, h } = value;
+    return [x, y, w, h].every((n) => typeof n === "number" && Number.isFinite(n))
+      ? ({ x, y, w, h } as ElementBox)
+      : null;
+  };
   switch (params.type) {
     case "wheel":
       return {
@@ -302,9 +382,31 @@ export function readBoardFrameMessage(data: unknown): BoardFrameMessage | null {
         x: number("x"),
         y: number("y"),
       };
-    case "pointer":
+    case "pointer": {
+      const box = boxFrom(params.box);
+      const { name } = params;
+      // It ends up in what the bot is told a comment is on, so it is a name and not a text.
+      const isName =
+        typeof name === "string" && name.length <= NAME_CHARS && !/[\p{Cc}\p{Cf}"]/u.test(name);
+      const on = isName && name !== "" && box ? { name, box } : null;
+      return { type: "pointer", x: number("x"), y: number("y"), on };
+    }
     case "press":
-      return { type: params.type, x: number("x"), y: number("y") };
+      return { type: "press", x: number("x"), y: number("y") };
+    case "ready":
+      return { type: "ready" };
+    case "boxes": {
+      const boxes = Predicate.isObject(params.boxes) ? Object.entries(params.boxes) : [];
+      return {
+        type: "boxes",
+        boxes: new Map(
+          boxes.slice(0, NAMES_WATCHED).flatMap(([name, value]) => {
+            const box = boxFrom(value);
+            return box ? [[name, box] as const] : [];
+          }),
+        ),
+      };
+    }
     case "space":
       return { type: "space", down: params.down === true, repeat: params.repeat === true };
     case "width":

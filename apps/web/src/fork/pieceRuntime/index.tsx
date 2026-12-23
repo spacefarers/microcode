@@ -1,3 +1,4 @@
+/* oxlint-disable t3code/no-manual-memo, shadcn/no-unknown-classes -- built on its own, without the compiler and Tailwind */
 // The library a piece's component runs on, built on its own into the page of each piece by
 // scripts/fork/build-piece-runtime.ts. A change here that would break a card written before it needs
 // another version beside this one: see pieceRuntime.ts in packages/shared.
@@ -7,8 +8,10 @@ import { createRoot } from "react-dom/client";
 
 import * as components from "./components";
 import * as host from "./host";
+import { Markdown } from "./markdown";
+import { elementNames } from "./names";
 
-const { Component, useEffect, useEffectEvent, useState, useSyncExternalStore } = React;
+const { Component, useCallback, useEffect, useEffectEvent, useState, useSyncExternalStore } = React;
 const useVersion = () => useSyncExternalStore(host.subscribe, host.getVersion);
 
 /**
@@ -17,10 +20,12 @@ const useVersion = () => useSyncExternalStore(host.subscribe, host.getVersion);
  */
 function useLive<T>(name: string, load: () => Promise<T> | T, { every = 0 } = {}) {
   useVersion();
+  const key = host.liveName(name);
+  host.meetLive(key, load, every);
   const loadNow = useEffectEvent(load);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- holds a timer that loads while mounted
-  useEffect(() => host.keepLive(String(name), () => loadNow(), every), [name, every]);
-  const result = host.resultOf(String(name));
+  useEffect(() => host.keepLive(key, () => loadNow()), [key]);
+  const result = host.resultOf(key);
   return {
     data: (result?.data ?? undefined) as T | undefined,
     error: result?.error ?? null,
@@ -44,12 +49,24 @@ function useFeed(name: string) {
 /** `useState` that is kept, and is the same on every device. */
 function useSaved<T>(key: string, initial: T) {
   useVersion();
-  // One function for good, as that of `useState` is: this file is built without the compiler.
-  const [set] = useState(() => (next: T | ((value: T) => T)) => {
-    const current = (host.savedOf(key) ?? initial) as T;
-    host.keepSaved(key, typeof next === "function" ? (next as (value: T) => T)(current) : next);
-  });
-  return [(host.savedOf(key) ?? initial) as T, set] as const;
+  const [first] = useState(initial);
+  const valueNow = () => (host.hasSaved(key) ? host.savedOf(key) : first) as T;
+  // The same function while the key is, as that of `useState` is.
+  const set = useCallback(
+    (next: T | ((value: T) => T)) =>
+      host.keepSaved(
+        key,
+        typeof next === "function" ? (next as (value: T) => T)(valueNow()) : next,
+      ),
+    [key],
+  );
+  return [valueNow(), set] as const;
+}
+
+/** The bot this section belongs to: how it does, its latest answer, and the threads it runs. */
+function useBot() {
+  useVersion();
+  return host.botNow();
 }
 
 const DRAWING = "drawing";
@@ -60,6 +77,8 @@ class Boundary extends Component<
 > {
   override state = { error: undefined as unknown, version: 0 };
   static getDerivedStateFromError(error: unknown) {
+    // Before what it drew goes, which would take its loads along.
+    host.setFailing(true);
     return { error: error ?? new Error("It threw nothing.") };
   }
   static getDerivedStateFromProps({ version }: { version: number }, state: { version: number }) {
@@ -69,10 +88,14 @@ class Boundary extends Component<
     host.fail(DRAWING, error);
   }
   override componentDidUpdate() {
-    if (this.state.error === undefined) host.works(DRAWING);
+    if (this.state.error !== undefined) return;
+    host.works(DRAWING);
+    host.setFailing(false);
   }
   override render() {
-    return this.state.error === undefined ? this.props.children : null;
+    const { error } = this.state;
+    if (error === undefined) return this.props.children;
+    return <p className="b-wrong">⚠ {host.textOf(error)}</p>;
   }
 }
 
@@ -86,7 +109,16 @@ function Root({ piece: Piece }: { piece: React.ComponentType }) {
   );
 }
 
-const board = { ...components, useLive, useFeed, useSaved, callTool: host.callTool };
+const board = {
+  ...components,
+  Markdown,
+  useBot,
+  useLive,
+  useFeed,
+  useSaved,
+  callTool: host.callTool,
+  openThread: host.openThread,
+};
 const modules: Record<string, object> = { react: { ...React, default: React }, board };
 // Everything is there without an import too, which is what bots forget most.
 for (const [name, value] of Object.entries({ ...React, React, ...board }))
@@ -132,3 +164,4 @@ function runPiece(
   });
 }
 Object.defineProperty(window, "runPiece", { value: runPiece });
+Object.defineProperty(window, "elementNames", { value: elementNames });

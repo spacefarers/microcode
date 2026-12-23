@@ -7,7 +7,14 @@ import {
   type ThreadId,
 } from "@t3tools/contracts";
 import { botHighlight } from "@t3tools/shared/fork/botHighlight";
-import { botMain, isBotGroup, keepsBoardCard } from "@t3tools/shared/fork/threadBots";
+import { cardLines } from "@t3tools/shared/fork/cardLines";
+import type { PieceBot, PieceBotStatus } from "@t3tools/shared/fork/pieceBot";
+import {
+  botMain,
+  isBotGroup,
+  keepsBoardCard,
+  openBotQuestion,
+} from "@t3tools/shared/fork/threadBots";
 import { formatThreadLink } from "@t3tools/shared/threadLinks";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -81,6 +88,54 @@ export const hasBoardCard = (
     ),
     Effect.orElseSucceed(() => false),
   );
+
+const isAsking = ({ latestUserAuthoredMessageAt: at, ...thread }: OrchestrationV2ThreadShell) =>
+  openBotQuestion({
+    ...thread,
+    latestUserAuthoredMessageAt: at ? DateTime.formatIso(at) : null,
+  }) !== null;
+/** What a bot's section can say of the bot, as far as the server knows it: enough for a picture. */
+export const botState = Effect.fn("Bots.state")(function* (
+  projections: ProjectionStore.ProjectionStoreV2["Service"],
+  threadId: ThreadId,
+) {
+  const main = yield* projections.getThreadShell(threadId);
+  const group = main?.group;
+  const members = group
+    ? (yield* projections.getShellSnapshot({ location: "active", groupId: group.id })).threads
+    : [];
+  const { messages } = yield* projections.getThreadRecords(threadId, ["messages"]);
+  const statusOf = (thread: OrchestrationV2ThreadShell | null) => {
+    const status: PieceBotStatus =
+      thread === null
+        ? "done"
+        : thread.pendingRuntimeRequest !== null || isAsking(thread)
+          ? "waiting"
+          : thread.activeRunId !== null
+            ? "working"
+            : thread.lastError
+              ? "failed"
+              : "done";
+    return { status, label: status };
+  };
+  return {
+    name: group?.name ?? main?.title ?? "",
+    ...statusOf(main),
+    answer:
+      messages.findLast(({ role, text }) => role === "assistant" && text.trim() !== "")?.text ??
+      null,
+    values: cardLines(messages).map(({ key, value }) => ({ name: key, value })),
+    threads: members
+      .filter(({ id }) => id !== threadId)
+      .map((thread) => ({
+        id: thread.id,
+        title: thread.title,
+        ...statusOf(thread),
+        startedAt: DateTime.formatIso(thread.createdAt),
+        activeAt: DateTime.formatIso(thread.updatedAt),
+      })),
+  } satisfies PieceBot;
+});
 
 /** Gives a bot's main thread its instructions, read again for each turn. */
 export const layerRuntimePolicy = Layer.effect(

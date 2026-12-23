@@ -19,7 +19,7 @@ export function pieceLimiter(limits: { readonly atOnce: number; readonly perMinu
       piece.times = piece.times.filter((at) => now - at < MINUTE_MS);
       if (piece.times.length >= limits.perMinute)
         return yield* new BoardPieceError({
-          message: `This card asked for more than ${limits.perMinute} things within a minute.`,
+          message: `This piece asked for more than ${limits.perMinute} things within a minute.`,
         });
       piece.times.push(now);
       return yield* piece.turns.withPermit(run);

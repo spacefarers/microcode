@@ -89,7 +89,7 @@ export const ProviderAdapterRuntimePolicy = Schema.Struct({
     Schema.Struct({
       name: Schema.String,
       instructions: Schema.optional(Schema.String),
-      /** It has a card on the Board, which it keeps with `board_card`. */
+      /** It has a card on the Board, which it keeps with `board_section`. */
       card: Schema.optional(Schema.Boolean),
     }),
   ),

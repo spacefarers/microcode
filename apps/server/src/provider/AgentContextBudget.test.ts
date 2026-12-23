@@ -361,7 +361,7 @@ it.layer(layerAdvertisedTools)("AgentContextBudget", (it) => {
           ["t3_background_wait", { "anthropic/alwaysLoad": true }],
           ["wake_me", { "anthropic/alwaysLoad": true }], // microcode
           ["request_secret", { "anthropic/alwaysLoad": true }],
-          ["board_card", { "anthropic/alwaysLoad": true }], // microcode: only bots are offered it
+          ["board_section", { "anthropic/alwaysLoad": true }], // microcode: only bots are offered it
           ["board_feed", { "anthropic/alwaysLoad": true }], // microcode: only bots are offered it
           ["send_to_user", { "anthropic/alwaysLoad": true }],
         ]);

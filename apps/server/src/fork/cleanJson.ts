@@ -19,6 +19,7 @@ export function cleanJson(
   const walk = (at: unknown, depth: number): unknown => {
     if (depth > DEEPEST) throw new RangeError(TOO_DEEP);
     if (typeof at === "string") return clean(at);
+    if (typeof at === "number") return known(String(at)) === String(at) ? at : known(String(at));
     if (Array.isArray(at)) return at.map((entry) => walk(entry, depth + 1));
     if (!Predicate.isObject(at)) return at;
     return Object.fromEntries(

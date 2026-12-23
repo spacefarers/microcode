@@ -1,6 +1,7 @@
 import * as NodeVM from "node:vm";
 
-import { PIECE_MODULES } from "@t3tools/shared/fork/pieceRuntime";
+import { PIECE_MODULES } from "@t3tools/shared/fork/pieceModules";
+import * as Predicate from "effect/Predicate";
 import * as Result from "effect/Result";
 import { transform } from "sucrase";
 
@@ -20,6 +21,17 @@ export function editCode(
   return Result.succeed(next);
 }
 
+/** The compiler tries some nested code in ever more ways. It gets this long, as the server waits. */
+const COMPILE_MS = 1_000;
+const TOO_SLOW = "ERR_SCRIPT_EXECUTION_TIMEOUT";
+/** Runs it here, and ends it when it takes too long, which only a VM can do to code of this thread. */
+const within = <A>(run: () => A): A =>
+  new NodeVM.Script("run()").runInNewContext({ run }, { timeout: COMPILE_MS });
+
+/** What of the library the code names. */
+export const usesOf = (code: string) =>
+  PIECE_MODULES.board.filter((name) => new RegExp(`\\b${name}\\b`).test(code));
+
 const messageOf = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
 const REQUIRED = /\brequire\(\s*(["'])([^"']+)\1\s*\)/g;
 const NAMED = /\bimport\s+(?:[\w$]+\s*,\s*)?\{([^}]*)\}\s*from\s*["']board["']/g;
@@ -29,17 +41,22 @@ const BOARD: ReadonlySet<string> = new Set(PIECE_MODULES.board);
 export function compileCode(code: string): Result.Result<string, string> {
   if (/^\s*<!?(?:doctype|html|script|style|div)\b/i.test(code) && !/\bexport\b/.test(code))
     return Result.fail(
-      "The code is one React component in TSX, `export default function Card() { ... }`, not an HTML page.",
+      "The code is one React component in TSX, `export default function Section() { ... }`, not an HTML page.",
     );
   let compiled: string;
   try {
-    compiled = transform(code, {
-      transforms: ["typescript", "jsx", "imports"],
-      production: true,
-      jsxPragma: "React.createElement",
-      jsxFragmentPragma: "React.Fragment",
-    }).code;
+    compiled = within(
+      () =>
+        transform(code, {
+          transforms: ["typescript", "jsx", "imports"],
+          production: true,
+          jsxPragma: "React.createElement",
+          jsxFragmentPragma: "React.Fragment",
+        }).code,
+    );
   } catch (cause) {
+    if (Predicate.hasProperty(cause, "code") && cause.code === TOO_SLOW)
+      return Result.fail("The code takes too long to compile. Nest its functions less deeply.");
     const [, what = messageOf(cause), line = "", column = ""] =
       /^(?:Error transforming [^:]*: )?(.*?) \((\d+):(\d+)\)$/s.exec(messageOf(cause)) ?? [];
     const text = code.split("\n")[Number(line) - 1];
@@ -52,10 +69,10 @@ export function compileCode(code: string): Result.Result<string, string> {
   for (const [, , name = ""] of compiled.matchAll(REQUIRED))
     if (!Object.hasOwn(PIECE_MODULES, name))
       return Result.fail(
-        `"${name}" cannot be imported: a card has only "react" and "board" (${PIECE_MODULES.board.join(", ")}). Write what you need yourself, with SVG or canvas for drawings.`,
+        `"${name}" cannot be imported: a section has only "react" and "board" (${PIECE_MODULES.board.join(", ")}). Write what you need yourself, with SVG or canvas for drawings.`,
       );
   for (const [, names = ""] of code.matchAll(NAMED))
-    for (const part of names.split(",")) {
+    for (const part of names.replaceAll(/\/\/.*|\/\*[\s\S]*?\*\//g, "").split(",")) {
       const [name = ""] = part.trim().split(/\s/);
       // A type is gone once this is compiled, so its name matters to nobody.
       if (name !== "" && name !== "type" && !BOARD.has(name))
@@ -63,7 +80,7 @@ export function compileCode(code: string): Result.Result<string, string> {
     }
   if (!/\bexports\s*\.\s*default\b/.test(compiled))
     return Result.fail(
-      "The code exports no component. Start it with `export default function Card() {`.",
+      "The code exports no component. Start it with `export default function Section() {`.",
     );
   try {
     // Parsed, never run: the compiler lets some mistakes through that a browser would not.
@@ -116,4 +133,14 @@ export function codeProblem(
   for (const [, , feed = ""] of code.matchAll(HEARD))
     if (!may.feeds.includes(feed)) return `The code hears ${feed}, so add it to \`feeds\`.`;
   return null;
+}
+
+/** What `useSaved` is given in the code, up to where a key is put together as it runs. */
+const SAVED_KEY = /\buseSaved\s*(?:<[^(]*>)?\(\s*(?:["'`]([^"'`$]*))?/g;
+/** Those of the saved keys that none of the code reads. */
+export function unreadKeys(keys: readonly string[], codes: readonly string[]): string[] {
+  const read = codes.flatMap((code) =>
+    [...code.matchAll(SAVED_KEY)].map(([, start]) => start ?? ""),
+  );
+  return keys.filter((key) => !read.some((start) => key.startsWith(start)));
 }

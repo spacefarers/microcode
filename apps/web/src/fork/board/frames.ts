@@ -1,88 +1,30 @@
-/** Where cards sit and how big they are. A card is as tall as its content; only positions are saved. */
+/** Where bots' sections sit on the canvas. A section is as large as its content; only positions are saved. */
 
-import { BOARD_CARD_WIDTH } from "@t3tools/contracts";
+import { BOARD_PIECE_WIDTH } from "@t3tools/contracts";
+import {
+  type Frame,
+  isFree,
+  nearestFree,
+  type Point,
+  SECTION_GAP as GAP,
+  type Size,
+} from "@t3tools/shared/fork/sectionLayout";
 
-export interface Point {
-  readonly x: number;
-  readonly y: number;
-}
-export interface Size {
-  readonly w: number;
-  readonly h: number;
-}
-export type Frame = Point & Size;
 export interface View extends Point {
   readonly zoom: number;
 }
 
-export const GAP = 24;
-/** One column: the width of a card unless its content needs more. */
-const COLUMN = BOARD_CARD_WIDTH;
-/** Columns the Board fills before it starts a new row: three wide cards side by side. */
+/** The grid sections without a place of their own fill: the usual width, this many to a row. */
+const COLUMN = BOARD_PIECE_WIDTH;
 const COLUMNS = 6;
-/** The most columns one card takes, however wide its page is. */
-export const CARD_COLUMNS = 4;
-/** Text and visuals taller than this times their width read better wider, up to two columns. */
-const TALL = 1.25;
-/** Below this share of `TALL`, a widened card goes back to one column. */
-const SHORT = 0.6;
-/** A card's height until its content is measured. */
+/** A section's height until its content is measured. */
 const UNMEASURED = 440;
 export const ZOOM = { min: 0.1, max: 2 };
-/** At this zoom and above, a card's text can be read. */
+/** At this zoom and above, a section's text can be read. */
 export const READABLE = 0.5;
 
-export const columnsWide = (columns: number) => columns * COLUMN + (columns - 1) * GAP;
-const columnsOf = (width: number) =>
-  Math.min(CARD_COLUMNS, Math.max(1, Math.ceil((width + GAP) / (COLUMN + GAP))));
+const columnsOf = (width: number) => Math.max(1, Math.ceil((width + GAP) / (COLUMN + GAP)));
 export const UNMEASURED_SIZE: Size = { w: COLUMN, h: UNMEASURED };
-
-/**
- * How many columns a card's content takes: one, two when it would be a tall strip, or as many as a
- * page or table with a width of its own needs. Content that reflows can still ask for one width at
- * the other, so the card never narrows while its content is the same.
- */
-export function cardColumns(current: number, content: Size, needed = 0) {
-  const least = needed > 0 ? columnsOf(needed) : 1;
-  const wide = Math.max(2, least);
-  if (current < 2) return content.h > TALL * content.w ? wide : least;
-  const asOne = (content.h * content.w) / columnsWide(1);
-  return asOne < SHORT * TALL * columnsWide(1) ? least : wide;
-}
-
-const overlaps = (a: Frame, b: Frame) =>
-  a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-const isFree = (frame: Frame, placed: readonly Frame[]) =>
-  !placed.some((other) => overlaps(frame, other));
-
-/** The free spot nearest to where `frame` was put, to its right or below, so nothing is covered. */
-function nearestFree(frame: Frame, placed: readonly Frame[]): Frame {
-  if (isFree(frame, placed)) return frame;
-  const from = (at: number, edges: number[]) =>
-    [at, ...edges.filter((edge) => edge > at)].toSorted((a, b) => a - b);
-  const xs = from(
-    frame.x,
-    placed.map((other) => other.x + other.w + GAP),
-  );
-  const ys = from(
-    frame.y,
-    placed.map((other) => other.y + other.h + GAP),
-  );
-  let best = { ...frame, y: ys.at(-1)! };
-  let cost = best.y - frame.y;
-  for (const y of ys) {
-    for (const x of xs) {
-      const moved = x - frame.x + (y - frame.y);
-      if (moved >= cost) break;
-      const spot = { ...frame, x, y };
-      if (!isFree(spot, placed)) continue;
-      best = spot;
-      cost = moved;
-      break;
-    }
-  }
-  return best;
-}
 
 /** The highest free spot on the column grid at or below `top`, then the leftmost. */
 function firstFree(size: Size, top: number, placed: readonly Frame[]): Frame {
@@ -91,7 +33,7 @@ function firstFree(size: Size, top: number, placed: readonly Frame[]): Frame {
     ...placed.map((other) => other.y + other.h + GAP).filter((y) => y > top),
   ].toSorted((a, b) => a - b);
   for (const y of ys)
-    for (let column = 0; column <= COLUMNS - columnsOf(size.w); column++) {
+    for (let column = 0; column <= Math.max(0, COLUMNS - columnsOf(size.w)); column++) {
       const spot = { x: column * (COLUMN + GAP), y, ...size };
       const padded = { x: spot.x, y, w: size.w, h: size.h + GAP - 1 };
       if (isFree(padded, placed)) return spot;
@@ -126,7 +68,7 @@ export function placeCards(options: {
     .flatMap((key) => (saved[key] ? [{ key, at: saved[key] }] : []))
     .toSorted((a, b) => rank(a.key) - rank(b.key) || a.at.y - b.at.y || a.at.x - b.at.x);
   for (const { key, at } of anchored)
-    put(key, nearestFree({ x: at.x, y: at.y, ...sizeOf(key) }, placed));
+    put(key, nearestFree({ x: at.x, y: at.y, ...sizeOf(key) }, placed, GAP));
   let top = 0;
   for (const group of groups) {
     let bottom = top;

@@ -119,7 +119,9 @@ const CREATED = DateTime.makeUnsafe("2026-01-01T00:00:00.000Z");
 /** A bot in a project folder, with a card that hears its one feed. */
 const withFeeds = <A, E>(
   settings: Parameters<typeof ServerSettings.ServerSettingsService.layerTest>[0],
-  test: (feeds: BoardFeeds.BoardFeedService["Service"]) => Effect.Effect<A, E, Scope.Scope>,
+  test: (
+    feeds: BoardFeeds.BoardFeedService["Service"],
+  ) => Effect.Effect<A, E, Scope.Scope | BoardPieces.BoardPieceService>,
 ) => {
   const layerCard = BoardPieces.layer.pipe(
     Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "board-feeds-" })),
@@ -208,6 +210,33 @@ onUnix("runs nothing for a bot whose provider is turned off", () =>
         .write(BOT, { name: "feed", script: "echo 1" })
         .pipe(Effect.result);
       assert.isTrue(Result.isFailure(written));
+    }),
+  ),
+);
+
+it.effect("refuses a change that loses what the person entered, unless they want it gone", () =>
+  withFeeds({}, () =>
+    Effect.gen(function* () {
+      const section = yield* BoardPieces.BoardPieceService;
+      const one = 'export default () => <p>{useSaved("done", [])[0]}</p>;';
+      const both =
+        'export default () => { const [a] = useSaved("done", []); const [b] = useSaved(`note ${a.length}`, ""); return <p>{b}</p>; };';
+      const [first] = yield* section.list(BOT);
+      const name = first!.name;
+      const whole = yield* section.write(BOT, { name, code: both });
+      yield* section.save({ ...whole, state: { done: ["milk"], "note 1": "call Ann" } });
+      const part = yield* section.write(BOT, { name: "part", code: one });
+      yield* section.save({ ...part, state: { done: ["jam"] } });
+
+      const refused = yield* Effect.flip(section.remove(BOT, { name }));
+      assert.include(refused.message, '{"note 1":"call Ann"}');
+      const rewritten = section.write(BOT, { name, code: "export default () => null;" });
+      assert.include((yield* Effect.flip(rewritten)).message, 'useSaved("note 1", …)');
+      assert.deepStrictEqual((yield* section.list(BOT))[0]?.code, whole.code);
+
+      yield* section.remove(BOT, { name, forget: true });
+      const [left] = yield* section.list(BOT);
+      assert.deepStrictEqual(left?.state, { done: ["jam"] });
     }),
   ),
 );

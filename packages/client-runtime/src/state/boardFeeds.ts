@@ -18,10 +18,7 @@ export interface BoardFeedView {
   readonly count: number;
 }
 
-export function applyBoardFeed(
-  known: BoardFeedView | null,
-  update: BoardFeedUpdate,
-): BoardFeedView {
+function applyBoardFeed(known: BoardFeedView | null, update: BoardFeedUpdate): BoardFeedView {
   const whole = update.whole || known === null;
   const samples = whole
     ? update.samples

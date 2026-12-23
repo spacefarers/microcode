@@ -16,6 +16,16 @@ const colorOf = (tone: Tone | undefined, otherwise: string) =>
   `var(${(tone && TONES[tone]) ?? otherwise})`;
 
 export const COMPONENT_CSS = `
+.b-wrong{color:var(--warning);font-size:12px;margin:0;overflow-wrap:anywhere}
+.b-text{overflow-wrap:anywhere}
+.b-text>*{margin:0 0 8px}
+.b-text>:last-child{margin-bottom:0}
+.b-text h4{font-size:inherit}
+.b-text blockquote{border-inline-start:2px solid var(--border);padding-inline-start:10px;color:var(--muted-foreground)}
+.b-text :is(ul,ol){padding-inline-start:18px}
+.b-text pre{white-space:pre-wrap;padding:8px;border-radius:6px;background:var(--muted)}
+.b-text code{font-size:.92em}
+.b-text a{color:inherit}
 .b-quiet{color:var(--muted-foreground);font-size:12px}
 .b-num{font-variant-numeric:tabular-nums}
 .b-stat strong{font-size:28px;line-height:1.2;font-weight:600}
@@ -40,7 +50,13 @@ const TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?(Z|[+-]\d\d:?\d\d)$/;
 /** A value as a person reads it: a moment in their own time, a number with their separators. */
 function shown(value: unknown): ReactNode {
   if (value === null || value === undefined) return "–";
-  if (isValidElement(value) || Array.isArray(value)) return value as ReactNode;
+  if (isValidElement(value)) return value;
+  if (Array.isArray(value)) {
+    if (value.some(isValidElement)) return value as ReactNode;
+    return value.every((entry) => entry === null || typeof entry !== "object")
+      ? value.join(", ")
+      : JSON.stringify(value);
+  }
   const moment = value instanceof Date ? value : null;
   if (moment || (typeof value === "string" && TIME.test(value))) {
     const at = moment ?? new Date(value as string);
@@ -204,12 +220,11 @@ export function Chart(props: {
           ) : (
             <polyline
               key={name || line}
-              points={points
+              // One value is a line too, across all of it.
+              points={(points.length === 1 ? [points[0]!, points[0]!] : points)
                 .flatMap((value, index) =>
                   Number.isFinite(value)
-                    ? [
-                        `${points.length > 1 ? (index / (points.length - 1)) * 100 : 50},${y(value)}`,
-                      ]
+                    ? [`${(index / Math.max(1, points.length - 1)) * 100},${y(value)}`]
                     : [],
                 )
                 .join(" ")}

@@ -151,7 +151,7 @@ const make = Effect.gen(function* () {
       thread.settledOverride === "settled" ||
       !(yield* hasBoardCard(projections, piece.threadId))
     )
-      return yield* fail("This card's bot is archived.");
+      return yield* fail("Its bot is archived.");
     return {
       piece,
       planning: thread.interactionMode === "plan",
@@ -170,7 +170,7 @@ const make = Effect.gen(function* () {
     for (const name of Object.keys(request.headers))
       if (!HEADERS.has(name.toLowerCase()))
         return yield* fail(
-          `A card cannot send the header "${name}". Get signed-in data with a tool, through callTool.`,
+          `A piece cannot send the header "${name}". Get signed-in data with a tool, through callTool.`,
         );
     if (request.url.length > LIMITS.urlChars)
       return yield* fail(`An address can have at most ${LIMITS.urlChars} characters.`);
@@ -276,12 +276,12 @@ const make = Effect.gen(function* () {
     if (server === null) {
       const calls = yield* ownTools.calls.pipe(Effect.mapError(fail));
       const found = yield* calls.find(threadId, tool);
-      if (found === null) return yield* fail(`Its bot has no tool "${tool}" a card can use.`);
+      if (found === null) return yield* fail(`Its bot has no tool "${tool}" a piece can use.`);
       // Those that change something act for a bot at work, which one with a card on show rarely is,
       // and some of them run commands.
       if (!found.readOnly)
         return yield* fail(
-          `"${tool}" changes things, and a card can only read with ${PRODUCT_NAME}'s own tools.`,
+          `"${tool}" changes things, and a piece can only read with ${PRODUCT_NAME}'s own tools.`,
         );
       return {
         ...found,
@@ -302,7 +302,7 @@ const make = Effect.gen(function* () {
     const real = servers.find((name) => sameName(name, server)) ?? server;
     // Its own tools have one way in, above, however their server or a tool of it is spelled.
     if (isT3McpServerName(real))
-      return yield* fail(`Its bot has no tool "${tool}" a card can use.`);
+      return yield* fail(`Its bot has no tool "${tool}" a piece can use.`);
     const listed = yield* tools.listTools({ providerThread, server: real }).pipe(failed);
     const found = listed.find(
       (candidate) => sameName(candidate.name, tool) && offeredToModel(candidate._meta),

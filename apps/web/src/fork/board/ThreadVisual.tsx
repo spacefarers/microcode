@@ -4,6 +4,7 @@ import {
   type BoardFrameMessage,
   boardFrameUrl,
   readBoardFrameMessage,
+  watchElements,
 } from "@t3tools/shared/fork/boardFrame";
 import { type PieceMessage, readPieceMessage } from "@t3tools/shared/fork/piecePage";
 import { readHtmlRenderContentHeight } from "@t3tools/shared/htmlRender";
@@ -13,6 +14,7 @@ import { createContext, useContext, useEffect, useEffectEvent, useRef } from "re
 
 import { HtmlRenderFrame } from "../../components/chat/HtmlRenderFrame";
 import { useThreadVisibleTurnItems } from "../../state/entities";
+import { pageSaid } from "./anchors";
 
 interface ThreadRef {
   readonly environmentId: EnvironmentId;
@@ -39,7 +41,10 @@ export function useLatestRender(thread: ThreadRef | null, since = 0) {
  * points already in window coordinates.
  */
 export const BoardInput = createContext<
-  ((message: Exclude<BoardFrameMessage, { type: "width" }>) => void) | null
+  | ((
+      message: Extract<BoardFrameMessage, { type: "wheel" | "pointer" | "press" | "space" }>,
+    ) => void)
+  | null
 >(null);
 
 /** Hears what a sandboxed page on the Board passes on, and how much wider than its frame it is. */
@@ -49,9 +54,14 @@ export function useBoardFrame(
     readonly overflow?: ((pixels: number) => void) | undefined;
     readonly height?: ((height: number, now: number) => void) | undefined;
     readonly piece?: ((message: PieceMessage) => void) | undefined;
+    /** The ids of the elements comments sit on. */
+    readonly watch?: readonly string[] | undefined;
+    /** Something those comments sit on moved. */
+    readonly onMoved?: (() => void) | undefined;
   },
 ) {
   const input = useContext(BoardInput);
+  const names = JSON.stringify([...new Set(on.watch)].toSorted());
   const receive = useEffectEvent((event: MessageEvent) => {
     const element = frame.current;
     if (!element || event.source !== element.contentWindow) return;
@@ -61,6 +71,13 @@ export function useBoardFrame(
     if (piece) return on.piece?.(piece);
     const message = readBoardFrameMessage(event.data);
     if (message === null) return;
+    if (message.type === "boxes") {
+      pageSaid(element, { boxes: message.boxes });
+      return on.onMoved?.();
+    }
+    if (message.type === "ready")
+      return element.contentWindow?.postMessage(watchElements(JSON.parse(names)), "*");
+    if (message.type === "pointer") pageSaid(element, { on: message.on });
     if (message.type === "width") {
       on.overflow?.(message.width - element.clientWidth);
       return;
@@ -80,6 +97,10 @@ export function useBoardFrame(
       y: box.top + inside(message.y, element.offsetHeight),
     });
   });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the sandboxed page which of its elements have comments
+  useEffect(() => {
+    frame.current?.contentWindow?.postMessage(watchElements(JSON.parse(names)), "*");
+  }, [frame, names]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- listens for what the sandboxed page passes on
   useEffect(() => {
     const listen = (event: MessageEvent) => receive(event);
@@ -93,11 +114,17 @@ export function RenderView(props: {
   found: NonNullable<ReturnType<typeof useLatestRender>>;
   /** The page is this many pixels wider than its frame. */
   onOverflow?: (pixels: number, render: string) => void;
+  watch?: readonly string[] | undefined;
+  onMoved?: () => void;
 }) {
   const { found } = props;
   const { attachmentId, height } = found.render;
   const frame = useRef<HTMLIFrameElement>(null);
-  useBoardFrame(frame, { overflow: (pixels) => props.onOverflow?.(pixels, attachmentId) });
+  useBoardFrame(frame, {
+    overflow: (pixels) => props.onOverflow?.(pixels, attachmentId),
+    watch: props.watch,
+    onMoved: props.onMoved,
+  });
   return (
     <HtmlRenderFrame
       key={attachmentId}

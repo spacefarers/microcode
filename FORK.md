@@ -438,9 +438,9 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/server/src/assets/AssetAccess.ts`                     | M      | Reads rendered pages up to their own size limit for the Board                                    |
 | `apps/server/src/htmlRender/HtmlRender.ts`                  | M      | Exports the page size limit; pictures Board code, whose own policy loads nothing                 |
 | `apps/server/src/feedback/scrubFeedback.ts`                 | M      | Exports the credential rules, which data and errors on Board cards go through too                |
-| `apps/server/src/mcp/McpToolAccess.ts`                      | M      | Access for `board_card`                                                                          |
-| `apps/server/src/fork/boardCardTool.ts`                     | A      | `board_card` and `board_feed`, offered only to bots: the code on their card and its feeds        |
-| `apps/server/src/fork/boardPieces.ts`                       | A      | Code on Board cards, what it loaded and saved last; one file per bot                             |
+| `apps/server/src/mcp/McpToolAccess.ts`                      | M      | Access for `board_section` and `board_feed`                                                      |
+| `apps/server/src/fork/boardCardTool.ts`                     | A      | `board_section` and `board_feed`, offered only to bots: their section of the Board and its feeds |
+| `apps/server/src/fork/boardPieces.ts`                       | A      | The code of bots' sections, what it loaded last and what the person entered; one file per bot    |
 | `apps/server/src/fork/pieceCode.ts`                         | A      | Compiles a card's component, applies small edits, and finds mistakes before the person sees them |
 | `apps/server/src/fork/cardToolNotice.ts`                    | A      | Has sessions list their tools again when a thread becomes or stops being a bot                   |
 | `apps/server/src/fork/cleanJson.ts`                         | A      | Takes credentials out of the data Board cards show                                               |
@@ -523,23 +523,24 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/web/src/fork/board/boardBot.ts`                            | A      | Board: the hidden Board bot that answers, routes, makes bots and arranges the Board            |
 | `apps/web/src/fork/board/ThreadVisual.tsx`                       | A      | Board: the latest visual a thread rendered, on its card and in the comment that asked          |
 | `apps/web/src/components/chat/ComposerPrimaryActions.tsx`        | M      | Exports the send button look for the Board's comment box                                       |
-| `apps/web/src/fork/board/CardVisual.tsx`                         | A      | Board: every bot's card has a visual: its threads' newest render, its parts, or a timeline     |
 | `apps/web/src/components/chat/HtmlRenderFrame.tsx`               | M      | Lets the Board address a rendered page's URL and frame                                         |
 | `apps/web/src/components/files/BrowserDocumentFrame.tsx`         | M      | Lets the Board load a page early or give it as text, and load no image for the latter          |
-| `apps/web/src/fork/board/BoardCard.tsx`                          | A      | Board: one card, as big as what its bot wrote; it moves but has no size of its own             |
+| `apps/web/src/fork/board/BoardCard.tsx`                          | A      | Board: one section; its bot's pieces, and outside them its label, dragging, menu and comments  |
 | `apps/web/src/fork/board/ResolvedComments.tsx`                   | A      | Board: the list resolved comments can be reopened from                                         |
-| `apps/web/src/fork/board/anchors.ts`                             | A      | Board: keeps a comment on its card's component as the card changes size                        |
+| `apps/web/src/fork/board/anchors.ts`                             | A      | Board: keeps a comment on the element it was put on as a section changes                       |
 | `apps/web/src/fork/board/drag.ts`                                | A      | Board: the one way cards, comments, panning and selecting follow the pointer                   |
-| `apps/web/src/fork/board/frames.ts`                              | A      | Board: card widths, placing cards so none covers another, and fitting the view                 |
+| `apps/web/src/fork/board/frames.ts`                              | A      | Board: placing sections so none covers another, and fitting the view                           |
 | `apps/web/src/fork/board/needs.ts`                               | A      | Board: whether work waits on the person                                                        |
-| `apps/web/src/fork/board/CardLines.tsx`                          | A      | Board: the values a bot wrote as lines: text, progress bars, small charts                      |
-| `apps/web/src/fork/board/Pieces.tsx`                             | A      | Board: a bot's code in its page, how current its data is, and run, pause or remove             |
+| `apps/web/src/fork/board/Pieces.tsx`                             | A      | Board: one piece in its sandboxed page, how current its data is, and run, pause or remove      |
 | `apps/web/src/fork/board/frameFocus.ts`                          | A      | Board: a page takes the keyboard only when the person presses in it or tabs to it              |
 | `apps/web/src/fork/board/Feeds.tsx`                              | A      | Board: hears a feed while it is on screen, says how it does, and pauses or removes it          |
 | `apps/web/src/fork/board/usePieceRequests.ts`                    | A      | Board: passes a page's requests on, and asks the person before one changes something           |
 | `apps/web/src/fork/pieceRuntime/components.tsx`                  | A      | The ready-made parts of a card's component: stat, progress, chart, table, status list          |
 | `apps/web/src/fork/pieceRuntime/host.ts`                         | A      | The page's side of a card: loading, feeds, saved values and mistakes, passed to the app        |
 | `apps/web/src/fork/pieceRuntime/index.tsx`                       | A      | The React hooks a card's component uses; bundled into each card's page                         |
+| `apps/web/src/fork/pieceRuntime/look.ts`                         | A      | The page's side of the picture a bot gets of its section: every piece at once, then done       |
+| `apps/web/src/fork/pieceRuntime/markdown.tsx`                    | A      | The Markdown component a section's code may use                                                |
+| `apps/web/src/fork/pieceRuntime/names.ts`                        | A      | Names elements by React key where code gave no id, so comments can sit on them                 |
 
 ### Shared packages
 
@@ -602,6 +603,10 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `packages/shared/src/fork/pieceMessages.ts`                              | A      | What the app and a card's page say to each other                                               |
 | `packages/shared/src/fork/pieceRuntime.generated.ts`                     | A      | Generated from pieceRuntime (fork/generated.txt)                                               |
 | `packages/shared/src/fork/pieceRuntime.ts`                               | A      | Versions of the library cards run on, so old cards keep the one they were written for          |
+| `packages/shared/src/fork/defaultSection.ts`                             | A      | The section a bot starts with, written as the same code a bot would write                      |
+| `packages/shared/src/fork/pieceBot.ts`                                   | A      | What code in a section is told of its bot: status, answer and threads                          |
+| `packages/shared/src/fork/pieceModules.ts`                               | A      | The modules a section's code may import                                                        |
+| `packages/shared/src/fork/sectionLayout.ts`                              | A      | Places a section's pieces so none covers another; the canvas places sections with it           |
 
 ### Other
 

@@ -15,30 +15,33 @@ import {
   piecesUpdate,
   sameJson as same,
 } from "@t3tools/shared/fork/boardPieceUpdates";
-import { type CardLine, cardLines } from "@t3tools/shared/fork/cardLines";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Predicate from "effect/Predicate";
 import * as PubSub from "effect/PubSub";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
+import * as Struct from "effect/Struct";
 
 import { redactCredentials } from "../feedback/scrubFeedback.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
+import { botState } from "./bots.ts";
 import { itemId, makeBotStore } from "./botStore.ts";
 import { cleanJson } from "./cleanJson.ts";
+import type { PieceBot } from "@t3tools/shared/fork/pieceBot";
 import { PIECE_LIBRARY } from "@t3tools/shared/fork/pieceRuntime";
-import { codeProblem, compileCode, editCode } from "./pieceCode.ts";
+import { codeProblem, compileCode, editCode, unreadKeys, usesOf } from "./pieceCode.ts";
 import { pieceLimiter } from "./pieceLimits.ts";
 
 const LIMITS = BOARD_PIECE_LIMITS;
 const ERROR_CHARS = 600;
 const CREDENTIAL_IN_CODE =
-  "The code holds what looks like a credential. Code on a card never has one: get signed-in data with a tool, through callTool.";
+  "The code holds what looks like a credential. Code in a section never has one: get signed-in data with a tool, through callTool.";
 const REWRITTEN = "The bot has rewritten this piece.";
-const TOO_MANY = `A card has at most ${LIMITS.perBot} pieces. Remove or reuse one.`;
+const TOO_MANY = `A section has at most ${LIMITS.perBot} pieces. Remove or reuse one.`;
 
 const encodeJson = Schema.encodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
 const bytesOf = (value: unknown) => Buffer.byteLength(encodeJson(value));
@@ -56,13 +59,18 @@ export class BoardPieceService extends Context.Service<
     readonly get: (
       target: Pick<BoardPiece, "threadId" | "name">,
     ) => Effect.Effect<BoardPiece, BoardPieceError>;
-    /** The values its replies put on the card without code. */
-    readonly lines: (threadId: ThreadId) => Effect.Effect<ReadonlyArray<CardLine>, BoardPieceError>;
-    /** Adds or changes one piece of `threadId`'s card. */
+    /** What code in the bot's section is told of the bot. */
+    readonly bot: (threadId: ThreadId) => Effect.Effect<PieceBot, BoardPieceError>;
+    /** Adds or changes one piece of the section of `threadId`. */
     readonly write: (
       threadId: ThreadId,
       input: Omit<BoardCardInput, "remove"> & { readonly name: string },
     ) => Effect.Effect<BoardPiece, BoardPieceError>;
+    /** Removes a piece for its bot, unless that loses what the person entered. */
+    readonly remove: (
+      threadId: ThreadId,
+      input: { readonly name: string; readonly forget?: boolean | undefined },
+    ) => Effect.Effect<void, BoardPieceError>;
     readonly control: (input: BoardPieceControlInput) => Effect.Effect<void, BoardPieceError>;
     /** Keeps what a piece's code asked to, for every device that shows it. */
     readonly save: (input: BoardPieceSaveInput) => Effect.Effect<number, BoardPieceError>;
@@ -87,21 +95,82 @@ export function siteHost(site: string): string | null {
   return protocol === "https:" && /^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(hostname) ? host : null;
 }
 
+/** What a piece is, without what the person entered: that belongs to the whole section. */
+const WrittenPiece = BoardPiece.mapFields(Struct.omit(["state", "saves"]));
+type WrittenPiece = typeof WrittenPiece.Type;
+/** What code in a bot's section keeps. It outlives the pieces, which the bot may split or merge. */
+const SavedState = Schema.Struct({
+  ...Struct.pick(BoardPiece.fields, ["threadId", "name", "saves", "createdAt"]),
+  state: Schema.Record(Schema.String, Schema.Unknown),
+});
+type SavedState = typeof SavedState.Type;
+const SAVED = "saved";
+
+/** The saved keys a change to one piece would leave with nothing that reads them. */
+function lostBy(
+  saved: SavedState["state"],
+  pieces: readonly WrittenPiece[],
+  changed: { readonly name: string; readonly code: string | null },
+): string[] {
+  const before = pieces.map(({ code }) => code);
+  const others = pieces.filter(({ name }) => name !== changed.name).map(({ code }) => code);
+  const after = changed.code === null ? others : [...others, changed.code];
+  const keys = Object.keys(saved);
+  // Those lost before, as when the user removed a piece, are no reason to refuse this.
+  const already = new Set(unreadKeys(keys, before));
+  return unreadKeys(keys, after).filter((key) => !already.has(key));
+}
+const losing = (saved: SavedState["state"], lost: readonly string[]) => {
+  const values = encodeJson(Object.fromEntries(lost.map((key) => [key, saved[key]])));
+  const shown = values.length > ERROR_CHARS ? `${values.slice(0, ERROR_CHARS)}…` : values;
+  const reads = lost.map((key) => `useSaved(${encodeJson(key)}, …)`).join(" and ");
+  return `Nothing was changed. The user entered ${shown} here, and no piece would read it any more. Change the piece that takes over so it shows and keeps this with ${reads}, in the same shape, and then do this again.`;
+};
+
 const make = Effect.gen(function* () {
   const projections = yield* ProjectionStore.ProjectionStoreV2;
-  const store = yield* makeBotStore({ folder: "board-pieces", schema: BoardPiece });
-  const { load, ofThread } = store;
+  const store = yield* makeBotStore({ folder: "board-pieces", schema: WrittenPiece });
+  const kept = yield* makeBotStore({ folder: "board-saved", schema: SavedState });
+  /** Each piece with what is kept for it, the same object while neither changed. */
+  const joined = new WeakMap<
+    WrittenPiece,
+    { readonly saved: SavedState | undefined; readonly piece: BoardPiece }
+  >();
+  const join = (piece: WrittenPiece, saved: SavedState | undefined): BoardPiece => {
+    const known = joined.get(piece);
+    if (known !== undefined && known.saved === saved) return known.piece;
+    const whole = { ...piece, state: saved?.state ?? null, saves: saved?.saves ?? 0 };
+    joined.set(piece, { saved, piece: whole });
+    return whole;
+  };
+  const load: Effect.Effect<Pieces> = Effect.gen(function* () {
+    const saved = yield* kept.load;
+    return new Map(
+      [...(yield* store.load)].map(([id, piece]) => [
+        id,
+        join(piece, saved.get(itemId({ threadId: piece.threadId, name: SAVED }))),
+      ]),
+    );
+  });
+  const ofThread = (all: Pieces, threadId: ThreadId) =>
+    [...all.values()]
+      .filter((piece) => piece.threadId === threadId)
+      .toSorted((a, b) => a.createdAt.localeCompare(b.createdAt));
   const change = (...given: Parameters<typeof store.change>) =>
     store
       .change(...given)
-      .pipe(Effect.mapError((cause) => fail("Could not save the card.", cause)));
+      .pipe(Effect.mapError((cause) => fail("Could not save the piece.", cause)));
 
   const subscribe: BoardPieceService["Service"]["subscribe"] = () =>
     Stream.unwrap(
       Effect.gen(function* () {
         // Subscribed before the first read, so a change between the two is not lost.
-        const news = yield* PubSub.subscribe(store.changes);
+        const news = Stream.merge(
+          Stream.fromSubscription(yield* PubSub.subscribe(store.changes)),
+          Stream.fromSubscription(yield* PubSub.subscribe(kept.changes)),
+        );
         yield* store.dropOrphans;
+        yield* kept.dropOrphans;
         let sent: Pieces | null = null;
         const lacks = Effect.gen(function* () {
           const current = yield* load;
@@ -111,7 +180,7 @@ const make = Effect.gen(function* () {
         });
         return Stream.concat(
           Stream.fromEffect(lacks),
-          Stream.fromSubscription(news).pipe(
+          news.pipe(
             Stream.mapEffect(() => lacks),
             Stream.filter(
               ({ added, changed, removed }) =>
@@ -130,19 +199,33 @@ const make = Effect.gen(function* () {
     return piece ?? (yield* fail(`There is no piece "${target.name}".`));
   });
 
-  const lines: BoardPieceService["Service"]["lines"] = Effect.fn("BoardPieces.lines")(
-    function* (threadId) {
-      const names = new Set(ofThread(yield* load, threadId).map((piece) => piece.name));
-      const { messages } = yield* projections
-        .getThreadRecords(threadId, ["messages"])
-        .pipe(Effect.mapError((cause) => fail("Its replies could not be read.", cause)));
-      return cardLines(messages, names);
-    },
-  );
+  const savedBy = (threadId: ThreadId) =>
+    kept.load.pipe(Effect.map((all) => all.get(itemId({ threadId, name: SAVED }))?.state ?? {}));
+  const forgetUnread = Effect.fnUntraced(function* (threadId: ThreadId) {
+    const codes = (yield* list(threadId)).map(({ code }) => code);
+    yield* kept
+      .change({ threadId, name: SAVED }, (current) => {
+        if (current === undefined) return undefined;
+        const unread = new Set(unreadKeys(Object.keys(current.state), codes));
+        if (unread.size === 0) return undefined;
+        const left = Object.entries(current.state).filter(([key]) => !unread.has(key));
+        return { ...current, state: Object.fromEntries(left), saves: current.saves + 1 };
+      })
+      .pipe(Effect.mapError((cause) => fail("Could not forget it.", cause)));
+  });
 
   const write: BoardPieceService["Service"]["write"] = Effect.fn("BoardPieces.write")(function* (
     threadId,
-    { name, code: newCode, edits, sites: asked, tools: newTools, feeds: newFeeds },
+    {
+      name,
+      code: newCode,
+      edits,
+      sites: asked,
+      tools: newTools,
+      feeds: newFeeds,
+      forget,
+      ...place
+    },
   ) {
     const before = (yield* load).get(idOf({ threadId, name }));
     const base = newCode ?? before?.code;
@@ -150,6 +233,8 @@ const make = Effect.gen(function* () {
     const edited = editCode(base, edits ?? []);
     if (Result.isFailure(edited)) return yield* fail(edited.failure);
     const code = edited.success;
+    if (code.length > LIMITS.codeChars)
+      return yield* fail(`A piece holds at most ${LIMITS.codeChars} characters of code.`);
     if (redactCredentials(code) !== code) return yield* fail(CREDENTIAL_IN_CODE);
     const hosts = (asked ?? before?.sites ?? []).map((site) => ({ site, host: siteHost(site) }));
     const odd = hosts.find(({ host }) => host === null);
@@ -164,14 +249,20 @@ const make = Effect.gen(function* () {
     if (Result.isFailure(compiled)) return yield* fail(compiled.failure);
 
     const now = DateTime.formatIso(yield* DateTime.now);
-    const outcome: { saved?: BoardPiece; refused?: string } = {};
+    const saved = yield* savedBy(threadId);
+    const outcome: { saved?: WrittenPiece; refused?: string } = {};
     yield* change({ threadId, name }, (current, latest) => {
       if (current?.createdAt !== before?.createdAt || current?.writtenAt !== before?.writtenAt) {
         outcome.refused = "The piece was changed or removed meanwhile, so nothing was saved.";
         return undefined;
       }
-      if (current === undefined && ofThread(latest, threadId).length >= LIMITS.perBot) {
+      if (current === undefined && store.ofThread(latest, threadId).length >= LIMITS.perBot) {
         outcome.refused = TOO_MANY;
+        return undefined;
+      }
+      const lost = lostBy(saved, store.ofThread(latest, threadId), { name, code });
+      if (lost.length > 0 && !forget) {
+        outcome.refused = losing(saved, lost);
         return undefined;
       }
       outcome.saved = {
@@ -180,20 +271,45 @@ const make = Effect.gen(function* () {
         code,
         compiled: compiled.success,
         library: PIECE_LIBRARY,
+        uses: usesOf(code),
         sites,
         tools,
         feeds,
+        at:
+          place.x === undefined && place.y === undefined
+            ? (current?.at ?? null)
+            : { x: place.x ?? current?.at?.x ?? 0, y: place.y ?? current?.at?.y ?? 0 },
+        width: place.width ?? current?.width ?? null,
+        backdrop: place.backdrop ?? current?.backdrop ?? false,
         // What other code loaded may not have the shape this code draws.
         results: current?.code === code ? current.results : {},
-        state: current?.state ?? null,
-        saves: current?.saves ?? 0,
         paused: current?.paused ?? false,
         createdAt: current?.createdAt ?? now,
         writtenAt: now,
       };
       return outcome.saved;
     });
-    return outcome.saved ?? (yield* fail(outcome.refused ?? "The piece could not be saved."));
+    if (outcome.saved === undefined)
+      return yield* fail(outcome.refused ?? "The piece could not be saved.");
+    if (forget) yield* forgetUnread(threadId);
+    return yield* get({ threadId, name });
+  });
+
+  const remove: BoardPieceService["Service"]["remove"] = Effect.fn("BoardPieces.remove")(function* (
+    threadId,
+    { name, forget },
+  ) {
+    yield* get({ threadId, name });
+    const saved = yield* savedBy(threadId);
+    const outcome: { refused?: string } = {};
+    yield* change({ threadId, name }, (_current, latest) => {
+      const lost = lostBy(saved, store.ofThread(latest, threadId), { name, code: null });
+      if (lost.length === 0 || forget) return null;
+      outcome.refused = losing(saved, lost);
+      return undefined;
+    });
+    if (outcome.refused !== undefined) return yield* fail(outcome.refused);
+    if (forget) yield* forgetUnread(threadId);
   });
 
   const control: BoardPieceService["Service"]["control"] = Effect.fn("BoardPieces.control")(
@@ -211,19 +327,28 @@ const make = Effect.gen(function* () {
     ...target
   }) {
     if ((yield* get(target)).writtenAt !== writtenAt) return yield* fail(REWRITTEN);
-    const cleaned = cleanJson(state ?? null);
+    const cleaned = cleanJson(state);
     if (Result.isFailure(cleaned)) return yield* fail(cleaned.failure);
-    const kept = cleaned.success;
-    if (bytesOf(kept) > LIMITS.stateBytes)
-      return yield* fail(`A piece can save at most ${LIMITS.stateBytes} bytes.`);
-    let saves = 0;
-    yield* change(target, (current) => {
-      if (current?.writtenAt !== writtenAt) return undefined;
-      const changed = !same(current.state, kept);
-      saves = current.saves + (changed ? 1 : 0);
-      return changed ? { ...current, state: kept, saves } : undefined;
-    });
-    return saves;
+    const values = cleaned.success;
+    if (!Predicate.isObject(values)) return yield* fail("There is nothing to keep.");
+    const now = DateTime.formatIso(yield* DateTime.now);
+    const outcome = { saves: 0, isTooBig: false };
+    const { threadId } = target;
+    yield* kept
+      .change({ threadId, name: SAVED }, (current) => {
+        const before = current?.state ?? {};
+        const state = { ...before, ...values };
+        outcome.isTooBig = bytesOf(state) > LIMITS.stateBytes;
+        const changed = !outcome.isTooBig && !same(before, state);
+        outcome.saves = (current?.saves ?? 0) + (changed ? 1 : 0);
+        if (!changed) return undefined;
+        const createdAt = current?.createdAt ?? now;
+        return { threadId, name: SAVED, createdAt, state, saves: outcome.saves };
+      })
+      .pipe(Effect.mapError((cause) => fail("Could not save it.", cause)));
+    if (outcome.isTooBig)
+      return yield* fail(`A section can keep at most ${LIMITS.stateBytes} bytes.`);
+    return outcome.saves;
   });
 
   const loaded: BoardPieceService["Service"]["loaded"] = Effect.fn("BoardPieces.loaded")(
@@ -245,36 +370,38 @@ const make = Effect.gen(function* () {
               error: redactCredentials(
                 Result.isFailure(read)
                   ? read.failure
-                  : `It loaded over ${LIMITS.resultBytes} bytes. Have \`load\` return only what the card draws.`,
+                  : `It loaded over ${LIMITS.resultBytes} bytes. Have \`load\` return only what is drawn.`,
               ).slice(0, ERROR_CHARS),
               everySeconds,
             };
-      let refused: string | null = null;
       yield* change(
         target,
         (current) => {
           if (current?.writtenAt !== writtenAt) return undefined;
-          if (
-            !(live in current.results) &&
-            Object.keys(current.results).length >= LIMITS.livesPerPiece
-          ) {
-            refused = `A piece has at most ${LIMITS.livesPerPiece} useLive.`;
-            return undefined;
-          }
-          return { ...current, results: { ...current.results, [live]: result } };
+          // Code can name its loads after what is on show, so the one unused the longest makes room.
+          const others = Object.entries(current.results)
+            .filter(([other]) => other !== live)
+            .toSorted(([, a], [, b]) => (b.checkedAt ?? "").localeCompare(a.checkedAt ?? ""))
+            .slice(0, LIMITS.livesPerPiece - 1);
+          return { ...current, results: { ...Object.fromEntries(others), [live]: result } };
         },
         { quiet: known?.error === result.error && same(known.data, result.data) },
       );
-      if (refused !== null) return yield* fail(refused);
     },
   );
 
   const limited = pieceLimiter(LIMITS);
+  const bot: BoardPieceService["Service"]["bot"] = (threadId) =>
+    botState(projections, threadId).pipe(
+      Effect.mapError((cause) => fail("The bot could not be read.", cause)),
+    );
+
   return BoardPieceService.of({
+    bot,
     list,
     get,
-    lines,
     write,
+    remove,
     control,
     save: Effect.fnUntraced(function* (input) {
       return yield* limited(itemId(input), save(input));

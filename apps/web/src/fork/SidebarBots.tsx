@@ -84,10 +84,7 @@ export function useSidebarBots(shown: boolean, activeThreadRef: ScopedThreadRef 
   };
 }
 
-export function useBotMark(
-  threads: readonly EnvironmentThreadShell[],
-  own: EnvironmentThreadShell,
-) {
+function useBotMark(threads: readonly EnvironmentThreadShell[], own: EnvironmentThreadShell) {
   const visited = useUiStateStore((state) => state.threadLastVisitedAtById);
   return resolveBotMark(threads, own, (thread) =>
     resolveThreadLastVisitedAt(thread.lastVisitedAt, visited[keyOf(thread)]),
