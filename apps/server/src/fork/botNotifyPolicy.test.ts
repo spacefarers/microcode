@@ -132,6 +132,7 @@ function world(options: Record<string, unknown> = {}) {
       runId: string | null = null,
       /** Beside the question before it. */
       keeps = false,
+      { text = "Stop the run, please?", repeated = false } = {},
     ) => {
       const bot = botOf(id);
       // A question goes by its time, as the service names it.
@@ -146,9 +147,9 @@ function world(options: Record<string, unknown> = {}) {
             key,
             earlier: before ? [...before.earlier, before.key] : [],
             reminders: before ? before.reminders + 1 : 0,
-            text: "Stop the run, please?",
+            text,
             at: nowMs,
-            repeated: false,
+            repeated,
             runId,
           },
         ],
@@ -508,6 +509,32 @@ describe("pages", () => {
     w.merge("a").until(90);
     expect(w.log.at(-1)).toMatch(/clear quietly$/);
     expect(w.count("clear")).toBe(w.count("clear quietly"));
+  });
+
+  it("withdrawn before the bot asked leave its question to go out", () => {
+    const w = world().page("a").until(1.1).stop("a").until(1.2);
+    w.ask("a", "question", false, "run:0", false, { text: "Stop the run?" });
+    expect(w.until(60).log.slice(-2)).toEqual(["1.1 clear", "1.53 push a"]);
+  });
+
+  it("stand for nothing when only the words before them reached the phone", () => {
+    const w = world().page("a").until(0.2).page("a", 60, "Losing data. Stop?").until(0.3);
+    w.ask("a", "question", false, "run:12000").until(0.4).stop("a").until(60);
+    expect(w.count("push a")).toBe(1);
+  });
+
+  it("hold back no question that a reminder merged in from another run", () => {
+    const w = world().working(1).page("a", 20).ask("a", "question", false, "run:60000");
+    w.working(5).ask("a", "question", false, "run:other", true).working(120).merge("a");
+    expect(w.until(400).count("push a")).toBe(1);
+  });
+
+  it("nobody answered let a new question through, but not the same again", () => {
+    const missed = () => world().page("a", 20).until(1).ask("a", "question", false, "run:0");
+    const next = (text: string) =>
+      missed().until(21).ask("a", "question", false, "run:after", true, { text, repeated: true });
+    expect(next("I stopped it. Restart tomorrow?").until(600).count("push")).toBe(1);
+    expect(next("Stop the run?").until(600).count("push")).toBe(0);
   });
 
   it("do not cover another question asked before them in the same run", () => {

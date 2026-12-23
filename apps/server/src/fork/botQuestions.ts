@@ -4,8 +4,8 @@ import {
   CommandId,
   MessageId,
   type OrchestrationV2ConversationMessage,
+  type OrchestrationV2Command,
   type OrchestrationV2ThreadShell,
-  RunId,
   type ThreadGroup,
   type ThreadId,
 } from "@t3tools/contracts";
@@ -39,7 +39,6 @@ const REMINDERS_MAX = 3;
 /** Older questions stay open, but belong to work the person has moved on from. */
 const REMIND_MAX_AGE_MS = 72 * 3_600_000;
 export const QUESTION_REMINDER_PREFIX = "message:bot-question-reminder:";
-const RESTARTED_PREFIX = "message:restart-continuation:";
 /** Messages this server has read, so a question closed since is not opened by a late update. */
 const READ_KEPT = 1_000;
 /** How far back a sweep looks for a question that a restart or an error kept off the list. */
@@ -62,6 +61,10 @@ type Threads<E, F> = {
     readonly expectedGroup: ThreadGroup;
   }) => Effect.Effect<unknown, F>;
 };
+
+/** Handed to another machine, where the bot asks its open questions again. */
+export const hasMoved = ({ handoff }: OrchestrationV2ThreadShell) => handoff?.state === "departed";
+export const isMoving = ({ handoff }: OrchestrationV2ThreadShell) => handoff?.state === "departing";
 
 /** Changes a bot's open questions, again when another stamp got in between. Returns what is open. */
 export const changeQuestions = Effect.fn("BotQuestions.change")(function* <E, F>(
@@ -95,13 +98,17 @@ export const changeQuestions = Effect.fn("BotQuestions.change")(function* <E, F>
 
 /**
  * Tells the bot something once. A refused command is refused for good under its id, so a later
- * attempt needs another; the message keeps its own, which nothing was stored under.
+ * attempt needs another, unless one of those got the message through already.
  */
 const tellOnce = Effect.fnUntraced(function* (
-  engine: Orchestrator.OrchestratorV2["Service"],
-  command: Parameters<Orchestrator.OrchestratorV2["Service"]["dispatch"]>[0],
+  { engine, projections }: Services,
+  command: Extract<OrchestrationV2Command, { readonly type: "message.dispatch" }>,
 ) {
   const random = yield* SecureRandom.SecureRandom;
+  const { messages } = yield* projections.getThreadRecords(command.threadId, ["messages"], {
+    messageIds: [command.messageId],
+  });
+  if (messages.length > 0) return;
   yield* engine.dispatch(command).pipe(
     Effect.catch(() =>
       Effect.flatMap(random.uuidV4(), (attempt) =>
@@ -113,6 +120,11 @@ const tellOnce = Effect.fnUntraced(function* (
     ),
   );
 });
+
+interface Services {
+  readonly engine: Orchestrator.OrchestratorV2["Service"];
+  readonly projections: ProjectionStore.ProjectionStoreV2["Service"];
+}
 
 /** The questions without those `closes` picks, or the same list when it picks none. */
 export const without = (
@@ -206,10 +218,16 @@ export const startQuestions = Effect.fnUntraced(function* <E>(
       const [only, ...others] = messages;
       if (only === undefined || others.length > 0) return null;
       if (only.id.startsWith(QUESTION_REMINDER_PREFIX)) return only.text;
-      // After a restart, the turn goes on in a run of its own.
-      runId = only.id.startsWith(RESTARTED_PREFIX)
-        ? RunId.make(only.id.slice(RESTARTED_PREFIX.length))
-        : null;
+      // A turn that was cut off goes on in a later run.
+      const { runs } = yield* projections.getThreadRecords(message.threadId, ["runs"], {
+        runIds: [runId],
+      });
+      const [run] = runs;
+      runId =
+        run?.restartContinuationOfRunId ??
+        run?.manualContinuationOfRunId ??
+        run?.usageLimitContinuationOfRunId ??
+        null;
     }
     return null;
   });
@@ -310,22 +328,25 @@ export const startQuestions = Effect.fnUntraced(function* <E>(
     const reminder = questionReminder(questions, minutes, DateTime.toEpochMillis(now));
     if (reminder === null) return;
     const key = `${thread.id}:${reminder.key}`;
-    yield* tellOnce(engine, {
-      type: "message.dispatch",
-      commandId: CommandId.make(`server:bot-question-reminder:${key}`),
-      threadId: thread.id,
-      messageId: MessageId.make(`${QUESTION_REMINDER_PREFIX}${key}`),
-      text: reminder.text,
-      notification: {
-        source: { kind: "system" },
-        outcome: "updated",
-        summary: "Unanswered question",
+    yield* tellOnce(
+      { engine, projections },
+      {
+        type: "message.dispatch",
+        commandId: CommandId.make(`server:bot-question-reminder:${key}`),
+        threadId: thread.id,
+        messageId: MessageId.make(`${QUESTION_REMINDER_PREFIX}${key}`),
+        text: reminder.text,
+        notification: {
+          source: { kind: "system" },
+          outcome: "updated",
+          summary: "Unanswered question",
+        },
+        attachments: [],
+        dispatchMode: { type: "queue_after_active" },
+        createdBy: "agent",
+        creationSource: "server",
       },
-      attachments: [],
-      dispatchMode: { type: "queue_after_active" },
-      createdBy: "agent",
-      creationSource: "server",
-    });
+    );
     const reminded = new Set(questions.map(({ at }) => at));
     yield* changeQuestions(engine, thread.id, (open) =>
       open.map((question) =>
@@ -343,6 +364,7 @@ export const startQuestions = Effect.fnUntraced(function* <E>(
     for (const thread of threads) {
       if (!isBotGroup(thread.group) || thread.group.launched === true || thread.archivedAt !== null)
         continue;
+      if (isMoving(thread) || hasMoved(thread)) continue;
       yield* Effect.gen(function* () {
         if (!(yield* isBotMain(thread))) return;
         yield* catchUp(thread, now);
@@ -367,6 +389,7 @@ export const startQuestions = Effect.fnUntraced(function* <E>(
 /** The person will not answer these. The bot hears it, since it owns the work that waited. */
 export const makeDismissQuestions = Effect.gen(function* () {
   const engine = yield* Orchestrator.OrchestratorV2;
+  const projections = yield* ProjectionStore.ProjectionStoreV2;
   const random = yield* SecureRandom.SecureRandom;
   return Effect.fn("BotQuestions.dismiss")(
     function* (threadId: ThreadId, questions: ReadonlyArray<string>) {
@@ -378,28 +401,31 @@ export const makeDismissQuestions = Effect.gen(function* () {
       const key = `${threadId}:${dismissed.map(({ at }) => at).join(",")}`;
       const one = dismissed.length === 1;
       // Told first: were only that to fail, the work would wait on a question nobody sees.
-      // A message would bring back a bot the person archived.
-      if (shell.settledOverride !== "settled")
-        yield* tellOnce(engine, {
-          type: "message.dispatch",
-          commandId: CommandId.make(`server:bot-question-dismissed:${key}`),
-          threadId,
-          messageId: MessageId.make(`${QUESTION_DISMISSED_PREFIX}${key}`),
-          text: [
-            `The user dismissed ${one ? "your question" : `${dismissed.length} of your questions`} without an answer:`,
-            listQuestions(dismissed),
-            `Don't ask ${one ? "it" : "them"} again. Drop the work that waited on ${one ? "it" : "them"}, or go on without the answer where that is safe. End your turn without a message unless the user must know something.`,
-          ].join("\n\n"),
-          notification: {
-            source: { kind: "system" },
-            outcome: "updated",
-            summary: one ? "Question dismissed" : "Questions dismissed",
+      // A message would bring back a bot the person archived, and cannot reach one that moved.
+      if (shell.settledOverride !== "settled" && !hasMoved(shell))
+        yield* tellOnce(
+          { engine, projections },
+          {
+            type: "message.dispatch",
+            commandId: CommandId.make(`server:bot-question-dismissed:${key}`),
+            threadId,
+            messageId: MessageId.make(`${QUESTION_DISMISSED_PREFIX}${key}`),
+            text: [
+              `The user dismissed ${one ? "your question" : `${dismissed.length} of your questions`} without an answer:`,
+              listQuestions(dismissed),
+              `Don't ask ${one ? "it" : "them"} again. Drop the work that waited on ${one ? "it" : "them"}, or go on without the answer where that is safe. End your turn without a message unless the user must know something.`,
+            ].join("\n\n"),
+            notification: {
+              source: { kind: "system" },
+              outcome: "updated",
+              summary: one ? "Question dismissed" : "Questions dismissed",
+            },
+            attachments: [],
+            dispatchMode: { type: "queue_after_active" },
+            createdBy: "agent",
+            creationSource: "server",
           },
-          attachments: [],
-          dispatchMode: { type: "queue_after_active" },
-          createdBy: "agent",
-          creationSource: "server",
-        });
+        );
       yield* changeQuestions(engine, threadId, (open) =>
         without(open, ({ at }) => questions.includes(at)),
       );

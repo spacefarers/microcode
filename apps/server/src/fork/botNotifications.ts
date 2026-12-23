@@ -60,7 +60,7 @@ import { ScheduledTaskWebhookOrigin } from "../scheduledTasks/ScheduledTaskServi
 import { forkParked } from "../serverActivation.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as Policy from "./botNotifyPolicy.ts";
-import { makeDismissQuestions } from "./botQuestions.ts";
+import { hasMoved, isMoving, makeDismissQuestions } from "./botQuestions.ts";
 import { isBotMain } from "./bots.ts";
 
 const PAGE_UNANSWERED_PREFIX = "message:bot-page-unanswered:";
@@ -163,10 +163,6 @@ const REQUEST_TEXT = {
   question: "Has a question for you. Open Microcode to answer.",
   approval: "Needs your approval. Open Microcode to decide.",
 };
-
-/** Handed to another machine, which notifies for it from then on. */
-const hasMoved = ({ handoff }: OrchestrationV2ThreadShell) =>
-  handoff?.state === "departing" || handoff?.state === "departed";
 
 type Main = Policy.Bot & {
   readonly shell: OrchestrationV2ThreadShell;
@@ -342,7 +338,8 @@ const make = Effect.gen(function* () {
       botId: shell.group!.id,
       name: shell.group!.name,
       ...(relevant ? yield* readAnswered(shell.id) : { answeredAt: null, readAt: null }),
-      archived: shell.settledOverride === "settled",
+      // On its way to another machine it sends nothing, but the move may still fail.
+      archived: shell.settledOverride === "settled" || isMoving(shell),
       asks,
     } satisfies Main;
   });
@@ -514,7 +511,7 @@ const make = Effect.gen(function* () {
         `The user has not answered your page: ${page.question}`,
         page.seenAt !== undefined
           ? `They silenced it at ${page.seenAt}, so they have seen it.`
-          : page.sends > 0
+          : page.sends > 0 && Policy.hasReached(page)
             ? `It sounded ${page.sends} ${page.sends === 1 ? "time" : "times"} on their phone.`
             : page.soft
               ? "It reached their phone as an ordinary push, without the page sound."
@@ -542,6 +539,7 @@ const make = Effect.gen(function* () {
     switch (step.type) {
       case "answered":
       case "forget":
+      case "link":
       case "skip":
         return null;
       case "push":
@@ -559,7 +557,8 @@ const make = Effect.gen(function* () {
           );
         const { name, archived } = mains.find((main) => main.threadId === threadId)!;
         // Only one that sounded has a place on the lock screen to update.
-        if (missed && (page.sends === 0 || page.seenAt !== undefined || archived)) return null;
+        if (missed && (page.lastSentAt === null || page.seenAt !== undefined || archived))
+          return null;
         const { key } = page;
         const urgent = hideDetails ? "a bot needs an answer" : name;
         return yield* send({
@@ -669,7 +668,7 @@ const make = Effect.gen(function* () {
       const outcome = yield* execute(step, mains, botNotifications, nowMs);
       const doneMs = yield* Clock.currentTimeMillis;
       yield* update((current) => Policy.record(current, step, outcome, doneMs));
-      if (step.type === "answered" || step.type === "forget" || step.type === "skip") continue;
+      if (["answered", "forget", "link", "skip"].includes(step.type)) continue;
       // A send takes seconds, and the person may have answered another bot meanwhile.
       ({ mains, stamped } = yield* readMains);
     }
@@ -915,6 +914,7 @@ const make = Effect.gen(function* () {
       const text = reply.action === "reply" ? reply.text.trim() : ask.choices[reply.choice - 1];
       if (text === undefined || text === "") return "invalid";
       yield* cleared;
+      const nowMs = yield* Clock.currentTimeMillis;
       const deliver = threads.sendToThread({
         projectId: shell.projectId,
         threadId,
@@ -932,6 +932,7 @@ const make = Effect.gen(function* () {
         ? deliver
         : reopenAfter(threadId, page.key, PAGE_HELD_MS).pipe(
             Effect.andThen(deliver),
+            Effect.andThen(update((current) => Policy.reacted(current, threadId, nowMs))),
             Effect.ensuring(reopenAfter(threadId, page.key, 1)),
           );
       yield* notify;

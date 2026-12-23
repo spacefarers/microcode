@@ -13,6 +13,8 @@ const RETRY_MAX_MS = 3_600_000;
 /** Older questions belong to work the person has moved on from. */
 const QUESTION_MAX_AGE_MS = 3 * DAY_MS;
 const FORGET_AFTER_MS = 7 * DAY_MS;
+/** How long a bot may still be writing the question that its page was just answered for. */
+const CROSSED_MS = 60_000;
 const KEYS_KEPT = 200;
 const SENT_KEPT = 20;
 const RUNS_KEPT = 20;
@@ -55,11 +57,12 @@ const PagedRun = Schema.Struct({
   runId: Schema.String,
   question: Schema.String,
   answered: Schema.Boolean,
-  // Absent from what an older version saved.
+  // Absent from what an older version saved, whose runs stand for no question.
   key: Schema.optionalKey(Schema.String),
   at: Schema.optionalKey(Millis),
-  /** When the page was over. The run may go on to something new, so only the same words count. */
   endedAt: Schema.optionalKey(Millis),
+  /** The questions the page stands for, noted as they are asked: a reminder asks from another run. */
+  asks: Schema.optionalKey(Schema.Array(Schema.String)),
 });
 type PagedRun = typeof PagedRun.Type;
 
@@ -193,8 +196,14 @@ export type Step =
       readonly type: "answered";
       readonly threadId: string;
       readonly pending: ReadonlyArray<string>;
-      /** The notifications that stay. */
-      readonly sent: ReadonlyArray<SentAsk>;
+    }
+  /** The page of this run stands for a question that was just asked. */
+  | {
+      readonly type: "link";
+      readonly threadId: string;
+      readonly runId: string;
+      readonly page: string;
+      readonly key: string;
     }
   | { readonly type: "forget"; readonly threadId: string }
   /** Not to be sent: the person had it on the phone already, and one reminder is enough. */
@@ -224,25 +233,35 @@ const words = (text: string) =>
     ?.join(" ") ?? "";
 const sameQuestion = (a: string, b: string) => words(a) === words(b);
 
-const duringPage = ({ at = 0, endedAt, answered }: PagedRun, askedAt: number) =>
-  askedAt >= at && askedAt <= (endedAt ?? (answered ? 0 : Infinity));
+/**
+ * Whether a question only repeats what the bot paged about: whatever it asks in that run while the
+ * page is open, and later the same words, while the phone still shows the page or when its answer
+ * came as the bot was writing them.
+ */
+function repeatsPage({ missed, sent }: Conversation, paged: PagedRun, ask: Ask): boolean {
+  const { key, at = 0, endedAt = Infinity } = paged;
+  if (key === undefined) return false;
+  const same = sameQuestion(paged.question, ask.text);
+  if (paged.runId !== ask.runId) return same && ask.repeated && key === missed?.key;
+  if (ask.at >= at && ask.at <= endedAt) return true;
+  const shown = sent.some(({ keys }) => keys.includes(key));
+  const crossed = paged.answered && ask.at <= endedAt + CROSSED_MS;
+  return same && (endedAt === Infinity || crossed || shown);
+}
 
-/** Whether a question only repeats what the bot paged about in the same run. */
-const repeatsPage = (paged: PagedRun, { runId, text, at }: Ask) =>
-  paged.runId === runId && (sameQuestion(paged.question, text) || duringPage(paged, at));
+const standsFor = ({ asks = [] }: PagedRun, key: string) => asks.includes(key);
 
 /** The pages that stand for an open question, also as it was asked before a reminder. */
-const pagesOf = ({ pagedRuns }: Conversation, ask: Ask) =>
-  ask.kind !== "question"
-    ? []
-    : pagedRuns.flatMap((paged) =>
-        paged.key !== undefined &&
-        (repeatsPage(paged, ask) || ask.earlier.some((key) => duringPage(paged, askedAtOf(key))))
-          ? [paged.key]
-          : [],
-      );
+const pagesOf = ({ pagedRuns }: Conversation, { key, earlier }: Ask) =>
+  pagedRuns.flatMap((paged) =>
+    paged.key !== undefined && [key, ...earlier].some((asked) => standsFor(paged, asked))
+      ? [paged.key]
+      : [],
+  );
 
-const hasReached = ({ sends, soft, seenAt }: OpenPage) => sends > 0 || soft || seenAt !== undefined;
+/** Whether the person had this very page. One in other words carries on the count of sends. */
+export const hasReached = ({ lastSentAt, soft, seenAt }: OpenPage) =>
+  lastSentAt !== null || soft || seenAt !== undefined;
 
 /** Whether the person is at a computer, and since when they are not. */
 export function presence({
@@ -331,14 +350,19 @@ export function nextStep(world: World): Step {
     const bot = bots.get(threadId);
     // A deleted or archived bot waits on nobody.
     if (bot === undefined) return { type: "forget", threadId };
+    for (const ask of bot.asks) {
+      if (ask.kind !== "question") continue;
+      for (const paged of conversation.pagedRuns) {
+        if (standsFor(paged, ask.key) || !repeatsPage(conversation, paged, ask)) continue;
+        return { type: "link", threadId, runId: paged.runId, page: paged.key!, key: ask.key };
+      }
+    }
     const startedAt =
       conversation.page === null ? conversation.since : Date.parse(conversation.page.at);
     if (bot.answeredAt !== null && bot.answeredAt >= startedAt) {
       // A message decides no request and may not be about a question, so what was sent stays sent.
       const pending = bot.asks.flatMap(({ key, earlier }) => [key, ...earlier]);
-      const rest = { ...conversation, page: null, missed: null };
-      const sent = conversation.sent.filter((one) => stillWaits(rest, one, bot));
-      return { type: "answered", threadId, pending, sent };
+      return { type: "answered", threadId, pending };
     }
     if (
       conversation.page === null &&
@@ -458,24 +482,21 @@ export function nextStep(world: World): Step {
         if (conversation) {
           const { keys, covered = [], pagedRuns, page, reminded } = conversation;
           if (covered.includes(ask.key)) continue;
-          if (pagedRuns.some((paged) => repeatsPage(paged, ask))) continue;
-          const heard = ask.earlier.filter((key) => keys.includes(key) || seen(askedAtOf(key)));
-          // A reminder may merge in a question that the phone never had, and that one must get out.
-          const nothingNew = ask.earlier.every(
-            (key) =>
-              heard.includes(key) ||
-              covered.includes(key) ||
-              pagedRuns.some(
-                (paged) =>
-                  duringPage(paged, askedAtOf(key)) &&
-                  (page === null || paged.key !== page.key || hasReached(page)),
-              ),
+          if (pagedRuns.some((paged) => standsFor(paged, ask.key))) continue;
+          const paged = (key: string) =>
+            pagedRuns.some(
+              (one) =>
+                standsFor(one, key) && (page === null || one.key !== page.key || hasReached(page)),
+            );
+          const heard = ask.earlier.filter(
+            (key) => keys.includes(key) || paged(key) || seen(askedAtOf(key)),
           );
           // They hear of it twice, once from a reminder, and not again after a page they missed.
+          // A reminder may merge in a question that the phone never had, and that one must get out.
           const enough =
-            (reminded && (ask.reminders > 0 || ask.repeated)) ||
-            (ask.reminders > 1 && heard.length > 1);
-          if (nothingNew && enough) return { type: "skip", threadId: bot.threadId, key: ask.key };
+            ask.earlier.every((key) => heard.includes(key) || covered.includes(key)) &&
+            ((ask.reminders > 0 && reminded) || (ask.reminders > 1 && heard.length > 1));
+          if (enough) return { type: "skip", threadId: bot.threadId, key: ask.key };
         }
       }
       if (bot.archived) continue;
@@ -667,6 +688,12 @@ export function endPage(
   });
 }
 
+/** The person reacted without ending the page: the bot may push its questions again. */
+export const reacted = (state: NotifyState, threadId: string, nowMs: number): NotifyState =>
+  state.threads[threadId] === undefined
+    ? state
+    : patch(state, threadId, nowMs, { pushes: 0, reminded: false });
+
 /** The conversation once the person dismissed `asks`, and with them the page that stood for one. */
 export function dismissed(
   state: NotifyState,
@@ -677,13 +704,16 @@ export function dismissed(
   const conversation = state.threads[threadId];
   if (!conversation) return state;
   const { page, missed } = conversation;
-  const pages = asks.flatMap((ask) => pagesOf(conversation, ask));
+  // One dismissed at once may not be linked to its page yet.
+  const pages = asks.flatMap((ask) => [
+    ...pagesOf(conversation, ask),
+    ...conversation.pagedRuns.flatMap((paged) =>
+      repeatsPage(conversation, paged, ask) ? [paged.key!] : [],
+    ),
+  ]);
   const ended =
     page !== null && pages.includes(page.key) ? endPage(state, threadId, nowMs, false) : state;
-  // They reacted, as an answer would: the bot may push its next questions again.
-  return patch(ended, threadId, nowMs, {
-    pushes: 0,
-    reminded: false,
+  return patch(reacted(ended, threadId, nowMs), threadId, nowMs, {
     missed: missed !== null && pages.includes(missed.key) ? null : missed,
   });
 }
@@ -722,9 +752,20 @@ export function record(
         pagedRuns,
         keys: (before?.keys ?? []).filter((key) => step.pending.includes(key)),
         covered: (before?.covered ?? []).filter((key) => step.pending.includes(key)),
-        sent: step.sent,
+        // What no longer waits goes from here once its notification is cleared.
+        sent: before?.sent ?? [],
         // Strictly after the message, so it is not read as an answer again.
         since: nowMs + 1,
+      });
+    }
+    case "link": {
+      const { pagedRuns = [] } = state.threads[step.threadId] ?? {};
+      return patch(state, step.threadId, nowMs, {
+        pagedRuns: pagedRuns.map((paged) =>
+          paged.runId === step.runId && paged.key === step.page
+            ? { ...paged, asks: [...(paged.asks ?? []), step.key] }
+            : paged,
+        ),
       });
     }
     case "skip":
