@@ -441,7 +441,13 @@ export function PinView(props: {
                 {...(index === 0 && pin.from ? { from: pin.from } : {})}
               />
             ))}
-            <Exchanges exchanges={exchanges} markdown={markdown} locate={actions.locate} current />
+            <Exchanges
+              exchanges={exchanges}
+              markdown={markdown}
+              locate={actions.locate}
+              isRouted={isBoardRouter(routing)}
+              current
+            />
             {exchanges.some((exchange) => !exchange.done) ? (
               <p className="mb-1 flex items-center gap-1.5 text-muted-foreground text-xs">
                 <Spinner className="size-3" />
@@ -507,6 +513,8 @@ function Exchanges(props: {
   exchanges: readonly Exchange[];
   markdown: Markdown;
   locate: PinActions["locate"];
+  /** They are with the Board bot, which only hands on. */
+  isRouted: boolean;
   /** The thread replies go to now; an earlier one's questions were answered elsewhere. */
   current?: boolean;
   until?: number;
@@ -555,6 +563,11 @@ function Exchanges(props: {
             <BotHighlightLabel shown={highlight} />
             <ChatMarkdown text={shown.body} isStreaming={!exchange.done} {...props.markdown} />
             {routed}
+            {props.isRouted && exchange.isAstray ? (
+              <p className="mt-1.5 text-warning text-xs">
+                <T>This was not handed to anyone. Reply to try again.</T>
+              </p>
+            ) : null}
           </div>
         ) : exchange.done && routed.length === 0 ? (
           <p className="text-muted-foreground text-xs">
@@ -587,6 +600,7 @@ function EarlierLeg(props: {
         threadRef: scopeThreadRef(environmentId, leg.thread),
       }}
       locate={props.locate}
+      isRouted={isBoardRouter(projection.thread.group)}
       until={leg.until}
     />
   );

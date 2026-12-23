@@ -67,19 +67,16 @@ export function boardLayout(projection: Projection) {
 
 const HANDS_ON = new Set(["t3_thread_send", "t3_thread_launch"]);
 
+const THREAD_LINK_IN = /t3-thread:\/\/v2\//;
+const THREAD_LINK = /t3-thread:\/\/v2\/[^/\s)]+\/([^\s)]+)/g;
+
 /**
- * Threads a run handed its request to, so a comment can follow it: the ones its reply links to,
- * else the ones it sent to or launched, since models do not always link them.
+ * Threads a run handed its request to, so a comment can follow it: those it sent to or launched,
+ * and of several the ones its reply links to. A link alone is not enough, as models write them for
+ * launches that failed.
  */
 function routedThreads(projection: Projection, run: { readonly id: string }, reply: string) {
-  const linked = [...reply.matchAll(/t3-thread:\/\/v2\/([^/\s)]+)\/([^\s)]+)/g)].map(
-    ([, environmentId, id]) => ({
-      environmentId: decodeURIComponent(environmentId!),
-      id: decodeURIComponent(id!),
-    }),
-  );
-  if (linked.length > 0) return linked;
-  const ids = projection.visibleTurnItems.flatMap(({ item }) => {
+  const handed = projection.visibleTurnItems.flatMap(({ item }) => {
     if (item.type !== "dynamic_tool" || item.runId !== run.id) return [];
     if (!HANDS_ON.has(resolveT3McpToolId(item.toolName) ?? "")) return [];
     const id = compactDynamicToolOutput(item.output)?.threadId;
@@ -88,7 +85,10 @@ function routedThreads(projection: Projection, run: { readonly id: string }, rep
     const on = Predicate.isObject(input) ? input.environmentId : undefined;
     return id ? [{ environmentId: typeof on === "string" ? on : null, id }] : [];
   });
-  return [...new Map(ids.map((routed) => [routed.id, routed])).values()];
+  const all = [...new Map(handed.map((routed) => [routed.id, routed])).values()];
+  const links = new Set([...reply.matchAll(THREAD_LINK)].map(([, id]) => decodeURIComponent(id!)));
+  const linked = all.filter(({ id }) => links.has(id));
+  return linked.length > 0 ? linked : all;
 }
 
 /** A thread's latest finished answer after `since` (and by `until`, epoch ms), or null while it has none. */
@@ -210,6 +210,7 @@ export function pinExchanges(
             sentAt: opener.createdAt,
             done: true,
             queued: false,
+            isAstray: false,
             stays: commentStays(opener.text),
             routes: [],
           },
@@ -220,18 +221,22 @@ export function pinExchanges(
       if (!sent) return [];
       const run = projection.runs.find((candidate) => candidate.userMessageId === messageId);
       const reply = run && replies.has(run.id) ? replies.get(run.id)!.text : null;
+      const isOver = run?.completedAt != null;
+      // Known as soon as the work is handed on; what the reply links to once it is all there.
+      const routes = run ? routedThreads(projection, run, isOver ? (reply ?? "") : "") : [];
       return [
         {
           messageId,
           text: withoutQuote(sent.text) as string | null,
           reply: reply === null ? null : withoutBoardBlocks(reply),
           sentAt: sent.createdAt,
-          done: run?.completedAt != null,
+          done: isOver,
           /** The bot is on something else first. */
           queued: run?.status === "queued",
           stays: null,
-          // Known as soon as the work is handed on; what the reply links to once it is all there.
-          routes: run ? routedThreads(projection, run, run.completedAt ? (reply ?? "") : "") : [],
+          routes,
+          /** The reply says who has it, but it was handed to nobody. */
+          isAstray: isOver && routes.length === 0 && THREAD_LINK_IN.test(reply ?? ""),
         },
       ];
     }),
