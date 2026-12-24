@@ -269,7 +269,7 @@ function useSettingsIndexSections(): SettingsListSection[] {
       rows: [
         serverPage("SettingsProviderAccounts", "person.crop.circle", gt`Providers`),
         serverPage("SettingsThreads", "text.bubble", gt`Threads`),
-        page("SettingsScheduledTasks", "clock", gt`Scheduled tasks`),
+        // microcode: no Scheduled tasks; agents wake themselves
       ],
     },
     {

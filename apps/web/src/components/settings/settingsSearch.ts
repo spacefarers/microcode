@@ -165,7 +165,7 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
       "/settings/threads",
       "/settings/browser",
       "/settings/devices",
-      "/settings/scheduled-tasks",
+      // microcode: no Scheduled tasks; agents wake themselves
     ],
   },
   {
@@ -1942,6 +1942,7 @@ export function filterAvailableSettingsSearchItems(
       // microcode: the old thread Archive page and its confirmation setting are gone
       item.to !== "/settings/archived" &&
       item.id !== "archive-confirmation" &&
+      item.to !== "/settings/scheduled-tasks" && // microcode: agents wake themselves
       (!item.cloudOnly || availability.hasCloudPublicConfig) &&
       (!item.environmentOnly || availability.hasEnvironment) &&
       (!item.providerSettingsOnly || availability.hasProviderSettingsEnvironment) &&

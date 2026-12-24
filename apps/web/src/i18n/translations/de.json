@@ -10593,7 +10593,8 @@
       }
     ]
   ],
-  "5d10a3131a8d5949": "Automatisierung",
+  "49febc57d9c61e8a": "Geplante Nachricht",
+  "28cc594fcf9469bb": "Wecktermin",
   "5582011065039481": "Agent",
   "d506b798402041ab": "Jetzt senden",
   "0a390286be34ef82": "Wird gespeichert",
@@ -10601,7 +10602,6 @@
   "49414ffb9aed57ab": "Aus der Warteschlange entfernen",
   "de5c52c3f47ff209": "Von T3 Code gesendet",
   "ded43a280aed9f20": "Thread öffnen",
-  "7635dd64bbbe10ec": "Automatisierung öffnen",
   "6f0e108a57a89d78": "Pull Requests nicht verfügbar",
   "41a63028636d3638": "Aktualisiere den T3-Code-Server dieser Umgebung, um Pull Requests zu durchsuchen.",
   "9d4dd7d1d3c2c1bf": "Issues nicht verfügbar",
@@ -19170,6 +19170,7 @@
   "077f9ec884e17e9e": "Mikrofon einschalten",
   "7777229329a92acb": "Mikrofon stummschalten",
   "cc542f625db37f50": "Auflegen",
+  "502983478314c6e2": "Aufgewacht",
   "fb9076bf2ea3acf8": [["bot"], " hat eine Frage"],
   "7c48331157b55c6d": "Benachrichtigungen…",
   "b1fc079e065e4b28": "Oben anheften",
@@ -19240,6 +19241,8 @@
     ]
   ],
   "73faa8f7bfcc6af0": ["Wacht in ", ["time"], " auf"],
+  "22131f57c4fa650a": ["Der letzte Wecktermin ist fehlgeschlagen. Neuer Versuch in ", ["time"]],
+  "ed874161df3496d9": "Wecktermin pausiert",
   "1778cf8dc1c984ec": "Der Agent endete ohne nächsten Wecktermin",
   "38526f785f2637d9": "Verbinde dich erneut mit dieser Umgebung, um anzurufen.",
   "9eef6c4b1c023fee": [["title"], " aktivieren"],

@@ -61,8 +61,6 @@ export function VoiceCallMenu(props: { readonly environmentId: EnvironmentId }) 
             return router.navigate({ to: "/settings" });
           case "voiceSettings":
             return router.navigate({ to: "/settings/voice" });
-          case "scheduledTasks":
-            return router.navigate({ to: "/settings/scheduled-tasks" });
         }
       },
     });

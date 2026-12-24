@@ -37,7 +37,7 @@ model.
   on worktree creation and on settle, so saving one needs `orchestration:operate` on top of
   `settings:write`, whether it arrives in a settings patch or a project update. A scheduled
   task's gate script is the same kind of host command and rides on the task's
-  `orchestration:operate` save; agents cannot set one because MCP `schedule_task` omits it.
+  `orchestration:operate` save; Microcode refuses those saves, because it only runs wakes.
   The check command of `wake_me` is one an agent can set. It skips the agent's sandbox and
   approvals, so the thread must have full access both when it is set and each time it runs, and
   ordinary task saves cannot carry one.

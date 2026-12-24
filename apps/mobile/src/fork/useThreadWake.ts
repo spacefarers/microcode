@@ -53,7 +53,11 @@ export function useThreadWake(
       ? title
       : wake.state === "sleeping"
         ? gt`Wakes in ${{ time }}: ${{ title }}`
-        : gt`No longer watching: ${{ title }}`;
+        : wake.state === "retrying"
+          ? gt`Wake failed, tries again in ${{ time }}: ${{ title }}`
+          : wake.state === "paused"
+            ? gt`Wake paused: ${{ title }}`
+            : gt`No longer watching: ${{ title }}`;
   const status =
     wake.state === "watching"
       ? gt`${plural(
@@ -66,8 +70,12 @@ export function useThreadWake(
         )}`
       : wake.state === "sleeping"
         ? gt`Wakes in ${{ time }}.`
-        : gt`The agent ended without a next wake.`;
-  const stop = wake.state === "lost" ? gt`Dismiss` : gt`Stop waiting`;
+        : wake.state === "retrying"
+          ? gt`The last wake failed. Tries again in ${{ time }}.`
+          : wake.state === "paused"
+            ? gt`This wake is paused.`
+            : gt`The agent ended without a next wake.`;
+  const stop = wake.state === "lost" || wake.state === "paused" ? gt`Dismiss` : gt`Stop waiting`;
   return {
     key: "wake",
     icon: wake.state === "watching" ? "eye" : "alarm",

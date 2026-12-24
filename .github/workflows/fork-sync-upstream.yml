@@ -1,4 +1,4 @@
-# microcode: manual upstream sync; the weekly sync is a Microcode scheduled task. Merges an
+# microcode: manual upstream sync; the weekly sync is a Microcode agent that wakes itself. Merges an
 # upstream ref into a michael/sync-upstream-YYYYMMDD branch with fork/sync-upstream.sh and opens
 # a pull request. When conflicts remain it pushes nothing and opens (or updates) an issue listing
 # them; resolve those locally with the same script.

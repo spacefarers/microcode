@@ -7,6 +7,7 @@ import {
   type RuntimeMode,
   type WakeMeInput,
 } from "@t3tools/contracts";
+import { wokenNote } from "@t3tools/shared/fork/threadWake";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Ref from "effect/Ref";
@@ -24,7 +25,13 @@ import * as EffectWorker from "../orchestration-v2/EffectWorker.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
-import { checkDelayMinutes, threadWakeId, WAKE_DROPPED_ERROR } from "./threadWakes.ts";
+import * as RetireAutomations from "./retireAutomations.ts";
+import {
+  checkDelayMinutes,
+  retryDelayMinutes,
+  threadWakeId,
+  WAKE_DROPPED_ERROR,
+} from "./threadWakes.ts";
 
 const START = "2026-12-21T09:00:00.000Z";
 const threadId = ThreadId.make("thread:waiting");
@@ -39,6 +46,7 @@ const withWaitingThread = <A, E>(
   test: (tools: {
     readonly printed: (output: string, code?: number) => void;
     readonly checksRun: () => number;
+    readonly failTurns: () => void;
     readonly arm: (
       wake: WakeMeInput,
     ) => Effect.Effect<
@@ -58,6 +66,8 @@ const withWaitingThread = <A, E>(
     const due = new Map<string, Effect.Effect<void>>();
     let output = { stdout: "", code: 0 };
     let checks = 0;
+    let failing = false;
+    const adapter = makeCapturingCodexAdapter(captured, { response: "ok", modelSelection });
     yield* sql`
       INSERT INTO projection_projects
         (project_id, title, workspace_root, scripts_json, created_at, updated_at, deleted_at)
@@ -65,7 +75,7 @@ const withWaitingThread = <A, E>(
     `;
     yield* Effect.gen(function* () {
       const service = yield* ScheduledTaskService.ScheduledTaskService;
-      const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
+      yield* EffectWorker.runDaemon.pipe(Effect.forkScoped);
       const events = yield* EventSink.EventSinkV2;
       const createdAt = DateTime.makeUnsafe(START);
       const thread = makeThread(threadId, createdAt, { projectId, runtimeMode, modelSelection });
@@ -84,6 +94,7 @@ const withWaitingThread = <A, E>(
         service,
         printed: (stdout, code = 0) => void (output = { stdout, code }),
         checksRun: () => checks,
+        failTurns: () => void (failing = true),
         arm: (wake) => service.armWake!({ thread, wake }),
         pass: Effect.fnUntraced(function* (minutes) {
           yield* TestClock.adjust(`${minutes} minutes`);
@@ -96,7 +107,6 @@ const withWaitingThread = <A, E>(
               Effect.orDie,
             );
           }
-          yield* worker.drain().pipe(Effect.orDie);
           yield* service.subscribeList().pipe(
             Stream.filter(({ tasks }) => tasks.every((task) => !task.lastRunInProgress)),
             Stream.runHead,
@@ -107,33 +117,63 @@ const withWaitingThread = <A, E>(
       });
     }).pipe(
       Effect.provide(
-        makeScheduledTaskServiceLayer({
-          sql,
-          adapters: [makeCapturingCodexAdapter(captured, { response: "ok", modelSelection })],
-          processRunner: {
-            run: () =>
-              Effect.sync(() => {
-                checks++;
-                return {
-                  ...output,
-                  stderr: "",
-                  timedOut: false,
-                  stdoutTruncated: false,
-                  stderrTruncated: false,
-                  stdoutInvalidUtf8: false,
-                  stderrInvalidUtf8: false,
-                } as never;
-              }),
-          },
-          scheduler: {
-            register: (name, work) =>
-              Effect.context<Effect.Services<typeof work>>().pipe(
-                Effect.map((context) => {
-                  due.set(name, work.pipe(Effect.provideContext(context), Effect.ignore));
+        makeScheduledTaskServiceLayer(
+          {
+            sql,
+            adapters: [
+              {
+                ...adapter,
+                openSession: (input) =>
+                  adapter.openSession(input).pipe(
+                    Effect.map((session) => ({
+                      ...session,
+                      events: session.events.pipe(
+                        Stream.map((event) =>
+                          failing && event.type === "turn.terminal"
+                            ? {
+                                ...event,
+                                status: "failed" as const,
+                                failureItemOrdinal: event.runOrdinal * 100 + 2,
+                                failure: {
+                                  class: "provider_error" as const,
+                                  message: "Overloaded",
+                                  code: null,
+                                  retryable: false,
+                                },
+                              }
+                            : event,
+                        ),
+                      ),
+                    })),
+                  ),
+              },
+            ],
+            processRunner: {
+              run: () =>
+                Effect.sync(() => {
+                  checks++;
+                  return {
+                    ...output,
+                    stderr: "",
+                    timedOut: false,
+                    stdoutTruncated: false,
+                    stderrTruncated: false,
+                    stdoutInvalidUtf8: false,
+                    stderrInvalidUtf8: false,
+                  } as never;
                 }),
-              ),
+            },
+            scheduler: {
+              register: (name, work) =>
+                Effect.context<Effect.Services<typeof work>>().pipe(
+                  Effect.map((context) => {
+                    due.set(name, work.pipe(Effect.provideContext(context), Effect.ignore));
+                  }),
+                ),
+            },
           },
-        }),
+          RetireAutomations.layer,
+        ),
       ),
     );
   }).pipe(Effect.provide(SqlitePersistence.layerMemory));
@@ -154,11 +194,17 @@ it.effect("checks without the agent, then wakes it once with what changed", () =
       expect(prompt).toContain("Tell me when the post is back.");
       expect(prompt).toMatch(/404[^]*200/);
 
-      // The turn ended without a next wake or a stop, which the user must see.
+      expect(wokenNote({ scheduledTaskId: threadWakeId(threadId), text: prompt! })).toBe(
+        "Tell me when the post is back.",
+      );
+
+      // The turn ended without a next wake or a stop: the agent is asked once, then the user sees it.
+      yield* pass(1);
+      expect((yield* turns)[1]).toContain("ended without a next wake");
       const dropped = yield* service.find(threadWakeId(threadId));
       expect(dropped).toMatchObject({ enabled: false, lastRunError: WAKE_DROPPED_ERROR });
-      yield* pass(600);
-      expect(yield* turns).toHaveLength(1);
+      yield* pass(30);
+      expect(yield* turns).toHaveLength(2);
       expect(checksRun()).toBe(7);
     }),
   ),
@@ -228,4 +274,56 @@ it("slows an unchanged check to hourly, and never speeds up a slower one", () =>
     5, 5, 10, 20, 60,
   ]);
   expect(checkDelayMinutes(240, 500)).toBe(240);
+});
+
+it.effect("wakes the agent again, later each time, while its turns fail", () =>
+  withWaitingThread("full-access", ({ arm, failTurns, pass, service }) =>
+    Effect.gen(function* () {
+      yield* arm({ note: "Write the half-year report.", at: "2026-12-21T01:30:00-08:00" });
+      failTurns();
+      yield* pass(30);
+      yield* pass(0);
+      expect(yield* service.find(threadWakeId(threadId))).toMatchObject({
+        enabled: true,
+        lastRunStatus: "failed",
+        nextRunAt: "2026-12-21T09:35:00.000Z",
+      });
+      yield* pass(5);
+      yield* pass(0);
+      const retry = yield* service.find(threadWakeId(threadId));
+      expect(retry).toMatchObject({ runCount: 2, nextRunAt: "2026-12-21T09:45:00.000Z" });
+
+      yield* arm({ note: "Write the half-year report.", at: "2027-06-01T09:00:00-07:00" });
+      const { schedule, nextRunAt } = (yield* service.find(threadWakeId(threadId)))!;
+      expect(nextRunAt).toBe("2027-06-01T16:00:00.000Z");
+      expect(schedule).toMatchObject({ wake: { note: "Write the half-year report.", quiet: 0 } });
+      expect(schedule).not.toHaveProperty("wake.failures");
+    }),
+  ),
+);
+
+it.effect("runs nothing but wakes", () =>
+  withWaitingThread("full-access", ({ service }) =>
+    Effect.gen(function* () {
+      const refused = yield* Effect.flip(
+        service.upsert({
+          title: "Nightly",
+          prompt: "Run nightly",
+          enabled: true,
+          schedule: { type: "interval", everyMs: 60_000 },
+          projectId,
+          workspaceStrategy: { type: "root" },
+          modelSelection,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+        }),
+      );
+      expect(refused.message).toBe(RetireAutomations.AUTOMATIONS_RETIRED_ERROR);
+      expect((yield* service.list()).tasks).toEqual([]);
+    }),
+  ),
+);
+
+it("waits longer between failed turns, but never gives up for more than six hours", () => {
+  expect([1, 2, 3, 7, 40].map(retryDelayMinutes)).toEqual([5, 10, 20, 320, 360]);
 });

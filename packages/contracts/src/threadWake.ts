@@ -18,16 +18,30 @@ export const ThreadWakeCheck = Schema.Struct({
 });
 export type ThreadWakeCheck = typeof ThreadWakeCheck.Type;
 
-/** Why a one-time task exists: an agent chose when it runs next. */
-export const ThreadWake = Schema.Struct({
+/**
+ * A wake as the task tools of older conversations list it. Frozen: a field added here would change
+ * the tools those conversations still send, and lose their prompt cache.
+ */
+export const ListedThreadWake = Schema.Struct({
   note: TrimmedNonEmptyString,
   /** Wakes in a row the agent said found nothing new. */
   quiet: Count,
   check: Schema.optional(ThreadWakeCheck),
 });
+
+/** Why a one-time task exists: an agent chose when it runs next. */
+export const ThreadWake = Schema.Struct({
+  ...ListedThreadWake.fields,
+  /** Woken turns in a row that failed. The server tries again, later each time. */
+  failures: Schema.optional(Count),
+  /** The last woken turn set no next wake, so the server asked the agent for one. */
+  reminded: Schema.optional(Schema.Boolean),
+});
 export type ThreadWake = typeof ThreadWake.Type;
 
 export const MAX_WAKE_DAYS = 30;
+/** `at` reaches further than `inMinutes`: work that repeats monthly or quarterly names a date. */
+export const MAX_WAKE_AT_DAYS = 366;
 export const DEFAULT_WAKE_CHECK_MINUTES = 5;
 
 export const WakeMeInput = Schema.Struct({

@@ -118,7 +118,7 @@ There is no App Store or Play listing. Install the iPhone app from TestFlight (s
 
 ## Syncing with upstream
 
-The fork merges upstream weekly, by a Microcode scheduled task. [FORK.md](./FORK.md) has the rules and the ledger of every file that differs from upstream.
+The fork merges upstream weekly, by a Microcode agent that wakes itself. [FORK.md](./FORK.md) has the rules and the ledger of every file that differs from upstream.
 
 ```bash
 fork/sync-upstream.sh --dry-run          # what the newest stable upstream tag would change
@@ -132,7 +132,7 @@ The script needs a clean working tree. It configures git for the fork (rerere, `
 2. Run `fork/check-fork.sh` (workflows, ledger, phone-home references, `microcode:` markers).
 3. Open a pull request and merge it with a **merge commit**. Squash or rebase makes the next sync conflict everywhere.
 
-The weekly sync is a Microcode scheduled task that runs this script and lands the merge on `main`. The **Fork sync upstream** workflow can still run it by hand (Actions → Run workflow) and opens the pull request, or an issue listing the conflicts. Add a `FORK_SYNC_TOKEN` secret (fine-grained token with Contents, Pull requests, Issues and Workflows write) so it can push merges that touch workflow files and so its pull requests start CI.
+The weekly sync is a Microcode agent that wakes itself each week, runs this script and lands the merge on `main`. The **Fork sync upstream** workflow can still run it by hand (Actions → Run workflow) and opens the pull request, or an issue listing the conflicts. Add a `FORK_SYNC_TOKEN` secret (fine-grained token with Contents, Pull requests, Issues and Workflows write) so it can push merges that touch workflow files and so its pull requests start CI.
 
 ## Releases & iPhone install
 

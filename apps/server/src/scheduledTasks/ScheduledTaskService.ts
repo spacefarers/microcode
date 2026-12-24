@@ -74,7 +74,6 @@ import {
   makeThreadWakes,
   threadWakeId,
   threadWakeOf,
-  WAKE_DROPPED_ERROR,
 } from "../fork/threadWakes.ts"; // microcode
 import * as Scheduler from "../scheduling/Scheduler.ts";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
@@ -1284,16 +1283,13 @@ export const layer = Layer.effect(
               AND julianday(last_run_at) >= julianday(json_extract(schedule_json, '$.runAt'))
             RETURNING task_id
           `;
-          // microcode: a woken agent sets its next wake or stops; doing neither is shown, not lost
-          const dropped = yield* sql`
-            UPDATE scheduled_tasks
-            SET enabled = 0, last_run_status = 'failed', last_run_error = ${WAKE_DROPPED_ERROR}
-            WHERE task_id = ${taskId} AND last_run_at = ${startedAtIso}
-              AND pending_outcome_message_id = ${messageId} AND next_run_at IS NULL
-              AND json_extract(schedule_json, '$.wake') IS NOT NULL
-            RETURNING task_id
-          `;
-          if (cleared || unqueued || removed.length > 0 || dropped.length > 0) yield* notifyChanged;
+          // microcode: a woken agent sets its next wake or stops; doing neither is not lost
+          const wakeLeftOpen = yield* threadWakes.settleCompleted({
+            taskId,
+            startedAtIso,
+            messageId,
+          });
+          if (cleared || unqueued || removed.length > 0 || wakeLeftOpen) yield* notifyChanged;
           return yield* finished;
         }
         // A cancelled queued run never delivered its message, so it fails like any other end.
@@ -1309,6 +1305,15 @@ export const layer = Layer.effect(
           (run.status === "completed"
             ? "The turn ended without reading this prompt."
             : UNSUCCESSFUL_RUN_ERRORS[run.status]);
+        // microcode
+        yield* threadWakes.settleUnfinished({
+          taskId,
+          startedAtIso,
+          messageId,
+          runId: run.id,
+          status: run.status,
+          started: run.startedAt !== null,
+        });
         // Clears Queued in the same write, so no read sees the run as succeeded meanwhile.
         const updated = yield* sql`
           UPDATE scheduled_tasks

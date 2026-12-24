@@ -104,6 +104,7 @@ import * as PreviewAutomationBroker from "./PreviewAutomationBroker.ts";
 import * as OrchestratorHandlers from "./toolkits/orchestrator/handlers.ts";
 import * as CloseQuestion from "../fork/closeQuestion.ts"; // microcode
 import * as PageUser from "../fork/pageUser.ts"; // microcode
+import * as RetireAutomations from "../fork/retireAutomations.ts"; // microcode
 import { OrchestratorToolkit } from "./toolkits/orchestrator/tools.ts";
 import * as PreviewHandlers from "./toolkits/preview/handlers.ts";
 import {
@@ -384,6 +385,7 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
           Effect.map((thread) => isBotConversation(thread?.group)),
           Effect.orElseSucceed(() => false),
         );
+  const keepsScheduling = yield* RetireAutomations.makeKeepsScheduling; // microcode
   const lookupScope = yield* Effect.scope;
   // Every request reads it, and a remote added mid-thread shows the tools within a minute.
   const forgeOfThread = yield* Cache.make({
@@ -501,6 +503,9 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
       // microcode: a bot's conversation sorts threads under it with Thread groups off too
       threadGroups: threadGroups || botConversation,
       botConversation, // microcode
+      // microcode
+      keepsScheduling:
+        limited.thread !== undefined && (yield* keepsScheduling(limited.thread.threadId)),
       origin,
       ...(forge === undefined ? {} : { forge }),
       ...(toolExposure === undefined ? {} : { toolExposure }),

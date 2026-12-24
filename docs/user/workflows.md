@@ -2,7 +2,7 @@
 
 Workflows (Labs) are durable TypeScript scripts that chain agents, code steps, schedules, webhooks, issue/PR triggers, and human approvals into multi-stage runs that survive server restarts. Each completed step is checkpointed so restarts resume where they left off.
 
-Use a **scheduled task** for a single prompt on a timer or webhook; use a **workflow** for multi-stage pipelines (e.g., triage → fix → approval → release).
+To repeat a single request, [ask an agent](./project-settings.md#repeating-work-and-follow-ups); use a **workflow** for multi-stage pipelines (e.g., triage → fix → approval → release).
 
 ## Enable workflows
 

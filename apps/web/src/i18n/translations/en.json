@@ -10330,7 +10330,8 @@
       }
     ]
   ],
-  "5d10a3131a8d5949": "Automation",
+  "49febc57d9c61e8a": "Scheduled message",
+  "28cc594fcf9469bb": "Wake",
   "5582011065039481": "Agent",
   "d506b798402041ab": "Send now",
   "0a390286be34ef82": "Saving",
@@ -10338,7 +10339,6 @@
   "49414ffb9aed57ab": "Remove from queue",
   "de5c52c3f47ff209": "Sent by T3 Code",
   "ded43a280aed9f20": "Open thread",
-  "7635dd64bbbe10ec": "Open automation",
   "6f0e108a57a89d78": "Pull requests unavailable",
   "41a63028636d3638": "Update this environment's T3 Code server to browse pull requests.",
   "9d4dd7d1d3c2c1bf": "Issues unavailable",
@@ -18888,6 +18888,7 @@
   "077f9ec884e17e9e": "Unmute microphone",
   "7777229329a92acb": "Mute microphone",
   "cc542f625db37f50": "End call",
+  "502983478314c6e2": "Woke up",
   "fb9076bf2ea3acf8": [["bot"], " has a question"],
   "7c48331157b55c6d": "Notifications…",
   "b1fc079e065e4b28": "Pin to top",
@@ -18959,6 +18960,8 @@
     ]
   ],
   "73faa8f7bfcc6af0": ["Wakes in ", ["time"]],
+  "22131f57c4fa650a": ["The last wake failed. Tries again in ", ["time"]],
+  "ed874161df3496d9": "Wake paused",
   "1778cf8dc1c984ec": "The agent ended without a next wake",
   "38526f785f2637d9": "Reconnect to this environment to start a call.",
   "9eef6c4b1c023fee": ["Enable ", ["title"]],

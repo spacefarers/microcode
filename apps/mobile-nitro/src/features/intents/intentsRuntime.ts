@@ -29,21 +29,14 @@ type ThreadRef = { readonly environmentId: EnvironmentId; readonly threadId: Thr
 
 const catalogSourceAtom = Atom.make((get): IntentCatalogSource => {
   const labels = new Map<EnvironmentId, string>();
-  const scheduledTasks: Array<IntentCatalogSource["scheduledTasks"][number]> = [];
   for (const [environmentId, presentation] of get(environmentPresentations.presentationsAtom)) {
     labels.set(environmentId, presentation.entry.target.label);
-    if (presentation.connection.phase !== "connected") continue;
-    const tasks = get(serverEnvironment.scheduledTasksLive({ environmentId, input: {} }));
-    if (!AsyncResult.isSuccess(tasks)) continue;
-    for (const task of tasks.value.tasks) {
-      scheduledTasks.push({ environmentId, id: task.id, title: task.title });
-    }
   }
   return {
     labels,
     threads: get(environmentThreadShells.threadShellsAtom),
     projects: get(environmentProjects.projectsAtom),
-    scheduledTasks,
+    scheduledTasks: [], // microcode: agents wake themselves, so there is no task to run
   };
 }).pipe(Atom.withLabel("nitro:intent-catalog-source"));
 

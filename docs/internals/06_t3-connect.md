@@ -4,7 +4,7 @@ T3 Connect uses Clerk for cloud identity. The relay manages environment links, b
 credentials, and managed tunnel allocations. Regular HTTP and WebSocket traffic goes directly from
 clients to the environment's tunnel hostname—the relay Worker is not in the data path.
 
-The one forwarded exception is automation webhooks
+The one forwarded exception is webhooks, for workflows and for answers to bots' notifications
 ([`HookForwarder.ts`](../../infra/relay/src/hooks/HookForwarder.ts)), which give senders a stable
 URL while leaving token/signature verification to the environment and keeping bodies/tokens out of
 traces. Opt-in offline holding stores raw webhook requests in a per-link Durable Object

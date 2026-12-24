@@ -1,6 +1,6 @@
 # Fork rules
 
-This repository is Microcode, a private fork of [T3 Code](https://github.com/pingdotgg/t3code) that merges upstream weekly (a Microcode scheduled task runs the sync). These rules apply on top of AGENTS.md. Product-facing docs are in [MICROCODE.md](./MICROCODE.md).
+This repository is Microcode, a private fork of [T3 Code](https://github.com/pingdotgg/t3code) that merges upstream weekly (a Microcode agent that wakes itself runs the sync). These rules apply on top of AGENTS.md. Product-facing docs are in [MICROCODE.md](./MICROCODE.md).
 
 ## Rules
 
@@ -311,7 +311,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/server/src/{peer/handoff/HandoffGit,vcs/GitVcsDriver}.ts`                                                                                           | M      | Commits written to users' repos carry Microcode's identity                                                     |
 | `packages/source-control-github/src/server/githubStackRebase.ts`                                                                                          | M      | Stack-rebase commits carry Microcode's identity                                                                |
 | `packages/shared/src/fork/{commitIdentity,docsUrl,cliInstall,previewSamples}.ts`                                                                          | A      | Fork commit identity, docs links, installer command and settings preview samples                               |
-| `apps/web/src/components/settings/{MultipleAccountsNote.tsx,settingsSearch.ts}`                                                                           | M      | Help links open the fork's docs; command search names the fork's CLI                                           |
+| `apps/web/src/components/settings/{MultipleAccountsNote.tsx,settingsSearch.ts}`                                                                           | M      | Help links open the fork's docs; command search names the fork's CLI; no Scheduled tasks page                  |
 | `apps/web/src/components/workflows/WorkflowInbox.tsx`                                                                                                     | M      | Help link opens the fork's docs                                                                                |
 | `packages/contracts/src/environmentHttp.ts`                                                                                                               | M      | Troubleshooting links open the fork's docs                                                                     |
 | `apps/web/src/versionSkew.ts`                                                                                                                             | M      | Manual update commands use the fork's CLI or installer, never an npm runner; compares fork build numbers       |
@@ -343,7 +343,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/server/src/mcp/toolkits/thread/{handlers,tools}.ts`                                                                                                                    | M      | Agents' archive and unarchive act as settle and unsettle; tool text calls settling Archive; no bot question stamp; bots move threads in one call |
 | `apps/server/src/mcp/{WorktreeMcpService,toolkits/attachment/handlers,toolkits/project/tools}.ts`                                                                            | M      | Agent-facing messages use Archive for settling and no longer mention the old thread archive                                                      |
 | `apps/server/src/orchestration-v2/{GuestShareDecider,ThreadManagementService}.ts`                                                                                            | M      | Messages no longer describe the old thread archive as a state users can reach                                                                    |
-| `apps/server/src/{peer/handoff/ThreadHandoff,scheduledTasks/ScheduledTaskService,storageCleanup,ws}.ts`                                                                      | M      | User-facing messages say archive where they said settle; a moved bot hears which questions to ask again                                          |
+| `apps/server/src/{peer/handoff/ThreadHandoff,scheduledTasks/ScheduledTaskService,storageCleanup,ws}.ts`                                                                      | M      | User-facing messages say archive where they said settle; a moved agent hears which questions to ask and which wake to set again                  |
 | `apps/server/stories/ThreadLifecycle.story.ts`                                                                                                                               | M      | Story expects the archive wording of settle blockers                                                                                             |
 | `packages/provider-core/src/server/orchestrationInstructions.ts`                                                                                                             | M      | Agents learn that users' Archive is the settle action                                                                                            |
 | `packages/contracts/src/orchestratorMcp.ts`                                                                                                                                  | M      | Tool schemas describe settled as Archived and the old archived flag as legacy; groups omit the bot's stamps                                      |
@@ -358,7 +358,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/mobile/src/Stack.tsx`                                                                                                                                                  | M      | The old Archive settings link opens Threads settings                                                                                             |
 | `apps/mobile/src/features/{home/ThreadUndoNotice.tsx,home/useThreadListActions.ts,issues/IssueRouteScreen.tsx,keyboard/CommandPalette.tsx}`                                  | M      | Settle reads as Archive; the old thread Archive leaves the palette                                                                               |
 | `apps/mobile/src/features/pull-requests/{pullRequestAgentTasks,usePullRequestAgentActions}.ts`                                                                               | M      | Linked threads read Archived when settled                                                                                                        |
-| `apps/mobile/src/features/settings/{components/AutoSettleDaysField.tsx,components/settings-page-targets.ts,settings-search.ts}`                                              | M      | Auto-archive copy; the old Archive settings page is unreachable                                                                                  |
+| `apps/mobile/src/features/settings/{components/AutoSettleDaysField.tsx,components/settings-page-targets.ts,settings-search.ts}`                                              | M      | Auto-archive copy; the old Archive and Scheduled tasks pages are unreachable                                                                     |
 | `apps/mobile/src/features/threads/{ThreadArrangementSheet.tsx,ThreadListSelectionBar.tsx,thread-list-items.tsx,threadList.ts}`                                               | M      | Settle reads as Archive; the old thread Archive leaves swipes, menus and bulk actions; groups offer Turn into bot; status shows as its icon      |
 | `apps/mobile/src/state/threadOutboxDelivery.ts`                                                                                                                              | M      | Undeliverable-thread toast no longer says to unarchive                                                                                           |
 | `apps/mobile-nitro/src/features/home/{ThreadArrangementSheet.tsx,ThreadListParts.tsx,ThreadListRow.tsx,ThreadListSelectionBar.tsx,threadListActions.ts,threadUndoNotice.ts}` | M      | Nitro trial: Settle reads as Archive; the old thread Archive leaves rows, swipes and bulk actions                                                |
@@ -435,56 +435,61 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 
 ### Server
 
-| Path                                                                 | Change | Reason                                                                                                               |
-| -------------------------------------------------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------- |
-| `apps/server/src/environment/ServerEnvironment.ts`                   | M      | Advertises `cloudVoiceStreaming`                                                                                     |
-| `apps/server/src/fork/LiveCloudSpeech.ts`                            | A      | Streams dictation to OpenAI while the person speaks; uploads the recording if that fails                             |
-| `apps/server/src/fork/upsampleSpeech.ts`                             | A      | 16 kHz dictation audio to the 24 kHz OpenAI's live models read                                                       |
-| `apps/server/src/speech/CloudSpeech.ts`                              | M      | Exposes the saved key and transcript finishing to the fork’s live services                                           |
-| `apps/server/src/speech/stream.ts`                                   | M      | The voice socket can stream to a cloud provider                                                                      |
-| `apps/server/src/fork/LiveCalls.ts`                                  | A      | Voice calls: GPT-Live sessions, the tools they use on threads, and spoken agent replies                              |
-| `apps/server/src/fork/liveCallPrompt.ts`                             | A      | Voice and backend instructions and tool definitions for calls                                                        |
-| `apps/server/src/speech/http.ts`                                     | M      | `POST /api/voice/calls`                                                                                              |
-| `apps/server/src/fork/botCommand.ts`                                 | A      | `microcode bot add` and `remove`, for bridges and scripts                                                            |
-| `apps/server/src/mcp/McpInvocationContext.ts`                        | M      | Offers the thread group tool to the owner's CLI, which assigns bots with it                                          |
-| `apps/server/src/mcp/spawnGroup.ts`                                  | M      | What a bot launches joins the bot                                                                                    |
-| `apps/server/src/fork/threadWakes.ts`                                | A      | `wake_me`: agents choose their next wake; the server runs their checks without a model                               |
-| `apps/server/src/mcp/toolkits/orchestrator/handlers.ts`              | M      | Handles `wake_me`; a bot cannot stop its own conversation                                                            |
-| `apps/server/src/mcp/toolkits/orchestrator/tools.ts`                 | M      | Declares `wake_me`; `schedule_task` is for set times                                                                 |
-| `apps/server/src/fork/bots.ts`                                       | A      | Tells a bot's main thread it is a bot, wakes it with results and its open threads, saves notes                       |
-| `apps/server/src/fork/codexBotContext.ts`                            | A      | A bot's instructions as Codex context entries under its size limit                                                   |
-| `apps/server/src/mcp/toolkits/project/handlers.ts`                   | M      | A bot hears back from threads it launches without asking to; their brief carries its notes                           |
-| `apps/server/src/orchestration-v2/Adapters/CodexAdapter.ts`          | M      | Sends a bot its instructions; its question tool holds no turn                                                        |
-| `apps/server/src/orchestration-v2/runtimeLayer.ts`                   | M      | Adds bots to the runtime policy                                                                                      |
-| `apps/server/src/auth/RpcAuthorization.ts`                           | M      | Read scope for `pullRequests.checkLogs`                                                                              |
-| `apps/server/src/observability/RpcInstrumentation.ts`                | M      | Traces the check log and rerun RPCs as pull request calls                                                            |
-| `apps/server/src/pullRequest/PullRequestService.ts`                  | M      | Advertises check logs and reruns; passes the bypass-rules merge and its permission                                   |
-| `apps/server/src/fork/botNotes.ts`                                   | A      | A bot's notes file: given to each thread it launches, filled from their final messages                               |
-| `apps/server/src/fork/botQuestions.ts`                               | A      | Keeps a bot's questions open until answered, closed or dismissed, and wakes it to ask again, with backoff and a cap  |
-| `apps/server/src/fork/botThreadMoves.ts`                             | A      | One rule files a thread under a bot from any client or tool, and says which bot hears its runs                       |
-| `apps/server/src/fork/agentAlerts.ts`                                | A      | Which threads may alert the phone by themselves: none, unless every thread may notify                                |
-| `apps/server/src/fork/botNotifications.ts`                           | A      | Reaches the person on their phone for a bot: presence, pushes, pages, answers from a notification                    |
-| `apps/server/src/fork/botNotifyPolicy.ts`                            | A      | Decides who gets told what, and when; no clock, database or network                                                  |
-| `apps/server/src/fork/pageUser.ts`                                   | A      | `page_user`, offered to a bot's own conversation alone                                                               |
-| `apps/server/src/mcp/McpToolAccess.ts`                               | M      | Accepts the bots-only condition on a tool that acts as its thread                                                    |
-| `apps/server/src/orchestration-v2/ProjectionStore.ts`                | M      | The relay's thread rows say whether a thread is a bot's; no run waits on its secret cards                            |
-| `apps/server/src/relay/AgentAwarenessRelay.ts`                       | M      | Publishes threads that may not alert with `alert: false`                                                             |
-| `apps/server/src/scheduledTasks/webhookRoute.ts`                     | M      | Takes answers from bots' notifications                                                                               |
-| `apps/server/src/fork/closeQuestion.ts`                              | A      | `close_question`, offered to a bot's own conversation alone                                                          |
-| `apps/server/src/fork/openQuestionsNote.ts`                          | A      | Names a bot's open questions after each message that may answer one                                                  |
-| `apps/server/src/orchestration-v2/ProviderTurnControlService.ts`     | M      | A message steered into a bot's turn names its open questions; marks automatic steers                                 |
-| `apps/server/src/orchestration-v2/ProviderTurnStartService.ts`       | M      | A message to a bot names its open questions                                                                          |
-| `apps/server/src/fork/serverBrowserProxy.ts`                         | A      | Parses optional `T3CODE_SERVER_BROWSER_PROXY` settings while keeping loopback previews direct                        |
-| `apps/server/src/preview/ServerBrowserContexts.ts`                   | M      | Applies optional server browser proxy, executable override, and desktop-Chrome footprint to headless sessions        |
-| `apps/server/src/fork/serverBrowserFootprint.ts`                     | A      | Aligns `chrome-headless-shell` headers, DOM/navigator footprint, and optional full-Chrome launch with desktop Chrome |
-| `apps/server/src/fork/botAsksInMessage.ts`                           | A      | Refuses a bot the question tools of Claude and Codex, which hold its turn until the person answers                   |
-| `apps/server/src/fork/botSecretCards.ts`                             | A      | A bot's secret cards stay open without holding its turn, and their answer wakes it                                   |
-| `apps/server/src/fork/secretCardNotes.ts`                            | A      | What `request_secret` tells a bot, without a new status in the tool list                                             |
-| `apps/server/src/orchestration-v2/ProviderRuntimeRecoveryService.ts` | M      | A restart keeps a bot's secret cards open                                                                            |
-| `apps/server/src/orchestration-v2/RestartBackgroundNote.ts`          | M      | A bot's open secret card does not stop its cut turn from going on after a restart                                    |
-| `apps/server/src/secrets/SecretRequests.ts`                          | M      | A bot's card can be answered after the run that opened it                                                            |
-| `apps/server/src/fork/steerMoves.ts`                                 | A      | A steer moves running work to the background or ends a wait; notices do neither                                      |
-| `apps/server/src/peer/PeerForwarding.ts`                             | M      | A steer ends a wait on a thread in a linked environment                                                              |
+| Path                                                                 | Change | Reason                                                                                                                                       |
+| -------------------------------------------------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/server/src/environment/ServerEnvironment.ts`                   | M      | Advertises `cloudVoiceStreaming`                                                                                                             |
+| `apps/server/src/fork/LiveCloudSpeech.ts`                            | A      | Streams dictation to OpenAI while the person speaks; uploads the recording if that fails                                                     |
+| `apps/server/src/fork/upsampleSpeech.ts`                             | A      | 16 kHz dictation audio to the 24 kHz OpenAI's live models read                                                                               |
+| `apps/server/src/speech/CloudSpeech.ts`                              | M      | Exposes the saved key and transcript finishing to the fork’s live services                                                                   |
+| `apps/server/src/speech/stream.ts`                                   | M      | The voice socket can stream to a cloud provider                                                                                              |
+| `apps/server/src/fork/LiveCalls.ts`                                  | A      | Voice calls: GPT-Live sessions, the tools they use on threads, and spoken agent replies                                                      |
+| `apps/server/src/fork/liveCallPrompt.ts`                             | A      | Voice and backend instructions and tool definitions for calls                                                                                |
+| `apps/server/src/speech/http.ts`                                     | M      | `POST /api/voice/calls`                                                                                                                      |
+| `apps/server/src/fork/botCommand.ts`                                 | A      | `microcode bot add` and `remove`, for bridges and scripts                                                                                    |
+| `apps/server/src/mcp/McpInvocationContext.ts`                        | M      | Offers the thread group tool to the owner's CLI, which assigns bots with it                                                                  |
+| `apps/server/src/mcp/spawnGroup.ts`                                  | M      | What a bot launches joins the bot                                                                                                            |
+| `apps/server/src/fork/threadWakes.ts`                                | A      | `wake_me`: agents choose their next wake; the server runs their checks without a model, retries failed wakes and asks for a missing next one |
+| `apps/server/src/mcp/toolkits/orchestrator/handlers.ts`              | M      | Handles `wake_me`; a bot cannot stop its own conversation                                                                                    |
+| `apps/server/src/mcp/toolkits/orchestrator/tools.ts`                 | M      | Declares `wake_me`; only older conversations are offered the scheduling tools                                                                |
+| `apps/server/src/fork/bots.ts`                                       | A      | Tells a bot's main thread it is a bot, wakes it with results and its open threads, saves notes                                               |
+| `apps/server/src/fork/codexBotContext.ts`                            | A      | A bot's instructions as Codex context entries under its size limit                                                                           |
+| `apps/server/src/mcp/toolkits/project/handlers.ts`                   | M      | A bot hears back from threads it launches without asking to; their brief carries its notes                                                   |
+| `apps/server/src/orchestration-v2/Adapters/CodexAdapter.ts`          | M      | Sends a bot its instructions; its question tool holds no turn                                                                                |
+| `apps/server/src/orchestration-v2/runtimeLayer.ts`                   | M      | Adds bots to the runtime policy; runs the scheduler for wakes alone                                                                          |
+| `apps/server/src/auth/RpcAuthorization.ts`                           | M      | Read scope for `pullRequests.checkLogs`                                                                                                      |
+| `apps/server/src/observability/RpcInstrumentation.ts`                | M      | Traces the check log and rerun RPCs as pull request calls                                                                                    |
+| `apps/server/src/pullRequest/PullRequestService.ts`                  | M      | Advertises check logs and reruns; passes the bypass-rules merge and its permission                                                           |
+| `apps/server/src/fork/botNotes.ts`                                   | A      | A bot's notes file: given to each thread it launches, filled from their final messages                                                       |
+| `apps/server/src/fork/botQuestions.ts`                               | A      | Keeps a bot's questions open until answered, closed or dismissed, and wakes it to ask again, with backoff and a cap                          |
+| `apps/server/src/fork/botThreadMoves.ts`                             | A      | One rule files a thread under a bot from any client or tool, and says which bot hears its runs                                               |
+| `apps/server/src/fork/agentAlerts.ts`                                | A      | Which threads may alert the phone by themselves: none, unless every thread may notify                                                        |
+| `apps/server/src/fork/botNotifications.ts`                           | A      | Reaches the person on their phone for a bot: presence, pushes, pages, answers from a notification                                            |
+| `apps/server/src/fork/botNotifyPolicy.ts`                            | A      | Decides who gets told what, and when; no clock, database or network                                                                          |
+| `apps/server/src/fork/pageUser.ts`                                   | A      | `page_user`, offered to a bot's own conversation alone                                                                                       |
+| `apps/server/src/mcp/McpToolAccess.ts`                               | M      | Accepts the bots-only condition on a tool that acts as its thread                                                                            |
+| `apps/server/src/orchestration-v2/ProjectionStore.ts`                | M      | The relay's thread rows say whether a thread is a bot's; no run waits on its secret cards                                                    |
+| `apps/server/src/relay/AgentAwarenessRelay.ts`                       | M      | Publishes threads that may not alert with `alert: false`                                                                                     |
+| `apps/server/src/scheduledTasks/webhookRoute.ts`                     | M      | Takes answers from bots' notifications                                                                                                       |
+| `apps/server/src/fork/closeQuestion.ts`                              | A      | `close_question`, offered to a bot's own conversation alone                                                                                  |
+| `apps/server/src/fork/openQuestionsNote.ts`                          | A      | Names a bot's open questions after each message that may answer one                                                                          |
+| `apps/server/src/orchestration-v2/ProviderTurnControlService.ts`     | M      | A message steered into a bot's turn names its open questions; marks automatic steers                                                         |
+| `apps/server/src/orchestration-v2/ProviderTurnStartService.ts`       | M      | A message to a bot names its open questions                                                                                                  |
+| `apps/server/src/fork/serverBrowserProxy.ts`                         | A      | Parses optional `T3CODE_SERVER_BROWSER_PROXY` settings while keeping loopback previews direct                                                |
+| `apps/server/src/preview/ServerBrowserContexts.ts`                   | M      | Applies optional server browser proxy, executable override, and desktop-Chrome footprint to headless sessions                                |
+| `apps/server/src/fork/serverBrowserFootprint.ts`                     | A      | Aligns `chrome-headless-shell` headers, DOM/navigator footprint, and optional full-Chrome launch with desktop Chrome                         |
+| `apps/server/src/fork/botAsksInMessage.ts`                           | A      | Refuses a bot the question tools of Claude and Codex, which hold its turn until the person answers                                           |
+| `apps/server/src/fork/botSecretCards.ts`                             | A      | A bot's secret cards stay open without holding its turn, and their answer wakes it                                                           |
+| `apps/server/src/fork/secretCardNotes.ts`                            | A      | What `request_secret` tells a bot, without a new status in the tool list                                                                     |
+| `apps/server/src/orchestration-v2/ProviderRuntimeRecoveryService.ts` | M      | A restart keeps a bot's secret cards open                                                                                                    |
+| `apps/server/src/orchestration-v2/RestartBackgroundNote.ts`          | M      | A bot's open secret card does not stop its cut turn from going on after a restart                                                            |
+| `apps/server/src/secrets/SecretRequests.ts`                          | M      | A bot's card can be answered after the run that opened it                                                                                    |
+| `apps/server/src/fork/steerMoves.ts`                                 | A      | A steer moves running work to the background or ends a wait; notices do neither                                                              |
+| `apps/server/src/peer/PeerForwarding.ts`                             | M      | A steer ends a wait on a thread in a linked environment                                                                                      |
+| `apps/server/src/fork/retireAutomations.ts`                          | A      | No scheduled tasks: pauses saved ones, refuses new ones, and drops their tools from each conversation when it is compacted                   |
+| `apps/server/src/mcp/McpToolExposure.ts`                             | M      | A search for reminders finds `wake_me`                                                                                                       |
+| `apps/server/src/orchestration-v2/ThreadSettlementService.ts`        | M      | A thread whose agent waits for its next wake is not archived by itself                                                                       |
+| `apps/server/src/provider/CodexDeveloperInstructions.ts`             | M      | Older conversations keep the instructions that name `schedule_task`                                                                          |
+| `apps/server/testkit/ScheduledTaskHarness.ts`                        | M      | Can run the wakes-only scheduler                                                                                                             |
 
 ### Web
 
@@ -515,7 +520,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/web/src/fork/BrowserSiteInfoPopover.tsx`                   | A      | Address bar TLS/security indicator and per-origin site permissions / external-app manager      |
 | `apps/web/src/fork/browserBookmarksStore.ts`                     | A      | Persistent bookmarks, 2,000-entry global history, and Omnibox suggestion ranker                |
 | `apps/web/src/components/chat/ComposerSurface.tsx`               | M      | Start point of the sent-message motion                                                         |
-| `apps/web/src/components/chat/TimelineUserMessageRow.tsx`        | M      | Sent-message motion's end point; media-only bubbles get no border                              |
+| `apps/web/src/components/chat/TimelineUserMessageRow.tsx`        | M      | Sent-message motion's end point; media-only bubbles get no border; a wake reads as a line      |
 | `apps/web/src/components/chat/sendFlight.ts`                     | A      | Moves sent text from the composer into its bubble                                              |
 | `apps/web/src/components/chat/useComposerSend.ts`                | M      | Starts the sent-message motion                                                                 |
 | `apps/web/src/speech/browserPcmCapture.ts`                       | M      | Records from the microphone warmCapture.ts opened                                              |
@@ -566,6 +571,11 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/web/src/components/chat/SecretRequestCard.tsx`             | M      | A bot's open card shows a line here; its form is at the end of the conversation                |
 | `apps/web/src/fork/OpenSecretCards.tsx`                          | A      | The forms of a bot's open secret cards at the end of its conversation                          |
 | `apps/web/src/fork/useOpenSecretCards.ts`                        | A      | Which secret cards a bot has open                                                              |
+| `apps/web/src/components/chat/QueuedRunsControl.tsx`             | M      | A queued wake reads as a wake; no link to scheduled tasks                                      |
+| `apps/web/src/components/chat/ThreadDetailsPanel.tsx`            | M      | No Automations section; agents wake themselves                                                 |
+| `apps/web/src/components/chat/threadDetailsItems.ts`             | M      | No Automations item; agents wake themselves                                                    |
+| `apps/web/src/fork/WokeUpRow.tsx`                                | A      | The line where an agent woke itself, with what it waited for                                   |
+| `apps/web/src/routes/_chat.settings.scheduled-tasks.tsx`         | M      | The Scheduled tasks page redirects to Threads settings                                         |
 
 ### Shared packages
 
@@ -589,11 +599,11 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `packages/contracts/src/orchestrationV2.ts`                              | M      | `bot` flag on a thread group, a bot's open questions and page, and when a thread moved under it |
 | `packages/shared/src/fork/threadBots.ts`                                 | A      | What a bot is, how lists arrange bots, and which stamps only the server changes                 |
 | `packages/contracts/src/index.ts`                                        | M      | Exports threadWake.ts                                                                           |
-| `packages/contracts/src/scheduledTask.ts`                                | M      | A stored one-time task can carry an agent's wake                                                |
+| `packages/contracts/src/scheduledTask.ts`                                | M      | A stored one-time task can carry an agent's wake; the listed schema is frozen                   |
 | `packages/contracts/src/threadWake.ts`                                   | A      | What an agent's wake holds, and the `wake_me` input and result                                  |
-| `packages/shared/src/fork/threadWake.ts`                                 | A      | Which wake a thread shows, for web and mobile                                                   |
+| `packages/shared/src/fork/threadWake.ts`                                 | A      | Which wake a thread shows, and what a woken agent waited for, for every client                  |
 | `packages/shared/src/t3McpToolPresentation.ts`                           | M      | Names `wake_me` in the work log                                                                 |
-| `packages/provider-core/src/server/wakeInstructions.ts`                  | A      | Tells every agent to wait and watch with `wake_me`                                              |
+| `packages/provider-core/src/server/wakeInstructions.ts`                  | A      | Tells every agent to wait, watch and repeat work with `wake_me`                                 |
 | `packages/provider-core/package.json`                                    | M      | Exports botInstructions.ts                                                                      |
 | `packages/provider-core/src/server/ProviderAdapter.ts`                   | M      | The runtime policy says when a thread is a bot's main one; `automatic` on a steer               |
 | `packages/provider-core/src/server/botInstructions.ts`                   | A      | What every bot is told: delegate, and keep its own thread small                                 |
@@ -627,11 +637,12 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 
 ### Other
 
-| Path                                   | Change | Reason                                                                         |
-| -------------------------------------- | ------ | ------------------------------------------------------------------------------ |
-| `AGENTS.md`                            | M      | Microcode commits directly to main                                             |
-| `evals/mcp-tool-use/cases/bots.ndjson` | A      | Cases for bots: follow-ups reuse a thread, briefs hand over what the bot knows |
-| `evals/mcp-tool-use/run.ts`            | M      | Cases can run as a bot's main thread                                           |
+| Path                                    | Change | Reason                                                                                   |
+| --------------------------------------- | ------ | ---------------------------------------------------------------------------------------- |
+| `AGENTS.md`                             | M      | Microcode commits directly to main                                                       |
+| `evals/mcp-tool-use/cases/bots.ndjson`  | A      | Cases for bots: follow-ups reuse a thread, briefs hand over what the bot knows           |
+| `evals/mcp-tool-use/run.ts`             | M      | Cases can run as a bot's main thread; skips cases that need the retired scheduling tools |
+| `evals/mcp-tool-use/cases/wakes.ndjson` | A      | Cases for repeating work with `wake_me`, after `schedule_task`                           |
 
 ### Desktop
 
@@ -678,6 +689,10 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/mobile-nitro/src/features/home/HomeScreen.tsx`           | M      | Nitro trial: Working section lists first; pull to refresh  |
 | `apps/mobile-nitro/src/connection/platform.ts`                 | M      | Nitro trial: a pull to refresh wakes the connections       |
 | `apps/mobile-nitro/src/fork/threadListRefresh.ts`              | A      | Nitro trial: pull to refresh for the thread list           |
+| `apps/mobile-nitro/ios/T3Intents/T3AppShortcuts.swift`         | M      | Nitro trial: no Run Task shortcut                          |
+| `apps/mobile-nitro/src/features/intents/intentsRuntime.ts`     | M      | Nitro trial: offers iOS no scheduled tasks                 |
+| `apps/mobile-nitro/src/features/thread/QueueSheet.tsx`         | M      | Nitro trial: a queued wake reads as a wake                 |
+| `apps/mobile-nitro/src/features/thread/Timeline.tsx`           | M      | Nitro trial: a wake reads as a line, not a message         |
 
 ### Build-time rebrand and checks
 

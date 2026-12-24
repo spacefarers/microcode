@@ -88,6 +88,8 @@ export const ProviderAdapterRuntimePolicy = Schema.Struct({
   bot: Schema.optional(
     Schema.Struct({ name: Schema.String, instructions: Schema.optional(Schema.String) }),
   ),
+  /** microcode: the conversation began with `schedule_task`, so its instructions still name it. */
+  keepsScheduling: Schema.optional(Schema.Boolean),
 });
 export type ProviderAdapterRuntimePolicy = typeof ProviderAdapterRuntimePolicy.Type;
 

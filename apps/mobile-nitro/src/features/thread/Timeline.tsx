@@ -5,6 +5,7 @@ import {
   runAtomCommand,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
+import { wokenNote } from "@t3tools/shared/fork/threadWake"; // microcode
 import { voiceMessageDuration } from "@t3tools/shared/speech";
 import { formatMessageTimestamp } from "@t3tools/shared/messageTimestamp";
 import { commandNotificationLabel } from "@t3tools/shared/toolActivity";
@@ -75,7 +76,6 @@ import { Text, View } from "nitro-ui-renderer";
 import type { View as NativeView } from "nitro-ui-renderer/hybrids";
 
 import { m as mNow, useMessages } from "../../i18n/messages.ts";
-import { openScheduledTask } from "../../navigation/rootNavigation.ts";
 import { copyText, openUrl } from "../../platform/native.ts";
 import type { DetailRoutes } from "../../routes.ts";
 import type { DraftAttachment } from "../../state/composerAttachments.ts";
@@ -111,6 +111,7 @@ import { useMcpSignIn } from "./McpSignInSheet.tsx";
 import { ThreadGuestPendingMessage } from "./ThreadGuestShareBar.tsx";
 import {
   ContextDividerLabel,
+  ThreadContextDivider,
   ThreadHandoffRow,
   ThreadModelSwitchDivider,
   ThreadMovedDivider,
@@ -320,10 +321,6 @@ const AUTOMATION_META_LAYOUT = {
   gap: 8,
   marginRight: 2,
 } as const;
-const AUTOMATION_LINK_LAYOUT = {
-  minHeight: 28,
-  justifyContent: "center",
-} as const;
 const USER_META_LAYOUT = {
   flexDirection: "row",
   alignItems: "center",
@@ -461,6 +458,7 @@ export function isAutomationMessage(
   return (
     message.role === "user" &&
     !isThreadMoveMessage(message) &&
+    wokenNote(message) === null && // microcode
     resolveUserMessagePresentation(message).attribution === "automation"
   );
 }
@@ -599,7 +597,6 @@ const AutomationMessage = memo(function AutomationMessage(props: {
   const hasBody =
     text.length > 0 || attachments.length > 0 || citations.length > 0 || body.quotes.length > 0;
   const rowId = automationRowId(message.id);
-  const scheduledTaskId = presentation.scheduledTaskId;
 
   return (
     <View>
@@ -626,7 +623,7 @@ const AutomationMessage = memo(function AutomationMessage(props: {
               iosRenderer="label"
               layout={NO_SHRINK}
             >
-              {m(msg("Automation"))}
+              {m(msg("Scheduled message"))}
             </Text>
             {summary.length > 0 ? (
               <Text
@@ -662,16 +659,6 @@ const AutomationMessage = memo(function AutomationMessage(props: {
         </View>
         {props.expanded ? (
           <View layout={AUTOMATION_META_LAYOUT}>
-            {scheduledTaskId !== undefined ? (
-              <Pressable
-                onPress={() => openScheduledTask(threadRef.environmentId, scheduledTaskId)}
-                layout={AUTOMATION_LINK_LAYOUT}
-              >
-                <Text fontSize={12} fontWeight="medium" color={theme.secondary}>
-                  {m(msg("Open automation"))}
-                </Text>
-              </Pressable>
-            ) : null}
             <Text fontSize={12} fontWeight="medium" color={theme.secondary}>
               {formatMessageTime(message.createdAt)}
             </Text>
@@ -701,6 +688,15 @@ const UserMessage = memo(function UserMessage(props: {
         fromEnvironmentId={message.linkedSender?.environmentId}
         toEnvironmentId={threadRef.environmentId}
       />
+    );
+  }
+  // microcode: an agent's own wake, sent by nobody
+  const woken = wokenNote(message);
+  if (woken !== null) {
+    return (
+      <View layout={{ paddingTop: 12 }}>
+        <ThreadContextDivider icon="alarm.fill" label={m(msg`Woke up: ${{ note: woken }}`)} />
+      </View>
     );
   }
   const modelSwitch =

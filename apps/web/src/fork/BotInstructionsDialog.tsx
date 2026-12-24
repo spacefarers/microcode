@@ -232,7 +232,7 @@ export const newBotPaletteItem = (title: string, iconClassName: string) =>
   ({
     kind: "action",
     value: "action:new-bot",
-    searchTerms: ["new bot", "bot", "automation", "create"],
+    searchTerms: ["new bot", "bot", "create"],
     title,
     icon: <BotIcon className={iconClassName} />,
     run: async () => openNewBot(),

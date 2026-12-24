@@ -2697,6 +2697,7 @@ export function makeClaudeQueryOptions(input: {
   /** The thread's other folders: listed in the system prompt and granted as directories. */
   readonly workspace?: ProviderAdapter.ProviderAdapterRuntimePolicy["workspace"];
   readonly bot?: ProviderAdapter.ProviderAdapterRuntimePolicy["bot"]; // microcode
+  readonly keepsScheduling?: boolean | undefined; // microcode
   readonly attachmentsDir?: string;
   readonly settings?: ClaudeSettings;
   readonly promptSuggestions?: boolean;
@@ -2889,6 +2890,9 @@ export function makeClaudeQueryOptions(input: {
             ? ""
             : t3CodeOrchestrationInstructions({
                 widgetRouting: input.homeWidgetsAvailable === true,
+                // microcode: only a bot's prompt is rendered again on resume. Any other conversation
+                // keeps its recorded one until it is compacted, and then takes the text sent here.
+                keepsScheduling: input.bot !== undefined && input.keepsScheduling,
               }) +
               CLAUDE_BACKGROUND_WAIT_INSTRUCTIONS +
               CLAUDE_SEND_TO_USER_INSTRUCTIONS +
@@ -15738,6 +15742,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             ...(turnInput.runtimePolicy.bot === undefined
               ? {}
               : { bot: turnInput.runtimePolicy.bot }), // microcode
+            keepsScheduling: turnInput.runtimePolicy.keepsScheduling, // microcode
             attachmentsDir,
             settings: adapterOptions.settings,
             // Delegated threads have no one typing, so they never ask for suggestions.

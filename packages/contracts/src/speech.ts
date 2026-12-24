@@ -30,7 +30,6 @@ export const VoiceCallView = Schema.Literals([
   "usage",
   "settings",
   "voiceSettings",
-  "scheduledTasks",
 ]);
 export type VoiceCallView = typeof VoiceCallView.Type;
 

@@ -402,19 +402,7 @@ function settingsSections(input: {
           ],
           open: serverPage("threads"),
         },
-        {
-          id: "scheduled-tasks",
-          icon: "clock",
-          title: m(msg("Scheduled tasks")),
-          terms: [
-            msg({ context: "settings search keyword" })`automations`,
-            msg({ context: "settings search keyword" })`schedule`,
-            "cron",
-            msg({ context: "settings search keyword" })`recurring`,
-            msg({ context: "settings search keyword" })`webhook`,
-          ],
-          open: openPage("ScheduledTasks"),
-        },
+        // microcode: no Scheduled tasks; agents wake themselves
         {
           id: "home-widgets",
           icon: "square.grid.2x2",

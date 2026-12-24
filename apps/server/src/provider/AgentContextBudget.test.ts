@@ -375,7 +375,10 @@ it.layer(layerAdvertisedTools)("AgentContextBudget", (it) => {
                 return (
                   enabledWhen !== McpInvocationContext.hiddenFromThreads &&
                   enabledWhen !== McpInvocationContext.linkedCallersOnly &&
-                  enabledWhen !== McpInvocationContext.botConversationsOnly // microcode
+                  enabledWhen !== McpInvocationContext.botConversationsOnly && // microcode
+                  // microcode: only conversations from before keep these
+                  enabledWhen !== McpInvocationContext.onlyWithScheduling &&
+                  enabledWhen !== McpInvocationContext.onlyWithSchedulingOrOutside
                 );
               })
               .map(({ tool }) => ({

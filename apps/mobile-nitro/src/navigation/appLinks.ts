@@ -157,7 +157,7 @@ const SETTINGS_PAGES: Readonly<Record<string, SettingsLinkScreen>> = {
   "source-control": { name: "ServerSettings", page: "source-control" },
   worktrees: { name: "ServerSettings", page: "worktrees" },
   maintenance: { name: "ServerSettings", page: "maintenance" },
-  "scheduled-tasks": { name: "ScheduledTasks" },
+  "scheduled-tasks": { name: "ServerSettings", page: "threads" }, // microcode: agents wake themselves
   "home-widgets": { name: "HomeWidgets" },
   project: { name: "Projects" },
   about: { name: "About" },
@@ -347,13 +347,8 @@ export function parseAppLink(href: string): AppLink | null {
         segments[2] === "new" &&
         segments.length === 3
       ) {
-        const environmentId = query.get("environmentId")?.trim();
-        return {
-          kind: "settings",
-          screen: environmentId
-            ? { name: "ScheduledTaskNew", environmentId }
-            : { name: "ScheduledTaskNew" },
-        };
+        // microcode: agents wake themselves; there is no task to create
+        return { kind: "settings", screen: { name: "ServerSettings", page: "threads" } };
       }
       const page = segments[0] === "connections" ? "environment-new" : (segments[1] ?? "");
       // An own-key check, or `settings/constructor` would open a page named after Object's.
