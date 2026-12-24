@@ -633,7 +633,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `packages/shared/src/fork/botPush.ts`                                    | A      | What server and phone agree on about a bot's push; levels and mutes                             |
 | `packages/client-runtime/src/state/threadListRefresh.ts`                 | A      | Reconnects and resyncs every thread list, and says when it is done                              |
 | `packages/client-runtime/src/state/botSecretCard.ts`                     | A      | A bot's open secret cards as items web and mobile can show and answer                           |
-| `packages/provider-opencode/src/server/v2/adapter.ts`                    | M      | Notices leave running work in the foreground                                                    |
+| `packages/provider-opencode/src/server/v2/adapter.ts`                    | M      | Notices leave running work in the foreground; older conversations keep the scheduling text      |
 | `packages/provider-opencode/src/server/adapter.ts`                       | M      | Older conversations keep the scheduling text                                                    |
 
 ### Other
