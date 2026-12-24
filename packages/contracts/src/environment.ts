@@ -255,7 +255,7 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   voiceCalls: Schema.optionalKey(Schema.Boolean),
   /** microcode: honors `botNotifications` and answers the `bots.*` methods. */
   botNotifications: Schema.optionalKey(Schema.Boolean),
-  /** microcode: keeps reply threads and reactions in bots' conversations. */
+  /** microcode: keeps reply threads in bots' conversations. */
   botChat: Schema.optionalKey(Schema.Boolean),
   /** Server reads 16-bit PCM voice uploads; older servers read only Float32 and reject them. */
   voicePcm16: Schema.optionalKey(Schema.Boolean),

@@ -10486,11 +10486,8 @@
   "8bac05ba4a2e72e0": ["Could not migrate the local connection catalog: ", ["cause"]],
   "fae7a198c6fa085d": ["Could not load the mobile device identity: ", ["cause"]],
   "4a7775ae5fe46d1b": [["feature"], " environments are only available in the desktop app."],
-  "898ceb20cc59d474": "Could not react",
-  "33f6692e2bd9c70b": "React",
   "bb1e647ee84ab0ba": "Reply in thread",
-  "85788a19c4717011": ["Take back ", ["emoji"]],
-  "0d491bba23e43d8f": ["React with ", ["emoji"], ", as the bot did"],
+  "5416f2a1863a0bed": "Waiting for a thread it started",
   "5184e6d4ef8a5468": [
     [
       "count",

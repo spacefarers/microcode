@@ -8,7 +8,7 @@ import {
   parseSideChatCommand,
 } from "@t3tools/shared/composerTrigger";
 import { readWorktreeBaseBranch } from "../../worktreeRepositoryChoiceStore";
-import { useBotReplyTarget } from "../../fork/BotChat"; // microcode
+import { useBotReplyTarget, useOpenSentReplies } from "../../fork/BotChat"; // microcode
 import { armFreshSession, disarmFreshSession, readFreshSessionArm } from "./freshSessionArms";
 import {
   mergeDirectPreviewAnnotation,
@@ -458,6 +458,7 @@ export function useComposerSend(input: ComposerSendInput) {
   });
   const { sendInFlight: sendInFlightRef } = draftSendState(routeThreadKey);
   const botReply = useBotReplyTarget(); // microcode
+  const openSentReplies = useOpenSentReplies(); // microcode
   const composerSendGenerationRef = useRef(0);
   const environmentUnavailableSendToastSlotRef = useRef(0);
   // A send awaits uploads before it declines, so it reads the approvals pending by then.
@@ -1786,6 +1787,13 @@ export function useComposerSend(input: ComposerSendInput) {
         failure = startResult;
       } else {
         turnStartSucceeded = true;
+        // microcode: the answer to a bot's new message arrives in its replies
+        if (submissionIntent === "foreground" && !shouldQueueBehindActiveRun)
+          openSentReplies(
+            scopeThreadRef(environmentId, threadIdForSend),
+            { id: messageIdForSend, text: messageTextForSend },
+            sendGroup,
+          );
         if (isSkillReloadCommand(trimmed)) {
           void refreshProviders({
             environmentId,

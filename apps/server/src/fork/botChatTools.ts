@@ -3,7 +3,6 @@ import {
   type BotMirrorInput as MirrorInput,
   BotMirrorInput,
   BotMirrorResult,
-  BotReactInput,
   BotSendInput,
   BotSendResult,
   type BotChatFields,
@@ -54,22 +53,6 @@ const BotSendTool = Tool.make("bot_send", {
   .annotate(Tool.OpenWorld, false)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.botChatOnly);
 
-const BotReactTool = Tool.make("bot_react", {
-  description:
-    "React to a message in this conversation with one emoji, where a reply would say no more than that. The user is not notified.",
-  parameters: BotReactInput,
-  success: BotSendResult,
-  failure: OrchestratorMcpFailure,
-  failureMode: "return",
-  dependencies,
-})
-  .annotate(Tool.Title, "React to a message")
-  .annotate(Tool.Meta, { "anthropic/alwaysLoad": true })
-  .annotate(Tool.Destructive, false)
-  .annotate(Tool.Idempotent, true)
-  .annotate(Tool.OpenWorld, false)
-  .annotate(McpSchema.EnabledWhen, McpInvocationContext.botChatOnly);
-
 const BotEditTool = Tool.make("bot_edit", {
   description:
     "Correct a message you sent with `bot_send`. News goes in a new message, since nobody is told of an edit.",
@@ -87,7 +70,7 @@ const BotEditTool = Tool.make("bot_edit", {
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.botChatOnly);
 
 /** Offered to a bot that has switched to them, so no other thread's tool list changes. */
-export const BotChatToolkit = Toolkit.make(BotSendTool, BotReactTool, BotEditTool);
+export const BotChatToolkit = Toolkit.make(BotSendTool, BotEditTool);
 
 const refuse = (message: string) =>
   new OrchestratorMcpFailure({ code: "invalid_request", message });
@@ -116,19 +99,6 @@ const recordChat = Effect.fnUntraced(function* (
     })
     .pipe(Effect.mapError(dispatchFailure));
 });
-
-/** Shows that the bot has seen a message, or is done with it, without a turn of its own. */
-export const reactAsBot = (
-  threads: Threads,
-  threadId: ThreadId,
-  messageId: MessageId,
-  emoji: string,
-) =>
-  recordChat(threads, threadId, messageId, { type: "react", emoji }).pipe(
-    Effect.catchCause((cause) =>
-      Effect.logDebug("Could not add a bot's reaction", { threadId, messageId, cause }),
-    ),
-  );
 
 const inBotChat = Effect.fnUntraced(function* () {
   const scope = yield* McpInvocationContext.McpInvocationContext;
@@ -199,18 +169,6 @@ const send = Effect.fn("BotChat.send")(function* (input: BotSendInput, activeRun
 
 export const layer = McpToolAccess.toLayer(BotChatToolkit, {
   bot_send: McpToolAccess.actsAsCaller(send),
-  bot_react: McpToolAccess.actsAsCaller(({ messageId: handle, emoji, remove }) =>
-    Effect.gen(function* () {
-      const { threads, threadId } = yield* inBotChat();
-      const messageId = yield* named(threads, threadId, handle);
-      yield* recordChat(threads, threadId, messageId, {
-        type: "react",
-        emoji,
-        ...(remove === undefined ? {} : { remove }),
-      });
-      return { messageId: handle };
-    }),
-  ),
   bot_edit: McpToolAccess.actsAsCaller(({ messageId: handle, text }) =>
     Effect.gen(function* () {
       const { threads, threadId } = yield* inBotChat();

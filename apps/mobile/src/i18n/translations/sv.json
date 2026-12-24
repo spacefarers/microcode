@@ -10593,11 +10593,8 @@
   "8bac05ba4a2e72e0": ["Kunde inte migrera den lokala anslutningskatalogen: ", ["cause"]],
   "fae7a198c6fa085d": ["Kunde inte läsa in den mobila enhetsidentiteten: ", ["cause"]],
   "4a7775ae5fe46d1b": [["feature"], "-miljöer är bara tillgängliga i skrivbordsappen."],
-  "898ceb20cc59d474": "Det gick inte att reagera",
-  "33f6692e2bd9c70b": "Reagera",
   "bb1e647ee84ab0ba": "Svara i tråden",
-  "85788a19c4717011": ["Ta tillbaka ", ["emoji"]],
-  "0d491bba23e43d8f": ["Reagera med ", ["emoji"], ", som boten"],
+  "5416f2a1863a0bed": "Väntar på en tråd den startade",
   "5184e6d4ef8a5468": [
     [
       "count",

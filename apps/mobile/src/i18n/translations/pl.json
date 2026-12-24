@@ -11466,11 +11466,8 @@
   ],
   "fae7a198c6fa085d": ["Nie udało się wczytać tożsamości urządzenia mobilnego: ", ["cause"]],
   "4a7775ae5fe46d1b": ["Środowiska ", ["feature"], " są dostępne tylko w aplikacji desktopowej."],
-  "898ceb20cc59d474": "Nie udało się zareagować",
-  "33f6692e2bd9c70b": "Zareaguj",
   "bb1e647ee84ab0ba": "Odpowiedz w wątku",
-  "85788a19c4717011": ["Cofnij ", ["emoji"]],
-  "0d491bba23e43d8f": ["Zareaguj: ", ["emoji"], ", tak jak bot"],
+  "5416f2a1863a0bed": "Czeka na wątek, który uruchomił",
   "5184e6d4ef8a5468": [
     [
       "count",

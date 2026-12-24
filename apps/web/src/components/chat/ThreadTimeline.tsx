@@ -12,6 +12,7 @@ import {
 import {
   BotChatProvider,
   botChatViewKey,
+  BotReplyWork,
   useBotChatRows,
   useMarkRepliesRead,
   useOwnCitation,
@@ -47,7 +48,12 @@ export function ThreadTimeline({
 }) {
   // microcode: a bot's conversation shows what was said, and a reply panel one thread of it
   const allTurnItems = useTimelineVisibleTurnItems(threadDetailRef);
-  const { rows: visibleTurnItems, chat } = useBotChatRows(threadDetailRef, allTurnItems);
+  const optimisticMessages = useOwnMessages(entriesInput.optimisticMessages);
+  const { rows: visibleTurnItems, chat } = useBotChatRows(
+    threadDetailRef,
+    allTurnItems,
+    optimisticMessages,
+  );
   const citationRequest = useOwnCitation(
     chat,
     allTurnItems,
@@ -56,7 +62,6 @@ export function ThreadTimeline({
   );
   useRepliesFromStart(chat, timelineProps.historyControls);
   useMarkRepliesRead(chat);
-  const optimisticMessages = useOwnMessages(entriesInput.optimisticMessages);
   const activeThreadKey = botChatViewKey(threadKey, chat);
   const remembered = peekRememberedThreadTimeline<ReadonlyArray<TimelineEntry>>(activeThreadKey);
   const serverEntries = useIncrementalTimelineEntries(
@@ -87,7 +92,7 @@ export function ThreadTimeline({
       <MessagesTimeline
         {...timelineProps}
         citationRequest={citationRequest} // microcode
-        // microcode: no working line, and a list position of its own for each view
+        // microcode: no working line but a mark, and a list position of its own for each view
         {...(chat === null
           ? {}
           : {
@@ -96,6 +101,18 @@ export function ThreadTimeline({
               // Rewinding counts turns, and some have no message here.
               supportsConversationRollback: false,
               displayThreadKey: activeThreadKey ?? timelineProps.routeThreadKey,
+              // A reply thread has a first message, though it may still be on its way.
+              ...(chat.root === null ? {} : { hideEmptyPlaceholder: true }),
+              ...(chat.root !== null && chat.work.has(chat.root)
+                ? {
+                    footer: (
+                      <>
+                        <BotReplyWork chat={chat} />
+                        {timelineProps.footer}
+                      </>
+                    ),
+                  }
+                : {}),
               ...(chat.root !== null && chat.isWhole
                 ? { historyControls: withoutEarlier(timelineProps.historyControls) }
                 : {}),

@@ -8862,13 +8862,8 @@
   "95f022c48452dc26": "Unbekannter IndexedDB-Fehler beim Entfernen",
   "209af684ae725118": "Unbekannter IndexedDB-Cursorfehler",
   "3d972ff4e82a7a4a": "Der sichere Desktop-Speicher ist in diesem Systemkontext nicht verfügbar.",
-  "898ceb20cc59d474": "Reaktion fehlgeschlagen",
-  "33f6692e2bd9c70b": "Reagieren",
-  "b72fabac88ade055": "Reaktionen",
-  "8748c5d75a58f27c": ["Mit ", ["emoji"], " reagieren"],
   "bb1e647ee84ab0ba": "Im Thread antworten",
-  "85788a19c4717011": [["emoji"], " zurücknehmen"],
-  "0d491bba23e43d8f": ["Mit ", ["emoji"], " reagieren, wie der Bot"],
+  "5416f2a1863a0bed": "Wartet auf einen Thread, den er gestartet hat",
   "5184e6d4ef8a5468": [
     [
       "count",

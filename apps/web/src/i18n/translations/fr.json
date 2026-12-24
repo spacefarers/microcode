@@ -8847,13 +8847,8 @@
   "95f022c48452dc26": "Erreur de suppression IndexedDB inconnue",
   "209af684ae725118": "Erreur de curseur IndexedDB inconnue",
   "3d972ff4e82a7a4a": "Le stockage sécurisé de l’app desktop n’est pas disponible dans ce contexte système.",
-  "898ceb20cc59d474": "Impossible de réagir",
-  "33f6692e2bd9c70b": "Réagir",
-  "b72fabac88ade055": "Réactions",
-  "8748c5d75a58f27c": ["Réagir avec ", ["emoji"]],
   "bb1e647ee84ab0ba": "Répondre dans le fil",
-  "85788a19c4717011": ["Retirer ", ["emoji"]],
-  "0d491bba23e43d8f": ["Réagir avec ", ["emoji"], ", comme le bot"],
+  "5416f2a1863a0bed": "En attente d’un fil qu’il a lancé",
   "5184e6d4ef8a5468": [
     [
       "count",

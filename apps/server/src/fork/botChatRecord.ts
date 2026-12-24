@@ -2,7 +2,6 @@
 import * as NodeCrypto from "node:crypto";
 import {
   BotChatFields,
-  type BotChatReactCommand,
   type BotChatReadCommand,
   type BotChatRecordCommand,
   type MessageId,
@@ -16,7 +15,7 @@ import {
   TurnItemId,
 } from "@t3tools/contracts";
 import { derive } from "@t3tools/provider-core/server/IdAllocator";
-import { chatOf, withReaction } from "@t3tools/shared/fork/botChat";
+import { chatOf } from "@t3tools/shared/fork/botChat";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -189,18 +188,13 @@ const itemOf = (
 /** What one command changes, or null when it changes nothing. Runs under the thread's lock. */
 export const planBotChat = Effect.fn("BotChat.plan")(function* <E, F>(
   store: ThreadReads<E>,
-  command: BotChatReactCommand | BotChatReadCommand | BotChatRecordCommand,
+  command: BotChatReadCommand | BotChatRecordCommand,
   nextOrdinal: Effect.Effect<number, F>,
 ) {
   const { threadId, messageId } = command;
   const now = yield* DateTime.now;
   const at = DateTime.formatIso(now);
-  const change =
-    command.type === "message.react"
-      ? { type: "react" as const, emoji: command.emoji, remove: command.remove }
-      : command.type === "message.read"
-        ? { type: "read" as const }
-        : command.change;
+  const change = command.type === "message.read" ? { type: "read" as const } : command.change;
   const existing = yield* chatItem(store, threadId, messageId);
   const { messages } = yield* store.getThreadRecords(threadId, ["messages"], {
     messageIds: [messageId],
@@ -247,13 +241,6 @@ export const planBotChat = Effect.fn("BotChat.plan")(function* <E, F>(
   const isPlain = existing !== undefined && chat?.shown === undefined;
   let next: BotChatFields | undefined;
   switch (change.type) {
-    case "react": {
-      const by = command.type === "message.react" ? ("user" as const) : ("bot" as const);
-      const reacted = withReaction(chat, { emoji: change.emoji, by, at }, change.remove === true);
-      // An empty object clears the last reaction: a missing field would keep the stored one.
-      if (reacted !== chat) next = reacted ?? {};
-      break;
-    }
     case "edit":
       if ((chat?.shown ?? current.text) !== change.text)
         next = { ...chat, editedAt: at, ...(isPlain ? {} : { shown: change.text }) };
@@ -308,9 +295,7 @@ export const planBotChat = Effect.fn("BotChat.plan")(function* <E, F>(
   return {
     item: { ...existing, text, chat: next, updatedAt },
     // Its times stay: a change made here is not the person writing again.
-    ...(stored === undefined || change.type === "react" || isQuiet
-      ? {}
-      : { message: { ...stored, text, chat: next } }),
+    ...(stored === undefined || isQuiet ? {} : { message: { ...stored, text, chat: next } }),
     run: undefined,
     at: now,
     isQuiet,
@@ -365,7 +350,7 @@ const decodeChat = Schema.decodeUnknownEffect(Schema.fromJsonString(BotChatField
 
 /**
  * Providers and the turn lifecycle write whole messages from copies of their own, which know
- * nothing of a reaction or an edit made meanwhile. What is stored stays unless an event brings its
+ * nothing of an edit or a place given meanwhile. What is stored stays unless an event brings its
  * own. Read only for messages at rest, so streaming text costs nothing more.
  */
 export const keepStoredChat = Effect.fnUntraced(function* (

@@ -93,12 +93,7 @@ import {
 import { ProviderDriverKind, ProviderInstanceId } from "./providerInstance.ts";
 import { OrchestrationProjectShell } from "./orchestrationProject.ts";
 import { PROJECT_TRACKED_FOLDERS_MAX, ProjectIconOverride } from "./project.ts";
-import {
-  BotChatFields,
-  BotChatReactCommand,
-  BotChatReadCommand,
-  BotChatRecordCommand,
-} from "./botChat.ts"; // microcode
+import { BotChatFields, BotChatReadCommand, BotChatRecordCommand } from "./botChat.ts"; // microcode
 import { BotPage, BotQuestion } from "./botNotifications.ts"; // microcode
 import {
   TurnTokenUsage,
@@ -3582,7 +3577,6 @@ export const OrchestrationV2DomainEventJson = Schema.Union([
 export type OrchestrationV2DomainEventJson = typeof OrchestrationV2DomainEventJson.Type;
 
 export const OrchestrationV2Command = Schema.Union([
-  BotChatReactCommand, // microcode
   BotChatReadCommand, // microcode
   Schema.Struct({
     type: Schema.Literal("thread.stop"),

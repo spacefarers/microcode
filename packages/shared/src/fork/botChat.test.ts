@@ -9,7 +9,7 @@ import {
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 
-import { botChat, newReplies, sentText, unsentAnswers } from "./botChat.ts";
+import { botChat, botWork, newReplies, sentText, unsentAnswers } from "./botChat.ts";
 
 const at = DateTime.makeUnsafe(0);
 let ordinal = 0;
@@ -135,4 +135,59 @@ it("labels what a bot sends the way older apps read it", () => {
     "Question: Ship it?\n\n1. Yes\n2. No",
   );
   expect(sentText({ text: "Question: Ship it?", kind: "question" })).toBe("Question: Ship it?");
+});
+
+describe("what still goes on", () => {
+  const question = asks("Compare them");
+  const root = MessageId.make("asked:Compare them");
+  const launch = item({
+    type: "dynamic_tool",
+    toolName: "mcp__t3-code__t3_thread_launch",
+    input: { message: "Compare" },
+    output: { structuredContent: { threadId: "worker" } },
+  });
+  const work = (
+    items: OrchestrationV2TurnItem[],
+    runs: object[],
+    running: string[] = [],
+    messages: object[] = [],
+  ) =>
+    Object.fromEntries(
+      botWork({
+        rows: items.map((one) => ({ item: one })),
+        runs: runs as never,
+        running,
+        messages: messages as never,
+      }),
+    );
+  const before = "1969-12-31T23:59:00.000Z worker";
+
+  it("works while a turn is on it, and not once that ended in any way", () => {
+    expect(work([question], [{ id: "run-1", status: "running" }])).toEqual({ [root]: "working" });
+    for (const status of ["completed", "interrupted", "failed", "cancelled"])
+      expect(work([question], [{ id: "run-1", status }])).toEqual({});
+  });
+
+  it("goes on with the turn that continues it, and with a thread's report", () => {
+    const next = { id: "run-2", status: "running" };
+    expect(
+      work(
+        [question],
+        [
+          { id: "run-1", status: "cancelled" },
+          { ...next, restartContinuationOfRunId: "run-1" },
+        ],
+      ),
+    ).toEqual({ [root]: "working" });
+    expect(
+      work([question], [next], [], [{ role: "user", runId: "run-2", chat: { replyTo: root } }]),
+    ).toEqual({ [root]: "working" });
+  });
+
+  it("waits only while a thread runs the turn it was given", () => {
+    const done = [{ id: "run-1", status: "completed" }];
+    expect(work([question, launch], done, [before])).toEqual({ [root]: "waiting" });
+    expect(work([question, launch], done, ["1970-01-01T01:00:00.000Z worker"])).toEqual({});
+    expect(work([question, launch], done, ["1969-12-31T23:59:00.000Z other"])).toEqual({});
+  });
 });

@@ -414,7 +414,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/mobile/src/features/threads/useThreadList.ts`                          | M      | Passes where the Working section ends                                                     |
 | `apps/mobile/src/fork/ThreadActivityRing.tsx`                                | A      | Moving ring for working and waiting threads, and the rule below Working                   |
 | `apps/mobile/src/fork/botMenu.ts`                                            | A      | A bot's long-press menu with Move up and down, and Turn into bot on a group heading       |
-| `apps/mobile/src/fork/BotHighlight.tsx`                                      | A      | A bot's replies get a thin rule; a question stands out for as long as it waits            |
+| `apps/mobile/src/fork/BotHighlight.tsx`                                      | A      | A bot's question stands out for as long as it waits; its label is left out                |
 | `apps/mobile/modules/microcode-bot-notifications/**`                         | A      | Sends answers from a bot's notification without opening the app; clears settled ones      |
 | `apps/mobile/plugins/withoutIosPersonalTeamCapabilities.cjs`                 | M      | Strips the time-sensitive entitlement for personal teams                                  |
 | `apps/mobile/src/features/agent-awareness/foregroundNotificationBehavior.ts` | M      | Bots' pushes follow their own rules while the app is open                                 |
@@ -436,7 +436,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/mobile/src/features/threads/thread-inspector-navigation.ts`            | M      | The iPad pane can show one reply thread of a bot                                          |
 | `apps/mobile/src/features/threads/thread-inspector-preview.tsx`              | M      | The iPad pane can show one reply thread of a bot                                          |
 | `apps/mobile/src/features/threads/thread-preview-route.tsx`                  | M      | The iPad pane can show one reply thread of a bot                                          |
-| `apps/mobile/src/fork/BotChat.tsx`                                           | A      | A bot's conversation as a chat: rows, reactions, replies, the app a message came from     |
+| `apps/mobile/src/fork/BotChat.tsx`                                           | A      | A bot's conversation as a chat: rows, replies, its work, the app a message came from      |
 | `apps/mobile/src/fork/BotRepliesScreen.tsx`                                  | A      | One reply thread of a bot, with its own composer                                          |
 | `apps/mobile/src/fork/botActivity.ts`                                        | A      | Which bots show the work behind their messages                                            |
 | `apps/mobile/src/fork/botReplyRoot.ts`                                       | A      | Which reply thread a screen shows, and the draft its composer keeps                       |
@@ -502,116 +502,116 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/server/src/orchestration-v2/ThreadSettlementService.ts`        | M      | A thread whose agent waits for its next wake is not archived by itself                                                                       |
 | `apps/server/src/provider/CodexDeveloperInstructions.ts`             | M      | Older conversations keep the instructions that name `schedule_task`                                                                          |
 | `apps/server/testkit/ScheduledTaskHarness.ts`                        | M      | Can run the wakes-only scheduler                                                                                                             |
-| `apps/server/src/fork/botChatEvents.ts`                              | A      | Marks what a bot has read, files what it left unsent, and keeps quiet turns from showing as unread                                           |
+| `apps/server/src/fork/botChatEvents.ts`                              | A      | Files what a bot left unsent, and keeps quiet turns from showing as unread                                                                   |
 | `apps/server/src/fork/botChatMode.ts`                                | A      | Which bots speak through `bot_send`; a bot switches only when its prompt cache is lost anyway                                                |
-| `apps/server/src/fork/botChatNote.ts`                                | A      | What a bot is told beside a message: its id, its reply thread, reactions, and what still waits for an answer                                 |
+| `apps/server/src/fork/botChatNote.ts`                                | A      | What a bot is told beside a message: its id, its reply thread, and what still waits for an answer                                            |
 | `apps/server/src/fork/botChatPlaces.ts`                              | A      | Which reply thread an answer, a report, a card or a wake belongs in, read from what is stored                                                |
-| `apps/server/src/fork/botChatRecord.ts`                              | A      | Plans and stores posts, reactions, edits and copies of messages in a bot's conversation                                                      |
-| `apps/server/src/fork/botChatTools.ts`                               | A      | `bot_send`, `bot_react`, `bot_edit`, and `bot_mirror` for bridges from other apps                                                            |
+| `apps/server/src/fork/botChatRecord.ts`                              | A      | Plans and stores posts, edits and copies of messages in a bot's conversation                                                                 |
+| `apps/server/src/fork/botChatTools.ts`                               | A      | `bot_send`, `bot_edit`, and `bot_mirror` for bridges from other apps                                                                         |
 | `apps/server/src/orchestration-v2/ContextHandoffService.ts`          | M      | Copies the agent never got stay out of its handoff                                                                                           |
-| `apps/server/src/orchestration-v2/EventSink.ts`                      | M      | A provider's own copy of a message keeps its reactions, edits and place                                                                      |
+| `apps/server/src/orchestration-v2/EventSink.ts`                      | M      | A provider's own copy of a message keeps its edits and place                                                                                 |
 | `apps/server/src/orchestration-v2/threadHistoryPaging.ts`            | M      | A bot's labeled answer inside a turn loads with the conversation; its closing word does not count                                            |
-| `apps/server/testkit/OrchestratorScenario.ts`                        | M      | Test commands for reactions and bot messages name their thread                                                                               |
+| `apps/server/testkit/OrchestratorScenario.ts`                        | M      | Test commands for bot messages name their thread                                                                                             |
 | `apps/server/src/fork/botClosingWord.ts`                             | A      | The word a bot ends its turn with is never stored, so no app has to hide it                                                                  |
 | `apps/server/src/orchestration-v2/RunExecutionService.ts`            | M      | Drops the word a bot ends its turn with                                                                                                      |
 
 ### Web
 
-| Path                                                             | Change | Reason                                                                                               |
-| ---------------------------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------------- |
-| `apps/web/src/components/Sidebar.logic.ts`                       | M      | New thread reuses the current or last-used project instead of opening the picker                     |
-| `apps/web/src/shortcuts/chatRouteCommands.ts`                    | M      | New thread reuses the current or last-used project instead of opening the picker                     |
-| `apps/web/src/components/ComposerPromptEditorTiptap.tsx`         | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands       |
-| `apps/web/src/components/chat/ChatComposer.tsx`                  | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands       |
-| `apps/web/src/components/settings/VoiceSettingsPanel.tsx`        | M      | Streaming switch for OpenAI, and the live words switch (upstream branch)                             |
-| `apps/web/src/index.css`                                         | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands       |
-| `apps/web/src/speech/browserVoiceInput.ts`                       | M      | Streams OpenAI dictation; reports the locale for live words (upstream branch)                        |
-| `apps/web/src/speech/useEnvironmentSpeechInput.ts`               | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands       |
-| `apps/web/src/speech/voiceInputSession.ts`                       | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands       |
-| `apps/web/src/speech/voiceLivePreview.ts`                        | A      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands       |
-| `apps/web/src/fork/VoiceCall.tsx`                                | A      | Call menu and call bar for web and desktop                                                           |
-| `apps/web/src/fork/voiceCallSession.ts`                          | A      | Web and desktop calls over browser WebRTC                                                            |
-| `apps/web/src/components/chat/ChatHeader.tsx`                    | M      | Starts a voice call from the header of a thread or draft                                             |
-| `apps/web/src/components/AppRouteModal.tsx`                      | M      | Keeps voice controls usable inside Settings and Usage                                                |
-| `apps/web/src/routes/_chat.tsx`                                  | M      | Mounts the call bar above every view                                                                 |
-| `apps/web/src/fork/fnDictation.ts`                               | A      | macOS focused Fn (Globe) dictation shortcut handler and chord guard                                  |
-| `apps/web/src/speech/useDictationShortcut.ts`                    | M      | Connects macOS focused Fn dictation events and shortcut label                                        |
-| `apps/web/src/components/preview/PreviewChromeRow.tsx`           | M      | Omnibox autocomplete dropdown and leading/trailing address bar slots                                 |
-| `apps/web/src/components/preview/PreviewMoreMenu.tsx`            | M      | Adds Print, Save page, View source, and Bookmarks & History menu items                               |
-| `apps/web/src/components/preview/PreviewView.tsx`                | M      | Wires Site Info, Bookmarks, Downloads, global history, and Chrome parity menu actions                |
-| `apps/web/src/fork/BrowserDownloadsPopover.tsx`                  | A      | Live browser downloads progress, cancel, open, and reveal-in-folder popover                          |
-| `apps/web/src/fork/BrowserLibraryPopover.tsx`                    | A      | Address bar bookmark star and searchable Bookmarks & Global History popover                          |
-| `apps/web/src/fork/BrowserSiteInfoPopover.tsx`                   | A      | Address bar TLS/security indicator and per-origin site permissions / external-app manager            |
-| `apps/web/src/fork/browserBookmarksStore.ts`                     | A      | Persistent bookmarks, 2,000-entry global history, and Omnibox suggestion ranker                      |
-| `apps/web/src/components/chat/ComposerSurface.tsx`               | M      | Start point of the sent-message motion                                                               |
-| `apps/web/src/components/chat/TimelineUserMessageRow.tsx`        | M      | Sent-message motion's end point; media-only bubbles get no border; a wake reads as a line            |
-| `apps/web/src/components/chat/sendFlight.ts`                     | A      | Moves sent text from the composer into its bubble                                                    |
-| `apps/web/src/components/chat/useComposerSend.ts`                | M      | Starts the sent-message motion                                                                       |
-| `apps/web/src/speech/browserPcmCapture.ts`                       | M      | Records from the microphone warmCapture.ts opened                                                    |
-| `apps/web/src/themePalette.ts`                                   | M      | Colors for the sent-message motion                                                                   |
-| `apps/web/src/components/CommandPaletteThreadActions.tsx`        | M      | Icon for the bot action                                                                              |
-| `apps/web/src/contextMenuFallback.ts`                            | M      | Icon for the bot action                                                                              |
-| `apps/web/src/fork/SidebarBots.tsx`                              | A      | Lists bots and the threads they started above the user's own threads; drag reorders bots             |
-| `apps/web/src/components/chat/ThreadNow.tsx`                     | M      | Exports its line for the wake line                                                                   |
-| `apps/web/src/fork/useThreadWake.tsx`                            | A      | The line at the end of a thread that says what its sleeping agent waits for                          |
-| `apps/web/src/fork/warmCapture.ts`                               | A      | Opens the microphone and audio engine on the Fn press, and closes them if it was a shortcut          |
-| `apps/web/src/components/chat/ThreadAutomationsPanel.tsx`        | M      | Leaves out wakes, which the end of the thread shows                                                  |
-| `apps/web/src/components/sidebar/useUpdateEverything.ts`         | M      | A web page served by an outdated server also looks up the newest release                             |
-| `apps/web/src/fork/middleClickDictation.ts`                      | A      | The middle mouse button works like Fn for dictation                                                  |
-| `apps/web/src/fork/BotInstructionsDialog.tsx`                    | A      | The Bot instructions dialog                                                                          |
-| `apps/web/src/routes/__root.tsx`                                 | M      | Mounts the Bot instructions dialog                                                                   |
-| `apps/web/src/components/Sidebar.drag.ts`                        | M      | Drags account for the Working section at the top                                                     |
-| `apps/web/src/components/sidebar/SidebarListMarkers.tsx`         | M      | Rule between Working and the threads below it                                                        |
-| `apps/web/src/fork/ThreadActivityRing.tsx`                       | A      | Moving ring for working and waiting threads                                                          |
-| `apps/web/src/fork/threadActivityRing.css`                       | A      | Stepped keyframes for ThreadActivityRing.tsx                                                         |
-| `apps/web/src/components/ThreadGroupDialog.tsx`                  | M      | Renaming a bot keeps it a bot, with its instructions                                                 |
-| `apps/web/src/components/pullRequest/PullRequestActionsMenu.tsx` | M      | "Merge, bypassing rules…" item                                                                       |
-| `apps/web/src/components/pullRequest/PullRequestDetailPanel.tsx` | M      | Offers and sends the bypass-rules merge                                                              |
-| `apps/web/src/components/pullRequest/PullRequestSummaryTab.tsx`  | M      | Checks section uses PullRequestChecksList                                                            |
-| `apps/web/src/fork/PullRequestChecksList.tsx`                    | A      | GitHub-style checks: counted, grouped by state, timing, required, log and re-run                     |
-| `apps/web/src/fork/pullRequestBypassMerge.ts`                    | A      | When to offer an admin merge past branch rules, and its confirmation                                 |
-| `apps/web/src/fork/TurnIntoBotMenuItem.tsx`                      | A      | Turn into bot on a group heading, the reverse of Make a regular group                                |
-| `apps/web/src/fork/botMenu.ts`                                   | A      | A bot's right-click menu: rename, instructions, pin, archive, group, delete                          |
-| `apps/web/src/components/CommandPalette.tsx`                     | M      | Lists "New bot…"                                                                                     |
-| `apps/web/src/components/chat/DraftHeroHeadline.tsx`             | M      | A new bot's draft says its first message starts the bot                                              |
-| `apps/web/src/lib/draftThreadGroup.ts`                           | M      | A new bot's draft starts the bot even with Thread groups off                                         |
-| `apps/web/src/components/chat/TimelineAssistantRows.tsx`         | M      | Shows a bot's highlighted replies through BotHighlight.tsx                                           |
-| `apps/web/src/fork/BotHighlight.tsx`                             | A      | A bot's replies get a thin rule; a question stands out for as long as it waits                       |
-| `apps/web/src/components/sidebar/SidebarThreadUndoNotice.tsx`    | M      | The undo notice names threads moved between bots                                                     |
-| `apps/web/src/fork/botThreadMoves.ts`                            | A      | Drops and menu moves of threads under, between and out of bots, with undo                            |
-| `apps/web/src/hooks/showThreadUndoNotice.ts`                     | M      | Undo for threads moved between bots                                                                  |
-| `apps/web/src/appInit.tsx`                                       | M      | Starts page alerts and presence reports; ends voice when the window closes                           |
-| `apps/web/src/components/ThreadNotificationCoordinator.tsx`      | M      | Follows who may notify; alerts for a bot's question                                                  |
-| `apps/web/src/components/settings/NotificationSettings.tsx`      | M      | Copy matches bots-only alerts                                                                        |
-| `apps/web/src/fork/BotNotificationSettings.tsx`                  | A      | Bot notifications section, and a bot's own level and mute                                            |
-| `apps/web/src/fork/BotPageDialog.tsx`                            | A      | A bot's page on the computer, safe against keys typed elsewhere                                      |
-| `apps/web/src/fork/BotPageDialogHost.tsx`                        | A      | Queues open pages and sends their answers                                                            |
-| `apps/web/src/fork/botAlerts.ts`                                 | A      | Decides which threads may alert, and words a question alert                                          |
-| `apps/web/src/fork/botPages.ts`                                  | A      | Lists open pages, silences them, and shows the system notification                                   |
-| `apps/web/src/fork/computerPresenceReporter.ts`                  | A      | Tells every connected server when the person last used this computer                                 |
-| `apps/web/src/fork/endVoiceWhenWindowCloses.ts`                  | A      | A closed Mac window ends calls and dictation, though its page lives on                               |
-| `apps/web/src/fork/BotQuestions.tsx`                             | A      | Lists a bot's earlier open questions at the end of its conversation, and dismisses them              |
-| `apps/web/src/fork/testflightUrl.ts`                             | A      | The TestFlight link without imports, so branding.ts does not load the connection code                |
-| `apps/web/src/components/chat/SecretRequestCard.tsx`             | M      | A bot's open card shows a line here; its form is at the end of the conversation                      |
-| `apps/web/src/fork/OpenSecretCards.tsx`                          | A      | The forms of a bot's open secret cards at the end of its conversation                                |
-| `apps/web/src/fork/useOpenSecretCards.ts`                        | A      | Which secret cards a bot has open                                                                    |
-| `apps/web/src/components/chat/QueuedRunsControl.tsx`             | M      | A queued wake reads as a wake; no link to scheduled tasks                                            |
-| `apps/web/src/components/chat/ThreadDetailsPanel.tsx`            | M      | No Automations section; agents wake themselves                                                       |
-| `apps/web/src/components/chat/threadDetailsItems.ts`             | M      | No Automations item; agents wake themselves                                                          |
-| `apps/web/src/fork/WokeUpRow.tsx`                                | A      | The line where an agent woke itself, with what it waited for                                         |
-| `apps/web/src/routes/_chat.settings.scheduled-tasks.tsx`         | M      | The Scheduled tasks page redirects to Threads settings                                               |
-| `apps/web/src/closedViewStore.ts`                                | M      | A closed replies tab remembers its thread                                                            |
-| `apps/web/src/components/RightPanelTabs.tsx`                     | M      | Names the replies tab                                                                                |
-| `apps/web/src/components/chat/MessagesTimeline.tsx`              | M      | A bot's conversation folds nothing, since each row was said to somebody                              |
-| `apps/web/src/components/chat/RightPanelSurfaceContent.tsx`      | M      | Shows a reply thread in the side panel                                                               |
-| `apps/web/src/components/chat/ThreadTimeline.tsx`                | M      | Shows a bot's messages without the work behind them, in the conversation or in one reply thread      |
-| `apps/web/src/fork/BotChat.tsx`                                  | A      | A bot's conversation as a chat: rows, reactions, replies, the app a message came from, Show activity |
-| `apps/web/src/fork/botActivity.ts`                               | A      | Which bots show the work behind their messages                                                       |
-| `apps/web/src/fork/BotReplyPane.tsx`                             | A      | One reply thread of a bot in the side panel                                                          |
-| `apps/web/src/reopenClosedView.ts`                               | M      | Reopens a closed replies tab                                                                         |
-| `apps/web/src/rightPanelStore.ts`                                | M      | The replies tab, which shows the reply thread opened last                                            |
-| `apps/web/src/session-logic.ts`                                  | M      | Messages carry their place, reactions and source to the timeline                                     |
-| `apps/web/src/types.ts`                                          | M      | Messages carry their place, reactions and source                                                     |
+| Path                                                             | Change | Reason                                                                                              |
+| ---------------------------------------------------------------- | ------ | --------------------------------------------------------------------------------------------------- |
+| `apps/web/src/components/Sidebar.logic.ts`                       | M      | New thread reuses the current or last-used project instead of opening the picker                    |
+| `apps/web/src/shortcuts/chatRouteCommands.ts`                    | M      | New thread reuses the current or last-used project instead of opening the picker                    |
+| `apps/web/src/components/ComposerPromptEditorTiptap.tsx`         | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands      |
+| `apps/web/src/components/chat/ChatComposer.tsx`                  | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands      |
+| `apps/web/src/components/settings/VoiceSettingsPanel.tsx`        | M      | Streaming switch for OpenAI, and the live words switch (upstream branch)                            |
+| `apps/web/src/index.css`                                         | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands      |
+| `apps/web/src/speech/browserVoiceInput.ts`                       | M      | Streams OpenAI dictation; reports the locale for live words (upstream branch)                       |
+| `apps/web/src/speech/useEnvironmentSpeechInput.ts`               | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands      |
+| `apps/web/src/speech/voiceInputSession.ts`                       | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands      |
+| `apps/web/src/speech/voiceLivePreview.ts`                        | A      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands      |
+| `apps/web/src/fork/VoiceCall.tsx`                                | A      | Call menu and call bar for web and desktop                                                          |
+| `apps/web/src/fork/voiceCallSession.ts`                          | A      | Web and desktop calls over browser WebRTC                                                           |
+| `apps/web/src/components/chat/ChatHeader.tsx`                    | M      | Starts a voice call from the header of a thread or draft                                            |
+| `apps/web/src/components/AppRouteModal.tsx`                      | M      | Keeps voice controls usable inside Settings and Usage                                               |
+| `apps/web/src/routes/_chat.tsx`                                  | M      | Mounts the call bar above every view                                                                |
+| `apps/web/src/fork/fnDictation.ts`                               | A      | macOS focused Fn (Globe) dictation shortcut handler and chord guard                                 |
+| `apps/web/src/speech/useDictationShortcut.ts`                    | M      | Connects macOS focused Fn dictation events and shortcut label                                       |
+| `apps/web/src/components/preview/PreviewChromeRow.tsx`           | M      | Omnibox autocomplete dropdown and leading/trailing address bar slots                                |
+| `apps/web/src/components/preview/PreviewMoreMenu.tsx`            | M      | Adds Print, Save page, View source, and Bookmarks & History menu items                              |
+| `apps/web/src/components/preview/PreviewView.tsx`                | M      | Wires Site Info, Bookmarks, Downloads, global history, and Chrome parity menu actions               |
+| `apps/web/src/fork/BrowserDownloadsPopover.tsx`                  | A      | Live browser downloads progress, cancel, open, and reveal-in-folder popover                         |
+| `apps/web/src/fork/BrowserLibraryPopover.tsx`                    | A      | Address bar bookmark star and searchable Bookmarks & Global History popover                         |
+| `apps/web/src/fork/BrowserSiteInfoPopover.tsx`                   | A      | Address bar TLS/security indicator and per-origin site permissions / external-app manager           |
+| `apps/web/src/fork/browserBookmarksStore.ts`                     | A      | Persistent bookmarks, 2,000-entry global history, and Omnibox suggestion ranker                     |
+| `apps/web/src/components/chat/ComposerSurface.tsx`               | M      | Start point of the sent-message motion                                                              |
+| `apps/web/src/components/chat/TimelineUserMessageRow.tsx`        | M      | Sent-message motion's end point; media-only bubbles get no border; a wake reads as a line           |
+| `apps/web/src/components/chat/sendFlight.ts`                     | A      | Moves sent text from the composer into its bubble                                                   |
+| `apps/web/src/components/chat/useComposerSend.ts`                | M      | Starts the sent-message motion                                                                      |
+| `apps/web/src/speech/browserPcmCapture.ts`                       | M      | Records from the microphone warmCapture.ts opened                                                   |
+| `apps/web/src/themePalette.ts`                                   | M      | Colors for the sent-message motion                                                                  |
+| `apps/web/src/components/CommandPaletteThreadActions.tsx`        | M      | Icon for the bot action                                                                             |
+| `apps/web/src/contextMenuFallback.ts`                            | M      | Icon for the bot action                                                                             |
+| `apps/web/src/fork/SidebarBots.tsx`                              | A      | Lists bots and the threads they started above the user's own threads; drag reorders bots            |
+| `apps/web/src/components/chat/ThreadNow.tsx`                     | M      | Exports its line for the wake line                                                                  |
+| `apps/web/src/fork/useThreadWake.tsx`                            | A      | The line at the end of a thread that says what its sleeping agent waits for                         |
+| `apps/web/src/fork/warmCapture.ts`                               | A      | Opens the microphone and audio engine on the Fn press, and closes them if it was a shortcut         |
+| `apps/web/src/components/chat/ThreadAutomationsPanel.tsx`        | M      | Leaves out wakes, which the end of the thread shows                                                 |
+| `apps/web/src/components/sidebar/useUpdateEverything.ts`         | M      | A web page served by an outdated server also looks up the newest release                            |
+| `apps/web/src/fork/middleClickDictation.ts`                      | A      | The middle mouse button works like Fn for dictation                                                 |
+| `apps/web/src/fork/BotInstructionsDialog.tsx`                    | A      | The Bot instructions dialog                                                                         |
+| `apps/web/src/routes/__root.tsx`                                 | M      | Mounts the Bot instructions dialog                                                                  |
+| `apps/web/src/components/Sidebar.drag.ts`                        | M      | Drags account for the Working section at the top                                                    |
+| `apps/web/src/components/sidebar/SidebarListMarkers.tsx`         | M      | Rule between Working and the threads below it                                                       |
+| `apps/web/src/fork/ThreadActivityRing.tsx`                       | A      | Moving ring for working and waiting threads                                                         |
+| `apps/web/src/fork/threadActivityRing.css`                       | A      | Stepped keyframes for ThreadActivityRing.tsx                                                        |
+| `apps/web/src/components/ThreadGroupDialog.tsx`                  | M      | Renaming a bot keeps it a bot, with its instructions                                                |
+| `apps/web/src/components/pullRequest/PullRequestActionsMenu.tsx` | M      | "Merge, bypassing rules…" item                                                                      |
+| `apps/web/src/components/pullRequest/PullRequestDetailPanel.tsx` | M      | Offers and sends the bypass-rules merge                                                             |
+| `apps/web/src/components/pullRequest/PullRequestSummaryTab.tsx`  | M      | Checks section uses PullRequestChecksList                                                           |
+| `apps/web/src/fork/PullRequestChecksList.tsx`                    | A      | GitHub-style checks: counted, grouped by state, timing, required, log and re-run                    |
+| `apps/web/src/fork/pullRequestBypassMerge.ts`                    | A      | When to offer an admin merge past branch rules, and its confirmation                                |
+| `apps/web/src/fork/TurnIntoBotMenuItem.tsx`                      | A      | Turn into bot on a group heading, the reverse of Make a regular group                               |
+| `apps/web/src/fork/botMenu.ts`                                   | A      | A bot's right-click menu: rename, instructions, pin, archive, group, delete                         |
+| `apps/web/src/components/CommandPalette.tsx`                     | M      | Lists "New bot…"                                                                                    |
+| `apps/web/src/components/chat/DraftHeroHeadline.tsx`             | M      | A new bot's draft says its first message starts the bot                                             |
+| `apps/web/src/lib/draftThreadGroup.ts`                           | M      | A new bot's draft starts the bot even with Thread groups off                                        |
+| `apps/web/src/components/chat/TimelineAssistantRows.tsx`         | M      | Shows a bot's highlighted replies through BotHighlight.tsx                                          |
+| `apps/web/src/fork/BotHighlight.tsx`                             | A      | A bot's question stands out for as long as it waits; its label is left out                          |
+| `apps/web/src/components/sidebar/SidebarThreadUndoNotice.tsx`    | M      | The undo notice names threads moved between bots                                                    |
+| `apps/web/src/fork/botThreadMoves.ts`                            | A      | Drops and menu moves of threads under, between and out of bots, with undo                           |
+| `apps/web/src/hooks/showThreadUndoNotice.ts`                     | M      | Undo for threads moved between bots                                                                 |
+| `apps/web/src/appInit.tsx`                                       | M      | Starts page alerts and presence reports; ends voice when the window closes                          |
+| `apps/web/src/components/ThreadNotificationCoordinator.tsx`      | M      | Follows who may notify; alerts for a bot's question                                                 |
+| `apps/web/src/components/settings/NotificationSettings.tsx`      | M      | Copy matches bots-only alerts                                                                       |
+| `apps/web/src/fork/BotNotificationSettings.tsx`                  | A      | Bot notifications section, and a bot's own level and mute                                           |
+| `apps/web/src/fork/BotPageDialog.tsx`                            | A      | A bot's page on the computer, safe against keys typed elsewhere                                     |
+| `apps/web/src/fork/BotPageDialogHost.tsx`                        | A      | Queues open pages and sends their answers                                                           |
+| `apps/web/src/fork/botAlerts.ts`                                 | A      | Decides which threads may alert, and words a question alert                                         |
+| `apps/web/src/fork/botPages.ts`                                  | A      | Lists open pages, silences them, and shows the system notification                                  |
+| `apps/web/src/fork/computerPresenceReporter.ts`                  | A      | Tells every connected server when the person last used this computer                                |
+| `apps/web/src/fork/endVoiceWhenWindowCloses.ts`                  | A      | A closed Mac window ends calls and dictation, though its page lives on                              |
+| `apps/web/src/fork/BotQuestions.tsx`                             | A      | Lists a bot's earlier open questions at the end of its conversation, and dismisses them             |
+| `apps/web/src/fork/testflightUrl.ts`                             | A      | The TestFlight link without imports, so branding.ts does not load the connection code               |
+| `apps/web/src/components/chat/SecretRequestCard.tsx`             | M      | A bot's open card shows a line here; its form is at the end of the conversation                     |
+| `apps/web/src/fork/OpenSecretCards.tsx`                          | A      | The forms of a bot's open secret cards at the end of its conversation                               |
+| `apps/web/src/fork/useOpenSecretCards.ts`                        | A      | Which secret cards a bot has open                                                                   |
+| `apps/web/src/components/chat/QueuedRunsControl.tsx`             | M      | A queued wake reads as a wake; no link to scheduled tasks                                           |
+| `apps/web/src/components/chat/ThreadDetailsPanel.tsx`            | M      | No Automations section; agents wake themselves                                                      |
+| `apps/web/src/components/chat/threadDetailsItems.ts`             | M      | No Automations item; agents wake themselves                                                         |
+| `apps/web/src/fork/WokeUpRow.tsx`                                | A      | The line where an agent woke itself, with what it waited for                                        |
+| `apps/web/src/routes/_chat.settings.scheduled-tasks.tsx`         | M      | The Scheduled tasks page redirects to Threads settings                                              |
+| `apps/web/src/closedViewStore.ts`                                | M      | A closed replies tab remembers its thread                                                           |
+| `apps/web/src/components/RightPanelTabs.tsx`                     | M      | Names the replies tab                                                                               |
+| `apps/web/src/components/chat/MessagesTimeline.tsx`              | M      | A bot's conversation folds nothing, since each row was said to somebody                             |
+| `apps/web/src/components/chat/RightPanelSurfaceContent.tsx`      | M      | Shows a reply thread in the side panel                                                              |
+| `apps/web/src/components/chat/ThreadTimeline.tsx`                | M      | Shows a bot's messages without the work behind them, in the conversation or in one reply thread     |
+| `apps/web/src/fork/BotChat.tsx`                                  | A      | A bot's conversation as a chat: rows, replies, its work, the app a message came from, Show activity |
+| `apps/web/src/fork/botActivity.ts`                               | A      | Which bots show the work behind their messages                                                      |
+| `apps/web/src/fork/BotReplyPane.tsx`                             | A      | One reply thread of a bot in the side panel                                                         |
+| `apps/web/src/reopenClosedView.ts`                               | M      | Reopens a closed replies tab                                                                        |
+| `apps/web/src/rightPanelStore.ts`                                | M      | The replies tab, which shows the reply thread opened last                                           |
+| `apps/web/src/session-logic.ts`                                  | M      | Messages carry their place and source to the timeline                                               |
+| `apps/web/src/types.ts`                                          | M      | Messages carry their place and source                                                               |
 
 ### Shared packages
 

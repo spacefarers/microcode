@@ -7,6 +7,16 @@ import {
   useOpenThreadInspector,
 } from "../features/threads/thread-inspector-navigation";
 
+/** Opens a reply thread of a bot beside the conversation, or returns false without room for it. */
+export function useOpenRepliesBeside() {
+  const openInspector = useOpenThreadInspector();
+  return ({ environmentId, threadId }: ScopedThreadRef, replyTo: MessageId) =>
+    openInspector(
+      { environmentId, threadId },
+      { type: "thread", environmentId, threadId, replyTo },
+    );
+}
+
 /** Opens a reply thread of a bot: beside the conversation where an iPad has a pane, else on top. */
 export function useOpenBotReplies() {
   const navigation = useNavigation();

@@ -4,10 +4,9 @@ import {
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2Run,
-  type OrchestrationV2TurnItem,
   type ThreadId,
 } from "@t3tools/contracts";
-import { botChat, isWrittenToBot, unsentAnswers } from "@t3tools/shared/fork/botChat";
+import { botChat, unsentAnswers } from "@t3tools/shared/fork/botChat";
 import { isBotConversation } from "@t3tools/shared/fork/botHighlight";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -17,12 +16,10 @@ import type { ProjectionStoreV2Shape } from "../orchestration-v2/ProjectionStore
 import type { ThreadManagementServiceShape } from "../orchestration-v2/ThreadManagementService.ts";
 import type { ThreadReads } from "./botChatRecord.ts";
 import { itemsOfRun } from "./botChatPlaces.ts";
-import { placeUnsent, reactAsBot } from "./botChatTools.ts";
+import { placeUnsent } from "./botChatTools.ts";
 
 type Projections = Pick<ProjectionStoreV2Shape, "getThreadRecords" | "getThreadShell">;
 
-const SEEN = "👀";
-const RUNS_KEPT = 1_000;
 /** Turns read after a restart, past the ones that wait in the queue. */
 const RUNS_READ = 50;
 
@@ -65,8 +62,8 @@ export const answerOfRun = Effect.fn("BotChat.answerOfRun")(function* <E>(
 });
 
 /**
- * Follows bots' turns: marks the messages a bot has read, puts what it left unsent in its reply
- * thread, and keeps a turn that said nothing from showing as unread.
+ * Follows bots' turns: puts what one left unsent in its reply thread, and keeps a turn that said
+ * nothing from showing as unread.
  */
 export const makeFollowBotChat = Effect.fnUntraced(function* (
   projections: Projections & Pick<ProjectionStoreV2Shape, "getShellSnapshot">,
@@ -83,28 +80,11 @@ export const makeFollowBotChat = Effect.fnUntraced(function* (
   ) => Effect.Effect<void>,
 ) {
   const random = yield* SecureRandom.SecureRandom;
-  const began = new Set<string>();
 
   const isBot = (threadId: ThreadId) =>
     projections
       .getThreadShell(threadId)
       .pipe(Effect.map((shell) => (isBotConversation(shell?.group) ? shell : null)));
-
-  const markRead = Effect.fnUntraced(function* (threadId: ThreadId, item: OrchestrationV2TurnItem) {
-    if (item.type !== "user_message" || !isWrittenToBot(item)) return;
-    const messageId = item.chat?.copyOf ?? item.messageId;
-    if (item.chat?.reactions?.some(({ emoji, by }) => by === "bot" && emoji === SEEN)) return;
-    if ((yield* isBot(threadId)) === null) return;
-    yield* reactAsBot(threads, threadId, messageId, SEEN);
-  });
-
-  const onRunning = Effect.fnUntraced(function* (threadId: ThreadId, run: OrchestrationV2Run) {
-    if ((yield* isBot(threadId)) === null) return;
-    const { turnItems } = yield* projections.getThreadRecords(threadId, ["turnItems"], {
-      firstUserMessageItemForMessageId: run.userMessageId,
-    });
-    for (const item of turnItems) yield* markRead(threadId, item);
-  });
 
   const onEnded = Effect.fnUntraced(function* (
     threadId: ThreadId,
@@ -169,27 +149,9 @@ export const makeFollowBotChat = Effect.fnUntraced(function* (
 
   /** Null for the many events that change nothing here. */
   const follow = (event: OrchestrationV2DomainEvent) => {
+    if (event.type !== "run.updated" || event.payload.completedAt === null) return null;
     const { threadId } = event;
-    const followed =
-      event.type === "run.updated" && event.payload.status === "running"
-        ? began.has(event.payload.id)
-          ? undefined
-          : onRunning(threadId, event.payload)
-        : event.type === "run.updated" && event.payload.completedAt !== null
-          ? onEnded(threadId, event.payload, false)
-          : event.type === "turn-item.updated" &&
-              event.payload.type === "user_message" &&
-              event.payload.status === "completed" &&
-              (event.payload.inputIntent === "steer" ||
-                event.payload.inputIntent === "promoted_queued_to_steer")
-            ? markRead(threadId, event.payload)
-            : undefined;
-    if (followed === undefined) return null;
-    if (event.type === "run.updated") {
-      began.add(event.payload.id);
-      if (began.size > RUNS_KEPT) began.delete(began.values().next().value!);
-    }
-    return followed.pipe(
+    return onEnded(threadId, event.payload, false).pipe(
       Effect.provideService(SecureRandom.SecureRandom, random),
       Effect.catchCause((cause) =>
         Effect.logWarning("Could not follow a bot's conversation", { threadId, cause }),

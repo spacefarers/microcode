@@ -7,48 +7,42 @@ import { useQuietThreadShellSelector } from "../state/entities";
 import { DismissBotQuestion } from "./BotQuestions";
 
 type Shown = {
-  /** A reply the person reads for an answer, and whether it still waits on them. */
-  readonly mark: "reply" | "asking" | null;
+  /** It asks something that still waits on the person. */
+  readonly asking: boolean;
   readonly text: string;
   /** The question on the server's list, which the person can dismiss. */
   readonly listed?: { readonly threadRef: ScopedThreadRef; readonly question: BotQuestion };
 };
 
 /**
- * In a bot's own conversation, each turn's last reply (or one labeled "Result:" or "Question:")
- * gets a thin rule, and a question stands out for as long as it waits on the person.
- * Nothing steps back. Every other thread shows text as it is.
+ * In a bot's own conversation a question stands out for as long as it waits on the person, and the
+ * "Result:" or "Question:" label a bot writes is left out. Every other thread shows text as it is.
  */
 export function useBotHighlight(
   threadRef: ScopedThreadRef | null,
   text: string,
-  final: boolean,
   message: { readonly id: string; readonly createdAt: string },
 ): Shown {
   const waits = useQuietThreadShellSelector(threadRef, (shell) =>
     shell && isBotConversation(shell.group) ? openQuestionOf(shell, message) : undefined,
   );
-  if (waits === undefined) return { mark: null, text };
-  const highlight = botHighlight(text, final);
-  if (highlight === null) return { mark: null, text };
+  if (waits === undefined) return { asking: false, text };
+  const highlight = botHighlight(text);
+  if (highlight === null) return { asking: false, text };
   if (highlight.kind !== "question" || waits === null)
-    return { mark: "reply", text: highlight.body };
+    return { asking: false, text: highlight.body };
   return {
-    mark: "asking",
+    asking: true,
     text: highlight.body,
     ...(waits === true || threadRef === null ? {} : { listed: { threadRef, question: waits } }),
   };
 }
 
 export const botHighlightClass = (shown: Shown) =>
-  shown.mark === null
-    ? null
-    : shown.mark === "asking"
-      ? "border-l-2 border-primary pl-3.5!"
-      : "border-l-2 border-border pl-3.5!";
+  shown.asking ? "border-l-2 border-primary pl-3.5!" : null;
 
 export function BotHighlightLabel({ shown }: { shown: Shown }) {
-  if (shown.mark !== "asking") return null;
+  if (!shown.asking) return null;
   return (
     <div
       data-bot-highlight="question"

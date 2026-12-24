@@ -240,7 +240,8 @@ interface RightPanelStoreState {
   ) => void;
   /** Opens a side chat or subagent of `ref`'s environment as a tab; `ref` itself has no tab. */
   openThread: (ref: ScopedThreadRef, threadId: ThreadId) => void;
-  openReplies: (ref: ScopedThreadRef, replyTo: MessageId) => void; // microcode
+  /** microcode: `automatic` leaves typing focus where it is. */
+  openReplies: (ref: ScopedThreadRef, replyTo: MessageId, automatic?: boolean) => void;
   openLinkedThread: (ref: ScopedThreadRef, target: LinkedThreadTarget) => void;
   /** Records the title the linked environment gave, so the tab and a reopened one show it. */
   setLinkedThreadTitle: (ref: ScopedThreadRef, surfaceId: string, title: string) => void;
@@ -1182,9 +1183,9 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
               ),
         ),
       // microcode
-      openReplies: (ref, replyTo) =>
+      openReplies: (ref, replyTo, automatic = false) =>
         set((state) =>
-          userAction(state, scopedThreadKey(ref), (current) => {
+          (automatic ? automaticUpdate : userAction)(state, scopedThreadKey(ref), (current) => {
             const surface = repliesSurface(ref.threadId, replyTo);
             const next = upsertSurface(current, surface);
             return {

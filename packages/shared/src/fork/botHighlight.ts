@@ -73,15 +73,14 @@ export function openQuestionOf(
 
 /**
  * The highlight a bot's message gets. A message that ends by asking something is a question
- * whatever its label, so the ask is never buried. A turn's last reply is a result even without
- * the label, since models drop labels; earlier unlabeled messages (acks, progress) get none.
+ * whatever its label, so the ask is never buried.
  */
-export function botHighlight(text: string, final = false): BotHighlight | null {
+export function botHighlight(text: string): BotHighlight | null {
   const match = LABEL.exec(text);
   const body = match ? afterLabel(text, match) : text;
   if (asksQuestion(body)) return { kind: "question", body };
   if (match) return { kind: match[2]!.toLowerCase() as BotHighlightKind, body };
-  return final ? { kind: "result", body } : null;
+  return null;
 }
 
 /** The words after a label. Bold that began with the label's own words goes on in them. */

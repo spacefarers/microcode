@@ -804,25 +804,6 @@ export const markThreadUnread = Effect.fn("EnvironmentCommands.markThreadUnread"
 });
 
 // microcode
-export interface ReactToMessageInput extends ThreadCommandInput {
-  readonly messageId: MessageId;
-  readonly emoji: string;
-  readonly remove?: boolean;
-}
-export const reactToMessage = Effect.fn("EnvironmentCommands.reactToMessage")(function* (
-  input: ReactToMessageInput,
-) {
-  return yield* dispatch({
-    type: "message.react",
-    commandId: yield* allocateCommandId(input),
-    threadId: input.threadId,
-    messageId: input.messageId,
-    emoji: input.emoji,
-    ...(input.remove === undefined ? {} : { remove: input.remove }),
-  });
-});
-
-// microcode
 export interface ReadMessageInput extends ThreadCommandInput {
   readonly messageId: MessageId;
 }

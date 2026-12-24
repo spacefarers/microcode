@@ -13,7 +13,6 @@ import * as McpToolAccess from "../mcp/McpToolAccess.ts";
 import { unavailable } from "../mcp/threadAccess.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import { openBotQuestions } from "@t3tools/shared/fork/threadBots";
-import { reactAsBot } from "./botChatTools.ts";
 import { changeQuestions, without } from "./botQuestions.ts";
 import { closeSecretCards } from "./botSecretCards.ts";
 
@@ -46,16 +45,13 @@ export const layer = McpToolAccess.toLayer(CloseQuestionToolkit, {
       const { thread } = yield* McpInvocationContext.McpInvocationContext;
       const threads = yield* ThreadManagementService.ThreadManagementService;
       const { threadId } = thread!;
-      const closed: BotQuestion[] = [];
       const closes = ({ at }: BotQuestion) => ids.includes(at);
       const open = yield* Effect.gen(function* () {
         const shell = yield* threads.getThreadShell(threadId);
         const picked = openBotQuestions({ group: shell?.group }).filter(closes);
         yield* closeSecretCards(threads, threadId, picked, "cancelled");
-        closed.push(...picked.filter(({ card }) => card === undefined));
         return yield* changeQuestions(threads, threadId, (questions) => without(questions, closes));
       }).pipe(Effect.mapError(unavailable));
-      for (const { messageId } of closed) yield* reactAsBot(threads, threadId, messageId, "✅");
       return { open: open.map(({ at, text }) => ({ id: at, question: text })) };
     }),
   ),

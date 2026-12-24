@@ -1,10 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useIsFocused } from "@react-navigation/native";
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import {
-  isAtomCommandInterrupted,
-  squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
+import { runningThreads } from "@t3tools/client-runtime/state/bot-mark";
+import { resolveThreadConnectionStatus } from "@t3tools/client-runtime/state/models";
 import type { ThreadFeedMessage } from "@t3tools/client-runtime/work-log/thread-feed";
 import {
   AuthOrchestrationOperateScope,
@@ -16,21 +13,20 @@ import {
   botChat,
   type BotChat,
   chatOf,
+  botWork,
+  type BotWork,
   headedThread,
   newReplies,
-  QUICK_REACTIONS,
 } from "@t3tools/shared/fork/botChat";
 import { isBotConversation } from "@t3tools/shared/fork/botHighlight";
 import * as DateTime from "effect/DateTime";
 import { Atom } from "effect/reactivity";
-import { part, plural, T, useGT, useMessages } from "gt-react-native";
+import { part, plural, T, useGT } from "gt-react-native";
 import { createContext, use, useEffect, useEffectEvent, useState } from "react";
 import { type ColorValue, Platform, Pressable, View } from "react-native";
 
 import { SymbolView } from "../components/ui/AppSymbol";
 import { AppText as Text } from "../components/ui/AppText";
-import * as Dialog from "../components/ui/Dialog";
-import { Menu } from "../components/ui/Menu";
 import type { ThreadStatusLineModel } from "../features/threads/thread-context-divider";
 import type { ThreadContentPresentation } from "../features/threads/threadContentPresentation";
 import { useMessageTimeFormatter } from "../features/threads/useMessageTimeFormatter";
@@ -42,6 +38,7 @@ import { useEnvironmentServerConfig, useQuietThreadShellSelector } from "../stat
 import { useEnvironmentScope } from "../state/session";
 import {
   environmentThreadDetails,
+  environmentThreadShells,
   threadEnvironment,
   unconfirmedEnvironmentAtom,
 } from "../state/threads";
@@ -50,7 +47,8 @@ import { useQuietThreadStructure } from "../state/use-thread-detail";
 import { botActivityShownAtom } from "./botActivity";
 import { questionLineKey } from "./botQuestions";
 import { BotReplyRootContext } from "./botReplyRoot";
-import { useOpenBotReplies } from "./useOpenBotReplies";
+import { ThreadActivityRing } from "./ThreadActivityRing";
+import { useOpenBotReplies, useOpenRepliesBeside } from "./useOpenBotReplies";
 
 type Rows = ReadonlyArray<OrchestrationV2ProjectedTurnItem>;
 
@@ -70,6 +68,8 @@ type Chat = {
   readonly root: MessageId | null;
   /** The thread's first message is loaded. */
   readonly isWhole: boolean;
+  /** What still goes on, by the message its outcome goes under. */
+  readonly work: ReadonlyMap<string, BotWork>;
 };
 export const BotChatContext = createContext<Chat | null>(null);
 
@@ -88,14 +88,23 @@ function useIsBotChat(ref: ScopedThreadRef | null): boolean {
   return isBot && (root !== null || !activity);
 }
 
-/** The rows a screen shows, and what its messages need to show replies and reactions. */
+/** The rows a screen shows, and what its messages need to show their replies. */
 export function useBotChatRows(
   ref: ScopedThreadRef | null,
   rows: Rows,
 ): { readonly rows: Rows; readonly chat: Chat | null } {
   const root = use(BotReplyRootContext);
   const on = useIsBotChat(ref);
-  const runs = useQuietThreadStructure(on ? ref : null)?.projection.runs;
+  const runningNow = useAtomValue(environmentThreadShells.quietThreadShellsAtom, (threads) =>
+    on && ref !== null ? runningThreads(threads, ref) : "",
+  );
+  // Whether it still works is unknown while the server cannot be reached.
+  const connected = useQuietThreadShellSelector(
+    ref,
+    (shell) => shell !== null && resolveThreadConnectionStatus(shell) === null,
+  );
+  const projection = useQuietThreadStructure(on ? ref : null)?.projection;
+  const runs = projection?.runs;
   if (!on || ref === null) return { rows, chat: null };
   const running =
     runs === undefined
@@ -106,8 +115,17 @@ export function useBotChatRows(
     root === null
       ? undefined
       : main.find(({ item }) => "messageId" in item && item.messageId === root);
+  const work =
+    connected && projection !== undefined
+      ? botWork({
+          rows,
+          runs: projection.runs,
+          messages: projection.messages,
+          running: runningNow === "" ? [] : runningNow.split("\n"),
+        })
+      : new Map<string, BotWork>();
   return {
-    chat: { threadRef: ref, replies, root, isWhole: root === null || top !== undefined },
+    chat: { threadRef: ref, replies, root, isWhole: root === null || top !== undefined, work },
     rows:
       root === null ? main : [...(top === undefined ? [] : [top]), ...(replies.get(root) ?? [])],
   };
@@ -236,7 +254,7 @@ export const contentOfChat = (
     ? { kind: "loading" }
     : content;
 
-/** Reactions and replies need a server that keeps them. */
+/** Replies need a server that keeps them. */
 function useCanChat(ref: ScopedThreadRef | null): boolean {
   const config = useEnvironmentServerConfig(ref?.environmentId ?? null);
   const canOperate = useEnvironmentScope(ref?.environmentId ?? null, AuthOrchestrationOperateScope);
@@ -265,26 +283,7 @@ export function useMarkRepliesRead(chat: Chat | null) {
   }, [messageId]);
 }
 
-function useReact() {
-  const gt = useGT();
-  const messages = useMessages();
-  const react = useAtomCommand(threadEnvironment.reactToMessage, { reportFailure: false });
-  return async (
-    { environmentId, threadId }: ScopedThreadRef,
-    messageId: MessageId,
-    emoji: string,
-    remove: boolean,
-  ) => {
-    const result = await react({ environmentId, input: { threadId, messageId, emoji, remove } });
-    if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
-    Dialog.alert(
-      gt`Could not react`,
-      errorDisplayMessage(squashAtomCommandFailure(result), messages) ?? gt`Try again.`,
-    );
-  };
-}
-
-/** React and Reply, among a message's other actions. */
+/** Reply, among a message's other actions. */
 export function BotMessageActions(props: {
   readonly message: ThreadFeedMessage;
   readonly iconColor: ColorValue;
@@ -292,73 +291,52 @@ export function BotMessageActions(props: {
   readonly iconSize: number;
 }) {
   const chat = use(BotChatContext);
-  if (chat === null || props.message.runId === null || props.message.streaming) return null;
-  return <Actions {...props} chat={chat} />;
+  if (
+    chat === null ||
+    chat.root !== null ||
+    props.message.runId === null ||
+    props.message.streaming
+  )
+    return null;
+  return <ReplyAction {...props} chat={chat} />;
 }
 
-function Actions(props: Parameters<typeof BotMessageActions>[0] & { readonly chat: Chat }) {
+function ReplyAction(props: Parameters<typeof BotMessageActions>[0] & { readonly chat: Chat }) {
   const gt = useGT();
-  const react = useReact();
   const openReplies = useOpenBotReplies();
   const { chat, message } = props;
   if (!useCanChat(chat.threadRef)) return null;
-  const mine = new Set(
-    (message.chat?.reactions ?? []).flatMap(({ by, emoji }) => (by === "user" ? [emoji] : [])),
-  );
-  const button = "h-7 w-7 items-center justify-center";
-  const size =
-    Platform.OS === "android" ? { width: props.buttonSize, height: props.buttonSize } : undefined;
   return (
-    <>
-      <Menu
-        accessibilityLabel={gt`React`}
-        actions={QUICK_REACTIONS.map((emoji) => ({
-          id: emoji,
-          title: emoji,
-          state: mine.has(emoji) ? ("on" as const) : ("off" as const),
-        }))}
-        onPressAction={({ nativeEvent }) => {
-          const emoji = QUICK_REACTIONS.find((one) => one === nativeEvent.event);
-          if (emoji) void react(chat.threadRef, message.id, emoji, mine.has(emoji));
-        }}
-      >
-        <View className={button} style={size}>
-          <SymbolView
-            name="face.smiling"
-            size={props.iconSize}
-            tintColor={props.iconColor}
-            type="monochrome"
-          />
-        </View>
-      </Menu>
-      {chat.root === null ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={gt`Reply in thread`}
-          onPress={() => openReplies(chat.threadRef, headedThread(message))}
-          className={button}
-          style={size}
-        >
-          <SymbolView
-            name="bubble.left"
-            size={props.iconSize}
-            tintColor={props.iconColor}
-            type="monochrome"
-          />
-        </Pressable>
-      ) : null}
-    </>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={gt`Reply in thread`}
+      onPress={() => openReplies(chat.threadRef, headedThread(message))}
+      className="h-7 w-7 items-center justify-center"
+      style={
+        Platform.OS === "android"
+          ? { width: props.buttonSize, height: props.buttonSize }
+          : undefined
+      }
+    >
+      <SymbolView
+        name="bubble.left"
+        size={props.iconSize}
+        tintColor={props.iconColor}
+        type="monochrome"
+      />
+    </Pressable>
   );
 }
 
-/** Where a message came from, its reactions and its replies, under the message. */
+/** Where a message came from, its replies, and whether the bot is still on it, under the message. */
 export function BotMessageFooter(props: { readonly message: ThreadFeedMessage; end?: boolean }) {
   const chat = use(BotChatContext);
   const { message } = props;
   const replies = chat?.root === null ? chat.replies.get(headedThread(message)) : undefined;
-  const { source, reactions = [], deletedAt } = message.chat ?? {};
+  const work = chat?.root === null ? chat.work.get(headedThread(message)) : undefined;
+  const { source, deletedAt } = message.chat ?? {};
   const place = source?.place ?? (source?.url === undefined ? undefined : source.app);
-  if (chat === null || (!place && !replies && reactions.length === 0 && !deletedAt)) return null;
+  if (chat === null || (!place && !replies && !work && !deletedAt)) return null;
   const url = source?.url;
   return (
     <View
@@ -388,51 +366,54 @@ export function BotMessageFooter(props: { readonly message: ThreadFeedMessage; e
           </Text>
         </Pressable>
       )}
-      {reactions.length > 0 ? <Reactions chat={chat} message={message} /> : null}
       {replies && replies.length > 0 ? (
         <RepliesLink chat={chat} message={message} replies={replies} />
       ) : null}
+      {work ? <WorkMark work={work} /> : null}
     </View>
   );
 }
 
-function Reactions({
-  chat,
-  message,
-}: {
-  readonly chat: Chat;
-  readonly message: ThreadFeedMessage;
-}) {
+function WorkMark({ work }: { readonly work: BotWork }) {
   const gt = useGT();
-  const react = useReact();
-  const canChat = useCanChat(chat.threadRef);
-  const given = message.chat?.reactions ?? [];
-  return [...new Set(given.map(({ emoji }) => emoji))].map((emoji) => {
-    const by = given.filter((one) => one.emoji === emoji);
-    const mine = by.some((one) => one.by === "user");
-    return (
-      <Pressable
-        key={emoji}
-        accessibilityRole="button"
-        accessibilityLabel={
-          mine ? gt`Take back ${{ emoji }}` : gt`React with ${{ emoji }}, as the bot did`
-        }
-        accessibilityState={{ selected: mine, disabled: !canChat }}
-        disabled={!canChat}
-        hitSlop={8}
-        onPress={() => void react(chat.threadRef, message.id, emoji, mine)}
-        className={cn(
-          "min-h-6 flex-row items-center gap-1 rounded-full border px-2 active:opacity-70",
-          mine ? "border-primary bg-primary/10" : "border-border-subtle bg-grouped-card",
-        )}
-      >
-        <Text className="text-xs">{emoji}</Text>
-        {by.length > 1 ? (
-          <Text className="text-xs font-t3-medium text-foreground-muted">{by.length}</Text>
-        ) : null}
-      </Pressable>
-    );
+  return (
+    <View
+      accessible
+      accessibilityLabel={work === "working" ? gt`Working` : gt`Waiting for a thread it started`}
+    >
+      <ThreadActivityRing state={work} colorClassName="text-foreground-muted" />
+    </View>
+  );
+}
+
+/** At the end of a reply thread, where the answer will appear. */
+export function BotReplyWork({ chat }: { readonly chat: Chat }) {
+  const work = chat.root === null ? undefined : chat.work.get(chat.root);
+  return work === undefined ? null : (
+    <View className="mb-3 flex-row px-1">
+      <WorkMark work={work} />
+    </View>
+  );
+}
+
+/** Opens the replies of a message sent here, once it is in the conversation, where a pane has room. */
+export function useOpenSentReplies(
+  chat: Chat | null,
+  rows: Rows,
+  sending: ReadonlyArray<{ readonly messageId: MessageId }>,
+) {
+  const openBeside = useOpenRepliesBeside();
+  const latest = chat?.root === null ? (sending.at(-1)?.messageId ?? null) : null;
+  const [sent, setSent] = useState<MessageId | null>(null);
+  if (latest !== null && latest !== sent) setSent(latest);
+  const arrived = sent !== null && rows.some((row) => messageIdOf(row) === sent) ? sent : null;
+  const open = useEffectEvent((messageId: MessageId) => {
+    if (chat?.root === null) openBeside(chat.threadRef, messageId);
   });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a sent message opens its pane when the server's copy of it arrives
+  useEffect(() => {
+    if (arrived !== null) open(arrived);
+  }, [arrived]);
 }
 
 function RepliesLink(props: {

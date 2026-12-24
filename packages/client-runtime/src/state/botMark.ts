@@ -1,9 +1,11 @@
+import type { ScopedThreadRef } from "@t3tools/contracts";
 import { openBotQuestion } from "@t3tools/shared/fork/threadBots";
 
 import type { EnvironmentThreadShell } from "./models.ts";
 import {
   hasUnseenCompletion,
   resolveThreadListRowStatus,
+  resolveThreadListStatus,
   type ThreadListStatus,
 } from "./threadStatus.ts";
 
@@ -57,4 +59,26 @@ export function resolveBotMark(
   for (const mark of marks)
     if (mark.rank !== undefined && (best === null || mark.rank < best.rank!)) best = mark;
   return best?.state ?? null;
+}
+
+const RUNS: ReadonlySet<ThreadListStatus> = new Set(["preparing", "working", "waiting"]);
+
+/**
+ * The threads that run now apart from the bot's own, with the time their turn was asked for, one to
+ * a line, so whoever listens hears only of a change. Without a connection nobody knows.
+ */
+export function runningThreads(
+  threads: readonly EnvironmentThreadShell[],
+  bot: ScopedThreadRef,
+): string {
+  return threads
+    .flatMap((thread) =>
+      thread.environmentId === bot.environmentId &&
+      thread.id !== bot.threadId &&
+      thread.latestRun?.requestedAt &&
+      RUNS.has(resolveThreadListStatus(thread))
+        ? [`${thread.latestRun.requestedAt} ${thread.id}`]
+        : [],
+    )
+    .join("\n");
 }

@@ -190,7 +190,6 @@ function commandThreadIds(command: OrchestrationV2Command): ReadonlyArray<Thread
     case "thread.user-input.dismiss":
     case "checkpoint.rollback":
     case "provider.switch":
-    case "message.react": // microcode
     case "message.read": // microcode
       return [command.threadId];
     case "delegated_task.request":

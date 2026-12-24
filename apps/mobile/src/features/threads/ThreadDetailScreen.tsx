@@ -16,11 +16,13 @@ import * as Dialog from "../../components/ui/Dialog";
 import { useThreadWake } from "../../fork/useThreadWake"; // microcode
 import {
   BotChatContext,
+  BotReplyWork,
   contentOfChat,
   useBotChatRows,
   useBotView,
   useMarkRepliesRead,
   useMayLookBack,
+  useOpenSentReplies,
   useOwnBotMessages,
   useOwnJump,
   useRepliesHistory,
@@ -553,6 +555,7 @@ function ThreadTimelineFeed(
     projectedMessages,
   });
   const ownAcknowledgments = useOwnBotMessages(pendingAcknowledgments); // microcode
+  useOpenSentReplies(chat, rows, queuedMessages); // microcode
   const feed = appendAcceptedThreadMessages(
     baseFeed,
     ownAcknowledgments,
@@ -578,6 +581,16 @@ function ThreadTimelineFeed(
               jumpToMessageId,
               historyControls,
               statusLines: withoutShownQuestion(feedProps.statusLines, rows),
+              ...(chat.root !== null && chat.work.has(chat.root)
+                ? {
+                    footer: (
+                      <>
+                        <BotReplyWork chat={chat} />
+                        {feedProps.footer}
+                      </>
+                    ),
+                  }
+                : {}),
               contentPresentation: contentOfChat(
                 feedProps.contentPresentation,
                 rows,

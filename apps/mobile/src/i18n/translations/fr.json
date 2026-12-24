@@ -10727,11 +10727,8 @@
     ["feature"],
     " ne sont disponibles que dans l’app de bureau."
   ],
-  "898ceb20cc59d474": "Impossible de réagir",
-  "33f6692e2bd9c70b": "Réagir",
   "bb1e647ee84ab0ba": "Répondre dans le fil",
-  "85788a19c4717011": ["Retirer ", ["emoji"]],
-  "0d491bba23e43d8f": ["Réagir avec ", ["emoji"], ", comme le bot"],
+  "5416f2a1863a0bed": "En attente d’un fil qu’il a lancé",
   "5184e6d4ef8a5468": [
     [
       "count",

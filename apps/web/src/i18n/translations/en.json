@@ -8649,13 +8649,8 @@
   "95f022c48452dc26": "Unknown IndexedDB remove error",
   "209af684ae725118": "Unknown IndexedDB cursor error",
   "3d972ff4e82a7a4a": "Desktop secure storage is unavailable in this system context.",
-  "898ceb20cc59d474": "Could not react",
-  "33f6692e2bd9c70b": "React",
-  "b72fabac88ade055": "Reactions",
-  "8748c5d75a58f27c": ["React with ", ["emoji"]],
   "bb1e647ee84ab0ba": "Reply in thread",
-  "85788a19c4717011": ["Take back ", ["emoji"]],
-  "0d491bba23e43d8f": ["React with ", ["emoji"], ", as the bot did"],
+  "5416f2a1863a0bed": "Waiting for a thread it started",
   "5184e6d4ef8a5468": [
     [
       "count",

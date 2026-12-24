@@ -8825,13 +8825,8 @@
   "95f022c48452dc26": "Erro desconhecido de remoção do IndexedDB",
   "209af684ae725118": "Erro desconhecido de cursor do IndexedDB",
   "3d972ff4e82a7a4a": "O armazenamento seguro do desktop não está disponível neste contexto do sistema.",
-  "898ceb20cc59d474": "Não foi possível reagir",
-  "33f6692e2bd9c70b": "Reagir",
-  "b72fabac88ade055": "Reações",
-  "8748c5d75a58f27c": ["Reagir com ", ["emoji"]],
   "bb1e647ee84ab0ba": "Responder na conversa",
-  "85788a19c4717011": ["Remover ", ["emoji"]],
-  "0d491bba23e43d8f": ["Reagir com ", ["emoji"], ", como o bot"],
+  "5416f2a1863a0bed": "Aguardando uma thread que iniciou",
   "5184e6d4ef8a5468": [
     [
       "count",

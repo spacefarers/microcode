@@ -9741,13 +9741,8 @@
   "95f022c48452dc26": "Nieznany błąd usuwania IndexedDB",
   "209af684ae725118": "Nieznany błąd kursora IndexedDB",
   "3d972ff4e82a7a4a": "Bezpieczny magazyn desktopa jest niedostępny w tym kontekście systemowym.",
-  "898ceb20cc59d474": "Nie udało się zareagować",
-  "33f6692e2bd9c70b": "Zareaguj",
-  "b72fabac88ade055": "Reakcje",
-  "8748c5d75a58f27c": ["Zareaguj: ", ["emoji"]],
   "bb1e647ee84ab0ba": "Odpowiedz w wątku",
-  "85788a19c4717011": ["Cofnij ", ["emoji"]],
-  "0d491bba23e43d8f": ["Zareaguj: ", ["emoji"], ", tak jak bot"],
+  "5416f2a1863a0bed": "Czeka na wątek, który uruchomił",
   "5184e6d4ef8a5468": [
     [
       "count",

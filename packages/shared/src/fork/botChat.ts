@@ -1,4 +1,10 @@
-import type { BotChatFields, MessageId, OrchestrationV2TurnItem } from "@t3tools/contracts";
+import type {
+  BotChatFields,
+  MessageId,
+  OrchestrationV2ConversationMessage,
+  OrchestrationV2Run,
+  OrchestrationV2TurnItem,
+} from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 
 import {
@@ -7,6 +13,7 @@ import {
   mcpAppFromToolItem,
   sentMessageFromToolItem,
 } from "../toolOutput.ts";
+import { resolveT3McpToolId } from "../t3McpToolPresentation.ts";
 import {
   findTerminalTurnFoldAssistantIndex,
   selectRetainedTurnFoldAssistantIds,
@@ -291,20 +298,102 @@ export function newReplies<R extends Row>(replies: readonly R[]): readonly R[] {
   return replies.slice(seen + 1).filter(({ item }) => "messageId" in item);
 }
 
-/** Adds or takes back a reaction. The same list when nothing changes. */
-export function withReaction(
-  chat: BotChatFields | undefined,
-  { emoji, by, at }: { readonly emoji: string; readonly by: "user" | "bot"; readonly at: string },
-  remove: boolean,
-): BotChatFields | undefined {
-  const { reactions = [], ...rest } = chat ?? {};
-  const has = reactions.some((one) => one.emoji === emoji && one.by === by);
-  if (has !== remove) return chat;
-  const next = remove
-    ? reactions.filter((one) => one.emoji !== emoji || one.by !== by)
-    : [...reactions, { emoji, by, at }];
-  return next.length === 0 ? rest : { ...rest, reactions: next };
+/** `working` while a turn is on a message, `waiting` while only a thread it led to still runs. */
+export type BotWork = "working" | "waiting";
+
+type Run = Pick<
+  OrchestrationV2Run,
+  | "id"
+  | "status"
+  | "restartContinuationOfRunId"
+  | "manualContinuationOfRunId"
+  | "usageLimitContinuationOfRunId"
+>;
+const ACTIVE: ReadonlySet<OrchestrationV2Run["status"]> = new Set([
+  "queued",
+  "preparing",
+  "starting",
+  "running",
+  "waiting",
+]);
+
+/** What names the thread an item of a bot's turn gave work to, or null for any other item. */
+function handover(item: Item): string | null {
+  if (item.type === "thread_created") return item.targetThreadId;
+  if (item.type !== "dynamic_tool") return null;
+  const tool = resolveT3McpToolId(item.toolName);
+  return tool === "t3_thread_launch" || tool === "t3_thread_send"
+    ? JSON.stringify([item.input, item.output])
+    : null;
 }
 
-/** The reactions offered at a tap. Any other emoji a bot or bridge uses shows all the same. */
-export const QUICK_REACTIONS = ["👍", "✅", "👀", "🙏", "❤️", "🎉", "❌"] as const;
+/**
+ * What still goes on in a bot's conversation, by the message whose replies the outcome goes in.
+ * Told from what runs now and nothing remembered, so it ends with the work, however that ended.
+ */
+export function botWork(input: {
+  readonly rows: readonly Row[];
+  readonly runs: readonly Run[];
+  /** The conversation's messages: a thread's report has its place there alone. */
+  readonly messages: readonly Pick<OrchestrationV2ConversationMessage, "role" | "runId" | "chat">[];
+  /** The other threads that run now, each as the time its turn was asked for, a space and its id. */
+  readonly running: readonly string[];
+}): ReadonlyMap<string, BotWork> {
+  const { rows, runs, messages } = input;
+  const running = input.running.map((line) => {
+    const space = line.indexOf(" ");
+    return { threadId: line.slice(space + 1), since: Date.parse(line.slice(0, space)) };
+  });
+  const work = new Map<string, BotWork>();
+  const topics = new Map<string, Set<string>>();
+  const addTopic = (runId: string, topic: string) =>
+    topics.set(runId, (topics.get(runId) ?? new Set()).add(topic));
+  // Where a turn stands, as the server places its answers and reports (see `botChatPlaces.ts`).
+  const places = new Map<string, string>();
+  for (const { role, runId, chat } of messages)
+    if (role === "user" && runId !== null && chat?.replyTo !== undefined) {
+      addTopic(runId, chat.replyTo);
+      places.set(runId, chat.replyTo);
+    }
+  const handed = new Map<string, { readonly run: string; readonly place: string | undefined }>();
+  for (const { item } of rows) {
+    const { runId } = item;
+    if (runId === null) continue;
+    if (item.type === "user_message") {
+      const place = isWrittenToBot(item) ? threadUnder(item) : undefined;
+      if (place === undefined || item.status === "cancelled") continue;
+      addTopic(runId, place);
+      if (item.status !== "pending") places.set(runId, place);
+      continue;
+    }
+    const sent = item.type === "assistant_message" && item.chat?.sent === true ? item : null;
+    if (sent !== null) places.set(runId, threadUnder(sent)!);
+    if (running.length === 0) continue;
+    const given = handover(item);
+    if (given === null && sent === null) continue;
+    const at = DateTime.toEpochMillis(item.completedAt ?? item.updatedAt);
+    for (const { threadId, since } of running) {
+      // A turn asked for later is somebody else's, or work the bot has not given yet.
+      if (since > at) continue;
+      if (given?.includes(threadId)) handed.set(threadId, { run: runId, place: places.get(runId) });
+      // Its link in what the bot said of it tells better what the work is for.
+      else if (sent?.text.includes(threadId) && handed.get(threadId)?.run === runId)
+        handed.set(threadId, { run: runId, place: threadUnder(sent) });
+    }
+  }
+  for (const { place } of handed.values()) if (place !== undefined) work.set(place, "waiting");
+  for (const active of runs) {
+    if (!ACTIVE.has(active.status)) continue;
+    // A turn that goes on after a restart was asked for by the one it continues.
+    let run: Run | undefined = active;
+    for (let steps = 0; run !== undefined && !topics.has(run.id) && steps < runs.length; steps++) {
+      const before: string | undefined =
+        run.restartContinuationOfRunId ??
+        run.manualContinuationOfRunId ??
+        run.usageLimitContinuationOfRunId;
+      run = runs.find(({ id }) => id === before);
+    }
+    for (const topic of topics.get(run?.id ?? "") ?? []) work.set(topic, "working");
+  }
+  return work;
+}

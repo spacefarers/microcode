@@ -34,12 +34,13 @@ import { useV2ItemSupport } from "../../state/v2ItemSupport";
 import { TimelineRowCtx, TimelineRowActivityCtx, type TimelineRow } from "./timelineRowContext";
 import { MESSAGE_HEADING_LEVEL, MessageAuthorHeading } from "./TimelineRowParts";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import { BotMessageActions, BotMessageFooter } from "../../fork/BotChat"; // microcode
+import { BotMessageActions, BotMessageFooter, useInBotChat } from "../../fork/BotChat"; // microcode
 import { BotHighlightLabel, botHighlightClass, useBotHighlight } from "../../fork/BotHighlight"; // microcode
 
 export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" }> }) {
   const ctx = use(TimelineRowCtx);
   const gt = useGT();
+  const inBotChat = useInBotChat(); // microcode
   // The timeline holds a streaming message's row while only its text grows.
   const liveText = useAssistantMessageText(
     row.message.streaming ? ctx.threadRef : null,
@@ -48,11 +49,10 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
   const text = liveText ?? row.message.text;
   const readAloudId = `${ctx.routeThreadKey}:${row.message.id}`;
   const emptyResponse = !row.message.streaming && text.trim().length === 0;
-  // microcode: in a bot's conversation its replies get a rule and an open question stands out
+  // microcode: in a bot's conversation an open question stands out
   const shown = useBotHighlight(
     ctx.threadRef,
     emptyResponse && !row.suppressEmptyResponse ? gt`(empty response)` : text,
-    row.showAssistantMeta && !emptyResponse, // microcode
     row.message, // microcode
   );
   const messageText = shown.text; // microcode
@@ -130,7 +130,7 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
         ) : null}
         {row.showAssistantMeta ? (
           <AssistantMessageMeta
-            className="mt-1.5"
+            className={cn("mt-1.5", inBotChat && "-mb-3")} // microcode
             projectedItem={row.projectedItem}
             message={row.message}
             showCopyButton={row.showAssistantCopyButton}

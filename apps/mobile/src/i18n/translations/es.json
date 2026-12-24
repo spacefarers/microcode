@@ -10682,11 +10682,8 @@
     ["feature"],
     " solo están disponibles en la app de escritorio."
   ],
-  "898ceb20cc59d474": "No se pudo reaccionar",
-  "33f6692e2bd9c70b": "Reaccionar",
   "bb1e647ee84ab0ba": "Responder en el hilo",
-  "85788a19c4717011": ["Quitar ", ["emoji"]],
-  "0d491bba23e43d8f": ["Reaccionar con ", ["emoji"], ", como hizo el bot"],
+  "5416f2a1863a0bed": "Esperando un hilo que inició",
   "5184e6d4ef8a5468": [
     [
       "count",

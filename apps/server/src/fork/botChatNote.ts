@@ -5,7 +5,6 @@ import type {
 } from "@t3tools/contracts";
 import { chatOf, isReadByBot, threadUnder, unsentAnswers } from "@t3tools/shared/fork/botChat";
 import { isBotConversation, plainLine } from "@t3tools/shared/fork/botHighlight";
-import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 
 import type { ProjectionStoreV2Shape } from "../orchestration-v2/ProjectionStore.ts";
@@ -13,7 +12,7 @@ import { chatItem, handleOf } from "./botChatRecord.ts";
 
 type Store = Pick<ProjectionStoreV2Shape, "getThreadRecords" | "getTurnItem" | "getTurnItemTail">;
 
-/** How far back a reaction still reaches the bot. */
+/** How far back a message may be that a note speaks of. */
 const RUNS_READ = 30;
 const ITEMS_READ = 200;
 const QUOTE_MAX = 160;
@@ -37,23 +36,6 @@ function chatNote(input: {
 }): readonly string[] {
   const { message, toolsOn, root } = input;
   const recent = input.recent.toSorted((a, b) => a.ordinal - b.ordinal);
-  const ms = (item: OrchestrationV2TurnItem) =>
-    item.startedAt === null ? 0 : DateTime.toEpochMillis(item.startedAt);
-  const since = Math.max(
-    0,
-    ...recent.flatMap((item) =>
-      // Only a written message carried a note, so only that told the bot of earlier reactions.
-      isReadByBot(item) && "messageId" in item && item.messageId !== message.id ? [ms(item)] : [],
-    ),
-  );
-  const reactions = recent.flatMap((item) =>
-    (chatOf(item)?.reactions ?? [])
-      .filter(({ by, at }) => by === "user" && Date.parse(at) >= since)
-      .map(
-        ({ emoji }) =>
-          `The user reacted ${emoji} to ${"messageId" in item && toolsOn ? `${handleOf(item.messageId)}, ` : ""}${quote(item)}.`,
-      ),
-  );
   const previous = recent.filter(({ runId }) => runId !== null && runId === input.latestRunId);
   const forgot =
     toolsOn &&
@@ -86,7 +68,6 @@ function chatNote(input: {
       (item) =>
         `You have not answered ${"messageId" in item ? handleOf(item.messageId) : ""}, ${quote(item)}, yet. If it needs an answer, send that one by itself, with \`replyTo\`.`,
     ),
-    ...reactions,
     ...(forgot
       ? ["Your last turn ended in plain text, so it was shown for you. Use `bot_send`."]
       : []),

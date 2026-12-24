@@ -26,13 +26,6 @@ export const BotChatSource = Schema.Struct({
 });
 export type BotChatSource = typeof BotChatSource.Type;
 
-export const BotChatReaction = Schema.Struct({
-  emoji: TrimmedNonEmptyString.check(Schema.isMaxLength(32)),
-  by: Schema.Literals(["user", "bot"]),
-  at: IsoDateTime,
-});
-export type BotChatReaction = typeof BotChatReaction.Type;
-
 /**
  * What a message carries in a bot's conversation, on the message and on its timeline item. Clients
  * and servers without it read the message's plain text, which stays complete on its own.
@@ -44,7 +37,6 @@ export const BotChatFields = Schema.Struct({
   sent: Schema.optional(Schema.Literal(true)),
   /** The answers a question offers, which its text lists too. */
   choices: Schema.optional(Schema.Array(Schema.String)),
-  reactions: Schema.optional(Schema.Array(BotChatReaction)),
   source: Schema.optional(BotChatSource),
   /** What people read, when `text` also holds a header the agent needs. */
   shown: Schema.optional(Schema.String),
@@ -59,17 +51,6 @@ export const BotChatFields = Schema.Struct({
   deletedAt: Schema.optional(IsoDateTime),
 });
 export type BotChatFields = typeof BotChatFields.Type;
-
-/** The person reacts to a message. The bot hears of it with its next message, and never wakes. */
-export const BotChatReactCommand = Schema.Struct({
-  type: Schema.Literal("message.react"),
-  commandId: CommandId,
-  threadId: ThreadId,
-  messageId: MessageId,
-  emoji: BotChatReaction.fields.emoji,
-  remove: Schema.optional(Schema.Boolean),
-});
-export type BotChatReactCommand = typeof BotChatReactCommand.Type;
 
 /** The person has a reply thread open that ends with this message. */
 export const BotChatReadCommand = Schema.Struct({
@@ -94,11 +75,6 @@ export const BotChatRecordCommand = Schema.Struct({
       chat: BotChatFields,
       /** When it was written, for a message that arrives later. */
       at: Schema.optional(IsoDateTime),
-    }),
-    Schema.Struct({
-      type: Schema.Literal("react"),
-      emoji: BotChatReaction.fields.emoji,
-      remove: Schema.optional(Schema.Boolean),
     }),
     Schema.Struct({ type: Schema.Literal("edit"), text: Schema.String }),
     Schema.Struct({ type: Schema.Literal("delete") }),
@@ -158,13 +134,6 @@ export const BotSendInput = Schema.Struct({
 export type BotSendInput = typeof BotSendInput.Type;
 export const BotSendResult = Schema.Struct({ messageId: MessageHandle });
 export type BotSendResult = typeof BotSendResult.Type;
-
-export const BotReactInput = Schema.Struct({
-  messageId: MessageRef,
-  emoji: BotChatReaction.fields.emoji.annotate({ description: "One emoji, such as ✅." }),
-  remove: Schema.optional(Schema.Boolean),
-});
-export type BotReactInput = typeof BotReactInput.Type;
 
 export const BotEditInput = Schema.Struct({
   messageId: MessageRef,

@@ -355,7 +355,6 @@ it.layer(layerAdvertisedTools)("AgentContextBudget", (it) => {
           ["close_question", { "anthropic/alwaysLoad": true }], // microcode: and this one
           // microcode: and these, once they have switched to them
           ["bot_send", { "anthropic/alwaysLoad": true }],
-          ["bot_react", { "anthropic/alwaysLoad": true }],
           ["bot_edit", { "anthropic/alwaysLoad": true }],
         ]);
       }),

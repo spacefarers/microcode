@@ -10710,11 +10710,8 @@
   "8bac05ba4a2e72e0": ["Der lokale Verbindungskatalog konnte nicht migriert werden: ", ["cause"]],
   "fae7a198c6fa085d": ["Die Identität des Mobilgeräts konnte nicht geladen werden: ", ["cause"]],
   "4a7775ae5fe46d1b": [["feature"], "-Umgebungen sind nur in der Desktop-App verfügbar."],
-  "898ceb20cc59d474": "Reaktion fehlgeschlagen",
-  "33f6692e2bd9c70b": "Reagieren",
   "bb1e647ee84ab0ba": "Im Thread antworten",
-  "85788a19c4717011": [["emoji"], " zurücknehmen"],
-  "0d491bba23e43d8f": ["Mit ", ["emoji"], " reagieren, wie der Bot"],
+  "5416f2a1863a0bed": "Wartet auf einen Thread, den er gestartet hat",
   "5184e6d4ef8a5468": [
     [
       "count",

@@ -8746,13 +8746,8 @@
   "95f022c48452dc26": "Okänt borttagningsfel i IndexedDB",
   "209af684ae725118": "Okänt markörfel i IndexedDB",
   "3d972ff4e82a7a4a": "Skrivbordsappens säkra lagring är inte tillgänglig i den här systemkontexten.",
-  "898ceb20cc59d474": "Det gick inte att reagera",
-  "33f6692e2bd9c70b": "Reagera",
-  "b72fabac88ade055": "Reaktioner",
-  "8748c5d75a58f27c": ["Reagera med ", ["emoji"]],
   "bb1e647ee84ab0ba": "Svara i tråden",
-  "85788a19c4717011": ["Ta tillbaka ", ["emoji"]],
-  "0d491bba23e43d8f": ["Reagera med ", ["emoji"], ", som boten"],
+  "5416f2a1863a0bed": "Väntar på en tråd den startade",
   "5184e6d4ef8a5468": [
     [
       "count",

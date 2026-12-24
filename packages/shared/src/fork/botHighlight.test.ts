@@ -38,10 +38,4 @@ describe("botHighlight", () => {
     );
     expect(botHighlight("Result: run this:\n\n```\nls?\n```")?.kind).toBe("result");
   });
-
-  it("treats a turn's last reply as a result even without the label", () => {
-    const answer = "Yes. That's the direct-URL change, live since 6:48 PM PT.";
-    expect(botHighlight(answer, true)).toEqual({ kind: "result", body: answer });
-    expect(botHighlight(answer)).toBeNull();
-  });
 });
