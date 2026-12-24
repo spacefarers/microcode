@@ -10682,6 +10682,32 @@
     ["feature"],
     " solo están disponibles en la app de escritorio."
   ],
+  "898ceb20cc59d474": "No se pudo reaccionar",
+  "33f6692e2bd9c70b": "Reaccionar",
+  "bb1e647ee84ab0ba": "Responder en el hilo",
+  "85788a19c4717011": ["Quitar ", ["emoji"]],
+  "0d491bba23e43d8f": ["Reaccionar con ", ["emoji"], ", como hizo el bot"],
+  "5184e6d4ef8a5468": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " respuesta nueva"],
+        "other": [["count"], " respuestas nuevas"]
+      }
+    ]
+  ],
+  "bc8ccbc339c3b31e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " respuesta"],
+        "other": [["count"], " respuestas"]
+      }
+    ]
+  ],
+  "d6c8fad26b565faa": "Eliminado",
   "4b4347a583a51a97": "Te necesita",
   "0ac4469a7b43683d": "Mover a bot",
   "93809983349e46d3": "Sacar del bot",
@@ -10691,6 +10717,8 @@
   "70c4276eea57cad1": "Nombre del bot",
   "415b630709663c28": "Crear",
   "c481c54a8fbf7b1d": "Instrucciones del bot",
+  "cd841add2ef467f5": "Ocultar actividad",
+  "6a49c22382097a03": "Mostrar actividad",
   "f0ef4dc5f545dbe1": "Para qué sirve este bot. Ya reparte el trabajo entre sus propios hilos.",
   "6f3616e0896ab2c3": "Quién puede avisarte",
   "476c2ce6bdd93cb5": "Solo los bots",
@@ -13105,6 +13133,7 @@
   "004a7c346792b455": ["No se puede acceder a ", ["environment"]],
   "b0ef7fe4b1bf4c1d": "El hilo se abre cuando se conecte.",
   "4f612bf1873cfdc6": "Reintentando…",
+  "ca3e574d4e2ad304": "Respuestas",
   "4e7c2a355bae7758": ["Subagente de ", ["title"]],
   "6dc6e15aee107fc5": ["De ", ["origin"]],
   "41205c2f80ac7c09": "No se pudo reanudar el hilo",

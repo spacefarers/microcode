@@ -10,6 +10,7 @@ import {
   AuthOrchestrationOperateScope,
   type BotQuestion,
   type EnvironmentId,
+  type MessageId,
   type ScopedThreadRef,
   type ThreadId,
   WS_METHODS,
@@ -24,6 +25,7 @@ import { useEnvironmentScope } from "../state/session";
 import { environmentThreadShells } from "../state/threads";
 import { useAtomCommand } from "../state/use-atom-command";
 import { useQuietThreadStructure } from "../state/use-thread-detail";
+import { useOpenBotReplies } from "./useOpenBotReplies";
 
 const dismissQuestions = createEnvironmentRpcCommand(connectionAtomRuntime, {
   label: "mobile:bots:dismiss-questions",
@@ -47,18 +49,24 @@ export function useDismissBotQuestions() {
 
 const NONE: readonly BotQuestion[] = [];
 
+export const questionLineKey = (messageId: MessageId) => `question:${messageId}`;
+
 /**
  * The bot's open questions that the conversation has moved on from, so none is scrolled away.
- * Tapping one shows it whole.
+ * Tapping one opens the reply thread it stands in, or shows it whole.
  */
 export function useEarlierBotQuestions(
   environmentId: EnvironmentId,
   threadId: ThreadId,
   detailRef: ScopedThreadRef | null,
+  /** Every open question, for a screen that knows better which one it shows last. */
+  every: boolean,
 ): ThreadStatusLineModel[] {
   const gt = useGT();
   const dismiss = useDismissBotQuestions();
-  const lastMessageId = useQuietThreadStructure(detailRef)?.projection.messages.at(-1)?.id;
+  const openReplies = useOpenBotReplies();
+  const lastId = useQuietThreadStructure(detailRef)?.projection.messages.at(-1)?.id;
+  const lastMessageId = every ? undefined : lastId;
   const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const questions = useAtomValue(
     environmentThreadShells.quietThreadShellAtom(scopeThreadRef(environmentId, threadId)),
@@ -66,20 +74,25 @@ export function useEarlierBotQuestions(
   );
   return questions
     .filter(({ card, messageId }) => card === undefined && messageId !== lastMessageId)
-    .map(({ at, text }) => {
+    .map(({ at, messageId, replyTo, text }) => {
       const drop = () => void dismiss(environmentId, threadId, [at]);
       return {
-        key: `question:${at}`,
+        key: questionLineKey(messageId),
         icon: "questionmark.circle.fill",
         label: text,
         accessibilityLabel: gt`Waiting on you: ${{ text }}`,
-        onOpen: () =>
+        onOpen: () => {
+          if (replyTo !== undefined) {
+            openReplies({ environmentId, threadId }, replyTo);
+            return;
+          }
           Dialog.alert(gt`Waiting on you`, text, [
             { text: gt`Close`, style: "cancel" },
             ...(canOperate
               ? [{ text: gt`Dismiss`, style: "destructive" as const, onPress: drop }]
               : []),
-          ]),
+          ]);
+        },
         action: {
           label: gt`Dismiss`,
           accessibilityLabel: gt`Dismiss the question: ${{ text }}`,

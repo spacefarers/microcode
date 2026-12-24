@@ -10486,6 +10486,32 @@
   "8bac05ba4a2e72e0": ["Could not migrate the local connection catalog: ", ["cause"]],
   "fae7a198c6fa085d": ["Could not load the mobile device identity: ", ["cause"]],
   "4a7775ae5fe46d1b": [["feature"], " environments are only available in the desktop app."],
+  "898ceb20cc59d474": "Could not react",
+  "33f6692e2bd9c70b": "React",
+  "bb1e647ee84ab0ba": "Reply in thread",
+  "85788a19c4717011": ["Take back ", ["emoji"]],
+  "0d491bba23e43d8f": ["React with ", ["emoji"], ", as the bot did"],
+  "5184e6d4ef8a5468": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " new reply"],
+        "other": [["count"], " new replies"]
+      }
+    ]
+  ],
+  "bc8ccbc339c3b31e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " reply"],
+        "other": [["count"], " replies"]
+      }
+    ]
+  ],
+  "d6c8fad26b565faa": "Deleted",
   "4b4347a583a51a97": "Needs you",
   "0ac4469a7b43683d": "Move to bot",
   "93809983349e46d3": "Move out of bot",
@@ -10495,6 +10521,8 @@
   "70c4276eea57cad1": "Bot name",
   "415b630709663c28": "Create",
   "c481c54a8fbf7b1d": "Bot instructions",
+  "cd841add2ef467f5": "Hide activity",
+  "6a49c22382097a03": "Show activity",
   "f0ef4dc5f545dbe1": "What this bot is for. It already hands work to its own threads.",
   "6f3616e0896ab2c3": "Who may notify you",
   "476c2ce6bdd93cb5": "Only bots",
@@ -12882,6 +12910,7 @@
   "004a7c346792b455": ["Can't reach ", ["environment"]],
   "b0ef7fe4b1bf4c1d": "The thread opens once it connects.",
   "4f612bf1873cfdc6": "Retrying…",
+  "ca3e574d4e2ad304": "Replies",
   "4e7c2a355bae7758": ["Subagent of ", ["title"]],
   "6dc6e15aee107fc5": ["From ", ["origin"]],
   "41205c2f80ac7c09": "Could not resume thread",

@@ -9,7 +9,7 @@ import {
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 
-import { botChat, sentText, unsentAnswers } from "./botChat.ts";
+import { botChat, newReplies, sentText, unsentAnswers } from "./botChat.ts";
 
 const at = DateTime.makeUnsafe(0);
 let ordinal = 0;
@@ -115,6 +115,19 @@ it("keeps a reply in reach while the message above it is not loaded", () => {
     main: ["Long ago"],
     replies: [["And now?", "Now too."]],
   });
+});
+
+it("counts the replies that came since the person last read or wrote in the thread", () => {
+  const under = { replyTo: MessageId.make("asked:When?"), sent: true } as const;
+  const from = (...replies: ReturnType<typeof item>[]) =>
+    newReplies(replies.map((one) => ({ item: one }))).map(({ item: one }) =>
+      one.type === "assistant_message" ? one.text : one.type,
+    );
+  const first = says("At 10.", under);
+  const late = says("Moved to 11.", under);
+  expect(from(first, late)).toEqual(["At 10.", "Moved to 11."]);
+  expect(from(says("At 10.", { ...under, read: true }), late)).toEqual(["Moved to 11."]);
+  expect(from(first, asks("Sure?", under), late)).toEqual(["Moved to 11."]);
 });
 
 it("labels what a bot sends the way older apps read it", () => {

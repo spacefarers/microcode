@@ -14,6 +14,8 @@ export type BotPushData = {
   readonly environmentId: string;
   readonly threadId: string;
   readonly deepLink: string;
+  /** The question it is about, which may stand in a reply thread. */
+  readonly messageId?: string;
   /**
    * Where an answer goes. Its token can answer this one ask while it waits, and stays the same for
    * every push about it.

@@ -3,6 +3,7 @@ import * as NodeCrypto from "node:crypto";
 import {
   BotChatFields,
   type BotChatReactCommand,
+  type BotChatReadCommand,
   type BotChatRecordCommand,
   type MessageId,
   type OrchestrationV2AppThread,
@@ -130,6 +131,8 @@ export type BotChatChange = {
   /** The stored message, when it changes too. */
   readonly message?: OrchestrationV2ConversationMessage;
   readonly run: OrchestrationV2Run | undefined;
+  /** Nothing happened in the conversation, so its activity time stays. */
+  readonly isQuiet?: boolean;
 };
 
 /**
@@ -185,7 +188,7 @@ const itemOf = (
 /** What one command changes, or null when it changes nothing. Runs under the thread's lock. */
 export const planBotChat = Effect.fn("BotChat.plan")(function* <E, F>(
   store: ThreadReads<E>,
-  command: BotChatReactCommand | BotChatRecordCommand,
+  command: BotChatReactCommand | BotChatReadCommand | BotChatRecordCommand,
   nextOrdinal: Effect.Effect<number, F>,
 ) {
   const { threadId, messageId } = command;
@@ -194,7 +197,9 @@ export const planBotChat = Effect.fn("BotChat.plan")(function* <E, F>(
   const change =
     command.type === "message.react"
       ? { type: "react" as const, emoji: command.emoji, remove: command.remove }
-      : command.change;
+      : command.type === "message.read"
+        ? { type: "read" as const }
+        : command.change;
   const existing = yield* chatItem(store, threadId, messageId);
   const { messages } = yield* store.getThreadRecords(threadId, ["messages"], {
     messageIds: [messageId],
@@ -255,7 +260,15 @@ export const planBotChat = Effect.fn("BotChat.plan")(function* <E, F>(
       if (chat?.deletedAt === undefined) next = { ...chat, deletedAt: at };
       break;
     case "place":
-      if (chat?.replyTo !== change.replyTo) next = { ...chat, replyTo: change.replyTo };
+      if (chat?.replyTo !== change.replyTo || (change.read && !chat?.read))
+        next = {
+          ...chat,
+          replyTo: change.replyTo,
+          ...(change.read === undefined ? {} : { read: change.read }),
+        };
+      break;
+    case "read":
+      if (chat?.read !== true) next = { ...chat, read: true };
       break;
     case "describe": {
       const { replyTo: _, ...rest } = chat ?? {};
@@ -269,6 +282,7 @@ export const planBotChat = Effect.fn("BotChat.plan")(function* <E, F>(
     }
   }
   if (next === undefined) return null;
+  const isQuiet = change.type === "read";
   if (existing === undefined) {
     const message = {
       ...current,
@@ -276,7 +290,7 @@ export const planBotChat = Effect.fn("BotChat.plan")(function* <E, F>(
       updatedAt: now,
     } as OrchestrationV2ConversationMessage;
     if (change.type !== "delete" || message.role !== "user" || next.copyOf !== undefined)
-      return { message, run: undefined } satisfies BotChatChange;
+      return { message, run: undefined, isQuiet } satisfies BotChatChange;
     // Its turn will never make the item, and replies under it need their place.
     const run = yield* runToJoin(store, threadId);
     return {
@@ -289,10 +303,11 @@ export const planBotChat = Effect.fn("BotChat.plan")(function* <E, F>(
   return {
     item: { ...existing, text, chat: next, updatedAt: now },
     // Its times stay: a change made here is not the person writing again.
-    ...(stored === undefined || change.type === "react"
+    ...(stored === undefined || change.type === "react" || isQuiet
       ? {}
       : { message: { ...stored, text, chat: next } }),
     run: undefined,
+    isQuiet,
   } satisfies BotChatChange;
 });
 
@@ -302,13 +317,14 @@ export function botChatEvents(
   thread: Pick<OrchestrationV2AppThread, "providerInstanceId">,
 ): ReadonlyArray<Omit<OrchestrationV2DomainEvent, "id">> {
   if (change === null) return [];
-  const { item, message, run } = change;
+  const { item, message, run, isQuiet } = change;
   const about = item ?? message;
   if (about === undefined) return [];
   const base = {
     threadId: about.threadId,
     providerInstanceId: run?.providerInstanceId ?? thread.providerInstanceId,
     occurredAt: about.updatedAt,
+    ...(isQuiet ? { cleanup: true as const } : {}),
     ...(about.runId === null ? {} : { runId: about.runId }),
     ...(about.nodeId === null ? {} : { nodeId: about.nodeId }),
   };

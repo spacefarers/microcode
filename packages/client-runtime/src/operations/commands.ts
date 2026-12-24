@@ -822,6 +822,21 @@ export const reactToMessage = Effect.fn("EnvironmentCommands.reactToMessage")(fu
   });
 });
 
+// microcode
+export interface ReadMessageInput extends ThreadCommandInput {
+  readonly messageId: MessageId;
+}
+export const readMessage = Effect.fn("EnvironmentCommands.readMessage")(function* (
+  input: ReadMessageInput,
+) {
+  return yield* dispatch({
+    type: "message.read",
+    commandId: yield* allocateCommandId(input),
+    threadId: input.threadId,
+    messageId: input.messageId,
+  });
+});
+
 export const updateThreadMetadata = Effect.fn("EnvironmentCommands.updateThreadMetadata")(
   function* (input: UpdateThreadMetadataInput) {
     const commandId = yield* allocateCommandId(input);

@@ -169,6 +169,7 @@ export interface ThreadFeedMessage {
   readonly createdAt: string;
   readonly updatedAt: string;
   readonly projectedItem?: OrchestrationV2ProjectedTurnItem;
+  readonly chat?: import("@t3tools/contracts").BotChatFields | undefined; // microcode
 }
 
 export interface LocalThreadMessage {
@@ -2042,6 +2043,7 @@ function presentationRestart(
     previous.display.toolCallVisibility !== display.toolCallVisibility ||
     previous.display.revealedMessageId !== display.revealedMessageId ||
     previous.display.windowsHost !== display.windowsHost ||
+    previous.display.conversation !== display.conversation || // microcode
     previous.display.hasSubagents !== display.hasSubagents ||
     previous.display.environmentId !== display.environmentId ||
     previous.display.childThreadInputs !== display.childThreadInputs ||
@@ -2303,6 +2305,8 @@ export interface ThreadFeedDisplay {
   readonly revealedMessageId: MessageId | null;
   /** Bare commands run in cmd or PowerShell, where `\` separates paths. */
   readonly windowsHost?: boolean;
+  /** microcode: a bot's conversation, where every row was said to somebody, so none folds. */
+  readonly conversation?: boolean;
 }
 
 const DEFAULT_THREAD_FEED_DISPLAY: ThreadFeedDisplay = {
@@ -2528,16 +2532,17 @@ export function deriveThreadFeedPresentation(
       compactionItemRunIds.add(entry.runId);
     }
   }
-  const foldsByAnchorId = zen
-    ? new Map<string, ThreadFeedRunFold>()
-    : deriveThreadFeedRunFolds(
-        sourceFeed,
-        latestRun,
-        isWorking && runlessWorkActive,
-        resolve,
-        new Set([...finalAnswerIds(sourceFeed), ...foldRetainedAssistantIds]),
-        display.hasSubagents === true,
-      );
+  const foldsByAnchorId =
+    zen || display.conversation // microcode
+      ? new Map<string, ThreadFeedRunFold>()
+      : deriveThreadFeedRunFolds(
+          sourceFeed,
+          latestRun,
+          isWorking && runlessWorkActive,
+          resolve,
+          new Set([...finalAnswerIds(sourceFeed), ...foldRetainedAssistantIds]),
+          display.hasSubagents === true,
+        );
   const collapsedEntryIds = new Set<string>();
   for (const fold of foldsByAnchorId.values()) {
     if (!expandedRunIds.has(fold.runId)) {
@@ -3620,6 +3625,7 @@ export function buildThreadFeed(
           createdAt,
           updatedAt,
           projectedItem: row,
+          ...(item.chat === undefined ? {} : { chat: item.chat }), // microcode
         },
       };
       projectedEntriesCache.set(row, { attemptId, locale, entries: [entry] });

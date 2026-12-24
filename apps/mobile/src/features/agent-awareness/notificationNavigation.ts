@@ -1,6 +1,6 @@
 import * as Notifications from "expo-notifications";
 
-import { restoreUnsentReply } from "../../fork/botNotificationRuntime"; // microcode
+import { openAtBotQuestion, restoreUnsentReply } from "../../fork/botNotificationRuntime"; // microcode
 import { botPushData } from "../../fork/botNotifications"; // microcode
 import { whenRootNavigationReady } from "../../lib/rootNavigation";
 import { consumeAndroidLaunchIntent } from "../../native/androidLaunchIntent";
@@ -39,9 +39,10 @@ export function installAgentNotificationNavigation(navigate: (href: string) => v
     routeAgentNotificationResponseOnce({
       handledResponseIds,
       response,
-      // microcode: a tap on "Reply not sent" also brings the words back
+      // microcode: opens at the question, and a tap on "Reply not sent" also brings the words back
       navigate: (href) => {
         navigate(href);
+        openAtBotQuestion(response.notification.request.content.data);
         void restoreUnsentReply(response.notification.request.content.data);
       },
     });

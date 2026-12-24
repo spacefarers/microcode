@@ -75,6 +75,7 @@ export const QueuedThreadMessageSchema = Schema.Struct({
   runtimeMode: Schema.optional(RuntimeMode),
   interactionMode: Schema.optional(ProviderInteractionMode),
   creation: Schema.optional(QueuedThreadCreationSchema),
+  chat: Schema.optional(Schema.Struct({ replyTo: MessageId })), // microcode
   createdAt: IsoDateTime,
 });
 
@@ -115,6 +116,8 @@ export interface QueuedThreadMessage {
   /** Starts a new provider session (`/clear`). */
   readonly freshContext?: boolean;
   readonly creation?: QueuedThreadCreation;
+  /** microcode: the reply thread of a bot's conversation it goes in. */
+  readonly chat?: { readonly replyTo: MessageId };
   readonly createdAt: string;
 }
 

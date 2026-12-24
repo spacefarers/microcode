@@ -20,6 +20,8 @@ import { changeThreadGroup, changeThreadGroups } from "../features/threads/threa
 import { BOT_MOVE_MENU_PREFIX, botMove, botMoveTargets } from "@t3tools/shared/fork/botMoves";
 import { appAtomRegistry } from "../state/atom-registry";
 import { environmentThreadShells, steadyBotThreadShellsAtom } from "../state/threads";
+import { scopedThreadKey } from "../lib/scopedEntities";
+import { botActivityShownAtom, toggleBotActivity } from "./botActivity";
 
 /** The bots `thread` can move under, as ids; a string so the menu re-renders only when they change. */
 const BOT_ID_SEPARATOR = "\n";
@@ -84,6 +86,10 @@ export function useBotMenuItems(thread: EnvironmentThreadShell | null | undefine
         ({ main }) => main.id === thread.id && main.environmentId === thread.environmentId,
       ),
   );
+  const activityShown = useAtomValue(
+    botActivityShownAtom,
+    (shown) => !!thread && scopedThreadKey(thread.environmentId, thread.id) in shown,
+  );
   if (!thread) return [];
   if (!isBotThread(thread))
     return [
@@ -117,6 +123,13 @@ export function useBotMenuItems(thread: EnvironmentThreadShell | null | undefine
           environmentId: thread.environmentId,
           threadId: thread.id,
         }),
+    },
+    {
+      id: "bot-activity",
+      title: activityShown ? gt`Hide activity` : gt`Show activity`,
+      icon: "terminal",
+      onPress: () =>
+        toggleBotActivity({ environmentId: thread.environmentId, threadId: thread.id }),
     },
   ] satisfies AppBarMenuItem[];
 }

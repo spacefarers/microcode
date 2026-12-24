@@ -53,6 +53,8 @@ export const BotChatFields = Schema.Struct({
   /** Gives the agent a message that is shown already, which this one names. Nobody reads both. */
   copyOf: Schema.optional(MessageId),
   editedAt: Schema.optional(IsoDateTime),
+  /** The person has seen this reply, and with it every one before it in its thread. */
+  read: Schema.optional(Schema.Literal(true)),
   /** Taken back where it was written. The row stays, so its replies keep their place. */
   deletedAt: Schema.optional(IsoDateTime),
 });
@@ -68,6 +70,15 @@ export const BotChatReactCommand = Schema.Struct({
   remove: Schema.optional(Schema.Boolean),
 });
 export type BotChatReactCommand = typeof BotChatReactCommand.Type;
+
+/** The person has a reply thread open that ends with this message. */
+export const BotChatReadCommand = Schema.Struct({
+  type: Schema.Literal("message.read"),
+  commandId: CommandId,
+  threadId: ThreadId,
+  messageId: MessageId,
+});
+export type BotChatReadCommand = typeof BotChatReadCommand.Type;
 
 /** Changes only the server makes: what the bot sends, and what a bridge brings. */
 export const BotChatRecordCommand = Schema.Struct({
@@ -91,8 +102,12 @@ export const BotChatRecordCommand = Schema.Struct({
     }),
     Schema.Struct({ type: Schema.Literal("edit"), text: Schema.String }),
     Schema.Struct({ type: Schema.Literal("delete") }),
-    /** Puts a message in the reply thread it belongs to. */
-    Schema.Struct({ type: Schema.Literal("place"), replyTo: MessageId }),
+    /** Puts a message in the reply thread it belongs to, as `read` when it is old. */
+    Schema.Struct({
+      type: Schema.Literal("place"),
+      replyTo: MessageId,
+      read: BotChatFields.fields.read,
+    }),
     /** Says where a message that is already here came from, and what of it people read. */
     Schema.Struct({
       type: Schema.Literal("describe"),

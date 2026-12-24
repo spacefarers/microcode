@@ -15,19 +15,29 @@ import {
   type BotChat,
   chatOf,
   headedThread,
+  newReplies,
   QUICK_REACTIONS,
 } from "@t3tools/shared/fork/botChat";
 import { isBotConversation } from "@t3tools/shared/fork/botHighlight";
 import * as DateTime from "effect/DateTime";
 import { part, plural, T, useGT, useMessages } from "gt-react";
 import { MessageSquareReplyIcon, MessagesSquareIcon, SmilePlusIcon } from "lucide-react";
-import { createContext, type ReactNode, use, useEffect, useEffectEvent } from "react";
+import {
+  createContext,
+  type ReactNode,
+  use,
+  useEffect,
+  useEffectEvent,
+  useSyncExternalStore,
+} from "react";
 
 import { Button, InlineButton } from "../components/ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../components/ui/popover";
 import { SharedTooltipTrigger } from "../components/ui/shared-tooltip";
 import { stackedThreadToast, toastManager } from "../components/ui/toast";
 import { queuedRunEditDraftId } from "../composerDraftStore";
+import { getDocumentActivity, subscribeDocumentActivity } from "../lib/documentActivity";
+import { useOwnerWindow } from "../lib/ownerWindow";
 import { cn } from "../lib/utils";
 import { useRightPanelStore } from "../rightPanelStore";
 import {
@@ -119,6 +129,35 @@ export function useRepliesFromStart(
   }, [isDue]);
 }
 
+/** Marks the replies in an open panel as read, here and on every other device. */
+export function useMarkRepliesRead(chat: Chat | null) {
+  const view = useOwnerWindow();
+  const viewed = useSyncExternalStore(
+    (listener) => subscribeDocumentActivity(listener, view),
+    () => {
+      const { visible, focused } = getDocumentActivity(view);
+      return visible && focused;
+    },
+  );
+  const read = useAtomCommand(threadEnvironment.readMessage, { reportFailure: false });
+  const canChat = useCanChat(chat?.threadRef ?? null);
+  const last =
+    chat === null || chat.root === null
+      ? undefined
+      : newReplies(chat.replies.get(chat.root) ?? []).at(-1)?.item;
+  const messageId =
+    canChat && viewed && last !== undefined && "messageId" in last ? last.messageId : null;
+  const markRead = useEffectEvent((id: MessageId) => {
+    if (chat === null) return;
+    const { environmentId, threadId } = chat.threadRef;
+    void read({ environmentId, input: { threadId, messageId: id } });
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the server which reply is on screen
+  useEffect(() => {
+    if (messageId !== null) markRead(messageId);
+  }, [messageId]);
+}
+
 /** History controls once a panel shows its first message: only what is missing after it can load. */
 export const withoutEarlier = <
   H extends { readonly hasMoreHistory: boolean; readonly gaps?: ReadonlyArray<unknown> },
@@ -169,9 +208,10 @@ export function useBotReplyTarget() {
 }
 
 /** Reactions and replies need a server that keeps them. */
-function useCanChat(ref: ScopedThreadRef): boolean {
-  const config = useServerConfigs().get(ref.environmentId);
-  const canOperate = useEnvironmentScope(ref.environmentId, AuthOrchestrationOperateScope);
+function useCanChat(ref: ScopedThreadRef | null): boolean {
+  const configs = useServerConfigs();
+  const config = ref === null ? undefined : configs.get(ref.environmentId);
+  const canOperate = useEnvironmentScope(ref?.environmentId ?? null, AuthOrchestrationOperateScope);
   return canOperate && config?.environment.capabilities.botChat === true;
 }
 
@@ -343,19 +383,28 @@ function Reactions({ chat, message }: { chat: Chat; message: ChatMessage }) {
 function RepliesLink(props: { chat: Chat; message: ChatMessage; replies: Rows }) {
   const gt = useGT();
   const m = useMessages();
-  const count = props.replies.filter(
-    ({ item }) => "messageId" in item && item.messageId !== props.message.id,
-  ).length;
+  const others = (rows: Rows) =>
+    rows.filter(({ item }) => "messageId" in item && item.messageId !== props.message.id).length;
+  const count = others(props.replies);
+  const unread = others(newReplies(props.replies));
   if (count === 0) return null;
   const last = props.replies.at(-1)!.item;
   const at = DateTime.formatIso(last.startedAt ?? last.updatedAt);
   return (
     <span className="flex items-center gap-1.5">
       <InlineButton onClick={() => openReplies(props.chat.threadRef, headedThread(props.message))}>
-        {gt`${plural(
-          { count },
-          { one: part`${{ count }} reply`, other: part`${{ count }} replies` },
-        )}`}
+        {unread > 0
+          ? gt`${plural(
+              { count: unread },
+              {
+                one: part`${{ count: unread }} new reply`,
+                other: part`${{ count: unread }} new replies`,
+              },
+            )}`
+          : gt`${plural(
+              { count },
+              { one: part`${{ count }} reply`, other: part`${{ count }} replies` },
+            )}`}
       </InlineButton>
       <span className="tabular-nums">
         {formatDayAwareTimestamp(at, "locale", undefined, undefined, m)}

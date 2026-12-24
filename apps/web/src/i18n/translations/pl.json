@@ -9748,6 +9748,18 @@
   "bb1e647ee84ab0ba": "Odpowiedz w wątku",
   "85788a19c4717011": ["Cofnij ", ["emoji"]],
   "0d491bba23e43d8f": ["Zareaguj: ", ["emoji"], ", tak jak bot"],
+  "5184e6d4ef8a5468": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " nowe odpowiedzi"],
+        "many": [["count"], " nowych odpowiedzi"],
+        "one": [["count"], " nowa odpowiedź"],
+        "other": [["count"], " nowej odpowiedzi"]
+      }
+    ]
+  ],
   "1b7c524fccf06537": "Czeka na ciebie",
   "201ec95b9bcd4859": ["Instrukcje dla: ", ["bot"]],
   "fa8f95c395c173c3": "Dodaj projekt, w którym uruchomisz bota",

@@ -8753,6 +8753,16 @@
   "bb1e647ee84ab0ba": "Svara i tråden",
   "85788a19c4717011": ["Ta tillbaka ", ["emoji"]],
   "0d491bba23e43d8f": ["Reagera med ", ["emoji"], ", som boten"],
+  "5184e6d4ef8a5468": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " nytt svar"],
+        "other": [["count"], " nya svar"]
+      }
+    ]
+  ],
   "1b7c524fccf06537": "Behöver dig",
   "201ec95b9bcd4859": ["Instruktioner för ", ["bot"]],
   "fa8f95c395c173c3": "Lägg till ett projekt att starta en bot i",

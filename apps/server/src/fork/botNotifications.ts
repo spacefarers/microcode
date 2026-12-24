@@ -342,6 +342,7 @@ const make = Effect.gen(function* () {
         at: Date.parse(question.at),
         repeated,
         runId,
+        messageId: question.messageId,
       });
     }
     const relevant = asks.length > 0 || state.threads[shell.id] !== undefined;
@@ -407,7 +408,7 @@ const make = Effect.gen(function* () {
   const send = Effect.fnUntraced(function* (input: {
     readonly kind: Exclude<BotPushKind, "answered">;
     /** What it is about. It opens the conversation of the first. */
-    readonly asks: ReadonlyArray<Pick<Policy.DueAsk, "threadId" | "key" | "text">>;
+    readonly asks: ReadonlyArray<Pick<Policy.DueAsk, "threadId" | "key" | "text" | "messageId">>;
     readonly notificationId: string;
     /** The same send keeps its request id through a retry and a restart. */
     readonly event: ReadonlyArray<string>;
@@ -420,7 +421,7 @@ const make = Effect.gen(function* () {
     readonly ttlSeconds: number;
   }) {
     const { asks, kind, notificationId, choices } = input;
-    const { key, threadId } = asks[0]!;
+    const { key, messageId, threadId } = asks[0]!;
     const { relayHookBaseUrl } = yield* readWebhookOrigin;
     const replyUrl =
       asks.length > 1 || !input.answerable || relayHookBaseUrl === null
@@ -435,6 +436,7 @@ const make = Effect.gen(function* () {
       environmentId,
       threadId,
       deepLink: `/threads/${encodeURIComponent(environmentId)}/${encodeURIComponent(threadId)}`,
+      ...(messageId === undefined ? {} : { messageId }),
       ...(replyUrl === null ? {} : { replyUrl }),
     };
     const delivery = yield* push({

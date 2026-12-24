@@ -10710,6 +10710,32 @@
   "8bac05ba4a2e72e0": ["Der lokale Verbindungskatalog konnte nicht migriert werden: ", ["cause"]],
   "fae7a198c6fa085d": ["Die Identität des Mobilgeräts konnte nicht geladen werden: ", ["cause"]],
   "4a7775ae5fe46d1b": [["feature"], "-Umgebungen sind nur in der Desktop-App verfügbar."],
+  "898ceb20cc59d474": "Reaktion fehlgeschlagen",
+  "33f6692e2bd9c70b": "Reagieren",
+  "bb1e647ee84ab0ba": "Im Thread antworten",
+  "85788a19c4717011": [["emoji"], " zurücknehmen"],
+  "0d491bba23e43d8f": ["Mit ", ["emoji"], " reagieren, wie der Bot"],
+  "5184e6d4ef8a5468": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " neue Antwort"],
+        "other": [["count"], " neue Antworten"]
+      }
+    ]
+  ],
+  "bc8ccbc339c3b31e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Antwort"],
+        "other": [["count"], " Antworten"]
+      }
+    ]
+  ],
+  "d6c8fad26b565faa": "Gelöscht",
   "4b4347a583a51a97": "Braucht dich",
   "0ac4469a7b43683d": "In Bot verschieben",
   "93809983349e46d3": "Aus dem Bot verschieben",
@@ -10719,6 +10745,8 @@
   "70c4276eea57cad1": "Name des Bots",
   "415b630709663c28": "Erstellen",
   "c481c54a8fbf7b1d": "Bot-Anweisungen",
+  "cd841add2ef467f5": "Aktivität ausblenden",
+  "6a49c22382097a03": "Aktivität anzeigen",
   "f0ef4dc5f545dbe1": "Wofür dieser Bot da ist. Er gibt Arbeit bereits an eigene Threads weiter.",
   "6f3616e0896ab2c3": "Wer dich benachrichtigen darf",
   "476c2ce6bdd93cb5": "Nur Bots",
@@ -13152,6 +13180,7 @@
   "004a7c346792b455": [["environment"], " nicht erreichbar"],
   "b0ef7fe4b1bf4c1d": "Der Thread wird geöffnet, sobald die Verbindung steht.",
   "4f612bf1873cfdc6": "Erneuter Versuch…",
+  "ca3e574d4e2ad304": "Antworten",
   "4e7c2a355bae7758": ["Subagent von ", ["title"]],
   "6dc6e15aee107fc5": ["Von ", ["origin"]],
   "41205c2f80ac7c09": "Thread konnte nicht fortgesetzt werden",

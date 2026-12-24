@@ -8804,6 +8804,16 @@
   "bb1e647ee84ab0ba": "Responder en el hilo",
   "85788a19c4717011": ["Quitar ", ["emoji"]],
   "0d491bba23e43d8f": ["Reaccionar con ", ["emoji"], ", como hizo el bot"],
+  "5184e6d4ef8a5468": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " respuesta nueva"],
+        "other": [["count"], " respuestas nuevas"]
+      }
+    ]
+  ],
   "1b7c524fccf06537": "Te necesita",
   "201ec95b9bcd4859": ["Instrucciones para ", ["bot"]],
   "fa8f95c395c173c3": "Añade un proyecto para iniciar un bot",

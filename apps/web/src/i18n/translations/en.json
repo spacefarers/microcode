@@ -8656,6 +8656,16 @@
   "bb1e647ee84ab0ba": "Reply in thread",
   "85788a19c4717011": ["Take back ", ["emoji"]],
   "0d491bba23e43d8f": ["React with ", ["emoji"], ", as the bot did"],
+  "5184e6d4ef8a5468": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " new reply"],
+        "other": [["count"], " new replies"]
+      }
+    ]
+  ],
   "1b7c524fccf06537": "Needs you",
   "201ec95b9bcd4859": ["Instructions for ", ["bot"]],
   "fa8f95c395c173c3": "Add a project to start a bot in",

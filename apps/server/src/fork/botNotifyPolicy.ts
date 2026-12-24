@@ -155,6 +155,8 @@ export interface Ask {
   readonly repeated: boolean;
   /** The run a question was asked in. */
   readonly runId: string | null;
+  /** The message that asks it, which its notification opens. */
+  readonly messageId?: string;
 }
 
 /** What a bot's own conversation shows now. */

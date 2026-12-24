@@ -12,6 +12,8 @@ export type ThreadInspectorTarget = {
   readonly type: "thread" | "linkedThread" | "device" | "localPreview";
   readonly environmentId: string;
   readonly threadId: string;
+  /** microcode: one reply thread of a bot's conversation, by the message at its top. */
+  readonly replyTo?: string;
   /** Opened from the Agents inspector pane, so the preview header offers a Back button to Agents. */
   readonly fromAgents?: boolean;
   readonly linked?: {

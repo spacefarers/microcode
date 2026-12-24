@@ -36,6 +36,7 @@ import {
   forkThreadFromRun,
   markThreadUnread,
   reactToMessage, // microcode
+  readMessage, // microcode
   mergeThreadBack,
   promoteQueuedRun,
   reorderQueuedRun,
@@ -277,6 +278,7 @@ export function createThreadEnvironmentAtoms<R, E>(
     visit: threadCommand("visit", visitThread),
     markUnread: threadCommand("mark-unread", markThreadUnread),
     reactToMessage: threadCommand("react-to-message", reactToMessage), // microcode
+    readMessage: threadCommand("read-message", readMessage), // microcode
     updateMetadata: threadCommand("update-metadata", updateThreadMetadata),
     linkPullRequest: threadCommand("link-pull-request", linkThreadPullRequest),
     unlinkPullRequest: threadCommand("unlink-pull-request", unlinkThreadPullRequest),

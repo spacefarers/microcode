@@ -13,6 +13,7 @@ import {
   BotChatProvider,
   botChatViewKey,
   useBotChatRows,
+  useMarkRepliesRead,
   useOwnCitation,
   useOwnMessages,
   useRepliesFromStart,
@@ -54,6 +55,7 @@ export function ThreadTimeline({
     timelineProps.citationRequest,
   );
   useRepliesFromStart(chat, timelineProps.historyControls);
+  useMarkRepliesRead(chat);
   const optimisticMessages = useOwnMessages(entriesInput.optimisticMessages);
   const activeThreadKey = botChatViewKey(threadKey, chat);
   const remembered = peekRememberedThreadTimeline<ReadonlyArray<TimelineEntry>>(activeThreadKey);

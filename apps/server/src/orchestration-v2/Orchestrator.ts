@@ -867,6 +867,7 @@ function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
     case "feedback_request.record":
     case "handoff_request.record":
     case "message.react": // microcode
+    case "message.read": // microcode
     case "bot-chat.record": // microcode
       return command.threadId;
     case "thread.fork":
@@ -18977,8 +18978,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         yield* recordSubagentFollowup(dispatched, events).pipe(mapDispatchError(command));
         break;
       }
-      // microcode: reactions, and what a bot or a bridge puts in the bot's conversation
+      // microcode: reactions, read replies, and what a bot or a bridge puts in the bot's conversation
       case "message.react":
+      case "message.read":
       case "bot-chat.record": {
         const { thread } = yield* loadProjectionForCommand(command, []);
         const change = yield* planBotChat(
@@ -19455,6 +19457,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           command.type === "thread.background-work.settle" ||
           // microcode: the same reaction, copy or edit again changes nothing.
           command.type === "message.react" ||
+          command.type === "message.read" ||
           command.type === "bot-chat.record" ||
           // A stale visit changes no read state.
           command.type === "thread.visit" ||

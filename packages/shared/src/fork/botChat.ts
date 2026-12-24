@@ -278,6 +278,19 @@ export const headedThread = (message: {
   readonly chat?: BotChatFields | undefined;
 }): MessageId => message.chat?.replyTo ?? message.id;
 
+/** Written by the person themselves, here or in another app, so they have read up to it. */
+const isOwn = (item: Item): boolean =>
+  item.type === "user_message" &&
+  (item.chat?.source === undefined
+    ? item.createdBy === "user"
+    : item.chat.source.author === undefined);
+
+/** The replies of a thread, oldest first, that came since the person last had it open. */
+export function newReplies<R extends Row>(replies: readonly R[]): readonly R[] {
+  const seen = replies.findLastIndex(({ item }) => isOwn(item) || chatOf(item)?.read === true);
+  return replies.slice(seen + 1).filter(({ item }) => "messageId" in item);
+}
+
 /** Adds or takes back a reaction. The same list when nothing changes. */
 export function withReaction(
   chat: BotChatFields | undefined,

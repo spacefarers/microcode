@@ -238,6 +238,8 @@ export const placeUnsent = Effect.fn("BotChat.placeUnsent")(function* (
   threads: Threads,
   threadId: ThreadId,
   runId: RunId,
+  /** From before its answers had reply threads, so none of them is new. */
+  isOld = false,
 ) {
   const items = yield* itemsOfRun(threads, threadId, runId).pipe(Effect.mapError(unavailable));
   const shown = unsentAnswers(items, true);
@@ -248,7 +250,11 @@ export const placeUnsent = Effect.fn("BotChat.placeUnsent")(function* (
       Effect.mapError(unavailable),
     );
     if (replyTo !== undefined)
-      yield* recordChat(threads, threadId, item.messageId, { type: "place", replyTo });
+      yield* recordChat(threads, threadId, item.messageId, {
+        type: "place",
+        replyTo,
+        ...(isOld ? { read: true } : {}),
+      });
     placed.set(item.messageId, replyTo);
   }
   return { items, placed };
@@ -460,7 +466,7 @@ export const mirror = Effect.fn("BotChat.mirror")(function* (input: MirrorInput)
     const { messages } = yield* threads
       .getThreadRecords(threadId, ["messages"], { messageIds: [messageId] })
       .pipe(Effect.mapError(unavailable));
-    if (messages[0]?.runId) yield* placeUnsent(threads, threadId, messages[0].runId);
+    if (messages[0]?.runId) yield* placeUnsent(threads, threadId, messages[0].runId, true);
     return {
       messageId,
       outcome: storedEvents.length === 0 ? ("unchanged" as const) : ("changed" as const),

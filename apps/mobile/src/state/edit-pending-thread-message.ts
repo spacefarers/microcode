@@ -1,7 +1,7 @@
 import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@t3tools/contracts";
 import { getMessages, msg } from "gt-react-native";
 
-import { scopedThreadKey } from "../lib/scopedEntities";
+import { messageDraftKey } from "../fork/botReplyRoot"; // microcode
 import { appAtomRegistry } from "./atom-registry";
 import {
   confirmThreadOutboxMessageQueued,
@@ -34,7 +34,7 @@ export async function editPendingThreadMessage(message: QueuedThreadMessage): Pr
     return false;
   }
   holdEditingQueuedMessage(message.messageId);
-  const draftKey = scopedThreadKey(message.environmentId, message.threadId);
+  const draftKey = messageDraftKey(message); // microcode
   let rollback: {
     snapshot: ReturnType<typeof getComposerDraftSnapshot>;
     merged: ReturnType<typeof getComposerDraftSnapshot>;

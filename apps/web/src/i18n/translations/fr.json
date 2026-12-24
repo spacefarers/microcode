@@ -8854,6 +8854,16 @@
   "bb1e647ee84ab0ba": "Répondre dans le fil",
   "85788a19c4717011": ["Retirer ", ["emoji"]],
   "0d491bba23e43d8f": ["Réagir avec ", ["emoji"], ", comme le bot"],
+  "5184e6d4ef8a5468": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " nouvelle réponse"],
+        "other": [["count"], " nouvelles réponses"]
+      }
+    ]
+  ],
   "1b7c524fccf06537": "Attend ta réponse",
   "201ec95b9bcd4859": ["Instructions pour ", ["bot"]],
   "fa8f95c395c173c3": "Ajoutez un projet pour y lancer un bot",

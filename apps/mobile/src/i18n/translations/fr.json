@@ -10727,6 +10727,32 @@
     ["feature"],
     " ne sont disponibles que dans l’app de bureau."
   ],
+  "898ceb20cc59d474": "Impossible de réagir",
+  "33f6692e2bd9c70b": "Réagir",
+  "bb1e647ee84ab0ba": "Répondre dans le fil",
+  "85788a19c4717011": ["Retirer ", ["emoji"]],
+  "0d491bba23e43d8f": ["Réagir avec ", ["emoji"], ", comme le bot"],
+  "5184e6d4ef8a5468": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " nouvelle réponse"],
+        "other": [["count"], " nouvelles réponses"]
+      }
+    ]
+  ],
+  "bc8ccbc339c3b31e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " réponse"],
+        "other": [["count"], " réponses"]
+      }
+    ]
+  ],
+  "d6c8fad26b565faa": "Supprimé",
   "4b4347a583a51a97": "Attend ta réponse",
   "0ac4469a7b43683d": "Déplacer vers un bot",
   "93809983349e46d3": "Sortir du bot",
@@ -10736,6 +10762,8 @@
   "70c4276eea57cad1": "Nom du bot",
   "415b630709663c28": "Créer",
   "c481c54a8fbf7b1d": "Instructions du bot",
+  "cd841add2ef467f5": "Masquer l’activité",
+  "6a49c22382097a03": "Afficher l’activité",
   "f0ef4dc5f545dbe1": "À quoi sert ce bot. Il confie déjà le travail à ses propres fils.",
   "6f3616e0896ab2c3": "Qui peut vous notifier",
   "476c2ce6bdd93cb5": "Bots uniquement",
@@ -13156,6 +13184,7 @@
   "004a7c346792b455": ["Impossible de joindre ", ["environment"]],
   "b0ef7fe4b1bf4c1d": "Le fil s’ouvrira dès la connexion.",
   "4f612bf1873cfdc6": "Nouvelle tentative…",
+  "ca3e574d4e2ad304": "Réponses",
   "4e7c2a355bae7758": ["Sous-agent de ", ["title"]],
   "6dc6e15aee107fc5": ["Depuis ", ["origin"]],
   "41205c2f80ac7c09": "Impossible de reprendre le fil",

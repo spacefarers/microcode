@@ -14,6 +14,16 @@ import {
 import { AsyncResult, Atom } from "effect/reactivity";
 import * as Dialog from "../../components/ui/Dialog";
 import { useThreadWake } from "../../fork/useThreadWake"; // microcode
+import {
+  BotChatContext,
+  useBotChatRows,
+  useBotView,
+  useMarkRepliesRead,
+  useOwnBotMessages,
+  useOwnJump,
+  useRepliesHistory,
+  withoutShownQuestion,
+} from "../../fork/BotChat"; // microcode
 import { useEarlierBotQuestions } from "../../fork/botQuestions"; // microcode
 import { OpenSecretCards } from "../../fork/BotSecretCards"; // microcode
 import { useOpenSecretCards } from "../../fork/useOpenSecretCards"; // microcode
@@ -474,6 +484,7 @@ const ANDROID_LONG_PRESS_MS = 400;
 const NO_RUN_STOP_ATOM = Atom.make<RunStopPresentation | null>(null).pipe(
   Atom.withLabel("mobile-thread-run-stop:empty"),
 );
+const NO_DETAIL_STATUS_ATOM = Atom.make(null); // microcode
 const EMPTY_TIMELINE_SEQUENCE_ATOM = Atom.make(0).pipe(
   Atom.withLabel("mobile-thread-timeline-sequence:empty"),
 );
@@ -512,7 +523,18 @@ function ThreadTimelineFeed(
     !projectedMessages?.some((message) => message.id === pendingCreationMessage.messageId)
       ? [pendingThreadCreationMessage(pendingCreationMessage)]
       : [];
-  const baseFeed = buildThreadFeed(timelineVisibleTurnItems, {
+  // microcode: a bot's conversation shows what was said, and a replies screen one thread of it
+  const { rows, chat } = useBotChatRows(feedProps.detailRef, timelineVisibleTurnItems);
+  const jumpToMessageId = useOwnJump(
+    chat,
+    timelineVisibleTurnItems,
+    rows,
+    feedProps.jumpToMessageId ?? null,
+  );
+  const historyControls = useRepliesHistory(chat, feedProps.historyControls);
+  const queuedMessages = useOwnBotMessages(feedProps.queuedMessages);
+  useMarkRepliesRead(chat);
+  const baseFeed = buildThreadFeed(rows, {
     anchoredMessages: pendingCreation,
     attempts: structure?.projection.attempts,
     nodes: structure?.projection.nodes,
@@ -526,12 +548,36 @@ function ThreadTimelineFeed(
     sequence,
     projectedMessages,
   });
+  const ownAcknowledgments = useOwnBotMessages(pendingAcknowledgments); // microcode
   const feed = appendAcceptedThreadMessages(
     baseFeed,
-    pendingAcknowledgments,
+    ownAcknowledgments,
     pendingCreation.length > 0 ? pendingCreationMessage : null,
   );
-  return <ThreadFeed {...feedProps} feed={feed} />;
+  // microcode: a list of its own, which opens at the end, for each way to show the thread
+  return (
+    <BotChatContext value={chat}>
+      <ThreadFeed
+        key={chat === null ? "thread" : "chat"}
+        {...feedProps}
+        feed={feed}
+        queuedMessages={queuedMessages}
+        {...(chat === null
+          ? {}
+          : {
+              conversation: true,
+              toolCallVisibility: "showAll" as const,
+              latestRun: null,
+              activeWorkStartedAt: null,
+              runlessWorkActive: false,
+              onOpenAgents: undefined,
+              jumpToMessageId,
+              historyControls,
+              statusLines: withoutShownQuestion(feedProps.statusLines, rows),
+            })}
+      />
+    </BotChatContext>
+  );
 }
 
 // Anchors, the submitted message, follow state and pending scrolls belong to
@@ -668,8 +714,6 @@ function ThreadDetailBody(
   const queuedCount = useThreadQueuedCount(props.selectedThreadDetailRef);
   const hasSubagents = useThreadHasSubagents(props.selectedThreadDetailRef);
   const turnSubagents = useThreadTurnSubagents(props.selectedThreadDetailRef);
-  // The turn still names an archived child; the agents sheet leaves it out.
-  const agentsSegment = hasSubagents ? resolveSubagentPillSegment(turnSubagents, messages) : null;
   const defaultComposerEditorRef = useRef<ComposerEditorHandle>(null);
   const composerEditorRef = props.draftMode?.editorRef ?? defaultComposerEditorRef;
   const isProviderSubagent = isProviderNativeSubagentThread(props.selectedThread.source);
@@ -964,17 +1008,25 @@ function ThreadDetailBody(
     };
   })();
   const wakeLine = useThreadWake(props.environmentId, props.selectedThread.id, lifecycleNow); // microcode
-  // microcode: a bot's open questions that are not its last message
-  const questionLines = useEarlierBotQuestions(
+  // microcode: a bot's open questions that are not its last message, and its open secret cards
+  const botView = useBotView(props.selectedThreadDetailRef);
+  const earlierQuestions = useEarlierBotQuestions(
     props.environmentId,
     props.selectedThread.id,
     props.selectedThreadDetailRef,
+    botView !== null,
   );
-  const secretCards = useOpenSecretCards(props.environmentId, props.selectedThread.id); // microcode
+  const openSecretCards = useOpenSecretCards(props.environmentId, props.selectedThread.id);
+  const questionLines = botView === "replies" ? [] : earlierQuestions;
+  const secretCards = botView === "replies" ? [] : openSecretCards;
   // microcode: wakeLine and questionLines
   const statusLines = [userActionLine, wakeLine, ...questionLines, lifecycleLine].filter(
     (line) => line !== null,
   );
+  // The turn still names an archived child; the agents sheet leaves it out.
+  // microcode: moved here, since a bot's conversation shows no work
+  const agentsSegment =
+    hasSubagents && botView === null ? resolveSubagentPillSegment(turnSubagents, messages) : null;
   const goalPresentation =
     props.selectedThread.goal !== null && contentPresentationKind === "ready"
       ? presentProviderGoal(props.selectedThread.goal, props.activeThreadBusy, messages)
@@ -1138,10 +1190,17 @@ function ThreadDetailBody(
     (historyForJump.hasMoreHistory ||
       historyForJump.gaps.length > 0 ||
       historyForJump.hasDeferredTurnWork);
+  // microcode: a cached copy may lack the message a notification is about
+  const detailLive =
+    useAtomValue(
+      props.selectedThreadDetailRef === null
+        ? NO_DETAIL_STATUS_ATOM
+        : environmentThreadDetails.statusAtom(props.selectedThreadDetailRef),
+    ) === "live";
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- requests earlier history from the server until the jump target message loads, or ends the jump
   useEffect(() => {
     if (jumpMessageId === null || jumpMessageLoaded || contentPresentationKind !== "ready") return;
-    if (historyForJump?.loading) return;
+    if (historyForJump?.loading || !detailLive) return; // microcode: detailLive
     if (!jumpHistoryUnloaded || historyForJump?.error !== null) {
       finishThreadMessageJump(selectedThreadKey);
       return;
@@ -1149,6 +1208,7 @@ function ThreadDetailBody(
     loadEarlierForJump();
   }, [
     contentPresentationKind,
+    detailLive, // microcode
     historyForJump?.error,
     historyForJump?.loading,
     jumpHistoryUnloaded,

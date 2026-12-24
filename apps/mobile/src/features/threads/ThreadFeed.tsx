@@ -433,6 +433,7 @@ import {
 } from "./threadFeedEndFollow";
 import { useMessageTimeFormatter } from "./useMessageTimeFormatter";
 import { BotHighlightLabel, botHighlightClassName, useBotHighlight } from "../../fork/BotHighlight"; // microcode
+import { BotMessageActions, BotMessageFooter, BotSourceMark } from "../../fork/BotChat"; // microcode
 import { perfProbe, type PerfProbe } from "../development/perf-probe-hooks";
 
 // iOS interactive dismissal starts only once the finger reaches the keyboard, below the floating
@@ -564,6 +565,8 @@ export interface ThreadFeedProps {
   readonly onAttachPreviewFile?: AttachPreviewFile | undefined;
   /** microcode: the pull-past-the-end side chat gesture, fed from this list's scroll events. */
   readonly sideChatPull?: SideChatPullScrollHandlers;
+  /** microcode: the rows are a bot's conversation, without the work behind it. */
+  readonly conversation?: boolean;
 }
 
 const USER_MESSAGE_COPY_MENU_ACTIONS = [
@@ -2249,6 +2252,7 @@ const AssistantMessageRow = memo(function AssistantMessageRow(props: AssistantMe
         onPressPreview={props.onPressPreview}
         onPlaybackStart={props.onPlaybackStart}
       />
+      <BotMessageFooter message={message} />
       {showAssistantMeta ? (
         <View className="mt-1 flex-row items-center gap-1">
           <CopyTextButton
@@ -2275,6 +2279,13 @@ const AssistantMessageRow = memo(function AssistantMessageRow(props: AssistantMe
               sourceTitle={props.threadTitle}
             />
           ) : null}
+          {/* microcode */}
+          <BotMessageActions
+            message={message}
+            iconColor={iconSubtleColor}
+            buttonSize={props.replyActionSize.button}
+            iconSize={props.replyActionSize.icon}
+          />
           <ReadAloudButton
             id={readAloudId}
             text={renderedText}
@@ -2355,6 +2366,7 @@ function renderFeedEntry(
     readonly userBubbleEntering: EntryExitAnimationFunction | undefined;
     readonly userBubbleStyle: ConsoleStyle["userBubble"] | undefined; // microcode
     readonly turnFoldRule: ConsoleStyle["turnFoldRule"] | undefined; // microcode
+    readonly conversation: boolean; // microcode
     readonly markdownStyles: MarkdownStyleSets;
     readonly reviewCommentColors: ReviewCommentColors;
     readonly reviewCommentBubbleWidth: number;
@@ -2707,7 +2719,9 @@ function renderFeedEntry(
     // Android does not reposition children after maxWidth clamps bubbles; definite width prevents wide-block overlap.
     const hasWideBlock = hasWideMarkdownBlock(renderedText, WIDE_MARKDOWN_BLOCK_OPTIONS);
     const showAssistantMeta =
-      entry.terminalAssistant && message.runId !== props.unsettledTurnId && !message.streaming;
+      (entry.terminalAssistant || props.conversation) && // microcode
+      message.runId !== props.unsettledTurnId &&
+      !message.streaming;
 
     if (isUser && props.workflowOpening?.messageId === message.id) {
       return (
@@ -3027,6 +3041,7 @@ function renderFeedEntry(
                       })}
                     </View>
                   ) : null}
+                  <BotSourceMark message={message} /> {/* microcode */}
                   {renderedText.trim().length > 0 ? (
                     <MarkdownImageAvailableWidthContext value={bubbleContentMaxWidth}>
                       <CollapsibleUserMessageBody
@@ -3063,6 +3078,7 @@ function renderFeedEntry(
               ) : null}
             </Animated.View>
           ) : null}
+          <BotMessageFooter message={message} end /> {/* microcode */}
           {bubbleBodyVisible ? (
             <View className="mt-1 flex-row items-center justify-end gap-1 pr-0.5">
               {foldRowId !== null && senderRef ? (
@@ -3121,6 +3137,13 @@ function renderFeedEntry(
                   <SymbolView name="pencil" size={14} tintColor={iconSubtleColor} />
                 </Pressable>
               ) : null}
+              {/* microcode */}
+              <BotMessageActions
+                message={message}
+                iconColor={iconSubtleColor}
+                buttonSize={28}
+                iconSize={13}
+              />
               {renderedText.trim().length > 0 ? (
                 <UserMessageCopyButton
                   text={renderedText}
@@ -3531,6 +3554,7 @@ function useThreadFeedPresentation(
         toolCallVisibility: props.toolCallVisibility ?? "showAll",
         revealedMessageId,
         windowsHost: props.windowsHost ?? false,
+        conversation: props.conversation ?? false, // microcode
       },
       messages,
       locale,
@@ -4586,11 +4610,21 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const presentedFeed = useMemo(
     () =>
       appendGuestPendingMessages(
-        appendPendingTurn(basePresentedFeed, { zen: props.toolCallVisibility === "zen" }, m),
+        // microcode: a conversation has no working lines
+        props.conversation
+          ? basePresentedFeed
+          : appendPendingTurn(basePresentedFeed, { zen: props.toolCallVisibility === "zen" }, m),
         guestShare,
         m,
       ),
-    [appendPendingTurn, basePresentedFeed, props.toolCallVisibility, m, guestShare],
+    [
+      appendPendingTurn,
+      basePresentedFeed,
+      props.conversation, // microcode
+      props.toolCallVisibility,
+      m,
+      guestShare,
+    ],
   );
   const pendingFoldMessageId =
     presentedFeed.findLast((entry) => entry.type === "pending-fold")?.messageId ?? null;
@@ -5408,6 +5442,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             sendDestination: props.sendDestination,
             userBubbleStyle, // microcode
             turnFoldRule, // microcode
+            conversation: props.conversation ?? false, // microcode
             markdownStyles,
             reviewCommentColors,
             reviewCommentBubbleWidth,
