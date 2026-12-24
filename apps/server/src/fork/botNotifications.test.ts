@@ -85,6 +85,8 @@ const withBot = <A, E>(
     readonly places: Effect.Effect<ReadonlyArray<MessageId | undefined>>;
     /** The same, but stored while nothing listened, as around a restart. */
     readonly missed: (text: string) => Effect.Effect<void>;
+    /** Files a question under another message that the bot sent before the server started. */
+    readonly moveEarlier: (text: string) => Effect.Effect<void>;
     readonly pushes: Queue.Queue<RelayBotPushRequest>;
     readonly turns: Effect.Effect<ReadonlyArray<string>>;
     /** What the server itself said to the bot. */
@@ -232,6 +234,24 @@ const withBot = <A, E>(
             VALUES (${message.id}, ${threadId}, 'assistant', 0, ${at}, ${at},
               ${encodeMessage(message)})
           `;
+        }, Effect.orDie),
+        moveEarlier: Effect.fnUntraced(function* (text) {
+          const now = yield* DateTime.now;
+          yield* events.write({
+            events: [
+              {
+                id: EventId.make(`moved:${DateTime.formatIso(now)}`),
+                type: "message.updated",
+                threadId,
+                occurredAt: now,
+                payload: {
+                  ...asked(text, DateTime.subtract(createdAt, { hours: 3 })),
+                  creationSource: "mcp",
+                  chat: { sent: true, replyTo: MessageId.make("message:head") },
+                },
+              },
+            ],
+          });
         }, Effect.orDie),
         questions,
         close: (text) => change((open) => without(open, (question) => question.text === text)),
@@ -568,6 +588,21 @@ it.effect("dismissing the question a page stands for silences the page", () =>
       yield* TestClock.adjust("40 minutes");
       expect(yield* page).toBeUndefined();
       expect(yield* Queue.size(pushes)).toBe(0);
+    }),
+  ),
+);
+
+it.effect("a closed question stays closed when a bridge files it elsewhere after a restart", () =>
+  withBot(({ ask, change, moveEarlier }) =>
+    Effect.gen(function* () {
+      yield* moveEarlier("Question: Merge the old one?");
+      yield* ask("Question: Merge the new one?");
+      let open: ReadonlyArray<string> = [];
+      yield* change((questions) => {
+        open = questions.map(({ text }) => text);
+        return questions;
+      });
+      expect(open).toEqual(["Merge the new one?"]);
     }),
   ),
 );

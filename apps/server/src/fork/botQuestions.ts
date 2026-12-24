@@ -236,6 +236,7 @@ export const startQuestions = Effect.fnUntraced(function* <E>(
   const settings = yield* ServerSettings.ServerSettingsService;
   const sql = yield* SqlClient.SqlClient;
   const read = new Set<string>();
+  const startedAt = yield* DateTime.now;
   const isChatOn = yield* BotChatMode.readIsOn;
   const random = yield* SecureRandom.SecureRandom;
 
@@ -298,6 +299,9 @@ export const startQuestions = Effect.fnUntraced(function* <E>(
   const isRewrite = ({ chat }: OrchestrationV2ConversationMessage) =>
     chat !== undefined &&
     (chat.sent !== true || chat.editedAt !== undefined || chat.deletedAt !== undefined);
+  /** Asked before this server ran, which the sweep lists if it was missed. It may be closed by now. */
+  const isEarlier = ({ createdAt }: OrchestrationV2ConversationMessage) =>
+    DateTime.isLessThan(createdAt, startedAt);
   /** Text a bot with chat tools wrote beside them. Whether anybody reads it shows as the turn ends. */
   const isAside = (message: OrchestrationV2ConversationMessage) =>
     message.chat?.sent !== true && isChatOn(message.threadId);
@@ -335,7 +339,13 @@ export const startQuestions = Effect.fnUntraced(function* <E>(
     Stream.runForEach(engine.streamDomainEvents, (event) => {
       if (event.type !== "message.updated") return Effect.void;
       const message = event.payload;
-      if (!asks(message) || isAside(message) || isRewrite(message) || read.has(message.id))
+      if (
+        !asks(message) ||
+        isAside(message) ||
+        isRewrite(message) ||
+        isEarlier(message) ||
+        read.has(message.id)
+      )
         return Effect.void;
       read.add(message.id);
       if (read.size > READ_KEPT) read.delete(read.values().next().value!);
