@@ -147,15 +147,30 @@ export const answerPlace = Effect.fn("BotChat.answerPlace")(function* <E>(
   return placeIn(read, yield* originOf(store, threadId, run, 0), before, false);
 });
 
-/** What a wake a bot sets now is about, or undefined for any other thread. */
+/**
+ * What a wake a bot sets now is about, or undefined for any other thread. A wait it goes on with
+ * stays where it was, whatever else came up meanwhile. The first line of its note names the wait.
+ */
 export const wakePlace = Effect.fn("BotChat.wakePlace")(
   function* <E>(
     store: Reads<E>,
     thread: Pick<OrchestrationV2AppThread, "id" | "group">,
     runs: readonly OrchestrationV2Run[],
+    note: string | undefined,
   ) {
     const run = runs.findLast(({ status }) => status === "running" || status === "waiting");
     if (run === undefined || !isBotConversation(thread.group)) return undefined;
+    const { messages } = yield* store.getThreadRecords(thread.id, ["messages"], {
+      messageIds: [run.userMessageId],
+    });
+    const [began] = messages;
+    const wait = note?.split("\n", 1)[0]!.trim();
+    if (
+      began?.scheduledTaskId !== undefined &&
+      began.chat?.replyTo !== undefined &&
+      (wait === undefined || began.text.includes(wait))
+    )
+      return began.chat.replyTo;
     const items = yield* itemsOfRun(store, thread.id, run.id);
     const origin = yield* originOf(store, thread.id, run, 0);
     return placeIn(items, origin, Number.POSITIVE_INFINITY, true);

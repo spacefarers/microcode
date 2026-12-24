@@ -134,6 +134,13 @@ export function useRepliesFromStart(
   }, [isDue]);
 }
 
+/** History controls once a panel shows its first message: only what is missing after it can load. */
+export const withoutEarlier = <
+  H extends { readonly hasMoreHistory: boolean; readonly gaps?: ReadonlyArray<unknown> },
+>(
+  history: H | undefined,
+): H | undefined => (history?.gaps?.length ? { ...history, hasMoreHistory: false } : undefined);
+
 /** A link to a message leads to the view that shows it: this one, or the reply thread it is in. */
 export function useOwnCitation<
   R extends { readonly key: string; readonly citation: { readonly messageId: string } },

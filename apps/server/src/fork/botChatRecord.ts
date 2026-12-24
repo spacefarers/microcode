@@ -122,6 +122,8 @@ export const replyRoot = Effect.fn("BotChat.replyRoot")(function* <E>(
   return item === undefined ? undefined : (chatOf(item)?.replyTo ?? item.messageId);
 });
 
+const sameChat = Schema.toEquivalence(BotChatFields);
+
 export type BotChatChange = {
   /** Missing for a message that waits in the queue: its turn makes the item. */
   readonly item?: OrchestrationV2TurnItem;
@@ -129,6 +131,56 @@ export type BotChatChange = {
   readonly message?: OrchestrationV2ConversationMessage;
   readonly run: OrchestrationV2Run | undefined;
 };
+
+/**
+ * The turn a message without one of its own is shown in. Runless rows sort before the whole
+ * conversation, so it joins the turn it arrived in, or the last one the timeline still shows.
+ */
+const runToJoin = Effect.fnUntraced(function* <E>(store: ThreadReads<E>, threadId: ThreadId) {
+  const { runs } = yield* store.getThreadRecords(threadId, ["runs"], { latestRunLimit: RUNS_READ });
+  return (
+    runs.findLast(({ status }) => ACTIVE.includes(status)) ??
+    runs.findLast(({ status, startedAt }) => status !== "rolled_back" && startedAt !== null)
+  );
+});
+
+const itemOf = (
+  message: OrchestrationV2ConversationMessage,
+  run: OrchestrationV2Run | undefined,
+  ordinal: number,
+  status: "completed" | "cancelled",
+): OrchestrationV2TurnItem => ({
+  id:
+    message.role === "user"
+      ? derive.userTurnItem({ messageId: message.id })
+      : postedItemId(message.id),
+  threadId: message.threadId,
+  runId: run?.id ?? null,
+  nodeId: run?.rootNodeId ?? null,
+  providerThreadId: run?.providerThreadId ?? null,
+  providerTurnId: null,
+  nativeItemRef: null,
+  parentItemId: null,
+  ordinal,
+  status,
+  title: null,
+  startedAt: message.createdAt,
+  completedAt: message.createdAt,
+  updatedAt: message.updatedAt,
+  messageId: message.id,
+  text: message.text,
+  attachments: [],
+  ...(message.chat === undefined ? {} : { chat: message.chat }),
+  ...(message.role === "user"
+    ? {
+        type: "user_message" as const,
+        createdBy: message.createdBy,
+        creationSource: message.creationSource,
+        inputIntent: "turn_start" as const,
+      }
+    : // Mid-turn text of its own: apps never fold it away or take it for the turn's answer.
+      { type: "assistant_message" as const, delivery: "async" as const, streaming: false }),
+});
 
 /** What one command changes, or null when it changes nothing. Runs under the thread's lock. */
 export const planBotChat = Effect.fn("BotChat.plan")(function* <E, F>(
@@ -144,22 +196,17 @@ export const planBotChat = Effect.fn("BotChat.plan")(function* <E, F>(
       ? { type: "react" as const, emoji: command.emoji, remove: command.remove }
       : command.change;
   const existing = yield* chatItem(store, threadId, messageId);
-  const stored = yield* store.getThreadRecords(threadId, ["messages"], { messageIds: [messageId] });
+  const { messages } = yield* store.getThreadRecords(threadId, ["messages"], {
+    messageIds: [messageId],
+  });
+  const [stored] = messages;
 
   if (change.type === "post") {
-    if (existing !== undefined || stored.messages.length > 0) return null;
-    const { runs } = yield* store.getThreadRecords(threadId, ["runs"], {
-      latestRunLimit: RUNS_READ,
-    });
-    // Runless rows sort before the whole conversation, so a copy joins the turn it arrived in, or
-    // the last one the timeline still shows.
-    const run =
-      runs.findLast(({ status }) => ACTIVE.includes(status)) ??
-      runs.findLast(({ status, startedAt }) => status !== "rolled_back" && startedAt !== null);
+    if (existing !== undefined || stored !== undefined) return null;
     const written = change.at === undefined ? now : DateTime.make(change.at).pipe(Option.getOrNull);
     if (written === null)
       return yield* new BotChatRefusedError({ detail: `\`at\` is no time: ${change.at}` });
-    const user = change.role === "user";
+    const run = yield* runToJoin(store, threadId);
     const message: OrchestrationV2ConversationMessage = {
       createdBy: "agent",
       creationSource: "mcp",
@@ -176,104 +223,40 @@ export const planBotChat = Effect.fn("BotChat.plan")(function* <E, F>(
       createdAt: written,
       updatedAt: now,
     };
-    const item: OrchestrationV2TurnItem = {
-      id: user ? derive.userTurnItem({ messageId }) : postedItemId(messageId),
-      threadId,
-      runId: run?.id ?? null,
-      nodeId: run?.rootNodeId ?? null,
-      providerThreadId: run?.providerThreadId ?? null,
-      providerTurnId: null,
-      nativeItemRef: null,
-      parentItemId: null,
-      ordinal: yield* nextOrdinal,
-      status: "completed",
-      title: null,
-      startedAt: written,
-      completedAt: written,
-      updatedAt: now,
-      messageId,
-      text: change.text,
-      attachments: [],
-      chat: change.chat,
-      ...(user
-        ? {
-            type: "user_message" as const,
-            createdBy: "agent" as const,
-            creationSource: "mcp" as const,
-            inputIntent: "turn_start" as const,
-          }
-        : // Mid-turn text of its own: apps never fold it away or take it for the turn's answer.
-          { type: "assistant_message" as const, delivery: "async" as const, streaming: false }),
-    };
-    return { item, message, run } satisfies BotChatChange;
+    return {
+      item: itemOf(message, run, yield* nextOrdinal, "completed"),
+      message,
+      run,
+    } satisfies BotChatChange;
   }
 
-  const [waiting] = stored.messages;
-  if (existing === undefined && waiting !== undefined) {
-    const { chat } = waiting;
-    const changed =
-      change.type === "edit" && chat?.shown !== change.text
-        ? { ...chat, shown: change.text, editedAt: at }
-        : change.type === "delete" && chat?.deletedAt === undefined
-          ? { ...chat, deletedAt: at }
-          : null;
-    return changed === null
-      ? null
-      : ({
-          message: { ...waiting, chat: changed, updatedAt: now },
-          run: undefined,
-        } satisfies BotChatChange);
-  }
-  if (existing === undefined)
+  const current = existing ?? stored;
+  if (current === undefined)
     return yield* new BotChatRefusedError({
       detail: `Message ${messageId} is not in this thread.`,
     });
-  const next = (chat: BotChatFields | undefined, text = existing.text) => {
-    const { chat: _, ...item } = existing;
-    return { ...item, text, ...(chat === undefined ? {} : { chat }), updatedAt: now };
-  };
-  const withMessage = (item: ChatItem) =>
-    ({
-      item,
-      run: undefined,
-      ...(waiting === undefined
-        ? {}
-        : {
-            message: {
-              ...waiting,
-              text: item.text,
-              // Its times stay: a change made here is not the person writing again.
-              ...(item.chat === undefined ? {} : { chat: item.chat }),
-            },
-          }),
-    }) satisfies BotChatChange;
-  const { chat } = existing;
+  const { chat } = current;
+  // What the agent read, or is about to, stays as it was; people see the new words.
+  const isPlain = existing !== undefined && chat?.shown === undefined;
+  let next: BotChatFields | undefined;
   switch (change.type) {
     case "react": {
       const by = command.type === "message.react" ? ("user" as const) : ("bot" as const);
       const reacted = withReaction(chat, { emoji: change.emoji, by, at }, change.remove === true);
       // An empty object clears the last reaction: a missing field would keep the stored one.
-      return reacted === chat
-        ? null
-        : ({ item: next(reacted ?? {}), run: undefined } satisfies BotChatChange);
+      if (reacted !== chat) next = reacted ?? {};
+      break;
     }
-    case "edit": {
-      // What the agent read stays as it was; people see the new words.
-      const shown = chat?.shown === undefined ? existing.text : chat.shown;
-      if (shown === change.text) return null;
-      const edited = { ...chat, editedAt: at };
-      return withMessage(
-        chat?.shown === undefined
-          ? next(edited, change.text)
-          : next({ ...edited, shown: change.text }),
-      );
-    }
+    case "edit":
+      if ((chat?.shown ?? current.text) !== change.text)
+        next = { ...chat, editedAt: at, ...(isPlain ? {} : { shown: change.text }) };
+      break;
     case "delete":
-      return chat?.deletedAt === undefined ? withMessage(next({ ...chat, deletedAt: at })) : null;
+      if (chat?.deletedAt === undefined) next = { ...chat, deletedAt: at };
+      break;
     case "place":
-      return chat?.replyTo === change.replyTo
-        ? null
-        : withMessage(next({ ...chat, replyTo: change.replyTo }));
+      if (chat?.replyTo !== change.replyTo) next = { ...chat, replyTo: change.replyTo };
+      break;
     case "describe": {
       const { replyTo: _, ...rest } = chat ?? {};
       const described = {
@@ -282,9 +265,35 @@ export const planBotChat = Effect.fn("BotChat.plan")(function* <E, F>(
         ...(change.shown === undefined ? {} : { shown: change.shown }),
         ...(change.replyTo === undefined ? {} : { replyTo: change.replyTo }),
       };
-      return chat !== undefined && sameChat(described, chat) ? null : withMessage(next(described));
+      if (chat === undefined || !sameChat(described, chat)) next = described;
     }
   }
+  if (next === undefined) return null;
+  if (existing === undefined) {
+    const message = {
+      ...current,
+      chat: next,
+      updatedAt: now,
+    } as OrchestrationV2ConversationMessage;
+    if (change.type !== "delete" || message.role !== "user" || next.copyOf !== undefined)
+      return { message, run: undefined } satisfies BotChatChange;
+    // Its turn will never make the item, and replies under it need their place.
+    const run = yield* runToJoin(store, threadId);
+    return {
+      item: itemOf(message, run, yield* nextOrdinal, "cancelled"),
+      message,
+      run,
+    } satisfies BotChatChange;
+  }
+  const text = change.type === "edit" && isPlain ? change.text : existing.text;
+  return {
+    item: { ...existing, text, chat: next, updatedAt: now },
+    // Its times stay: a change made here is not the person writing again.
+    ...(stored === undefined || change.type === "react"
+      ? {}
+      : { message: { ...stored, text, chat: next } }),
+    run: undefined,
+  } satisfies BotChatChange;
 });
 
 /** The events that store a change, without their ids. */
@@ -330,7 +339,6 @@ export function withDispatchedChat(
   });
 }
 
-const sameChat = Schema.toEquivalence(BotChatFields);
 const decodeChat = Schema.decodeUnknownEffect(Schema.fromJsonString(BotChatFields));
 
 /**

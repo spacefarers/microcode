@@ -16,6 +16,7 @@ import {
   useOwnCitation,
   useOwnMessages,
   useRepliesFromStart,
+  withoutEarlier,
 } from "../../fork/BotChat"; // microcode
 import { MessagesTimeline } from "./MessagesTimeline";
 
@@ -93,7 +94,9 @@ export function ThreadTimeline({
               // Rewinding counts turns, and some have no message here.
               supportsConversationRollback: false,
               displayThreadKey: activeThreadKey ?? timelineProps.routeThreadKey,
-              ...(chat.root !== null && chat.isWhole ? { historyControls: undefined } : {}),
+              ...(chat.root !== null && chat.isWhole
+                ? { historyControls: withoutEarlier(timelineProps.historyControls) }
+                : {}),
             })}
         syncing={syncing}
         timelineEntries={displayedEntries}

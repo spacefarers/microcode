@@ -3,13 +3,7 @@ import type {
   OrchestrationV2ConversationMessage,
   OrchestrationV2TurnItem,
 } from "@t3tools/contracts";
-import {
-  chatOf,
-  isReadByBot,
-  isWrittenToBot,
-  threadUnder,
-  unsentAnswers,
-} from "@t3tools/shared/fork/botChat";
+import { chatOf, isReadByBot, threadUnder, unsentAnswers } from "@t3tools/shared/fork/botChat";
 import { isBotConversation, plainLine } from "@t3tools/shared/fork/botHighlight";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -25,9 +19,11 @@ const ITEMS_READ = 200;
 const QUOTE_MAX = 160;
 
 const quote = (item: OrchestrationV2TurnItem) =>
-  item.type === "user_message" || item.type === "assistant_message"
-    ? `"${plainLine(item.chat?.shown ?? item.text, QUOTE_MAX)}"`
-    : "";
+  chatOf(item)?.deletedAt !== undefined
+    ? "a message that was deleted"
+    : item.type === "user_message" || item.type === "assistant_message"
+      ? `"${plainLine(item.chat?.shown ?? item.text, QUOTE_MAX)}"`
+      : "";
 
 /** What a bot is told about a message beside its words, or an empty list. */
 function chatNote(input: {
@@ -47,9 +43,7 @@ function chatNote(input: {
     0,
     ...recent.flatMap((item) =>
       // Only a written message carried a note, so only that told the bot of earlier reactions.
-      isWrittenToBot(item) && "messageId" in item && item.messageId !== message.id
-        ? [ms(item)]
-        : [],
+      isReadByBot(item) && "messageId" in item && item.messageId !== message.id ? [ms(item)] : [],
     ),
   );
   const reactions = recent.flatMap((item) =>
@@ -75,6 +69,7 @@ function chatNote(input: {
       isReadByBot(item) &&
       "messageId" in item &&
       item.messageId !== message.id &&
+      item.chat?.deletedAt === undefined &&
       !recent.slice(index).some((later) => {
         const chat = chatOf(later);
         return chat?.sent === true && chat.replyTo === threadUnder(item);

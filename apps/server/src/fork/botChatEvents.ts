@@ -23,6 +23,8 @@ type Projections = Pick<ProjectionStoreV2Shape, "getThreadRecords" | "getThreadS
 
 const SEEN = "👀";
 const RUNS_KEPT = 1_000;
+/** Turns read after a restart, past the ones that wait in the queue. */
+const RUNS_READ = 50;
 
 /** The text a finished turn left unsent that the person reads all the same. */
 export const unsentMessages = Effect.fn("BotChat.unsentMessages")(function* (
@@ -131,14 +133,26 @@ export const makeFollowBotChat = Effect.fnUntraced(function* (
     });
   });
 
-  /** Files what the last turn before a restart left unsent. Doing it again changes nothing. */
+  /**
+   * Files what the last turn before a restart left unsent, and the one a newer turn goes on with
+   * after the restart cut it off. Doing it again changes nothing.
+   */
   const catchUp = Effect.gen(function* () {
     const { threads: active } = yield* projections.getShellSnapshot({ location: "active" });
     for (const { id, group } of active) {
       if (!isBotConversation(group)) continue;
-      const { runs } = yield* projections.getThreadRecords(id, ["runs"], { latestRunLimit: 1 });
-      const run = runs.at(-1);
-      if (run !== undefined && run.completedAt !== null) yield* onEnded(id, run);
+      const { runs } = yield* projections.getThreadRecords(id, ["runs"], {
+        latestRunLimit: RUNS_READ,
+      });
+      const began = runs.filter(({ startedAt }) => startedAt !== null);
+      const last = began.findLastIndex(({ completedAt }) => completedAt !== null);
+      if (last === -1) continue;
+      const continued = new Set(
+        began.slice(last).map((run) => run.restartContinuationOfRunId as string | undefined),
+      );
+      for (const [at, run] of began.entries())
+        if (run.completedAt !== null && (at === last || continued.has(run.id)))
+          yield* onEnded(id, run);
     }
   }).pipe(
     Effect.provideService(SecureRandom.SecureRandom, random),

@@ -90,6 +90,8 @@ describe("text a bot did not send", () => {
     ["Looking into it.", "The bug is in the chat view. Fixed in abc123."],
     ["Looking into it.", "I sent the invoice to Dana."],
     ["Looking into it.", "I'll wait for your decision: ship today or hold until Monday?"],
+    ["I am checking whether all tests passed.", "All tests passed."],
+    ["👍", "❌"],
   ])("shows an answer that only resembles what was sent: %s", (remark, answer) => {
     const items = [asks("When?"), says(remark, sent), works(), says(answer)];
     expect(unsentAnswers(items, true)).toEqual(new Set([items[3]!.id]));

@@ -99,13 +99,15 @@ function foldEntry(item: Item): TurnFoldReplyEntry | null {
   };
 }
 
+/** A message's words without their label and Markdown, to tell whether two say the same. */
 const wordsOf = (text: string) =>
-  ` ${
-    (botHighlight(text)?.body ?? text)
-      .toLowerCase()
-      .match(/[\p{L}\p{N}]+/gu)
-      ?.join(" ") ?? ""
-  } `;
+  (botHighlight(text)?.body ?? text)
+    .replace(/[*_`#]/g, "")
+    .replaceAll("’", "'")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/[.!]+$/, "")
+    .toLowerCase();
 
 const MESSAGE = "(?:the |my |your )?(?:answer|reply|message|result|question|update)s?";
 const PLACE = "(?:in|to|into) (?:the |this |our )?(?:chat|conversation|thread)";
@@ -120,9 +122,7 @@ const CLOSING = new RegExp(
  */
 function repeatsSent(text: string, sent: readonly string[]): boolean {
   const own = wordsOf(text);
-  if (sent.some((words) => words.includes(own))) return true;
-  const plain = text.replace(/[*_`]/g, "").replaceAll("’", "'").trim().toLowerCase();
-  return CLOSING.test(plain.replace(/[.!]+$/, ""));
+  return sent.includes(own) || CLOSING.test(own);
 }
 
 /**

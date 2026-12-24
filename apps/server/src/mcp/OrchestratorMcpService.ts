@@ -2878,7 +2878,7 @@ const make = Effect.gen(function* () {
         return yield* failure("orchestration_error", "This server cannot set wakes.");
       }
       // microcode: a bot's wake belongs to the conversation it is set in
-      const replyTo = yield* wakePlace(threadManagement, thread, parent.runs);
+      const replyTo = yield* wakePlace(threadManagement, thread, parent.runs, input.note);
       return yield* scheduledTasks.armWake({ thread, wake: input, replyTo }).pipe(saved);
     }),
     listScheduledTasks: Effect.fn("OrchestratorMcpService.listScheduledTasks")(
