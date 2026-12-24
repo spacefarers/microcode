@@ -31,6 +31,8 @@ import * as Schedule from "effect/Schedule";
 import * as Semaphore from "effect/Semaphore";
 import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
+import * as SqlClient from "effect/sql/SqlClient"; // microcode
+import { threadsWaitingToWake } from "../fork/threadWakes.ts"; // microcode
 
 import * as GitManager from "../git/GitManager.ts";
 import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
@@ -362,6 +364,7 @@ function autoSettlementSettingsKey(settings: import("@t3tools/contracts").Server
 export const make = Effect.gen(function* () {
   const orchestrator = yield* Orchestrator.OrchestratorV2;
   const projections = yield* ProjectionStore.ProjectionStoreV2;
+  const sql = yield* SqlClient.SqlClient; // microcode
   const projectStore = yield* ProjectStore.ProjectStoreV2;
   const settingsService = yield* ServerSettings.ServerSettingsService;
   const git = yield* GitManager.GitManager;
@@ -418,6 +421,7 @@ export const make = Effect.gen(function* () {
     const automaticSettlementEnabled = autoSettlementConfigured(settings);
     const threads = yield* projections.getSettlementCandidates(threadId);
     if (threads.length === 0) return;
+    const waitingToWake = yield* threadsWaitingToWake(sql); // microcode
     let projectShells = threadId === undefined ? yield* projectStore.listShells() : [];
     const nowMs = DateTime.toEpochMillis(yield* DateTime.now);
     for (const [key, readAtMs] of quietOpenReadAt) {
@@ -427,6 +431,7 @@ export const make = Effect.gen(function* () {
     const candidates = threads.filter(
       (thread) =>
         (automaticSettlementEnabled || settlesWithoutTimer(thread)) &&
+        !waitingToWake.has(thread.id) && // microcode
         isAutoSettlementCandidate(thread, nowMs),
     );
 

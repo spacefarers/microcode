@@ -33,8 +33,10 @@ import * as Stream from "effect/Stream";
 import * as HttpBody from "effect/http/HttpBody";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as SqlClient from "effect/sql/SqlClient"; // microcode
 
 import { movedQuestions } from "../../fork/openQuestionsNote.ts"; // microcode
+import { movedWake } from "../../fork/threadWakes.ts"; // microcode
 import { runtimeModeRank } from "../../mcp/delegatedTaskModes.ts";
 import type * as McpInvocationContext from "../../mcp/McpInvocationContext.ts";
 import { AttachmentToolkit } from "../../mcp/toolkits/attachment/tools.ts";
@@ -226,6 +228,7 @@ const make = Effect.gen(function* () {
   const receipts = yield* CommandReceiptStore.CommandReceiptStoreV2;
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   const projects = yield* ProjectService.ProjectService;
+  const sql = yield* SqlClient.SqlClient; // microcode
   const managedFolders = yield* ManagedProjectFolders.ManagedProjectFolders;
   const repositoryIdentities = yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
   const crypto = yield* Digest.Digest;
@@ -846,8 +849,8 @@ const make = Effect.gen(function* () {
           : extras.some((extra) => extra.commit !== null && extra.lfs)
             ? ` Some moved subagent branches contain Git LFS pointers. ${LFS_DOWNLOAD_GUIDANCE}`
             : "";
-      // microcode: a bot's open questions are stamps of this server, so it asks them again there
-      const notices = lfsNotice + movedQuestions(thread.group);
+      // microcode: a bot's open questions and an agent's wake stay on this server
+      const notices = lfsNotice + movedQuestions(thread.group) + (yield* movedWake(sql, threadId));
       const importArgs = {
         source: {
           environmentId: hereId,

@@ -180,6 +180,11 @@ export interface McpInvocationScope {
   /** microcode: true once that bot speaks through `bot_send`; `/mcp` reads it per request. */
   readonly botChat?: boolean;
   /**
+   * microcode: false once a thread's conversation goes on without the scheduling tools, and for
+   * every caller without a thread; `/mcp` reads it per request. Unset keeps them.
+   */
+  readonly keepsScheduling?: boolean;
+  /**
    * The origin this `/mcp` request reached, e.g. a T3 Connect tunnel. Hosted clients cannot
    * see the URL they were configured with, so links they must fetch carry it. Unset in-process.
    */
@@ -290,6 +295,20 @@ export const botChatOnly = (): boolean => {
   const fiber = Fiber.getCurrent();
   const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
   return scope?.botChat === true;
+};
+
+/** microcode: `McpSchema.EnabledWhen` for tools that only older conversations still list. */
+export const onlyWithScheduling = (): boolean => {
+  const fiber = Fiber.getCurrent();
+  const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
+  return scope?.keepsScheduling !== false;
+};
+
+/** microcode: the same, and for the owner's MCP clients, which can still see and delete saved tasks. */
+export const onlyWithSchedulingOrOutside = (): boolean => {
+  const fiber = Fiber.getCurrent();
+  const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
+  return scope?.keepsScheduling !== false || scope.thread === undefined;
 };
 
 /** `McpSchema.EnabledWhen` for agent feedback tools, for every client including `t3 feedback`. */

@@ -18,7 +18,7 @@ import {
   OrchestrationV2ThreadLaunchWorkspaceStrategy,
 } from "./orchestrationV2.ts";
 import { ProviderInteractionMode, RuntimeMode } from "./providerPolicy.ts";
-import { ThreadWake } from "./threadWake.ts"; // microcode
+import { ListedThreadWake, ThreadWake } from "./threadWake.ts"; // microcode
 
 const TimeOfDay = TrimmedNonEmptyString.check(
   Schema.isPattern(/^([01]?\d|2[0-3]):([0-5]\d)$/),
@@ -214,6 +214,14 @@ export const ScheduledTaskSchedule = Schema.Union([
   ScheduledTaskWebhookSchedule,
 ]);
 export type ScheduledTaskSchedule = typeof ScheduledTaskSchedule.Type;
+
+/** microcode: what the task tools list. See `ListedThreadWake`. */
+export const ListedScheduledTaskSchedule = Schema.Union([
+  ScheduledTaskIntervalSchedule,
+  ScheduledTaskFixedTimeSchedule,
+  Schema.Struct({ ...ScheduledTaskOnceSchedule.fields, wake: Schema.optional(ListedThreadWake) }),
+  ScheduledTaskWebhookSchedule,
+]);
 
 export const ScheduledTaskUpsertSchedule = Schema.Union([
   Schema.Struct({

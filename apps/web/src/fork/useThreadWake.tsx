@@ -60,7 +60,7 @@ export function useThreadWake(
     icon:
       wake.state === "watching" ? (
         <EyeIcon />
-      ) : wake.state === "sleeping" ? (
+      ) : wake.state === "sleeping" || wake.state === "retrying" ? (
         <AlarmClockIcon />
       ) : (
         <AlarmClockOffIcon />
@@ -77,7 +77,11 @@ export function useThreadWake(
           )}`
         : wake.state === "sleeping"
           ? gt`Wakes in ${{ time }}`
-          : gt`The agent ended without a next wake`,
+          : wake.state === "retrying"
+            ? gt`The last wake failed. Tries again in ${{ time }}`
+            : wake.state === "paused"
+              ? gt`Wake paused`
+              : gt`The agent ended without a next wake`,
     description: wake.task.title,
     actions: (
       <>
@@ -85,7 +89,9 @@ export function useThreadWake(
           {gt`Wake now`}
         </InlineButton>
         <InlineButton disabled={!canOperate || busy} onClick={() => void act(remove)}>
-          {wake.state === "lost" ? gt`Dismiss` : gt({ context: "verb, button" })`Stop`}
+          {wake.state === "lost" || wake.state === "paused"
+            ? gt`Dismiss`
+            : gt({ context: "verb, button" })`Stop`}
         </InlineButton>
       </>
     ),

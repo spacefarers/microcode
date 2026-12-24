@@ -32,7 +32,7 @@ import { recordBotNotes } from "./botNotes.ts";
 import { reportRecipients } from "./botThreadMoves.ts";
 import { placeQuestions, QUESTION_REMINDER_PREFIX, startQuestions } from "./botQuestions.ts";
 import { settleSecretCard } from "./botSecretCards.ts";
-import { threadWakeId } from "./threadWakes.ts";
+import { followsUnsettledWake, threadWakeId, wakesAgain } from "./threadWakes.ts";
 
 const ENDED: ReadonlySet<OrchestrationV2Run["status"]> = new Set([
   "completed",
@@ -326,6 +326,44 @@ const makeReports = Effect.gen(function* () {
     });
   });
 
+  /**
+   * What a run that nobody asked for ended with. A wake that only asked the agent for its next wake,
+   * or to try again, may say nothing because the turn before it wrote the result.
+   */
+  const finalAnswer = Effect.fnUntraced(function* (
+    threadId: ThreadId,
+    run: OrchestrationV2Run,
+    own: string,
+  ) {
+    const { runs } = yield* projections.getThreadRecords(threadId, ["runs"]);
+    const earlier = runs
+      .filter((candidate) => candidate.ordinal <= run.ordinal)
+      .sort((a, b) => b.ordinal - a.ordinal);
+    for (const candidate of earlier) {
+      const { messages } = yield* projections.getThreadRecords(threadId, ["messages"], {
+        messageRunIds: [candidate.id],
+      });
+      const prompts = messages.filter((message) => message.role === "user");
+      const wake = prompts.find((message) => message.scheduledTaskId === threadWakeId(threadId));
+      const follows = wake === undefined ? null : followsUnsettledWake(wake.text);
+      if (candidate.id === run.id) {
+        if (follows === null || (follows === "retry" && own !== "")) return own;
+        continue;
+      }
+      // Whoever wrote to the thread in between has had their own answer.
+      const written = prompts.some(
+        (message) =>
+          message.scheduledTaskId === undefined &&
+          (message.createdBy === "user" || message.senderThreadId !== undefined),
+      );
+      if (written) continue;
+      const text = messages.findLast((message) => message.role === "assistant")?.text.trim() ?? "";
+      if (text !== "") return own === "" ? text : `${text}\n\n${own}`;
+      if (wake !== undefined && follows === null) return own;
+    }
+    return own;
+  });
+
   const report = Effect.fn("Bots.report")(
     function* (threadId: ThreadId, run: OrchestrationV2Run) {
       // A delegated task reports to its parent by itself.
@@ -350,11 +388,7 @@ const makeReports = Effect.gen(function* () {
         if (thread.activeRunId !== null || !background) return;
         paused = "background";
       }
-      const wakes = yield* sql`
-        SELECT 1 FROM scheduled_tasks
-        WHERE task_id = ${threadWakeId(threadId)} AND enabled = 1 AND next_run_at IS NOT NULL
-      `;
-      if (wakes.length > 0) paused ??= "asleep";
+      if (yield* wakesAgain(sql, threadId)) paused ??= "asleep";
       // The bot heard about this work when the request's own run paused; the run that ends it reports.
       if (paused !== null && !direct) return;
       const { messages } = yield* projections.getThreadRecords(threadId, ["messages"], {
@@ -362,11 +396,15 @@ const makeReports = Effect.gen(function* () {
         messageRunIds: [run.id],
       });
       const outcome = runOutcome(run);
+      const fromBot = isBotConversation(thread.group);
+      const last = fromBot
+        ? yield* answerOfRun(projections, threadId, run.id)
+        : (messages.at(-1)?.text.trim() ?? "");
       const answer =
         paused === null
-          ? isBotConversation(thread.group)
-            ? yield* answerOfRun(projections, threadId, run.id)
-            : (messages.at(-1)?.text.trim() ?? "")
+          ? direct || fromBot
+            ? last
+            : yield* finalAnswer(threadId, run, last)
           : messages
               .map((message) => message.text.trim())
               .filter((text) => text !== "")

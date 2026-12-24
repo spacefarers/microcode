@@ -25,7 +25,7 @@ import {
 import {
   ScheduledTask,
   ScheduledTaskRunStatus,
-  ScheduledTaskSchedule,
+  ListedScheduledTaskSchedule, // microcode
   ScheduledTaskUpsertSchedule,
 } from "./scheduledTask.ts";
 import { ProviderInteractionMode, ProviderRequestKind, RuntimeMode } from "./providerPolicy.ts";
@@ -982,7 +982,7 @@ export const OrchestratorMcpScheduledTask = Schema.Struct({
   boundThreadId: Schema.NullOr(ThreadId),
   freshSession: Schema.Boolean,
   sendMode: ScheduledTask.fields.sendMode,
-  schedule: ScheduledTaskSchedule,
+  schedule: ListedScheduledTaskSchedule, // microcode
   nextRunAt: Schema.NullOr(IsoDateTime),
   lastRunStatus: ScheduledTaskRunStatus,
   lastRunQueued: ScheduledTask.fields.lastRunQueued,

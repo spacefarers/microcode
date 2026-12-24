@@ -1032,6 +1032,7 @@ export const buildCodexTurnStartParams = Effect.fn("CodexAdapter.buildCodexTurnS
               device: input.deviceToolsAvailable ?? false,
               nativeSubagents: input.subscriptionSharing !== true,
               homeWidgets: input.homeWidgetsAvailable === true,
+              keepsScheduling: input.runtimePolicy.keepsScheduling, // microcode
             },
           )
         : undefined;

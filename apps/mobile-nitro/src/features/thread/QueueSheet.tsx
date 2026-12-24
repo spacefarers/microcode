@@ -1,3 +1,4 @@
+import { wokenNote } from "@t3tools/shared/fork/threadWake"; // microcode
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { collectComposerModelMentions } from "@t3tools/client-runtime/composer-model-mentions";
 import { queuedRunEditBlockedReason } from "@t3tools/client-runtime/queued-run-edit";
@@ -64,13 +65,18 @@ const targetAtom = Atom.make<QueueTarget | null>(null).pipe(Atom.keepAlive);
 function QueuedAutomationSender(props: {
   readonly environmentId: EnvironmentId;
   readonly scheduledTaskId: ScheduledTaskId | undefined;
+  readonly woken: string | null; // microcode: what an agent's own wake waited for
 }) {
   const theme = useTheme();
   const m = useMessages();
   const taskTitle = useScheduledTaskTitle(props.environmentId, props.scheduledTaskId);
   return (
     <View layout={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-      <Icon name="calendar.badge.clock" size={11} color={theme.muted} />
+      <Icon
+        name={props.woken === null ? "calendar.badge.clock" : "alarm.fill"}
+        size={11}
+        color={theme.muted}
+      />
       <Text
         fontSize={11}
         fontWeight="medium"
@@ -79,7 +85,7 @@ function QueuedAutomationSender(props: {
         iosRenderer="label"
         layout={{ flexShrink: 1 }}
       >
-        {taskTitle ?? m(msg("Automation"))}
+        {props.woken ?? taskTitle ?? m(msg("Scheduled message"))}
       </Text>
     </View>
   );
@@ -281,6 +287,7 @@ function ThreadQueue(props: { readonly target: QueueTarget }) {
                     <QueuedAutomationSender
                       environmentId={target.environmentId}
                       scheduledTaskId={presentation?.scheduledTaskId}
+                      woken={message ? wokenNote(message) : null}
                     />
                   ) : attribution === "t3code" ? (
                     <Text fontSize={11} fontWeight="medium" color={theme.muted}>

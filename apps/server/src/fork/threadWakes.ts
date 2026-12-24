@@ -1,5 +1,6 @@
 import {
   DEFAULT_WAKE_CHECK_MINUTES,
+  MAX_WAKE_AT_DAYS,
   MAX_WAKE_DAYS,
   ScheduledTaskId,
   ScheduledTaskSchedule,
@@ -16,11 +17,13 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Result from "effect/Result";
+import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import type * as SqlClient from "effect/sql/SqlClient";
 
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { threadWakeIdFor, wakeNoteLine } from "@t3tools/shared/fork/threadWake";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import type * as ProcessRunner from "../processRunner.ts";
 import * as DueHint from "../scheduling/DueHint.ts";
@@ -31,6 +34,8 @@ const MAX_BACKOFF_MINUTES = 60;
 const QUIET_CHECKS_PER_BACKOFF = 12;
 /** One failed check is usually the network; a broken one must not leave the agent asleep. */
 const FAILURES_BEFORE_WAKE = 3;
+const RETRY_MINUTES = 5;
+const MAX_RETRY_MINUTES = 6 * 60;
 const CHECK_TIMEOUT = "60 seconds";
 const CHECK_OUTPUT_BYTES = 4_000;
 
@@ -44,7 +49,7 @@ const encodeWake = Schema.encodeSync(Schema.fromJsonString(ThreadWake));
 type OnceSchedule = Extract<ScheduledTaskSchedule, { type: "once" }>;
 
 /** A thread waits for one thing at a time, so a new wake replaces the last. */
-export const threadWakeId = (threadId: ThreadId) => ScheduledTaskId.make(`thread-wake:${threadId}`);
+export const threadWakeId = (threadId: ThreadId) => ScheduledTaskId.make(threadWakeIdFor(threadId));
 
 export const threadWakeOf = (schedule: ScheduledTaskSchedule): ThreadWake | undefined =>
   schedule.type === "once" ? schedule.wake : undefined;
@@ -56,6 +61,10 @@ export const checkDelayMinutes = (everyMinutes: number, quiet: number) =>
     everyMinutes * 2 ** Math.min(16, Math.floor(quiet / QUIET_CHECKS_PER_BACKOFF)),
   );
 
+/** How long after the `failures`th failed turn in a row the agent is woken again: 5, 10, 20 … 360 minutes. */
+export const retryDelayMinutes = (failures: number) =>
+  Math.min(MAX_RETRY_MINUTES, RETRY_MINUTES * 2 ** Math.min(16, failures - 1));
+
 /** The shortest sleep after `quiet` wakes in a row that found nothing: 2, 4, 8 … 60 minutes. */
 const quietWakeMinutes = (quiet: number) =>
   quiet === 0 ? 0 : Math.min(MAX_BACKOFF_MINUTES, 2 ** Math.min(16, quiet));
@@ -63,11 +72,28 @@ const quietWakeMinutes = (quiet: number) =>
 function wakePrompt(note: string, reason: string, details?: string): string {
   return [
     reason,
-    `Your note: ${note}`,
+    wakeNoteLine(note),
     ...(details === undefined ? [] : [details]),
     "Before you finish, call `wake_me` to set your next wake, or with `stop: true` if this is done, no longer matters, or needs the user first. If nothing is new, pass `nothingNew: true` and end your turn without a message.",
   ].join("\n\n");
 }
+
+/** Leads the prompt of another try, because part of the work may be done already. */
+const RETRY_NOTE =
+  "Your last wake ended before you finished, so you are awake again. Check what is already done before you go on.";
+
+const REMINDER_LEAD = "Your last turn ended without a next wake, so nothing would wake you again.";
+
+export const reminderPrompt = (note: string) =>
+  [
+    REMINDER_LEAD,
+    wakeNoteLine(note),
+    "Call `wake_me` now: set the next wake, or pass `stop: true` if this is done, no longer matters, or needs the user first. Don't do the work again, and end your turn without a message.",
+  ].join("\n\n");
+
+/** Why a wake followed one that had already started the work, so the result may be in an earlier turn. */
+export const followsUnsettledWake = (prompt: string): "reminder" | "retry" | null =>
+  prompt.includes(REMINDER_LEAD) ? "reminder" : prompt.startsWith(RETRY_NOTE) ? "retry" : null;
 
 const outputBlock = (label: string, output: string) =>
   `${label}:\n\`\`\`\n${output.replaceAll("```", "'''") || "(nothing)"}\n\`\`\``;
@@ -80,6 +106,93 @@ export interface ArmWakeInput {
   readonly wake: WakeMeInput;
 }
 
+/** Threads whose agent sleeps until its next wake. Archiving one by itself would hide a job that goes on. */
+export const threadsWaitingToWake = (sql: SqlClient.SqlClient) =>
+  sql<{ readonly thread_id: string }>`
+    SELECT thread_id FROM scheduled_tasks
+    WHERE enabled = 1 AND next_run_at IS NOT NULL AND thread_id IS NOT NULL
+      AND json_extract(schedule_json, '$.wake') IS NOT NULL
+  `.pipe(
+    NodeSqliteClient.readOnly,
+    Effect.map((rows): ReadonlySet<string> => new Set(rows.map((row) => row.thread_id))),
+  );
+
+/**
+ * The user wakes the agent now, which is the wake it waited for: nothing else fires later, and the
+ * agent gets its work back even when the last thing it was sent was only a reminder.
+ */
+export const wakeNow = Effect.fn("ThreadWakes.wakeNow")(function* (
+  sql: SqlClient.SqlClient,
+  taskId: ScheduledTaskId,
+) {
+  const [row] = yield* sql<{ readonly schedule_json: string }>`
+    SELECT schedule_json FROM scheduled_tasks
+    WHERE task_id = ${taskId} AND last_run_status <> 'running'
+  `;
+  const schedule = row && Option.getOrUndefined(decodeSchedule(row.schedule_json));
+  const wake = schedule && threadWakeOf(schedule);
+  if (row === undefined || wake === undefined) return;
+  const now = DateTime.formatIso(yield* DateTime.now);
+  const { note, quiet } = wake;
+  yield* sql`
+    UPDATE scheduled_tasks
+    SET enabled = 1, next_run_at = NULL, updated_at = ${now},
+        prompt = ${wakePrompt(note, "The user woke you now.")},
+        schedule_json = ${encodeSchedule({ type: "once", runAt: now, wake: { note, quiet } })}
+    WHERE task_id = ${taskId} AND schedule_json = ${row.schedule_json}
+      AND last_run_status <> 'running'
+  `;
+});
+
+/**
+ * Whether the server still wakes this thread's agent, for something that reads it as a run ends. The
+ * wake that started the run is settled just after, with another try or a reminder, so this waits a
+ * moment for that.
+ */
+export const wakesAgain = (sql: SqlClient.SqlClient, threadId: ThreadId) =>
+  sql<{ readonly settled: number }>`
+    SELECT pending_outcome_message_id IS NULL AND last_run_status <> 'running' AS settled
+    FROM scheduled_tasks WHERE task_id = ${threadWakeId(threadId)} AND enabled = 1
+  `.pipe(
+    Effect.repeat({
+      schedule: Schedule.spaced("250 millis"),
+      times: 20,
+      until: ([row]) => row === undefined || row.settled === 1,
+    }),
+    Effect.map((rows) => rows.length > 0),
+  );
+
+/** What an agent that moves to another machine must set again there, since its wake stays here. */
+export const movedWake = (sql: SqlClient.SqlClient, threadId: ThreadId) =>
+  sql<{ readonly schedule_json: string; readonly next_run_at: string }>`
+    SELECT schedule_json, next_run_at FROM scheduled_tasks
+    WHERE task_id = ${threadWakeId(threadId)} AND enabled = 1 AND next_run_at IS NOT NULL
+  `.pipe(
+    NodeSqliteClient.readOnly,
+    Effect.map(([row]) => {
+      const schedule = row && Option.getOrUndefined(decodeSchedule(row.schedule_json));
+      const wake = schedule && threadWakeOf(schedule);
+      if (row === undefined || wake === undefined) return "";
+      const check =
+        wake.check === undefined
+          ? ""
+          : `, or once this prints something new: ${wake.check.command}`;
+      return `\n\nYou had asked to be woken at ${row.next_run_at}${check}. That wake did not move with you, so set it again with \`wake_me\` if it still matters. Your note: ${wake.note}`;
+    }),
+    Effect.catch((cause) =>
+      Effect.logWarning("Could not read the wake of a thread that moves", cause).pipe(
+        Effect.as(""),
+      ),
+    ),
+  );
+
+/** The run a wake started, as its stored row names it. */
+interface WokenRun {
+  readonly taskId: string;
+  readonly startedAtIso: string;
+  readonly messageId: string;
+}
+
 /** Agents that choose when they run next: a time, or a change the server watches for them. */
 export const makeThreadWakes = <E>(services: {
   readonly sql: SqlClient.SqlClient;
@@ -89,6 +202,7 @@ export const makeThreadWakes = <E>(services: {
     readonly projectId: string;
     readonly worktreePath: string | null;
     readonly runtimeMode: string;
+    readonly activeRunId: string | null;
   } | null>;
   readonly notifyChanged: Effect.Effect<void>;
   readonly fail: (message: string, cause?: unknown) => E;
@@ -168,8 +282,9 @@ export const makeThreadWakes = <E>(services: {
       return yield* Effect.fail(fail("Pass `inMinutes`, `at` or `check`."));
     }
     if (asked <= nowMs) return yield* Effect.fail(fail("That time has passed."));
-    if (asked > nowMs + MAX_WAKE_DAYS * 24 * 60 * MINUTE_MS) {
-      return yield* Effect.fail(fail(`Wake within ${MAX_WAKE_DAYS} days, then choose again.`));
+    const maxDays = at === undefined ? MAX_WAKE_DAYS : MAX_WAKE_AT_DAYS;
+    if (asked > nowMs + maxDays * 24 * 60 * MINUTE_MS) {
+      return yield* Effect.fail(fail(`Wake within ${maxDays} days, then choose again.`));
     }
 
     const previous = service.existing && threadWakeOf(service.existing.schedule);
@@ -316,9 +431,134 @@ export const makeThreadWakes = <E>(services: {
     }
   });
 
+  /**
+   * Follows a woken turn that completed. An agent that set no next wake is asked for one, once;
+   * after that the thread shows that nothing is being waited for.
+   */
+  const settleCompleted = Effect.fn("ThreadWakes.settleCompleted")(function* (run: WokenRun) {
+    const [row] = yield* sql<{ readonly schedule_json: string }>`
+      SELECT schedule_json FROM scheduled_tasks
+      WHERE task_id = ${run.taskId} AND last_run_at = ${run.startedAtIso}
+        AND pending_outcome_message_id = ${run.messageId} AND next_run_at IS NULL
+        AND json_extract(schedule_json, '$.wake') IS NOT NULL
+    `;
+    const schedule = row && Option.getOrUndefined(decodeSchedule(row.schedule_json));
+    if (row === undefined || schedule?.type !== "once" || schedule.wake === undefined) return false;
+    const { note, quiet, reminded } = schedule.wake;
+    const now = DateTime.formatIso(yield* DateTime.now);
+    const changes =
+      reminded === true
+        ? sql`enabled = 0, last_run_status = 'failed', last_run_error = ${WAKE_DROPPED_ERROR}`
+        : sql`
+            schedule_json = ${encodeSchedule({ type: "once", runAt: now, wake: { note, quiet, reminded: true } })},
+            prompt = ${reminderPrompt(note)}, next_run_at = ${now}`;
+    // A new wake, a stop or a pause since then wins.
+    const changed = yield* sql`
+      UPDATE scheduled_tasks SET ${changes}
+      WHERE task_id = ${run.taskId} AND schedule_json = ${row.schedule_json}
+        AND enabled = 1 AND next_run_at IS NULL
+      RETURNING task_id
+    `;
+    return changed.length > 0;
+  });
+
+  /** Follows a woken turn that did not complete. Whoever stopped it decides when it goes on. */
+  const settleUnfinished = Effect.fn("ThreadWakes.settleUnfinished")(function* (
+    run: WokenRun & {
+      readonly threadId: ThreadId;
+      readonly runId: string;
+      readonly status: string;
+      readonly started: boolean;
+      readonly completedAt: string | null;
+    },
+  ) {
+    // Recovery cancels what a restart cut short and could not continue. Nobody stopped that.
+    const stopped =
+      run.status !== "failed" &&
+      run.status !== "completed" &&
+      (run.status === "rolled_back" ||
+        (yield* sql`
+          SELECT 1 FROM orchestration_v2_projection_turn_items
+          WHERE run_id = ${run.runId} AND type = 'run_interrupt_request' LIMIT 1
+        `).length > 0 ||
+        (!run.started &&
+          (yield* sql`
+            SELECT 1 FROM orchestration_command_receipts
+            WHERE aggregate_id = ${run.threadId} AND command_type = 'provider-runtime.reconcile'
+              AND accepted_at = ${run.completedAt} LIMIT 1
+          `).length === 0));
+    if (!stopped) return;
+    yield* sql`
+      UPDATE scheduled_tasks SET enabled = 0
+      WHERE task_id = ${run.taskId} AND last_run_at = ${run.startedAtIso}
+        AND pending_outcome_message_id = ${run.messageId} AND next_run_at IS NULL
+        AND json_extract(schedule_json, '$.wake') IS NOT NULL
+    `;
+  });
+
+  /**
+   * Sets another wake for every agent whose last one ended without an answer to what comes next,
+   * however that happened. A row that did not fail is left alone for a minute: its run may just be
+   * starting.
+   */
+  const retryFailed = Effect.fn("ThreadWakes.retryFailed")(function* () {
+    const now = yield* DateTime.now;
+    const rows = yield* sql<{
+      readonly task_id: string;
+      readonly prompt: string;
+      readonly schedule_json: string;
+    }>`
+      SELECT task_id, prompt, schedule_json FROM scheduled_tasks
+      WHERE enabled = 1 AND next_run_at IS NULL AND pending_outcome_message_id IS NULL
+        AND (last_run_status = 'failed' OR (last_run_status <> 'running'
+          AND updated_at < ${DateTime.formatIso(DateTime.addDuration(now, -MINUTE_MS))}))
+        AND json_extract(schedule_json, '$.wake') IS NOT NULL
+    `.pipe(NodeSqliteClient.readOnly);
+    if (rows.length === 0) return;
+    for (const row of rows) {
+      const schedule = Option.getOrUndefined(decodeSchedule(row.schedule_json));
+      if (schedule?.type !== "once" || schedule.wake === undefined) continue;
+      const failures = (schedule.wake.failures ?? 0) + 1;
+      const runAt = DateTime.formatIso(
+        DateTime.addDuration(now, retryDelayMinutes(failures) * MINUTE_MS),
+      );
+      yield* sql`
+        UPDATE scheduled_tasks
+        SET schedule_json = ${encodeSchedule({ type: "once", runAt, wake: { ...schedule.wake, failures } })},
+            prompt = ${failures === 1 ? `${RETRY_NOTE}\n\n${row.prompt}` : row.prompt},
+            next_run_at = ${runAt}
+        WHERE task_id = ${row.task_id} AND schedule_json = ${row.schedule_json}
+          AND enabled = 1 AND next_run_at IS NULL AND last_run_status <> 'running'
+      `;
+    }
+    yield* notifyChanged;
+  });
+
+  /**
+   * Puts off another try while the thread works, as when the user asked the agent to go on. That
+   * turn may do the job and set the next wake, and a queued copy would then do it twice.
+   */
+  const putOffRetry = Effect.fn("ThreadWakes.putOffRetry")(function* (task: ScheduledTask) {
+    const wake = threadWakeOf(task.schedule);
+    if (task.threadId === null || !((wake?.failures ?? 0) > 0)) return false;
+    const thread = yield* services.getThread(ThreadId.make(task.threadId));
+    if (thread === null || thread.activeRunId === null) return false;
+    const runAt = DateTime.formatIso(
+      DateTime.addDuration(yield* DateTime.now, RETRY_MINUTES * MINUTE_MS),
+    );
+    yield* sql`
+      UPDATE scheduled_tasks
+      SET next_run_at = ${runAt}, schedule_json = json_set(schedule_json, '$.runAt', ${runAt})
+      WHERE task_id = ${task.id} AND enabled = 1 AND next_run_at = ${task.nextRunAt}
+    `;
+    yield* notifyChanged;
+    return true;
+  });
+
   const runDueChecks = Effect.gen(function* () {
     const nowMs = yield* Clock.currentTimeMillis;
     if (yield* dueChecks.isIdle(nowMs)) return;
+    yield* retryFailed();
     const version = yield* dueChecks.version;
     const rows = yield* sql<{
       readonly task_id: string;
@@ -366,6 +606,9 @@ export const makeThreadWakes = <E>(services: {
   return {
     arm,
     runDueChecks,
+    putOffRetry,
+    settleCompleted,
+    settleUnfinished,
     /** Call with every write that `notifyChanged` announces. */
     invalidate: dueChecks.invalidate,
   };

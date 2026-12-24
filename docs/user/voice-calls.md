@@ -10,7 +10,7 @@ Talk to Microcode about your threads instead of typing. The voice assistant talk
 
 A call covers the projects on the environment where you started it. Name a thread or project, or say “the thread on my screen” to use the one you’re viewing. Starting a call doesn’t share that thread’s messages or subscribe you to its updates.
 
-Try “What’s happening in Router retries?”, “Show me that thread”, or “Switch to pull requests”. You can also open Issues, Usage, Settings, Voice settings, and Scheduled tasks. Switching views only changes the device on the call.
+Try “What’s happening in Router retries?”, “Show me that thread”, or “Switch to pull requests”. You can also open Issues, Usage, Settings, and Voice settings. Switching views only changes the device on the call.
 
 Ask an agent to do work, stop it, or start a new thread using another thread’s project and model. Threads keep running after you hang up.
 

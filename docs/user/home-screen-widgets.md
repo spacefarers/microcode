@@ -18,14 +18,14 @@ Tapping a widget opens the thread that made it.
 
 Ask for interactive pieces and the agent adds them:
 
-- **Buttons** open a web page, send a message to the thread that made the widget (handy for "Refresh"), or run one of your scheduled tasks. A button that messages an agent or runs a task opens Microcode to do it.
+- **Buttons** open a web page, or send a message to the thread that made the widget (handy for "Refresh"). A button that messages an agent opens Microcode to do it.
 - **Checklists** you can tick off and **counters** with − and + change right on your Home Screen, without opening the app. Microcode sends the changes to your machine the next time it syncs, so the agent sees them too.
 
 If the agent rewrites a widget before your taps reach it, your taps still apply to any item or counter that keeps its name and its place in the widget. Taps on ones the agent removed, renamed or moved are skipped.
 
 ## Keep it up to date
 
-A widget shows what the agent last wrote. To refresh it on a schedule, ask for that too, for example "update this widget every morning at 8": the agent sets up a [scheduled task](./project-settings.md) that rewrites it. Your phone picks up changes when the Microcode app syncs with that environment.
+A widget shows what the agent last wrote. To refresh it on a schedule, ask for that too, for example "update this widget every morning at 8": the agent [wakes itself](./project-settings.md#repeating-work-and-follow-ups) to rewrite it. Your phone picks up changes when the Microcode app syncs with that environment.
 
 ## Remove a widget
 

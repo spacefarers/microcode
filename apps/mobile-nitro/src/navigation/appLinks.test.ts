@@ -150,16 +150,12 @@ describe("parseAppLink", () => {
       kind: "settings",
       screen: { name: "Diagnostics" },
     });
-    expect(parseAppLink(`${URL_SCHEME}://settings/scheduled-tasks/new`)).toEqual({
-      kind: "settings",
-      screen: { name: "ScheduledTaskNew" },
-    });
-    expect(
-      parseAppLink(`${URL_SCHEME}://settings/scheduled-tasks/new?environmentId=env-2`),
-    ).toEqual({
-      kind: "settings",
-      screen: { name: "ScheduledTaskNew", environmentId: "env-2" },
-    });
+    for (const path of ["scheduled-tasks", "scheduled-tasks/new?environmentId=env-2"]) {
+      expect(parseAppLink(`${URL_SCHEME}://settings/${path}`)).toEqual({
+        kind: "settings",
+        screen: { name: "ServerSettings", page: "threads" },
+      });
+    }
   });
 
   it("extracts prompt-prefill query params for /new and /threads/:env/:id", () => {

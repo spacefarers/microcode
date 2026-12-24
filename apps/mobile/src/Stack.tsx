@@ -322,8 +322,11 @@ const SETTINGS_SCREENS = {
   }),
   SettingsThreads: createNativeStackScreen({
     screen: SettingsThreadsRouteScreen,
-    // microcode: thread Archive removed; old Archive links open Threads settings
-    linking: { path: "settings/thread-preferences", alias: ["settings/archive"] },
+    // microcode: thread Archive and scheduled tasks removed; their old links open Threads settings
+    linking: {
+      path: "settings/thread-preferences",
+      alias: ["settings/archive", "settings/scheduled-tasks", "settings/scheduled-tasks/new"],
+    },
     options: settingsPage(),
   }),
   SettingsAbout: createNativeStackScreen({
@@ -400,16 +403,14 @@ const SETTINGS_SCREENS = {
     options: settingsPage(),
   }),
   SettingsScheduledTasks: createNativeStackScreen({
-    screen: SettingsScheduledTasksRouteScreen,
-    linking: "settings/scheduled-tasks",
+    screen: SettingsScheduledTasksRouteScreen, // microcode: unlinked; nothing opens it
     options: {
       ...settingsPage(),
       headerTitleStyle: { fontSize: 16, fontWeight: "800" },
     },
   }),
   SettingsScheduledTaskNew: createNativeStackScreen({
-    screen: SettingsScheduledTaskNewRouteScreen,
-    linking: "settings/scheduled-tasks/new",
+    screen: SettingsScheduledTaskNewRouteScreen, // microcode: unlinked
     options: settingsPage(),
   }),
   SettingsScheduledTaskEdit: createNativeStackScreen({

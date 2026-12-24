@@ -10449,7 +10449,8 @@
       }
     ]
   ],
-  "5d10a3131a8d5949": "Automatisering",
+  "49febc57d9c61e8a": "Schemalagt meddelande",
+  "28cc594fcf9469bb": "Väckning",
   "5582011065039481": "Agent",
   "d506b798402041ab": "Skicka nu",
   "0a390286be34ef82": "Sparar",
@@ -10457,7 +10458,6 @@
   "49414ffb9aed57ab": "Ta bort från kön",
   "de5c52c3f47ff209": "Skickat av T3 Code",
   "ded43a280aed9f20": "Öppna tråd",
-  "7635dd64bbbe10ec": "Öppna automatisering",
   "6f0e108a57a89d78": "Pull requests är inte tillgängliga",
   "41a63028636d3638": "Uppdatera den här miljöns T3 Code-server för att bläddra bland pull requests.",
   "9d4dd7d1d3c2c1bf": "Ärenden är inte tillgängliga",
@@ -18998,6 +18998,7 @@
   "077f9ec884e17e9e": "Slå på mikrofonen",
   "7777229329a92acb": "Stäng av mikrofonen",
   "cc542f625db37f50": "Avsluta samtal",
+  "502983478314c6e2": "Vaknade",
   "fb9076bf2ea3acf8": [["bot"], " har en fråga"],
   "7c48331157b55c6d": "Aviseringar…",
   "b1fc079e065e4b28": "Fäst överst",
@@ -19068,6 +19069,8 @@
     ]
   ],
   "73faa8f7bfcc6af0": ["Vaknar om ", ["time"]],
+  "22131f57c4fa650a": ["Den senaste väckningen misslyckades. Försöker igen om ", ["time"]],
+  "ed874161df3496d9": "Väckningen är pausad",
   "1778cf8dc1c984ec": "Agenten avslutade utan nästa väckning",
   "38526f785f2637d9": "Anslut till miljön igen för att ringa.",
   "9eef6c4b1c023fee": ["Aktivera ", ["title"]],

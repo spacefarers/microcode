@@ -10560,7 +10560,8 @@
       }
     ]
   ],
-  "5d10a3131a8d5949": "Automatisation",
+  "49febc57d9c61e8a": "Message planifié",
+  "28cc594fcf9469bb": "Réveil",
   "5582011065039481": "Agent",
   "d506b798402041ab": "Envoyer maintenant",
   "0a390286be34ef82": "Enregistrement",
@@ -10568,7 +10569,6 @@
   "49414ffb9aed57ab": "Retirer de la file d’attente",
   "de5c52c3f47ff209": "Envoyé par T3 Code",
   "ded43a280aed9f20": "Ouvrir le fil",
-  "7635dd64bbbe10ec": "Ouvrir l’automatisation",
   "6f0e108a57a89d78": "Pull requests indisponibles",
   "41a63028636d3638": "Mettez à jour le serveur T3 Code de cet environnement pour parcourir les pull requests.",
   "9d4dd7d1d3c2c1bf": "Tickets indisponibles",
@@ -19215,6 +19215,7 @@
   "077f9ec884e17e9e": "Réactiver le micro",
   "7777229329a92acb": "Couper le micro",
   "cc542f625db37f50": "Raccrocher",
+  "502983478314c6e2": "Réveillé",
   "fb9076bf2ea3acf8": [["bot"], " a une question"],
   "7c48331157b55c6d": "Notifications…",
   "b1fc079e065e4b28": "Épingler en haut",
@@ -19285,6 +19286,8 @@
     ]
   ],
   "73faa8f7bfcc6af0": ["Se réveille dans ", ["time"]],
+  "22131f57c4fa650a": ["Le dernier réveil a échoué. Nouvel essai dans ", ["time"]],
+  "ed874161df3496d9": "Réveil en pause",
   "1778cf8dc1c984ec": "L’agent s’est arrêté sans prochain réveil",
   "38526f785f2637d9": "Reconnectez-vous à cet environnement pour appeler.",
   "9eef6c4b1c023fee": ["Activer ", ["title"]],

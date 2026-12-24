@@ -3,6 +3,7 @@ import { arrayMove } from "@dnd-kit/sortable";
 import { msg } from "gt-react";
 
 // Ids are stored in client settings, so never rename one.
+// microcode: no "automations" here or in the blocks below; the end of the thread shows a wake
 export const THREAD_DETAILS_ITEMS = [
   { id: "environment", label: msg("Environment"), defaultVisible: true },
   { id: "workspace", label: msg("Local checkout or worktree"), defaultVisible: true },
@@ -21,7 +22,6 @@ export const THREAD_DETAILS_ITEMS = [
     label: msg({ context: "thread details item: running dev servers" })`Servers`,
     defaultVisible: true,
   },
-  { id: "automations", label: msg("Automations"), defaultVisible: true },
   {
     id: "lineage",
     label: msg({ context: "thread details item: parent and child agents" })`Lineage`,
@@ -103,7 +103,6 @@ export const THREAD_DETAILS_BLOCKS = [
     group: null,
     label: msg({ context: "thread details item: running dev servers" })`Servers`,
   },
-  { id: "automations", group: null, label: msg("Automations") },
   { id: "relationships", group: null, label: msg("Lineage and side chats") },
   { id: "tasks", group: null, label: msg("Agent tasks") },
   { id: "usage", group: null, label: msg("Usage limits") },

@@ -1,4 +1,5 @@
 // microcode: product-name fallback from the identity module.
+import { wokenNote } from "@t3tools/shared/fork/threadWake"; // microcode
 import { PRODUCT_NAME } from "@t3tools/shared/productIdentity";
 import { type StaticScreenProps, useNavigation } from "@react-navigation/native";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
@@ -110,12 +111,16 @@ function QueuedRunSender(props: {
       ? serverEnvironment.scheduledTasksLive({ environmentId: props.environmentId, input: {} })
       : null,
   );
+  const woken = wokenNote(props.message); // microcode
   const sender =
     attribution === "automation"
       ? {
-          icon: "calendar.badge.clock" as const,
+          // microcode: an agent's own wake, or a task from before agents woke themselves
+          icon: woken === null ? ("calendar.badge.clock" as const) : ("alarm" as const),
           label:
-            tasks.data?.tasks.find((task) => task.id === scheduledTaskId)?.title ?? gt`Automation`,
+            woken ??
+            tasks.data?.tasks.find((task) => task.id === scheduledTaskId)?.title ??
+            gt`Scheduled message`,
         }
       : attribution === "agent"
         ? {

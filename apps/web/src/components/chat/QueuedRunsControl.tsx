@@ -29,9 +29,10 @@ import {
   type ThreadId,
 } from "@t3tools/contracts";
 import { resolveUserMessagePresentation } from "@t3tools/client-runtime/user-message";
-import { Link } from "@tanstack/react-router";
+import { wokenNote } from "@t3tools/shared/fork/threadWake"; // microcode
 import {
   ArrowUpIcon,
+  AlarmClockIcon, // microcode
   CalendarClockIcon,
   ChevronDownIcon,
   ChevronUpIcon,
@@ -609,6 +610,7 @@ function QueuedMessage(props: {
     (senderThreadId === undefined ? null : scopeThreadRef(props.environmentId, senderThreadId));
   const [expanded, setExpanded] = useState(false);
   const taskTitle = useScheduledTaskTitle(props.environmentId, scheduledTaskId);
+  const woken = props.message ? wokenNote(props.message) : null; // microcode
   const senderShellTitle = useQuietThreadShellSelector(
     attribution === "agent" ? senderRef : null,
     selectShellTitle,
@@ -623,10 +625,14 @@ function QueuedMessage(props: {
   const fold =
     attribution === "automation"
       ? {
-          icon: CalendarClockIcon,
-          label: gt`Automation`,
+          // microcode: an agent's own wake, or a task from before agents woke themselves
+          icon: woken === null ? CalendarClockIcon : AlarmClockIcon,
+          label:
+            woken === null
+              ? gt`Scheduled message`
+              : gt({ context: "noun: an agent waking itself" })`Wake`,
           fitLabel: true,
-          summary: taskTitle ?? summaryText.split(/\r?\n/, 1)[0] ?? "",
+          summary: woken ?? taskTitle ?? summaryText.split(/\r?\n/, 1)[0] ?? "",
         }
       : attribution === "agent"
         ? {
@@ -731,19 +737,6 @@ function QueuedMessage(props: {
                 onClick={() => props.onOpenThread(senderRef.threadId, senderRef.environmentId)}
               >
                 <T>Open thread</T>
-              </InlineButton>
-            ) : null}
-            {scheduledTaskId ? (
-              <InlineButton
-                tone="muted"
-                render={
-                  <Link
-                    to="/settings/scheduled-tasks"
-                    search={{ environmentId: props.environmentId, taskId: scheduledTaskId }}
-                  />
-                }
-              >
-                <T>Open automation</T>
               </InlineButton>
             ) : null}
             <TimelineRowTimestamp

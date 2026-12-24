@@ -51,8 +51,6 @@ export function useVoiceCallMenuItem(environmentId: EnvironmentId): AppBarMenuIt
         }),
       switchView: (view) => {
         if (view === "voiceSettings") return openSettings(rootNavigationRef, "SettingsVoice");
-        if (view === "scheduledTasks")
-          return openSettings(rootNavigationRef, "SettingsScheduledTasks");
         selectTab(view);
       },
     });

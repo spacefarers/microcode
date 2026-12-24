@@ -630,6 +630,13 @@ const hiddenWhileFeedbackOff = enabledWhen(McpInvocationContext.hiddenWhileFeedb
 // T3 lists PR and CI tools only to a thread whose project is on a forge it reads.
 const hiddenWithoutForge = enabledWhen(McpInvocationContext.hiddenWithoutForge);
 const botConversationsOnly = enabledWhen(McpInvocationContext.botConversationsOnly); // microcode
+// microcode: new conversations are not offered the scheduling tools; agents wake themselves
+const retiredTools = new Set([
+  ...enabledWhen(McpInvocationContext.onlyWithScheduling),
+  ...enabledWhen(McpInvocationContext.onlyWithSchedulingOrOutside),
+]);
+const needsRetiredTool = ({ expect }: McpToolUseCase) =>
+  (expect.calls ?? []).some(({ tool }) => retiredTools.has(`${T3_PREFIX}${tool}`));
 /**
  * `tools` is T3 as shipped. `raw` takes away T3's PR, CI and issue tools and their instructions,
  * so the agent works the forge with CLIs alone, to measure what the tools save.
@@ -658,6 +665,7 @@ const visibleT3Tools = (options: {
         !hiddenWhileFeedbackOff.has(tool.name)) &&
       (options.forge !== false || !hiddenWithoutForge.has(tool.name)) &&
       (options.bot !== undefined || !botConversationsOnly.has(tool.name)) && // microcode
+      !retiredTools.has(tool.name) && // microcode
       !(options.subagent === true && hiddenFromSubagents.has(tool.name)),
   );
 
@@ -3573,7 +3581,9 @@ const main = Effect.gen(function* () {
       .filter((name) => name.endsWith(".ndjson"))
       .toSorted()
       .map((name) => path.join(casesDir, name));
-  const cases = (yield* Effect.forEach(caseFiles, (file) => readNdjson(file, decodeCase))).flat();
+  const cases = (yield* Effect.forEach(caseFiles, (file) => readNdjson(file, decodeCase)))
+    .flat()
+    .filter((testCase) => !needsRetiredTool(testCase)); // microcode: `cases/wakes.ndjson` has their successors
   const wanted = flags.case?.flatMap((ids) => ids.split(","));
   const codex = isCodex(flags.model);
   const harness = codex ? "codex" : "claude";

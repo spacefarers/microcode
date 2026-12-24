@@ -59,6 +59,7 @@ import * as ResourceCleanupService from "./ResourceCleanupService.ts";
 import * as RuntimePolicy from "./RuntimePolicy.ts";
 import * as BotChatMode from "../fork/botChatMode.ts"; // microcode
 import * as Bots from "../fork/bots.ts"; // microcode
+import * as RetireAutomations from "../fork/retireAutomations.ts"; // microcode
 import * as RuntimeRequestService from "./RuntimeRequestService.ts";
 import * as ThreadManagementService from "./ThreadManagementService.ts";
 import * as PeerLinks from "../peer/PeerLinks.ts";
@@ -86,7 +87,8 @@ const layerWorkspaceFoldersProvided = WorkspaceFolders.layer.pipe(
   Layer.provide(Layer.mergeAll(ProjectStore.layer, TaskFolderStore.layer, GitVcsDriver.layer)),
 );
 
-const layerRuntimePolicyProvided = Bots.layerRuntimePolicy.pipe(
+const layerRuntimePolicyProvided = RetireAutomations.layerRuntimePolicy.pipe(
+  Layer.provide(Bots.layerRuntimePolicy), // microcode
   Layer.provide(BotChatMode.layer), // microcode
   Layer.provide(ProjectionStore.layer),
   Layer.provide(RuntimePolicy.layerFromProjectStore), // microcode: bots' instructions
@@ -329,16 +331,16 @@ const layerSecretRequestsProvided = SecretRequests.layer.pipe(
 const layerFeedbackStoreProvided = FeedbackStore.layer.pipe(
   Layer.provide(layerThreadManagementProvided),
 );
-const layerScheduledTaskProvided = ScheduledTaskService.layer.pipe(
-  Layer.provide(
-    Layer.mergeAll(
-      layerThreadLaunchProvided,
-      layerThreadManagementProvided,
-      layerManagedProjectFoldersProvided,
-      layerSecretRequestsProvided,
-      ProcessRunner.layer,
-    ),
-  ),
+const layerScheduledTaskDependencies = Layer.mergeAll(
+  layerThreadLaunchProvided,
+  layerThreadManagementProvided,
+  layerManagedProjectFoldersProvided,
+  layerSecretRequestsProvided,
+  ProcessRunner.layer,
+);
+// microcode: the scheduler serves agents' wakes alone
+const layerScheduledTaskProvided = RetireAutomations.layer.pipe(
+  Layer.provide(layerScheduledTaskDependencies),
 );
 const layerThreadWorkspaceServiceProvided = ThreadWorkspaceService.layer.pipe(
   Layer.provide(
@@ -444,7 +446,11 @@ const layerLeaves = Layer.mergeAll(
 
 export const layer = layerCore.pipe(Layer.provideMerge(layerLeaves));
 
-export const layerScheduledTask = layerScheduledTaskProvided.pipe(Layer.provide(layerLeaves));
+/** microcode: upstream's whole scheduler, which only upstream's tests still run. */
+export const layerScheduledTask = ScheduledTaskService.layer.pipe(
+  Layer.provide(layerScheduledTaskDependencies),
+  Layer.provide(layerLeaves),
+);
 
 export const layerProduction = Layer.mergeAll(
   layerCommandReceiptStoreProvided,

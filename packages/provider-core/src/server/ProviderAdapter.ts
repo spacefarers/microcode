@@ -93,6 +93,8 @@ export const ProviderAdapterRuntimePolicy = Schema.Struct({
       chat: Schema.optional(Schema.Literal(true)),
     }),
   ),
+  /** microcode: the conversation began with `schedule_task`, so its instructions still name it. */
+  keepsScheduling: Schema.optional(Schema.Boolean),
 });
 export type ProviderAdapterRuntimePolicy = typeof ProviderAdapterRuntimePolicy.Type;
 

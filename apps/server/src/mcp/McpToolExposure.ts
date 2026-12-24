@@ -99,7 +99,7 @@ export const make = (
         options?.mode === "deferred-proxy" &&
         terms.some((term) => term === "remind" || term === "reminder" || term === "reminders")
       ) {
-        terms.push("schedule_task");
+        terms.push("schedule_task", "wake_me"); // microcode: conversations now remind by waking
       }
       const found = tools()
         .filter(

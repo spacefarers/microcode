@@ -1634,22 +1634,33 @@ describe("MessagesTimeline citations", () => {
 });
 
 describe("MessagesTimeline automation prompts", () => {
+  // microcode
+  it("shows an agent's own wake as a line with what it waited for, not as a message", async () => {
+    setup();
+    await using screen = await renderTimeline([
+      message("You asked to be woken now.\n\nYour note: Check the deploy.\nThen tell the user.", {
+        scheduledTaskId: ScheduledTaskId.make("thread-wake:thread-1"),
+      }),
+    ]);
+    expect(screen.text()).toContain("Woke up");
+    expect(screen.text()).toContain("Check the deploy.");
+    expect(screen.text()).not.toContain("You asked to be woken");
+    expect(screen.container.querySelector("[data-user-message-bubble]")).toBeNull();
+    expect(screen.container.querySelector("a")).toBeNull();
+  });
+
   it("folds an automation prompt into a bubble titled by its task", async () => {
     setup({ scheduledTasks: [{ id: TASK_ID, title: "Nightly triage" }] });
     await using screen = await renderTimeline([
       message(AUTOMATION_PROMPT, { scheduledTaskId: TASK_ID }),
     ]);
-    const row = screen.button(/^Automation/);
+    const row = screen.button(/^Scheduled message/); // microcode
     expect(row.textContent).toContain("Nightly triage");
     expect(row.getAttribute("aria-expanded")).toBe("false");
     expect(screen.text()).not.toContain("close duplicates");
 
     await click(row);
     expect(screen.text()).toContain("Label every new issue and close duplicates.");
-    const link = [...screen.container.querySelectorAll("a")].find(
-      (anchor) => anchor.textContent === "Open automation",
-    );
-    expect(link?.getAttribute("href")).toContain(`taskId=${TASK_ID}`);
     expect(screen.buttons(/copy/i)).not.toHaveLength(0);
   });
 });

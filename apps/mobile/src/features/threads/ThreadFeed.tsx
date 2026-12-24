@@ -229,6 +229,7 @@ import Animated, {
 
 import { useUniwindTheme } from "../../lib/useUniwindTheme";
 import { useConsoleStyle, type ConsoleStyle } from "../../fork/consoleStyle"; // microcode
+import { wokenNote } from "@t3tools/shared/fork/threadWake"; // microcode
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import {
   notifyClipboardWriteStart,
@@ -424,7 +425,6 @@ import {
 } from "./ThreadMarkdownImage";
 import { INLINE_SVG_DATA_URL } from "../../lib/svgDataUrl";
 import { ZoomableImagePressable } from "./ZoomableImagePressable";
-import { openSettings } from "../settings/settings-navigation";
 import { loopbackUrlForDevice } from "../browser/browserTabs";
 import { useOpenLocalPreview } from "../browser/useOpenLocalPreview";
 import {
@@ -1915,7 +1915,6 @@ function ThreadAutomationMessageRow(props: {
   readonly onCancelPendingWorkRowCopy: () => void;
 }) {
   const gt = useGT();
-  const navigation = useNavigation();
   const tasks = useEnvironmentQuery(
     props.scheduledTaskId
       ? serverEnvironment.scheduledTasksLive({ environmentId: props.environmentId, input: {} })
@@ -1938,7 +1937,7 @@ function ThreadAutomationMessageRow(props: {
       >
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={gt`Automation: ${{ summary }}`}
+          accessibilityLabel={gt`Scheduled message: ${{ summary }}`}
           accessibilityHint={
             props.expanded ? gt`Double tap to hide the prompt.` : gt`Double tap to show the prompt.`
           }
@@ -1958,7 +1957,7 @@ function ThreadAutomationMessageRow(props: {
             type="monochrome"
           />
           <Text className="font-t3-medium text-sm text-user-bubble-foreground-muted">
-            <T>Automation</T>
+            <T>Scheduled message</T>
           </Text>
           <Text numberOfLines={1} className="min-w-0 shrink text-sm text-user-bubble-foreground">
             {summary}
@@ -1990,17 +1989,6 @@ function ThreadAutomationMessageRow(props: {
       </View>
       {props.expanded ? (
         <View className="mt-1 flex-row items-center justify-end gap-2 pr-0.5">
-          {props.scheduledTaskId ? (
-            <Pressable
-              accessibilityRole="link"
-              hitSlop={6}
-              onPress={() => openSettings(navigation, "SettingsScheduledTasks")}
-            >
-              <Text className="font-t3-medium text-xs text-foreground-secondary">
-                <T>Open automation</T>
-              </Text>
-            </Pressable>
-          ) : null}
           {/* microcode: timestamps in the chrome face */}
           <Text className="font-chrome text-xs tabular-nums text-foreground-secondary">
             {props.timestampLabel}
@@ -2755,6 +2743,17 @@ function renderFeedEntry(
           icon="arrow.down.right.and.arrow.up.left"
           iconColor={iconSubtleColor}
           active={active}
+        />
+      );
+    }
+    // microcode: an agent's own wake, sent by nobody
+    const woken = isUser ? wokenNote(message) : null;
+    if (woken !== null) {
+      return (
+        <ThreadContextDivider
+          label={m(msg`Woke up: ${{ note: woken }}`)}
+          icon="alarm"
+          iconColor={iconSubtleColor}
         />
       );
     }
@@ -5496,6 +5495,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
               if (entry.type === "pending-fold") return "run-fold";
               if (entry.type !== "message") return entry.type;
               if (isCompactionCommandFeedEntry(entry)) return "message:compaction";
+              if (wokenNote(entry.message) !== null) return "message:woken"; // microcode
               if (entry.message.role === "assistant" && !entry.terminalAssistant) {
                 return "message:assistant-progress";
               }

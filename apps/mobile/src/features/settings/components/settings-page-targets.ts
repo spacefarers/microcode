@@ -3,7 +3,7 @@ export const SETTINGS_PAGE_TARGETS = [
   "SettingsEnvironments",
   "SettingsNotifications",
   "SettingsThreads",
-  "SettingsAbout", // microcode: thread Archive page removed
+  "SettingsAbout", // microcode: thread Archive and Scheduled tasks pages removed
   "SettingsAppearance",
   "SettingsLanguage",
   "SettingsNavigation",
@@ -18,7 +18,6 @@ export const SETTINGS_PAGE_TARGETS = [
   "SettingsKeyboard",
   "SettingsVoice",
   "SettingsFollowUp",
-  "SettingsScheduledTasks",
   "SettingsProjectGrouping",
   "SettingsClientStorage",
   "SettingsDiagnostics",

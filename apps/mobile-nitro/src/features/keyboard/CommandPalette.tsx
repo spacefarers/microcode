@@ -442,13 +442,6 @@ function OpenCommandPaletteContent() {
         run: () => openAppLink({ kind: "settings", screen: { name: "Environments" } }),
       },
       {
-        key: "scheduledTasks",
-        kind: "action",
-        title: m(msg("Scheduled tasks")),
-        searchTerms: ["schedule", "automations", "recurring"],
-        run: () => openAppLink({ kind: "settings", screen: { name: "ScheduledTasks" } }),
-      },
-      {
         key: "homeWidgets",
         kind: "action",
         title: m(msg("Home Screen widgets")),

@@ -53,7 +53,7 @@ On web and desktop, drag a thread in **Active** to change its position. When a t
 
 ### Bots
 
-A bot is an automation with its own threads, such as a chat bridge or an alert watcher. Its threads leave your main list and appear under **Bots** at the top of the list. Open the bot to see its main conversation, and expand it to see the threads it started. In the desktop app, `Cmd+1` to `Cmd+9` (`Ctrl` on Windows and Linux) open your bots first, then the threads below them. Collapse **Bots** to give the numbers back to your threads.
+A bot is an agent with its own threads, such as a chat bridge or an alert watcher. Its threads leave your main list and appear under **Bots** at the top of the list. Open the bot to see its main conversation, and expand it to see the threads it started. In the desktop app, `Cmd+1` to `Cmd+9` (`Ctrl` on Windows and Linux) open your bots first, then the threads below them. Collapse **Bots** to give the numbers back to your threads.
 
 To make a bot, open a thread's menu and choose **Turn into bot** (in the sidebar, it is under **Organize**). Every thread it starts from then on joins it automatically, and the bot's name shows if any of them needs you. Choose **Move out of bot** to put a thread back in your main list. Forking a bot's thread gives you a copy in your main list.
 
@@ -85,7 +85,7 @@ Enable **Settings → Labs → Thread groups** for each machine. The setting bel
 - **Start a thread in a group** (web/desktop): Choose **New thread in group** in the group's **⋯** menu. It opens a draft that joins the group when you send it. When the group's threads are in more than one project or on more than one machine, pick where the thread starts. The draft is separate from the project's normal new-thread draft.
 - **Drag** (web/desktop): In **Pinned** and **Active**, drop a thread on a group's heading or between its threads to add it. Drag a thread out of the group to remove it. Drag the heading to move the whole group. In **Active**, groups list above ungrouped threads.
 - **Threads an agent starts**: When a thread starts another thread, the new thread joins its group. If the first thread has no group, both join a new group named after it. This also applies to a thread started on a linked machine when both machines have the setting on. A fork joins the group of the thread you forked, and a thread with no group joins a new group with its first fork. Subagents, side chats, delegated tasks, and workflow steps do not join groups, and a thread one of them starts gets no new group. A thread you take out of a group stays out. If you take the first thread out, the next thread it starts joins a new group with it.
-- **Ask an agent**: Agents can read each thread's group and add or remove threads, on this machine and on linked machines. Ask one to organize your threads, or schedule a task that keeps them organized. Agents can also choose an icon for a group.
+- **Ask an agent**: Agents can read each thread's group and add or remove threads, on this machine and on linked machines. Ask one to organize your threads, or to keep them organized every day. Agents can also choose an icon for a group.
 - **What each row shows**: On web and desktop, grouped rows follow your sidebar row settings and show the provider icon without the model name. On mobile, rows show only the details that differ between the group's threads.
 - **Collapse a group**: Click or tap its heading. Groups in **Snoozed** and **Archived** start collapsed. On web and desktop, a collapsed group shows its most urgent thread status in place of the count. Mobile shows a status dot. Working and waiting threads take priority over unread results. The thread you have open stays visible. Each device remembers which groups you opened or closed.
 - **Act on the group on mobile**: Long press the group's heading or tap its **⋯** to rename the group or ungroup its threads.
@@ -111,13 +111,13 @@ On web and desktop, set **Settings → General → Project order** to **Manual**
 | ----------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Archive** | Task is done for now | Moves to **Archived**; stays searchable; any new message reactivates it. Closes idle terminals (and stops actions with `stopOnSettle: true`). |
 | **Snooze**  | Defer until later    | Hides until wake time (thread keeps working in the background). Wakes early on approvals, questions, errors, or new messages.                 |
-| **Delete**  | Gone for good        | Removes the thread with its side chats, subagents, and chat history. Also deletes scheduled tasks bound to it.                                |
+| **Delete**  | Gone for good        | Removes the thread with its side chats, subagents, and chat history. Its agent no longer wakes.                                               |
 
-> Tip: If a scheduled task targets a thread, archive it instead of deleting it. Scheduled runs still reach an archived thread.
+> Tip: An agent that waits for its next wake still wakes in an archived thread, which brings the thread back. Choose **Stop** at the end of the thread to end the wait.
 
 ### Auto-archive rules and hooks
 
-- **Automatic archiving** runs even while your apps are closed. By default, the server archives a thread after 7 days of inactivity or when [its PR](#link-a-pull-request) merges or closes. Active work, pending questions or approvals, and background work the agent is waiting for block automatic archiving. Configure rules in **Settings → Threads** (per environment or **All environments**), including **Keep threads with a PR**.
+- **Automatic archiving** runs even while your apps are closed. By default, the server archives a thread after 7 days of inactivity or when [its PR](#link-a-pull-request) merges or closes. Active work, pending questions or approvals, background work the agent is waiting for, and an agent waiting for its next wake block automatic archiving. Configure rules in **Settings → Threads** (per environment or **All environments**), including **Keep threads with a PR**.
 - **Per-thread override**: Click the thread's title above the chat → **Auto-archive behavior → Never** to exempt a single thread.
 - **Drag-to-archive** (web/desktop): Press and drag down/up from a thread's **Archive**, **Unarchive**, or **Wake** button to act on a contiguous range (`Esc` cancels).
 - **Offline archive/snooze**: Queues locally (**Pending** / **Waiting to sync**) and syncs on reconnect; remote changes take precedence if the thread changed in the meantime.

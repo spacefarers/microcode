@@ -111,13 +111,6 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`text to speech`,
     msg({ context: "settings search keyword" })`speech provider`,
   ],
-  SettingsScheduledTasks: [
-    msg({ context: "settings search keyword" })`automations`,
-    msg({ context: "settings search keyword" })`schedule`,
-    "cron",
-    msg({ context: "settings search keyword" })`recurring`,
-    msg({ context: "settings search keyword" })`webhook`,
-  ],
   SettingsProjectOverview: [
     msg({ context: "settings search keyword" })`project`,
     msg({ context: "settings search keyword" })`overview`,
@@ -176,7 +169,7 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`vibration`,
     msg({ context: "settings search keyword" })`vibrate`,
   ],
-  // microcode: SettingsArchive is no longer a settings page target
+  // microcode: SettingsArchive and SettingsScheduledTasks are no longer settings page targets
   SettingsProviderAccounts: [
     msg({ context: "settings search keyword" })`provider accounts`,
     "codex",

@@ -42,7 +42,7 @@ Enable automatic cleanup in **Settings → Worktrees → Cleanup** (off by defau
 - **Triggers**: Inactive days, days after archiving (`0` = next cleanup), merged PRs (including GitHub squash/rebase merges into the default branch), or archived threads with no commits beyond the default branch.
 - **Safety**: Active sessions and shared worktrees are never removed. **Keep worktrees with local changes** defaults to **Uncommitted changes** (protects tracked edits and untracked files; removes ignored files like `.env`/build output). Choose **Any local files** (also protects ignored files except `node_modules`) or **Edited tracked files** (protects tracked edits only).
 - **Delete with deleted threads**: Enable **Delete worktrees with deleted threads** to automatically clean up safe worktrees once their last thread is deleted.
-- **Scratch folders**: Inactive and archived rules also apply to [no-project scratch folders](./thread-sidebar.md#start-without-a-project) (skipped if they contain a Git repo or enabled scheduled task). Because scratch files aren't in Git, deleted files cannot be recovered.
+- **Scratch folders**: Inactive and archived rules also apply to [no-project scratch folders](./thread-sidebar.md#start-without-a-project) (skipped if they contain a Git repo or their agent waits for its next wake). Because scratch files aren't in Git, deleted files cannot be recovered.
 - **Manual run**: Click **Delete now** to run rules immediately and inspect what was removed, kept, or orphaned (untracked folders are listed but never auto-deleted).
 - **Captures and logs**: Browser captures and rotated logs have separate machine-wide retention periods.
 
@@ -50,30 +50,24 @@ Enable automatic cleanup in **Settings → Worktrees → Cleanup** (off by defau
 
 Enable **Settings → Source control & issues → Automatically pull** to fast-forward clean default-branch checkouts from their configured upstream. Skips checkouts with local changes, untracked files, local commits, other branches, or no upstream.
 
-## Scheduled tasks and webhooks
+## Repeating work and follow-ups
 
-Create and manage scheduled tasks in **Settings → Scheduled tasks** (web, desktop, and mobile).
+There are no scheduled tasks. An agent repeats work by waking itself, so it can look sooner, wait longer or stop as things change. Ask in plain words, in a thread or to a [bot](./thread-sidebar.md#bots):
 
-- **Schedules**: Recurring fixed-time schedules use the target environment's time zone. **Once** uses your local time zone (runs on reconnect if offline).
-- **Destination**: Choose **New thread each run**, **One thread (continue conversation)**, or **One thread (fresh session each run)**. Deleting a target thread deletes tasks bound to it.
-- **Delivery** applies when runs continue a conversation in one thread. **Queue** waits for the current turn to finish. This is the default. Choose **Steer or start** to reach an agent that stays in one long turn. It sends the prompt to the active turn if the agent can accept it without interrupting work. It queues the prompt during approvals, questions, compaction, or a queue pause. Both modes start a turn if the thread is idle. Web and desktop show **Queued** while the prompt waits.
-- **Quiet runs**: A successful run with no reply (for example, a check that found nothing) moves its thread to Archived without a completion alert, even if the thread was active. The thread stays if, for example, it is pinned, snoozed, has auto-archive turned off for that thread, watches a pull request, or waits on you or on work. If that changes later, the earlier check does not archive it. A reply, a failure, or a question works as usual.
-- **Controls**: Edit, pause, resume, run now (except webhook tasks), or delete from the list.
+- "Every weekday at 9, summarize my open PRs."
+- "Watch the deploy and tell me when it is live."
 
-### Agents that wake themselves
+The agent sleeps until a time it picks, at most a year away, or until the output of a command it chose changes. The server runs that command without using a model, and slows down while nothing changes. A thread waits for one thing at a time, so give each repeating job its own thread or bot. A sleeping agent uses no tokens.
 
-Ask an agent to watch or follow up on something and it decides when to look again, so nothing repeats on a fixed timer. It sleeps until a time it picks, or until the output of a command it chose changes. The server runs that command without using a model, and slows down while nothing changes. A thread waits for one thing at a time.
+**See and stop it**: The end of the thread shows what the agent waits for, with **Wake now** and **Stop**. When it wakes, the thread shows **Woke up** and what it was waiting for. A wake brings an archived thread back, so choose **Stop** first if you no longer want the job.
 
-The end of the thread shows what the agent waits for, with **Wake now** and **Stop**. If the agent finishes without choosing its next wake, the line says it is no longer watching. Commands need a thread with full access; other threads can still wake at a time.
+**When something goes wrong**:
 
-### Webhook automations
+- A wake survives restarts. One that came due while the server was off runs when it is back.
+- If the turn fails, such as during a provider outage or at a usage limit, the server wakes the agent again after 5 minutes, then later each time, up to 6 hours apart.
+- If the agent finishes without choosing its next wake, it is asked for one. If it still doesn't choose, the thread says so.
+- If you stop a turn that a wake started, before the agent set its next wake, nothing wakes it again until you choose **Wake now**.
 
-Choose **On webhook** as a task's schedule to trigger runs from external services (e.g., GitHub PR or CI events). A public URL requires a [Microcode Connect](./remote-access.md) tunnel; click **Rotate** to invalidate and replace the URL.
+Commands need a thread with full access; other threads can still wake at a time. A wake stays on its machine: an agent that [moves to another one](./remote-access.md) is told to set it again.
 
-- **Prompt placeholders**: Insert `{{body.path}}`, `{{headers.name}}`, `{{query.name}}`, `{{body}}`, or `{{request}}`. Missing values render empty.
-- **Untrusted input protection**: Placeholder values are wrapped in `<webhook-data-…>` tags, and `$`/`@`/leading `/` tokens are neutralized so untrusted payloads can't invoke skills or commands.
-- **Signatures** (web/desktop setup): Enable **Require signature** to verify HMAC signatures (for GitHub, keep `x-hub-signature-256`, hex, and `sha256=` prefix with the same secret and `application/json`).
-- **Filters**: Add conditions (using paths without braces, e.g. `headers.x-github-event` equals `pull_request`, or `body.action` is one of `opened, reopened`). All filters must match; non-matching requests are logged as **Filtered**.
-- **Deduplication & coalescing**: Set a **Duplicate request key** (e.g. `{{headers.delivery-id}}`; ignores repeats for 7 days) or a **Coalesce key** with a 10–3600s window (default 120s; runs once with the latest payload when the window closes). Coalesced updates are rate-limited to 60/min (`HTTP 429`).
-- **Offline delivery**: By default, offline environments return an error. Enable **Settings → Sharing & access → Hold webhooks while offline** to buffer Microcode Connect webhooks for up to 24 hours, and optionally set **Skip requests older than** on the task.
-- **Debugging**: Open **Deliveries** from a task's menu (web/desktop) to inspect recent payloads and rendered prompts.
+Scheduled tasks saved by an older version are paused, not deleted. To pick one up again, ask an agent with full access on that machine to read it from the `scheduled_tasks` table of `~/.microcode/userdata/statev2.sqlite` and take the job over.
