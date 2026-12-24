@@ -453,6 +453,7 @@ const THREAD_ONLY = new Set<unknown>([
   McpInvocationContext.hiddenFromOutsideClients,
   McpInvocationContext.hiddenWithoutBackgroundWait,
   McpInvocationContext.botConversationsOnly, // microcode
+  McpInvocationContext.botChatOnly, // microcode
 ]);
 
 /**

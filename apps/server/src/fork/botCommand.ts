@@ -1,4 +1,4 @@
-import { NonNegativeInt, ThreadId } from "@t3tools/contracts";
+import { BotMirrorInput, BotMirrorResult, NonNegativeInt, ThreadId } from "@t3tools/contracts";
 import { botGroup } from "@t3tools/shared/fork/threadBots";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
@@ -8,10 +8,15 @@ import { Argument, Command, Flag } from "effect/cli";
 
 import { projectLocationFlags } from "../cli/config.ts";
 import {
+  answerPendingQuestion,
+  finishRun,
   jsonFlag,
   printJson,
+  readMessageArgument,
   reportThreadErrors,
+  threadIsIdle,
   ThreadUsageError,
+  waitFlag,
   withThreadTools,
 } from "../cli/thread.ts";
 
@@ -81,7 +86,80 @@ const botRemoveCommand = Command.make("remove", {
   ),
 );
 
+const decodeMirrored = Schema.decodeUnknownEffect(Schema.fromJsonString(BotMirrorInput));
+
+const botMirrorCommand = Command.make("mirror", {
+  ...projectLocationFlags,
+  messages: Argument.String("messages").pipe(
+    Argument.withDescription(
+      "One JSON object for each message, each on a line of its own, or - to read them from stdin.",
+    ),
+  ),
+  wait: waitFlag,
+  json: jsonFlag,
+}).pipe(
+  Command.withDescription(
+    [
+      "Show messages from another app in a bot's conversation, for bridges and scripts.",
+      'Each is {"threadId", "op": "upsert" | "delete", "bridge", "outsideThread", "outsideMessage", "label", "text"}.',
+      'Also "author": "owner" (default), "bot" or "person" with "authorName"; "url" to open it there; "at", when it was written.',
+      "The outside ids name a message, so sending it again changes nothing and new text edits it.",
+      "Messages of one outside thread share a reply thread.",
+      '"deliver": true also gives the message to the bot as a turn, with "agentText" in place of "text" when the bot needs a header.',
+      '"existingMessageId" describes a message that is here already, so an old one shows as "text".',
+    ].join(" "),
+  ),
+  Command.withHandler((flags) =>
+    Effect.gen(function* () {
+      const lines = (yield* readMessageArgument(flags.messages))
+        .split("\n")
+        .filter((line) => line.trim() !== "");
+      const mirrored = yield* Effect.forEach(lines, (line, index) =>
+        decodeMirrored(line).pipe(
+          Effect.mapError(
+            (cause) =>
+              new ThreadUsageError({ detail: `Message ${index + 1}: ${cause.message}`, cause }),
+          ),
+        ),
+      );
+      if (flags.wait && mirrored.length !== 1)
+        return yield* new ThreadUsageError({ detail: "--wait takes one message." });
+      yield* withThreadTools(
+        flags,
+        Effect.fn("cli.bot.mirror")(function* (tools) {
+          for (const input of mirrored) {
+            const { threadId } = input;
+            const text = input.agentText ?? input.text ?? "";
+            const followWakes = flags.wait ? yield* threadIsIdle(tools, threadId) : false;
+            // As `thread send` does: a bot stopped at a question gets the message as its answer.
+            const answered =
+              input.deliver === true &&
+              (yield* answerPendingQuestion(tools, threadId, text)) !== null;
+            const { deliver: _, agentText: __, ...shown } = input;
+            const result = yield* tools.call(
+              "bot_mirror",
+              answered ? shown : input,
+              BotMirrorResult,
+            );
+            if (flags.wait && result.runId !== undefined)
+              return yield* finishRun(tools, {
+                threadId,
+                runId: result.runId,
+                json: flags.json,
+                followWakes,
+                delivery: "queued",
+              });
+            yield* flags.json
+              ? printJson(result)
+              : Console.log(`${result.outcome} ${result.messageId}`);
+          }
+        }),
+      );
+    }).pipe(reportThreadErrors),
+  ),
+);
+
 export const botCommand = Command.make("bot").pipe(
   Command.withDescription("Keep an automation's threads out of your own thread list."),
-  Command.withSubcommands([botAddCommand, botRemoveCommand]),
+  Command.withSubcommands([botAddCommand, botRemoveCommand, botMirrorCommand]),
 );

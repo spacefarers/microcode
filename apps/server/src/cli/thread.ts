@@ -322,7 +322,10 @@ export const withThreadTools = Effect.fn("cli.thread.withThreadTools")(function*
   );
 });
 
-const readMessageArgument = Effect.fn("cli.thread.readMessage")(function* (argument: string) {
+// microcode: exported for `bot mirror`
+export const readMessageArgument = Effect.fn("cli.thread.readMessage")(function* (
+  argument: string,
+) {
   const text =
     argument === "-"
       ? yield* Stdio.Stdio.pipe(
@@ -746,7 +749,8 @@ type WaitOutcome =
  * or background work. Only then is the work a later wait settles on this
  * send's own.
  */
-const threadIsIdle = Effect.fn("cli.thread.threadIsIdle")(function* (
+// microcode: exported for `bot mirror`
+export const threadIsIdle = Effect.fn("cli.thread.threadIsIdle")(function* (
   tools: ThreadTools,
   threadId: ThreadId,
 ) {
@@ -1059,7 +1063,8 @@ export const jsonFlag = Flag.Boolean("json").pipe(
   Flag.withDescription("Print JSON instead of text."),
   Flag.withDefault(false),
 );
-const waitFlag = Flag.Boolean("wait").pipe(
+// microcode: exported for `bot mirror`
+export const waitFlag = Flag.Boolean("wait").pipe(
   Flag.withDescription(
     "Wait for the agent to finish and print its reply. Exits 1 if the run fails and 2 if it waits for an answer.",
   ),
@@ -1282,7 +1287,8 @@ function messageAnswer(
  * A run waiting on a question never reaches a message queued behind it, so the
  * message answers the question instead, as the app's composer does.
  */
-const answerPendingQuestion = Effect.fn("cli.thread.answerPendingQuestion")(function* (
+// microcode: exported for `bot mirror`
+export const answerPendingQuestion = Effect.fn("cli.thread.answerPendingQuestion")(function* (
   tools: ThreadTools,
   threadId: ThreadId,
   message: string,

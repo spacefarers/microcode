@@ -37,6 +37,7 @@ import {
   VOICE_INSTRUCTIONS,
   NAVIGATION_INSTRUCTIONS,
 } from "./liveCallPrompt.ts";
+import { answerOf } from "./botChatEvents.ts";
 
 const LIVE_SESSIONS_PATH = "api.openai.com/v1/live/sessions";
 const VOICE_MODEL = "gpt-live-1.2";
@@ -277,7 +278,7 @@ export const layer = Layer.effect(
           messageRoles: ["assistant"],
           messageRunIds: [runId],
         });
-        const reply = messages.findLast((message) => message.text.trim() !== "")?.text;
+        const reply = answerOf(messages.filter((message) => message.text.trim() !== ""));
         yield* say(
           `The agent in "${thread.title}" ${status === "completed" ? "finished" : `stopped: ${status}`}. ${reply ? `Its reply: ${reply}` : "It left no reply."}`,
         );

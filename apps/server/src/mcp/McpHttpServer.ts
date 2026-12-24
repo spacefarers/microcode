@@ -102,6 +102,8 @@ import * as ThreadMetadataMcpService from "./ThreadMetadataMcpService.ts";
 import * as McpSessionRegistry from "./McpSessionRegistry.ts";
 import * as PreviewAutomationBroker from "./PreviewAutomationBroker.ts";
 import * as OrchestratorHandlers from "./toolkits/orchestrator/handlers.ts";
+import * as BotChatMode from "../fork/botChatMode.ts"; // microcode
+import * as BotChatTools from "../fork/botChatTools.ts"; // microcode
 import * as CloseQuestion from "../fork/closeQuestion.ts"; // microcode
 import * as PageUser from "../fork/pageUser.ts"; // microcode
 import { OrchestratorToolkit } from "./toolkits/orchestrator/tools.ts";
@@ -376,6 +378,7 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
       ),
     );
   };
+  const isBotChatOn = yield* BotChatMode.readIsOn; // microcode
   // microcode: one indexed read
   const lookupBotConversation = (threadId: ThreadId | undefined) =>
     threadId === undefined || Option.isNone(projections)
@@ -501,6 +504,7 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
       // microcode: a bot's conversation sorts threads under it with Thread groups off too
       threadGroups: threadGroups || botConversation,
       botConversation, // microcode
+      botChat: botConversation && isBotChatOn(limited.thread?.threadId), // microcode
       origin,
       ...(forge === undefined ? {} : { forge }),
       ...(toolExposure === undefined ? {} : { toolExposure }),
@@ -1659,6 +1663,12 @@ export const layerCloseQuestionToolkit = servedToolkitRegistration(
   CloseQuestion.layer,
 );
 
+// microcode
+export const layerBotChatToolkit = Layer.mergeAll(
+  servedToolkitRegistration(BotChatTools.BotChatToolkit, BotChatTools.layer),
+  servedToolkitRegistration(BotChatTools.BotMirrorToolkit, BotChatTools.layerMirror),
+);
+
 const layerWorktreeToolkitRegistration = servedToolkitRegistration(
   WorktreeToolkit,
   WorktreeHandlers.layer,
@@ -1783,6 +1793,7 @@ export const layerTools = Layer.mergeAll(
   layerMessageToolkit,
   layerPageUserToolkit, // microcode
   layerCloseQuestionToolkit, // microcode
+  layerBotChatToolkit, // microcode
 );
 
 const enabledWhenFallbackClient = {

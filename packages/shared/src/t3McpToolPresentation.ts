@@ -239,6 +239,10 @@ const T3_MCP_TOOL_DEFINITIONS = {
   schedule_task: tool(["Schedule", "Scheduling", "Scheduled", "a task"], "schedule-create"),
   wake_me: tool(["Set", "Setting", "Set", "the next wake"], "schedule-create"), // microcode
   page_user: tool(["Page", "Paging", "Paged", "you"], "send-to-user"), // microcode
+  bot_send: tool(["Send", "Sending", "Sent", "a message"], "send-to-user"), // microcode
+  bot_react: tool(["React", "Reacting", "Reacted", "to a message"], "send-to-user"), // microcode
+  bot_edit: tool(["Edit", "Editing", "Edited", "a message"], "send-to-user"), // microcode
+  bot_mirror: tool(["Mirror", "Mirroring", "Mirrored", "a message"], "send-to-user"), // microcode
   close_question: tool(["Close", "Closing", "Closed", "a question"], "send-to-user"), // microcode
   list_scheduled_tasks: tool(["List", "Listing", "Listed", "scheduled tasks"], "schedule-list"),
   update_scheduled_task: tool(

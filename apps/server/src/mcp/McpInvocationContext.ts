@@ -177,6 +177,8 @@ export interface McpInvocationScope {
   readonly threadGroups?: boolean;
   /** microcode: true for a bot's own conversation; `/mcp` reads it per request. Unset is false. */
   readonly botConversation?: boolean;
+  /** microcode: true once that bot speaks through `bot_send`; `/mcp` reads it per request. */
+  readonly botChat?: boolean;
   /**
    * The origin this `/mcp` request reached, e.g. a T3 Connect tunnel. Hosted clients cannot
    * see the URL they were configured with, so links they must fetch carry it. Unset in-process.
@@ -281,6 +283,13 @@ export const botConversationsOnly = (): boolean => {
   const fiber = Fiber.getCurrent();
   const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
   return scope?.botConversation === true;
+};
+
+/** microcode: `McpSchema.EnabledWhen` for the tools a bot talks with, once it switched to them. */
+export const botChatOnly = (): boolean => {
+  const fiber = Fiber.getCurrent();
+  const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
+  return scope?.botChat === true;
 };
 
 /** `McpSchema.EnabledWhen` for agent feedback tools, for every client including `t3 feedback`. */

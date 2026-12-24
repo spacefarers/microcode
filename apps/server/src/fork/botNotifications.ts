@@ -59,6 +59,7 @@ import { makeRelayEnvironmentClient } from "../relay/relayEnvironmentClient.ts";
 import { ScheduledTaskWebhookOrigin } from "../scheduledTasks/ScheduledTaskService.ts";
 import { forkParked } from "../serverActivation.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import { replyRoot } from "./botChatRecord.ts";
 import * as Policy from "./botNotifyPolicy.ts";
 import { hasMoved, isMoving, makeDismissQuestions } from "./botQuestions.ts";
 import { isBotMain } from "./bots.ts";
@@ -927,6 +928,11 @@ const make = Effect.gen(function* () {
       if (text === undefined || text === "") return "invalid";
       yield* cleared;
       const nowMs = yield* Clock.currentTimeMillis;
+      const asked = openBotQuestions({ group: shell.group }).find(({ at }) =>
+        ask.keys.includes(Policy.questionKey(at)),
+      );
+      const replyTo =
+        asked === undefined ? undefined : yield* replyRoot(projections, threadId, asked.messageId);
       const deliver = threads.sendToThread({
         projectId: shell.projectId,
         threadId,
@@ -937,6 +943,7 @@ const make = Effect.gen(function* () {
         mode: "auto",
         createdBy: "user",
         creationSource: "mobile",
+        ...(replyTo === undefined ? {} : { chat: { replyTo } }),
       });
       // Any message from the person ends a page. This one answers something else, so the page
       // counts from after it, and goes on.

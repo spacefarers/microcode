@@ -9,4 +9,4 @@ import type { ProviderAdapterRuntimePolicy } from "@t3tools/provider-core/server
 export const botAsksInMessage = ({ bot }: Pick<ProviderAdapterRuntimePolicy, "bot">) =>
   bot === undefined
     ? null
-    : "The user has not seen this. A bot does not wait here for an answer, since nobody could reach you meanwhile. Ask the same in one short `Question:` message, with the choices in it, and end your turn. It stays open in front of the user, and their answer arrives here as a message.";
+    : `The user has not seen this. A bot does not wait here for an answer, since nobody could reach you meanwhile. Ask the same ${bot.chat ? 'with `bot_send`, `kind: "question"`' : "in one short `Question:` message"}, with the choices in it, and end your turn. It stays open in front of the user, and their answer arrives here as a message.`;

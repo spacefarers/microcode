@@ -124,6 +124,7 @@ import {
   sameBotStamps,
   withBotStampsOf,
 } from "@t3tools/shared/fork/threadBots"; // microcode
+import { botChatEvents, planBotChat, withDispatchedChat } from "../fork/botChatRecord.ts"; // microcode
 import { fileUnderBot } from "../fork/botThreadMoves.ts"; // microcode
 import { recordThreadOpen } from "@t3tools/shared/paletteSearch";
 import { isSlashCommand } from "@t3tools/shared/composerTrigger";
@@ -865,6 +866,8 @@ function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
     case "link_request.record":
     case "feedback_request.record":
     case "handoff_request.record":
+    case "message.react": // microcode
+    case "bot-chat.record": // microcode
       return command.threadId;
     case "thread.fork":
     case "thread.merge_back":
@@ -18970,7 +18973,20 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                 context: { version: 1 as const, records: [], guest: guestSend.guest },
               };
         cancelUnsettledEffects = yield* dispatchMessage(dispatched, events, effects);
+        yield* Ref.update(events, (planned) => withDispatchedChat(command, planned)); // microcode
         yield* recordSubagentFollowup(dispatched, events).pipe(mapDispatchError(command));
+        break;
+      }
+      // microcode: reactions, and what a bot or a bridge puts in the bot's conversation
+      case "message.react":
+      case "bot-chat.record": {
+        const { thread } = yield* loadProjectionForCommand(command, []);
+        const change = yield* planBotChat(
+          projectionStore,
+          command,
+          nextTurnItemOrdinal({ thread }),
+        ).pipe(mapDispatchError(command));
+        for (const event of botChatEvents(change, thread)) yield* emit(events, command)(event);
         break;
       }
       case "notification.delivery.accept":
@@ -19437,6 +19453,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           pendingRestartStop !== undefined ||
           isUnobservedAcknowledgement(command) ||
           command.type === "thread.background-work.settle" ||
+          // microcode: the same reaction, copy or edit again changes nothing.
+          command.type === "message.react" ||
+          command.type === "bot-chat.record" ||
           // A stale visit changes no read state.
           command.type === "thread.visit" ||
           // A read can answer a watch again before a push's reopen lands; nothing is left to clear.

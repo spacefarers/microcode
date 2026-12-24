@@ -1,0 +1,331 @@
+import {
+  BotChatFields,
+  type BotChatReactCommand,
+  type BotChatRecordCommand,
+  type MessageId,
+  type OrchestrationV2AppThread,
+  type OrchestrationV2Command,
+  type OrchestrationV2ConversationMessage,
+  type OrchestrationV2DomainEvent,
+  type OrchestrationV2Run,
+  type OrchestrationV2TurnItem,
+  type ThreadId,
+  TurnItemId,
+} from "@t3tools/contracts";
+import { derive } from "@t3tools/provider-core/server/IdAllocator";
+import { chatOf, withReaction } from "@t3tools/shared/fork/botChat";
+import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
+import type * as SqlClient from "effect/sql/SqlClient";
+
+import type {
+  ProjectionRecordField,
+  ProjectionRecordFilter,
+  ProjectionRecords,
+  ProjectionStoreV2Shape,
+} from "../orchestration-v2/ProjectionStore.ts";
+
+/** Reads that both the projections and the thread service offer, each with errors of its own. */
+type Store<E> = {
+  readonly getThreadRecords: <K extends ProjectionRecordField>(
+    threadId: ThreadId,
+    fields: ReadonlyArray<K>,
+    filter?: ProjectionRecordFilter,
+  ) => Effect.Effect<ProjectionRecords<K>, E>;
+  readonly getTurnItem: (
+    input: Parameters<ProjectionStoreV2Shape["getTurnItem"]>[0],
+  ) => Effect.Effect<Effect.Success<ReturnType<ProjectionStoreV2Shape["getTurnItem"]>>, E>;
+};
+type DispatchCommand = Extract<OrchestrationV2Command, { readonly type: "message.dispatch" }>;
+type ChatItem = Extract<
+  OrchestrationV2TurnItem,
+  { readonly type: "user_message" | "assistant_message" }
+>;
+
+export class BotChatRefusedError extends Schema.TaggedError<BotChatRefusedError>()(
+  "BotChatRefusedError",
+  { detail: Schema.String },
+) {
+  override get message() {
+    return this.detail;
+  }
+}
+
+/** The timeline item of a message, whoever wrote it. */
+export const chatItem = Effect.fn("BotChat.item")(function* <E>(
+  store: Store<E>,
+  threadId: ThreadId,
+  messageId: MessageId,
+) {
+  const own = yield* store.getTurnItem({ threadId, itemId: derive.userTurnItem({ messageId }) });
+  if (own?.type === "user_message") return own;
+  const posted = yield* store.getTurnItem({ threadId, itemId: postedItemId(messageId) });
+  if (posted?.type === "assistant_message") return posted;
+  // Text the provider wrote has an id of the provider's own.
+  const { messages } = yield* store.getThreadRecords(threadId, ["messages"], {
+    messageIds: [messageId],
+  });
+  const runId = messages[0]?.runId;
+  if (runId === undefined) return undefined;
+  const { turnItems } = yield* store.getThreadRecords(threadId, ["turnItems"], {
+    turnItemRunIds: [runId],
+    turnItemTypes: ["user_message", "assistant_message"],
+  });
+  return turnItems.find(
+    (item): item is ChatItem =>
+      (item.type === "user_message" || item.type === "assistant_message") &&
+      item.messageId === messageId,
+  );
+});
+
+const ACTIVE: ReadonlyArray<OrchestrationV2Run["status"]> = [
+  "preparing",
+  "starting",
+  "running",
+  "waiting",
+];
+
+const postedItemId = (messageId: MessageId) => TurnItemId.make(`turn-item:${messageId}`);
+
+/** The message at the top of the reply thread `messageId` is in, or itself when it is at the top. */
+export const replyRoot = Effect.fn("BotChat.replyRoot")(function* <E>(
+  store: Store<E>,
+  threadId: ThreadId,
+  messageId: MessageId,
+) {
+  const item = yield* chatItem(store, threadId, messageId);
+  return item === undefined ? undefined : (chatOf(item)?.replyTo ?? item.messageId);
+});
+
+export type BotChatChange = {
+  readonly item: OrchestrationV2TurnItem;
+  /** The stored message, when it changes too. */
+  readonly message?: OrchestrationV2ConversationMessage;
+  readonly run: OrchestrationV2Run | undefined;
+};
+
+/** What one command changes, or null when it changes nothing. Runs under the thread's lock. */
+export const planBotChat = Effect.fn("BotChat.plan")(function* <E, F>(
+  store: Store<E>,
+  command: BotChatReactCommand | BotChatRecordCommand,
+  nextOrdinal: Effect.Effect<number, F>,
+) {
+  const { threadId, messageId } = command;
+  const now = yield* DateTime.now;
+  const at = DateTime.formatIso(now);
+  const change =
+    command.type === "message.react"
+      ? { type: "react" as const, emoji: command.emoji, remove: command.remove }
+      : command.change;
+  const existing = yield* chatItem(store, threadId, messageId);
+
+  if (change.type === "post") {
+    if (existing !== undefined) return null;
+    const { runs } = yield* store.getThreadRecords(threadId, ["runs"], {
+      runStatuses: ACTIVE,
+      latestRunLimit: 1,
+    });
+    // Runless rows sort before the whole conversation, so a copy joins the turn it arrived in.
+    const run = runs.findLast(({ status }) => ACTIVE.includes(status)) ?? runs.at(-1);
+    const written = change.at === undefined ? now : DateTime.makeUnsafe(change.at);
+    const user = change.role === "user";
+    const message: OrchestrationV2ConversationMessage = {
+      createdBy: "agent",
+      creationSource: "mcp",
+      id: messageId,
+      threadId,
+      // A copy is no part of what the turn was asked or answered.
+      runId: change.chat.mirrored ? null : (run?.id ?? null),
+      nodeId: change.chat.mirrored ? null : (run?.rootNodeId ?? null),
+      role: change.role,
+      text: change.text,
+      attachments: [],
+      chat: change.chat,
+      streaming: false,
+      createdAt: written,
+      updatedAt: now,
+    };
+    const item: OrchestrationV2TurnItem = {
+      id: user ? derive.userTurnItem({ messageId }) : postedItemId(messageId),
+      threadId,
+      runId: run?.id ?? null,
+      nodeId: run?.rootNodeId ?? null,
+      providerThreadId: run?.providerThreadId ?? null,
+      providerTurnId: null,
+      nativeItemRef: null,
+      parentItemId: null,
+      ordinal: yield* nextOrdinal,
+      status: "completed",
+      title: null,
+      startedAt: written,
+      completedAt: written,
+      updatedAt: now,
+      messageId,
+      text: change.text,
+      attachments: [],
+      chat: change.chat,
+      ...(user
+        ? {
+            type: "user_message" as const,
+            createdBy: "agent" as const,
+            creationSource: "mcp" as const,
+            inputIntent: "turn_start" as const,
+          }
+        : // Mid-turn text of its own: apps never fold it away or take it for the turn's answer.
+          { type: "assistant_message" as const, delivery: "async" as const, streaming: false }),
+    };
+    return { item, message, run } satisfies BotChatChange;
+  }
+
+  if (existing === undefined)
+    return yield* new BotChatRefusedError({
+      detail: `Message ${messageId} is not in this thread.`,
+    });
+  const next = (chat: BotChatFields | undefined, text = existing.text) => {
+    const { chat: _, ...item } = existing;
+    return { ...item, text, ...(chat === undefined ? {} : { chat }), updatedAt: now };
+  };
+  const withMessage = Effect.fnUntraced(function* (item: ChatItem) {
+    const { messages } = yield* store.getThreadRecords(threadId, ["messages"], {
+      messageIds: [messageId],
+    });
+    const [message] = messages;
+    return {
+      item,
+      run: undefined,
+      ...(message === undefined
+        ? {}
+        : {
+            message: {
+              ...message,
+              text: item.text,
+              ...(item.chat === undefined ? {} : { chat: item.chat }),
+              updatedAt: now,
+            },
+          }),
+    } satisfies BotChatChange;
+  });
+  const { chat } = existing;
+  switch (change.type) {
+    case "react": {
+      const by = command.type === "message.react" ? ("user" as const) : ("bot" as const);
+      const reacted = withReaction(chat, { emoji: change.emoji, by, at }, change.remove === true);
+      // An empty object clears the last reaction: a missing field would keep the stored one.
+      return reacted === chat
+        ? null
+        : ({ item: next(reacted ?? {}), run: undefined } satisfies BotChatChange);
+    }
+    case "edit": {
+      // What the agent read stays as it was; people see the new words.
+      const shown = chat?.shown === undefined ? existing.text : chat.shown;
+      if (shown === change.text) return null;
+      const edited = { ...chat, editedAt: at };
+      return yield* withMessage(
+        chat?.shown === undefined
+          ? next(edited, change.text)
+          : next({ ...edited, shown: change.text }),
+      );
+    }
+    case "delete":
+      return chat?.deletedAt === undefined
+        ? yield* withMessage(next({ ...chat, deletedAt: at }))
+        : null;
+    case "place":
+      return chat?.replyTo === change.replyTo
+        ? null
+        : yield* withMessage(next({ ...chat, replyTo: change.replyTo }));
+    case "describe": {
+      const described = {
+        ...chat,
+        source: change.source,
+        ...(change.shown === undefined ? {} : { shown: change.shown }),
+        ...(change.replyTo === undefined ? {} : { replyTo: change.replyTo }),
+      };
+      return chat !== undefined && sameChat(described, chat)
+        ? null
+        : yield* withMessage(next(described));
+    }
+  }
+});
+
+/** The events that store a change, without their ids. */
+export function botChatEvents(
+  change: BotChatChange | null,
+  thread: Pick<OrchestrationV2AppThread, "providerInstanceId">,
+): ReadonlyArray<Omit<OrchestrationV2DomainEvent, "id">> {
+  if (change === null) return [];
+  const { item, message, run } = change;
+  const base = {
+    threadId: item.threadId,
+    providerInstanceId: run?.providerInstanceId ?? thread.providerInstanceId,
+    occurredAt: item.updatedAt,
+    ...(item.runId === null ? {} : { runId: item.runId }),
+    ...(item.nodeId === null ? {} : { nodeId: item.nodeId }),
+  };
+  return [
+    ...(message === undefined
+      ? []
+      : [{ ...base, type: "message.updated" as const, payload: message }]),
+    { ...base, type: "turn-item.updated" as const, payload: item },
+  ];
+}
+
+/** The events of a dispatched message, carrying what the command says of its place in the chat. */
+export function withDispatchedChat(
+  { chat, messageId }: Pick<DispatchCommand, "chat" | "messageId">,
+  events: ReadonlyArray<OrchestrationV2DomainEvent>,
+): Array<OrchestrationV2DomainEvent> {
+  if (chat === undefined) return [...events];
+  return events.map((event) => {
+    if (event.type === "message.updated" && event.payload.id === messageId)
+      return { ...event, payload: { ...event.payload, chat } };
+    if (
+      event.type === "turn-item.updated" &&
+      event.payload.type === "user_message" &&
+      event.payload.messageId === messageId
+    )
+      return { ...event, payload: { ...event.payload, chat } };
+    return event;
+  });
+}
+
+const sameChat = Schema.toEquivalence(BotChatFields);
+const decodeChat = Schema.decodeUnknownEffect(Schema.fromJsonString(BotChatFields));
+
+/**
+ * Providers and the turn lifecycle write whole messages from copies of their own, which know
+ * nothing of a reaction or an edit made meanwhile. What is stored stays unless an event brings its
+ * own. Read only for messages at rest, so streaming text costs nothing more.
+ */
+export const keepStoredChat = Effect.fnUntraced(function* (
+  sql: SqlClient.SqlClient,
+  event: OrchestrationV2DomainEvent,
+): Effect.fn.Return<OrchestrationV2DomainEvent, unknown> {
+  if (event.type === "message.updated") {
+    const { payload } = event;
+    if (payload.chat !== undefined || payload.streaming) return event;
+    const rows = yield* sql<{ readonly chat: string | null }>`
+      SELECT json_extract(payload_json, '$.chat') AS chat
+      FROM orchestration_v2_projection_messages
+      WHERE thread_id = ${payload.threadId} AND message_id = ${payload.id}
+    `;
+    const chat = rows[0]?.chat;
+    return chat ? { ...event, payload: { ...payload, chat: yield* decodeChat(chat) } } : event;
+  }
+  if (event.type !== "turn-item.updated") return event;
+  const { payload } = event;
+  if (
+    (payload.type !== "user_message" && payload.type !== "assistant_message") ||
+    payload.chat !== undefined ||
+    (payload.type === "assistant_message" && payload.streaming)
+  )
+    return event;
+  const rows = yield* sql<{ readonly chat: string | null }>`
+    SELECT json_extract(payload_json, '$.chat') AS chat
+    FROM orchestration_v2_projection_turn_items
+    WHERE thread_id = ${payload.threadId} AND turn_item_id = ${payload.id}
+  `;
+  const chat = rows[0]?.chat;
+  return chat ? { ...event, payload: { ...payload, chat: yield* decodeChat(chat) } } : event;
+});

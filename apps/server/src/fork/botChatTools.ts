@@ -1,0 +1,370 @@
+import {
+  BotEditInput,
+  type BotMirrorInput as MirrorInput,
+  BotMirrorInput,
+  BotMirrorResult,
+  BotReactInput,
+  BotSendInput,
+  BotSendResult,
+  type BotChatFields,
+  type BotChatRecordCommand,
+  CommandId,
+  MessageId,
+  OrchestratorMcpFailure,
+  type RunId,
+  type ThreadId,
+} from "@t3tools/contracts";
+import { runReplyTo, sentText } from "@t3tools/shared/fork/botChat";
+import { isBotConversation } from "@t3tools/shared/fork/botHighlight";
+import * as Effect from "effect/Effect";
+import * as Semaphore from "effect/Semaphore";
+import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as SqlClient from "effect/sql/SqlClient";
+import { McpSchema, Tool, Toolkit } from "effect/ai";
+
+import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
+import * as McpToolAccess from "../mcp/McpToolAccess.ts";
+import { dispatchFailure, unavailable } from "../mcp/threadAccess.ts";
+import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
+import { chatItem, replyRoot } from "./botChatRecord.ts";
+
+type Threads = ThreadManagementService.ThreadManagementServiceShape;
+
+const dependencies = [
+  McpInvocationContext.McpInvocationContext,
+  ThreadManagementService.ThreadManagementService,
+  SecureRandom.SecureRandom,
+];
+
+const BotSendTool = Tool.make("bot_send", {
+  description:
+    "Say something to the user in this conversation. It is the only thing they read: text you write outside it stays hidden. Send one short message for each thing worth telling, and nothing when there is nothing to tell. A `question` stays open in front of the user until you close it with `close_question`.",
+  parameters: BotSendInput,
+  success: BotSendResult,
+  failure: OrchestratorMcpFailure,
+  failureMode: "return",
+  dependencies,
+})
+  .annotate(Tool.Title, "Send a message")
+  // Deferred, a bot would write plain text rather than look for it.
+  .annotate(Tool.Meta, { "anthropic/alwaysLoad": true })
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.OpenWorld, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.botChatOnly);
+
+const BotReactTool = Tool.make("bot_react", {
+  description:
+    "React to a message in this conversation with one emoji, where a reply would say no more than that. The user is not notified.",
+  parameters: BotReactInput,
+  success: BotSendResult,
+  failure: OrchestratorMcpFailure,
+  failureMode: "return",
+  dependencies,
+})
+  .annotate(Tool.Title, "React to a message")
+  .annotate(Tool.Meta, { "anthropic/alwaysLoad": true })
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, true)
+  .annotate(Tool.OpenWorld, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.botChatOnly);
+
+const BotEditTool = Tool.make("bot_edit", {
+  description:
+    "Correct a message you sent with `bot_send`. News goes in a new message, since nobody is told of an edit.",
+  parameters: BotEditInput,
+  success: BotSendResult,
+  failure: OrchestratorMcpFailure,
+  failureMode: "return",
+  dependencies,
+})
+  .annotate(Tool.Title, "Edit a message")
+  .annotate(Tool.Meta, { "anthropic/alwaysLoad": true })
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, true)
+  .annotate(Tool.OpenWorld, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.botChatOnly);
+
+/** Offered to a bot that has switched to them, so no other thread's tool list changes. */
+export const BotChatToolkit = Toolkit.make(BotSendTool, BotReactTool, BotEditTool);
+
+const refuse = (message: string) =>
+  new OrchestratorMcpFailure({ code: "invalid_request", message });
+
+/** The thread service as the reads of `botChatRecord.ts`. */
+const readsOf = ({ getThreadRecords, getTurnItem }: Threads) => ({
+  getThreadRecords,
+  getTurnItem: (input: Parameters<Threads["getTurnItem"]>[0]) =>
+    getTurnItem(input).pipe(Effect.map((found) => found?.item)),
+});
+
+export const recordChat = Effect.fnUntraced(function* (
+  threads: Threads,
+  threadId: ThreadId,
+  messageId: MessageId,
+  change: BotChatRecordCommand["change"],
+) {
+  const random = yield* SecureRandom.SecureRandom;
+  return yield* threads
+    .dispatch({
+      type: "bot-chat.record",
+      commandId: CommandId.make(`server:bot-chat:${yield* random.uuidV4()}`),
+      threadId,
+      messageId,
+      change,
+    })
+    .pipe(Effect.mapError(dispatchFailure));
+});
+
+/** Shows that the bot has seen a message, or is done with it, without a turn of its own. */
+export const reactAsBot = (
+  threads: Threads,
+  threadId: ThreadId,
+  messageId: MessageId,
+  emoji: string,
+) =>
+  recordChat(threads, threadId, messageId, { type: "react", emoji }).pipe(
+    Effect.catchCause((cause) =>
+      Effect.logDebug("Could not add a bot's reaction", { threadId, messageId, cause }),
+    ),
+  );
+
+const inBotChat = Effect.fnUntraced(function* () {
+  const scope = yield* McpInvocationContext.McpInvocationContext;
+  if (scope.botChat !== true || scope.thread === undefined)
+    return yield* refuse("Only a bot's own conversation has this tool. Write your answer as text.");
+  const threads = yield* ThreadManagementService.ThreadManagementService;
+  return { threads, threadId: scope.thread.threadId };
+});
+
+const send = Effect.fn("BotChat.send")(function* (input: BotSendInput, activeRunId: RunId | null) {
+  const { threads, threadId } = yield* inBotChat();
+  const text = sentText(input);
+  if (text === "") return yield* refuse("`text` is empty.");
+  const { turnItems } =
+    activeRunId === null
+      ? { turnItems: [] }
+      : yield* threads
+          .getThreadRecords(threadId, ["turnItems"], {
+            turnItemRunIds: [activeRunId],
+            turnItemTypes: ["user_message", "assistant_message"],
+          })
+          .pipe(Effect.mapError(unavailable));
+  const inOrder = turnItems.toSorted((a, b) => a.ordinal - b.ordinal);
+  const replyTo =
+    input.replyTo === undefined
+      ? runReplyTo(inOrder)
+      : yield* replyRoot(readsOf(threads), threadId, input.replyTo).pipe(
+          Effect.mapError(unavailable),
+        );
+  if (input.replyTo !== undefined && replyTo === undefined)
+    return yield* refuse(
+      `No message ${input.replyTo} is here. Take \`replyTo\` from a message's chat note, or leave it out.`,
+    );
+  // A client that heard no answer calls again; the person must not read it twice.
+  const last = inOrder.findLast((item) => item.type === "assistant_message" && item.chat?.sent);
+  if (last?.type === "assistant_message" && last.text === text && last.chat?.replyTo === replyTo)
+    return { messageId: last.messageId };
+  const random = yield* SecureRandom.SecureRandom;
+  const messageId = MessageId.make(`message:bot:${yield* random.uuidV4()}`);
+  yield* recordChat(threads, threadId, messageId, {
+    type: "post",
+    role: "assistant",
+    text,
+    chat: {
+      sent: true,
+      ...(replyTo === undefined ? {} : { replyTo }),
+      ...(input.choices === undefined || input.choices.length === 0
+        ? {}
+        : { choices: input.choices }),
+    },
+  });
+  return { messageId };
+});
+
+export const layer = McpToolAccess.toLayer(BotChatToolkit, {
+  bot_send: McpToolAccess.actsAsCaller(send),
+  bot_react: McpToolAccess.actsAsCaller(({ messageId, emoji, remove }) =>
+    Effect.gen(function* () {
+      const { threads, threadId } = yield* inBotChat();
+      yield* recordChat(threads, threadId, messageId, {
+        type: "react",
+        emoji,
+        ...(remove === undefined ? {} : { remove }),
+      });
+      return { messageId };
+    }),
+  ),
+  bot_edit: McpToolAccess.actsAsCaller(({ messageId, text }) =>
+    Effect.gen(function* () {
+      const { threads, threadId } = yield* inBotChat();
+      const item = yield* chatItem(readsOf(threads), threadId, messageId).pipe(
+        Effect.mapError(unavailable),
+      );
+      if (item?.type !== "assistant_message" || item.chat?.sent !== true)
+        return yield* refuse("You can only edit messages you sent with `bot_send`.");
+      const label = /^(Result|Question): /.exec(item.text)?.[1]?.toLowerCase();
+      yield* recordChat(threads, threadId, messageId, {
+        type: "edit",
+        text: sentText({
+          text,
+          ...(label === "result" || label === "question" ? { kind: label } : {}),
+        }),
+      });
+      return { messageId };
+    }),
+  ),
+});
+
+const BotMirrorTool = Tool.make("bot_mirror", {
+  description:
+    "Shows a message from another app in a bot's conversation. A bridge calls it for each message, edit and deletion; the outside ids keep repeats out.",
+  parameters: BotMirrorInput,
+  success: BotMirrorResult,
+  failure: OrchestratorMcpFailure,
+  failureMode: "return",
+  dependencies: [...dependencies, SqlClient.SqlClient],
+})
+  .annotate(Tool.Title, "Mirror a message")
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, true)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromThreads);
+
+/** For the owner's command line, which bridges use. No thread is offered it. */
+export const BotMirrorToolkit = Toolkit.make(BotMirrorTool);
+
+// Two first messages of one outside thread at once would each start a reply thread.
+const mirroring = Semaphore.makeUnsafe(1);
+
+type Outside = {
+  readonly messageId: MessageId;
+  readonly outsideMessage: string;
+  readonly replyTo: MessageId | null;
+  readonly mirrored: number | null;
+};
+
+const readOutside = Effect.fnUntraced(function* (input: MirrorInput) {
+  const sql = yield* SqlClient.SqlClient;
+  return yield* sql<Outside>`
+    SELECT
+      json_extract(payload_json, '$.messageId') AS "messageId",
+      json_extract(payload_json, '$.chat.source.message') AS "outsideMessage",
+      json_extract(payload_json, '$.chat.replyTo') AS "replyTo",
+      json_extract(payload_json, '$.chat.mirrored') AS "mirrored"
+    FROM orchestration_v2_projection_turn_items
+    WHERE thread_id = ${input.threadId}
+      AND type IN ('user_message', 'assistant_message')
+      AND json_extract(payload_json, '$.chat.source.bridge') = ${input.bridge}
+      AND json_extract(payload_json, '$.chat.source.thread') = ${input.outsideThread}
+      AND json_extract(payload_json, '$.chat.copyOf') IS NULL
+    ORDER BY ordinal
+  `.pipe(Effect.mapError(unavailable));
+});
+
+const mirror = Effect.fn("BotChat.mirror")(function* (input: MirrorInput) {
+  const threads = yield* ThreadManagementService.ThreadManagementService;
+  const { threadId } = input;
+  const shell = yield* threads.getThreadShell(threadId).pipe(Effect.mapError(unavailable));
+  if (shell === null || !isBotConversation(shell.group))
+    return yield* refuse(`Thread ${threadId} is not a bot's conversation.`);
+  const outside = yield* readOutside(input);
+  const same = outside.find(({ outsideMessage }) => outsideMessage === input.outsideMessage);
+  if (input.op === "delete") {
+    if (same === undefined)
+      return yield* refuse(`Message ${input.outsideMessage} was never brought here.`);
+    yield* recordChat(threads, threadId, same.messageId, { type: "delete" });
+    return { messageId: same.messageId, outcome: "changed" as const };
+  }
+  const { text } = input;
+  if (text === undefined || text.trim() === "") return yield* refuse("`text` is empty.");
+  if (input.label === undefined) return yield* refuse("`label` says where the message is from.");
+  if (input.author === "person" && input.authorName === undefined)
+    return yield* refuse("A person's message needs `authorName`.");
+  const source = {
+    label: input.label,
+    bridge: input.bridge,
+    thread: input.outsideThread,
+    message: input.outsideMessage,
+    ...(input.url === undefined ? {} : { url: input.url }),
+    ...(input.author === "person" ? { author: input.authorName } : {}),
+  };
+  const id = MessageId.make(
+    `message:mirror:${[input.bridge, input.outsideThread, input.outsideMessage].map(encodeURIComponent).join(":")}`,
+  );
+  const top = outside.find(({ replyTo }) => replyTo === null)?.messageId;
+  const inThread = (messageId: MessageId) =>
+    top === undefined || top === messageId ? {} : { replyTo: top };
+
+  if (input.existingMessageId !== undefined) {
+    const messageId = input.existingMessageId;
+    if (same !== undefined && same.messageId !== messageId)
+      return { messageId: same.messageId, outcome: "unchanged" as const };
+    const { storedEvents } = yield* recordChat(threads, threadId, messageId, {
+      type: "describe",
+      source,
+      shown: text,
+      ...inThread(messageId),
+    });
+    return {
+      messageId,
+      outcome: storedEvents.length === 0 ? ("unchanged" as const) : ("changed" as const),
+    };
+  }
+
+  if (input.deliver === true && input.author !== "bot") {
+    // Given to the bot already, by this call before or as a turn of its own.
+    if (same !== undefined && same.mirrored === null)
+      return { messageId: same.messageId, outcome: "unchanged" as const };
+    const chat: BotChatFields = {
+      source,
+      shown: text,
+      ...(same === undefined
+        ? inThread(id)
+        : {
+            copyOf: same.messageId,
+            ...(same.replyTo === null ? {} : { replyTo: same.replyTo }),
+          }),
+    };
+    const messageId = same === undefined ? id : MessageId.make(`${id}:delivered`);
+    const sent = yield* threads
+      .sendToThread({
+        projectId: shell.projectId,
+        threadId,
+        commandId: CommandId.make(`bot-mirror:${messageId}`),
+        messageId,
+        text: input.agentText ?? text,
+        attachments: [],
+        mode: "queue",
+        createdBy: "agent",
+        creationSource: "mcp",
+        chat,
+      })
+      .pipe(Effect.mapError(({ message }) => refuse(message)));
+    return { messageId, outcome: "delivered" as const, runId: sent.run.id };
+  }
+
+  if (same !== undefined) {
+    const { storedEvents } = yield* recordChat(threads, threadId, same.messageId, {
+      type: "edit",
+      text,
+    });
+    return {
+      messageId: same.messageId,
+      outcome: storedEvents.length === 0 ? ("unchanged" as const) : ("changed" as const),
+    };
+  }
+  yield* recordChat(threads, threadId, id, {
+    type: "post",
+    role: input.author === "bot" ? "assistant" : "user",
+    text,
+    chat: { source, mirrored: true, ...inThread(id) },
+    ...(input.at === undefined ? {} : { at: input.at }),
+  });
+  return { messageId: id, outcome: "added" as const };
+});
+
+export const layerMirror = McpToolAccess.toLayer(BotMirrorToolkit, {
+  bot_mirror: McpToolAccess.writesThreads(
+    ({ threadId }) => [threadId],
+    (input) => mirroring.withPermits(1)(mirror(input)),
+  ),
+});

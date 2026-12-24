@@ -86,7 +86,12 @@ export const ProviderAdapterRuntimePolicy = Schema.Struct({
   environment: Schema.optional(Schema.Record(Schema.String, Schema.Redacted(Schema.String))),
   /** microcode: set on a bot's main thread. `buildBotInstructions` turns it into text. */
   bot: Schema.optional(
-    Schema.Struct({ name: Schema.String, instructions: Schema.optional(Schema.String) }),
+    Schema.Struct({
+      name: Schema.String,
+      instructions: Schema.optional(Schema.String),
+      /** It speaks through `bot_send`; see `BotChatMode`. */
+      chat: Schema.optional(Schema.Literal(true)),
+    }),
   ),
 });
 export type ProviderAdapterRuntimePolicy = typeof ProviderAdapterRuntimePolicy.Type;

@@ -304,6 +304,7 @@ export const make = Effect.gen(function* () {
       voiceTranscription: isSpeechPlatformSupported(hostPlatform, hostArchitecture, hostLibc),
       cloudVoiceTranscription: true,
       cloudVoiceStreaming: true, // microcode
+      botChat: true, // microcode
       voiceCalls: true, // microcode
       botNotifications: true, // microcode
       voicePcm16: true,

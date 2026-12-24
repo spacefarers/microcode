@@ -35,6 +35,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as SqlError from "effect/sql/SqlError";
 
 import { replayAndBufferProjectedLiveEvents } from "./LiveStreamBudget.ts";
+import { keepStoredChat } from "../fork/botChatRecord.ts"; // microcode
 import type { UnsequencedProjectEvent } from "../persistence/OrchestrationEventStore.ts";
 import { projectStoredEventForWire } from "./WireProjection.ts";
 import { makeRunOutcomeRecorder, type RunOutcome } from "./RunMetrics.ts";
@@ -567,7 +568,7 @@ const layerBase: Layer.Layer<
         (input) =>
           Effect.gen(function* (): Effect.fn.Return<OrchestrationV2DomainEvent, unknown> {
             const event = yield* keepNewerContextUsage(
-              yield* keepRecordedAnswer(input),
+              yield* keepStoredChat(sql, yield* keepRecordedAnswer(input)), // microcode
               keepStoredContextUsage,
             );
             if (event.type !== "turn-item.updated") return event;

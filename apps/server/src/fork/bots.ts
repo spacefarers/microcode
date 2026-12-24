@@ -22,6 +22,8 @@ import { runOutcome } from "../orchestration-v2/RestartBackgroundNote.ts";
 import * as RuntimePolicy from "../orchestration-v2/RuntimePolicy.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import { forkParked } from "../serverActivation.ts";
+import { answerOf, makeFollowBotChat } from "./botChatEvents.ts";
+import * as BotChatMode from "./botChatMode.ts";
 import { recordBotNotes } from "./botNotes.ts";
 import { reportRecipients } from "./botThreadMoves.ts";
 import { QUESTION_REMINDER_PREFIX, startQuestions } from "./botQuestions.ts";
@@ -76,6 +78,7 @@ export const layerRuntimePolicy = Layer.effect(
   Effect.gen(function* () {
     const base = yield* RuntimePolicy.RuntimePolicyV2;
     const projections = yield* ProjectionStore.ProjectionStoreV2;
+    const mode = yield* BotChatMode.BotChatMode;
     return RuntimePolicy.RuntimePolicyV2.of({
       resolve: Effect.fn("Bots.resolveRuntimePolicy")(function* (input) {
         const policy = yield* base.resolve(input);
@@ -90,7 +93,15 @@ export const layerRuntimePolicy = Layer.effect(
         );
         if (!main) return policy;
         const { name, instructions } = group;
-        return { ...policy, bot: { name, ...(instructions ? { instructions } : {}) } };
+        const chat = yield* mode.atTurnStart(input.thread);
+        return {
+          ...policy,
+          bot: {
+            name,
+            ...(instructions ? { instructions } : {}),
+            ...(chat ? { chat: true as const } : {}),
+          },
+        };
       }),
     });
   }),
@@ -138,12 +149,8 @@ const makeReports = Effect.gen(function* () {
     Effect.flatMap((environment) => environment.getEnvironmentId),
   );
 
-  /** The bot that asked `bot` for the work `thread` is doing, read from the bot's run that sent it. */
-  const askersAbout = Effect.fnUntraced(function* (
-    bot: ThreadId,
-    thread: ThreadId,
-    depth: number,
-  ): Effect.fn.Return<ReadonlyArray<ThreadId>, ReadError> {
+  /** The bot's run that last sent work to `thread`. */
+  const askingRun = Effect.fnUntraced(function* (bot: ThreadId, thread: ThreadId) {
     const sent = yield* sql<{ readonly runId: string }>`
       SELECT run.run_id AS "runId"
       FROM orchestration_v2_projection_messages AS message
@@ -154,7 +161,16 @@ const makeReports = Effect.gen(function* () {
       ORDER BY message.created_at DESC, run.ordinal DESC
       LIMIT 1
     `;
-    const runId = sent[0]?.runId;
+    return sent[0]?.runId;
+  });
+
+  /** The bot that asked `bot` for the work `thread` is doing, read from the bot's run that sent it. */
+  const askersAbout = Effect.fnUntraced(function* (
+    bot: ThreadId,
+    thread: ThreadId,
+    depth: number,
+  ): Effect.fn.Return<ReadonlyArray<ThreadId>, ReadError> {
+    const runId = yield* askingRun(bot, thread);
     if (runId === undefined) return [];
     const { runs } = yield* projections.getThreadRecords(bot, ["runs"], {
       runIds: [runId as OrchestrationV2Run["id"]],
@@ -273,16 +289,30 @@ const makeReports = Effect.gen(function* () {
     return `\n\nYour other open threads, newest first. Send follow-ups in an area to its thread:\n${lines.join("\n")}`;
   });
 
-  const tell = (
+  /** The reply thread the bot was asked for this work in, so its answer goes back there. */
+  const askedIn = Effect.fnUntraced(function* (bot: ThreadId, about: ThreadId) {
+    const runId = yield* askingRun(bot, about);
+    if (runId === undefined) return undefined;
+    const { messages } = yield* projections.getThreadRecords(bot, ["messages"], {
+      messageRoles: ["user"],
+      messageRunIds: [runId as OrchestrationV2Run["id"]],
+    });
+    const [first, ...others] = messages.map(({ chat }) => chat?.replyTo);
+    return others.every((replyTo) => replyTo === first) ? first : undefined;
+  });
+
+  const tell = Effect.fnUntraced(function* (
     bot: ThreadId,
     about: ThreadId,
     key: string,
     text: string,
     outcome: "completed" | "failed" | "cancelled" | "updated",
     summary: string,
-  ) =>
+  ) {
+    const replyTo = yield* askedIn(bot, about);
     // Ids name what happened, so telling a bot twice changes nothing.
-    engine.dispatch({
+    yield* engine.dispatch({
+      ...(replyTo === undefined ? {} : { chat: { replyTo } }),
       type: "message.dispatch",
       commandId: CommandId.make(`server:bot-report:${bot}:${key}`),
       threadId: bot,
@@ -298,6 +328,7 @@ const makeReports = Effect.gen(function* () {
       createdBy: "agent",
       creationSource: "server",
     });
+  });
 
   const report = Effect.fn("Bots.report")(
     function* (threadId: ThreadId, run: OrchestrationV2Run) {
@@ -337,7 +368,7 @@ const makeReports = Effect.gen(function* () {
       const outcome = runOutcome(run);
       const answer =
         paused === null
-          ? (messages.at(-1)?.text.trim() ?? "")
+          ? answerOf(messages)
           : messages
               .map((message) => message.text.trim())
               .filter((text) => text !== "")
@@ -466,6 +497,13 @@ export const startReports = Effect.gen(function* () {
     Stream.runForEach(engine.streamDomainEvents, (event) => settleSecretCard(threads, event)).pipe(
       Effect.catchCause((cause) => Effect.logWarning("Bot secret card stream failed", { cause })),
     ),
+  );
+  const followBotChat = yield* makeFollowBotChat(projections, threads);
+  yield* forkParked(
+    Stream.runForEach(engine.streamDomainEvents, (event) => {
+      const followed = followBotChat(event);
+      return followed === null ? Effect.void : Effect.forkChild(followed);
+    }).pipe(Effect.catchCause((cause) => Effect.logWarning("Bot chat stream failed", { cause }))),
   );
   yield* forkParked(reportMissed);
   yield* startQuestions((thread) => isBotMain(projections, thread));

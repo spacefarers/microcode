@@ -71,6 +71,7 @@ export * from "./usage.ts";
 export * from "./scheduledTask.ts";
 export * from "./threadWake.ts"; // microcode
 export * from "./pullRequestCheckActions.ts"; // microcode
+export * from "./botChat.ts"; // microcode
 export * from "./botNotifications.ts"; // microcode
 export * from "./homeWidget.ts";
 export * from "./milestones.ts";

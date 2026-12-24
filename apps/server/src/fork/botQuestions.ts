@@ -6,6 +6,7 @@ import {
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2Command,
   type OrchestrationV2ThreadShell,
+  type RunId,
   type ThreadGroup,
   type ThreadId,
 } from "@t3tools/contracts";
@@ -29,6 +30,8 @@ import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import { forkParked } from "../serverActivation.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import { unsentMessages } from "./botChatEvents.ts";
+import * as BotChatMode from "./botChatMode.ts";
 import { closeSecretCards, sweepSecretCards } from "./botSecretCards.ts";
 import { listQuestions, QUESTION_DISMISSED_PREFIX } from "./openQuestionsNote.ts";
 
@@ -211,6 +214,7 @@ export const startQuestions = Effect.fnUntraced(function* <E>(
   const settings = yield* ServerSettings.ServerSettingsService;
   const sql = yield* SqlClient.SqlClient;
   const read = new Set<string>();
+  const isChatOn = yield* BotChatMode.readIsOn;
 
   /** The reminder a message answers, if that is all its turn was about. */
   const reminderOf = Effect.fnUntraced(function* (message: OrchestrationV2ConversationMessage) {
@@ -254,9 +258,14 @@ export const startQuestions = Effect.fnUntraced(function* <E>(
   // Imported history was asked, and maybe answered, somewhere else.
   const asks = (message: OrchestrationV2ConversationMessage) =>
     message.role === "assistant" &&
-    message.creationSource === "provider" &&
+    (message.creationSource === "provider" || message.chat?.sent === true) &&
     !message.streaming &&
+    // Better wording of a question the person may have answered already.
+    message.chat?.editedAt === undefined &&
     asksQuestion(message.text);
+  /** Text a bot with chat tools wrote beside them. Whether anybody reads it shows as the turn ends. */
+  const isAside = (message: OrchestrationV2ConversationMessage) =>
+    message.chat?.sent !== true && isChatOn(message.threadId);
 
   const readMessage = Effect.fn("BotQuestions.readMessage")(
     function* (message: OrchestrationV2ConversationMessage) {
@@ -271,11 +280,33 @@ export const startQuestions = Effect.fnUntraced(function* <E>(
       ),
   );
 
+  const readAsides = Effect.fn("BotQuestions.readAsides")(
+    function* (threadId: ThreadId, runId: RunId) {
+      for (const message of yield* unsentMessages(projections, threadId, runId)) {
+        if (!asks(message) || read.has(message.id)) continue;
+        read.add(message.id);
+        yield* readMessage(message);
+      }
+    },
+    (effect, threadId) =>
+      effect.pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning("Could not read a bot's unsent questions", { threadId, cause }),
+        ),
+      ),
+  );
+
   yield* forkParked(
     Stream.runForEach(engine.streamDomainEvents, (event) => {
+      if (
+        event.type === "run.updated" &&
+        event.payload.completedAt !== null &&
+        isChatOn(event.threadId)
+      )
+        return readAsides(event.threadId, event.payload.id);
       if (event.type !== "message.updated") return Effect.void;
       const message = event.payload;
-      if (!asks(message) || read.has(message.id)) return Effect.void;
+      if (!asks(message) || isAside(message) || read.has(message.id)) return Effect.void;
       read.add(message.id);
       if (read.size > READ_KEPT) read.delete(read.values().next().value!);
       return readMessage(message);
@@ -320,8 +351,19 @@ export const startQuestions = Effect.fnUntraced(function* <E>(
     const { messages } = yield* projections.getThreadRecords(thread.id, ["messages"], {
       messageIds: rows.map(({ id }) => id),
     });
-    for (const message of messages)
-      if (asks(message)) yield* open(message, questionsReadTo !== undefined);
+    for (const message of messages) {
+      if (!asks(message)) continue;
+      if (
+        isAside(message) &&
+        (message.runId === null ||
+          message.runId === thread.activeRunId ||
+          !(yield* unsentMessages(projections, thread.id, message.runId)).some(
+            ({ id }) => id === message.id,
+          ))
+      )
+        continue;
+      yield* open(message, questionsReadTo !== undefined);
+    }
   });
 
   const remind = Effect.fn("BotQuestions.remind")(function* (

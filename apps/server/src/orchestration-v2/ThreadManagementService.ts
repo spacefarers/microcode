@@ -10,6 +10,7 @@ import type {
   ShellSnapshotOptions,
 } from "./ProjectionStore.ts";
 import {
+  type BotChatFields, // microcode
   canonicalJsonDigest,
   type ChatAttachment,
   CommandId,
@@ -187,6 +188,7 @@ export interface ThreadManagementSendInput {
   readonly outputSchema?: Readonly<Record<string, Schema.Json>>;
   readonly createdBy: OrchestrationV2Actor;
   readonly creationSource: OrchestrationV2CreationSource;
+  readonly chat?: BotChatFields | undefined; // microcode
 }
 
 export interface ThreadManagementSendResult {
@@ -1077,6 +1079,7 @@ const make = Effect.gen(function* () {
       ...(mode === "queue" ? { explicitQueue: true as const } : {}),
       createdBy: input.createdBy,
       creationSource: input.creationSource,
+      ...(input.chat === undefined ? {} : { chat: input.chat }), // microcode
     });
     const projection = yield* getProjectThreadRecords(input, ["runs", "messages", "turnItems"], {
       messageIds: [input.messageId],

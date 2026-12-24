@@ -57,6 +57,7 @@ import * as RunExecutionService from "./RunExecutionService.ts";
 import * as RunFinalizationService from "./RunFinalizationService.ts";
 import * as ResourceCleanupService from "./ResourceCleanupService.ts";
 import * as RuntimePolicy from "./RuntimePolicy.ts";
+import * as BotChatMode from "../fork/botChatMode.ts"; // microcode
 import * as Bots from "../fork/bots.ts"; // microcode
 import * as RuntimeRequestService from "./RuntimeRequestService.ts";
 import * as ThreadManagementService from "./ThreadManagementService.ts";
@@ -86,6 +87,7 @@ const layerWorkspaceFoldersProvided = WorkspaceFolders.layer.pipe(
 );
 
 const layerRuntimePolicyProvided = Bots.layerRuntimePolicy.pipe(
+  Layer.provide(BotChatMode.layer), // microcode
   Layer.provide(ProjectionStore.layer),
   Layer.provide(RuntimePolicy.layerFromProjectStore), // microcode: bots' instructions
   Layer.provide(layerWorkspaceFoldersProvided),
@@ -432,6 +434,7 @@ const layerLeaves = Layer.mergeAll(
   // The adapters' drivers take this same layer, so memoization shares one queue.
   ProviderContinuationRequests.layer,
   layerRuntimePolicyProvided,
+  BotChatMode.layer, // microcode
   ProjectionStore.layer,
   CommandOutputHub.layer.pipe(Layer.provide(Layer.merge(layerEventSink, ProjectionStore.layer))),
   TextGeneration.layer.pipe(Layer.provide(ProviderInstallationGate.layer)),

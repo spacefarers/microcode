@@ -10,6 +10,7 @@ import * as StorageCleanup from "./storageCleanup.ts";
 import * as PullRequestSyncReactor from "./orchestration-v2/PullRequestSyncReactor.ts";
 import * as PullRequestWatchReactor from "./orchestration-v2/PullRequestWatchReactor.ts";
 import * as AgentAlerts from "./fork/agentAlerts.ts"; // microcode
+import * as BotChatMode from "./fork/botChatMode.ts"; // microcode
 import * as BotNotifications from "./fork/botNotifications.ts"; // microcode
 import * as Bots from "./fork/bots.ts"; // microcode
 import * as DelegatedTaskQuestionReactor from "./orchestration-v2/DelegatedTaskQuestionReactor.ts";
@@ -844,7 +845,11 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
       yield* service.start();
     }),
   ).pipe(Layer.provide(DelegatedTaskQuestionReactor.layer), Layer.provide(ProjectionStoreV2.layer)),
-  Layer.effectDiscard(Bots.startReports).pipe(Layer.provide(ProjectionStoreV2.layer)), // microcode
+  // microcode
+  Layer.effectDiscard(Bots.startReports).pipe(
+    Layer.provide(ProjectionStoreV2.layer),
+    Layer.provide(BotChatMode.layer),
+  ),
   // microcode
   BotNotifications.layer.pipe(
     Layer.provide(ProjectionStoreV2.layer),
@@ -1051,6 +1056,7 @@ const layerMakeRoutes = Layer.mergeAll(
     Layer.provide(ProviderAdapterRegistry.layerFromProviderInstanceRegistry),
     Layer.provide(McpOAuth.layerMcpClientAuthenticator),
     Layer.provide(ProjectionStoreV2.layer),
+    Layer.provide(BotChatMode.layer), // microcode
   ),
   // Follows delegated tasks running in linked environments, including after a restart.
   Layer.effectDiscard(

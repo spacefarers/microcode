@@ -20,6 +20,8 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+import * as BotChatMode from "../fork/botChatMode.ts"; // microcode
+import { withChatNote } from "../fork/botChatNote.ts"; // microcode
 import { withOpenQuestions } from "../fork/openQuestionsNote.ts"; // microcode
 import * as McpAppModelContext from "../mcpApps/McpAppModelContext.ts";
 import * as EventSink from "./EventSink.ts";
@@ -117,6 +119,7 @@ export const layer: Layer.Layer<
   Effect.gen(function* () {
     const eventSink = yield* EventSink.EventSinkV2;
     const projections = yield* ProjectionStore.ProjectionStoreV2;
+    const isBotChatOn = yield* BotChatMode.readIsOn; // microcode
     const sessions = yield* ProviderSessionManager.ProviderSessionManagerV2;
     const mcpAppModelContext = yield* McpAppModelContext.McpAppModelContext;
 
@@ -451,17 +454,23 @@ export const layer: Layer.Layer<
               ...(isLaunchCompletion(storedMessage) ? { requeuedIfUnread: true } : {}),
               message: {
                 messageId: message.id,
-                // microcode: names a bot's open questions
-                text: withOpenQuestions(
-                  withMessageSenderNote(
+                // microcode: names a bot's open questions and the message's place in its conversation
+                text: yield* withChatNote(
+                  projections,
+                  withOpenQuestions(
+                    withMessageSenderNote(
+                      message,
+                      projectComposerContextForProvider({
+                        text: message.text,
+                        records: message.context?.records ?? [],
+                      }),
+                    ),
                     message,
-                    projectComposerContextForProvider({
-                      text: message.text,
-                      records: message.context?.records ?? [],
-                    }),
+                    shell?.group,
                   ),
                   message,
-                  shell?.group,
+                  shell,
+                  isBotChatOn(input.threadId),
                 ),
                 attachments: message.attachments,
                 createdBy: message.createdBy,
