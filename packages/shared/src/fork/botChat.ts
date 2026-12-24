@@ -15,7 +15,7 @@ import {
   turnItemFoldReplyEntry,
   type TurnFoldReplyEntry,
 } from "../turnFoldReplies.ts";
-import { botHighlight } from "./botHighlight.ts";
+import { botHighlight, isQuietText } from "./botHighlight.ts";
 
 type Item = OrchestrationV2TurnItem;
 type AssistantItem = Extract<Item, { readonly type: "assistant_message" }>;
@@ -97,6 +97,8 @@ const isSent = (item: Item) =>
   item.type === "assistant_message" &&
   (item.chat?.sent === true || item.chat?.source !== undefined);
 
+const isSilent = (text: string) => text.trim() === "" || isQuietText(text);
+
 function foldEntry(item: Item): TurnFoldReplyEntry | null {
   if (item.type === "user_message") return isWrittenToBot(item) ? { kind: "steer" } : null;
   if (item.type !== "assistant_message") {
@@ -106,7 +108,7 @@ function foldEntry(item: Item): TurnFoldReplyEntry | null {
       return { kind: "question-answer" };
     return turnItemFoldReplyEntry(item);
   }
-  if (item.text.trim() === "") return null;
+  if (isSilent(item.text)) return null;
   return {
     kind: "assistant",
     id: item.id,
@@ -161,7 +163,7 @@ export function unsentAnswers(
     const part = items.slice(start, end);
     const lastSent = part.findLastIndex(isSent);
     for (const [at, item] of part.entries()) {
-      if (item.type !== "assistant_message" || isSent(item) || item.text.trim() === "") continue;
+      if (item.type !== "assistant_message" || isSent(item) || isSilent(item.text)) continue;
       if (item.streaming) continue;
       const highlight = botHighlight(item.text);
       if (
@@ -275,15 +277,20 @@ export function botChat<R extends Row>(
     if (thread) thread.push(row);
     else replies.set(root, [row]);
   }
-  for (const thread of replies.values()) thread.sort((a, b) => writtenAt(a) - writtenAt(b));
-  const kept = main.filter(({ item }) => {
-    const chat = chatOf(item);
-    return (
-      chat?.deletedAt === undefined ||
-      ("messageId" in item && replies.has(item.messageId as string))
-    );
-  });
-  return { main: kept.length === main.length ? main : kept, replies };
+  // A message taken back is gone, unless it heads replies that need their place.
+  const isGone = ({ item }: R) =>
+    chatOf(item)?.deletedAt !== undefined &&
+    !("messageId" in item && replies.has(item.messageId as string));
+  for (const [root, thread] of replies) {
+    const kept = thread.filter((row) => !isGone(row));
+    if (kept.length === 0) replies.delete(root);
+    else
+      replies.set(
+        root,
+        kept.sort((a, b) => writtenAt(a) - writtenAt(b)),
+      );
+  }
+  return { main: main.some(isGone) ? main.filter((row) => !isGone(row)) : main, replies };
 }
 
 /** Adds or takes back a reaction. The same list when nothing changes. */

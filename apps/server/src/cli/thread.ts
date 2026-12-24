@@ -1450,6 +1450,7 @@ const threadShowCommand = Command.make("show", {
                       ? "system"
                       : "user",
                 runId: item.runId,
+                messageId: item.messageId, // microcode: what `bot mirror` calls existingMessageId
                 text,
               })),
             ),

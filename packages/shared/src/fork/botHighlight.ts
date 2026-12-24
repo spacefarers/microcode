@@ -31,6 +31,13 @@ function questionText(text: string): string {
     : `\n${prose}`.slice(paragraph.index).trim();
 }
 
+/**
+ * How a bot ends a turn that has nothing more to say. Claude Code asks again when a turn ends
+ * without any text, which costs a whole request, so bots write this and nobody is shown it.
+ */
+export const QUIET_TEXT = "(done)";
+export const isQuietText = (text: string) => /^\s*[`*_]*\(done\)[`*_.]*\s*$/i.test(text);
+
 const QUESTION_LABEL = /^[\s>#*_]*question[*_]*\s*:[\s*_]*/i;
 const LINE_MAX = 300;
 

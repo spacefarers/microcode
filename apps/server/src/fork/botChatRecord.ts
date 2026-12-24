@@ -1,3 +1,5 @@
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- a short name is derived inside plain expressions; Effect's Digest is effectful.
+import * as NodeCrypto from "node:crypto";
 import {
   BotChatFields,
   type BotChatReactCommand,
@@ -51,6 +53,25 @@ export class BotChatRefusedError extends Schema.TaggedError<BotChatRefusedError>
     return this.detail;
   }
 }
+
+/** A message's short name for the bot. */
+export const handleOf = (messageId: MessageId) =>
+  `m${NodeCrypto.createHash("sha256").update(messageId).digest("hex").slice(0, 7)}`;
+
+/** Handles reach this far back, well past what a compacted bot still remembers. */
+const HANDLES_READ = 1_000;
+
+/** The message a bot means, or undefined when none of its conversation has that name. */
+export const resolveHandle = Effect.fn("BotChat.resolveHandle")(function* <E>(
+  store: Pick<Store<E>, "getThreadRecords">,
+  threadId: ThreadId,
+  handle: string,
+) {
+  const { messages } = yield* store.getThreadRecords(threadId, ["messages"], {
+    recentMessageLimit: HANDLES_READ,
+  });
+  return messages.findLast(({ id }) => id === handle || handleOf(id) === handle)?.id;
+});
 
 /** The timeline item of a message, whoever wrote it. */
 export const chatItem = Effect.fn("BotChat.item")(function* <E>(

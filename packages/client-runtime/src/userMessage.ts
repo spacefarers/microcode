@@ -156,10 +156,10 @@ export function resolveUserMessagePresentation(message: {
     return { text: message.text, attribution: null, scheduledTaskId: undefined };
   }
   // microcode: from another app, by the owner or somebody named; its header is for the agent
-  const { source, shown } = message.chat ?? {};
+  const { source, shown, deletedAt } = message.chat ?? {};
   if (source !== undefined)
     return {
-      text: shown ?? message.text,
+      text: deletedAt === undefined ? (shown ?? message.text) : "…",
       attribution: source.author === undefined ? null : "guest",
       scheduledTaskId: undefined,
       ...(source.author === undefined ? {} : { guestName: source.author }),

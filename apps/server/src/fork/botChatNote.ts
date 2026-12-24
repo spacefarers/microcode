@@ -9,7 +9,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 
 import type { ProjectionStoreV2Shape } from "../orchestration-v2/ProjectionStore.ts";
-import { chatItem } from "./botChatRecord.ts";
+import { chatItem, handleOf } from "./botChatRecord.ts";
 
 type Store = Pick<ProjectionStoreV2Shape, "getThreadRecords" | "getTurnItem" | "getTurnItemTail">;
 
@@ -50,7 +50,7 @@ export function chatNote(input: {
       .filter(({ by, at }) => by === "user" && Date.parse(at) >= since)
       .map(
         ({ emoji }) =>
-          `The user reacted ${emoji} to ${"messageId" in item && toolsOn ? `${item.messageId}, ` : ""}${quote(item)}.`,
+          `The user reacted ${emoji} to ${"messageId" in item && toolsOn ? `${handleOf(item.messageId)}, ` : ""}${quote(item)}.`,
       ),
   );
   const previous = recent.filter(({ runId }) => runId !== null && runId === input.latestRunId);
@@ -60,11 +60,11 @@ export function chatNote(input: {
     unsentAnswers(previous, true).size > 0 &&
     !previous.some((item) => chatOf(item)?.sent);
   return [
-    ...(toolsOn ? [`This message's id: ${message.id}`] : []),
+    ...(toolsOn ? [`This message's id: ${handleOf(message.chat?.copyOf ?? message.id)}`] : []),
     ...(root === undefined
       ? []
       : [
-          `It is a reply in the thread under ${toolsOn && "messageId" in root ? `${root.messageId}, ` : ""}${quote(root)}. Your answer goes there too.`,
+          `It is a reply in the thread under ${toolsOn && "messageId" in root ? `${handleOf(root.messageId)}, ` : ""}${quote(root)}. Your answer goes there too.`,
         ]),
     ...reactions,
     ...(forgot

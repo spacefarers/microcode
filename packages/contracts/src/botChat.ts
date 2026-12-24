@@ -102,7 +102,11 @@ export const BotChatRecordCommand = Schema.Struct({
 });
 export type BotChatRecordCommand = typeof BotChatRecordCommand.Type;
 
-const MessageRef = MessageId.annotate({ description: "A message id from this conversation." });
+/** The short name a bot is given for a message, since models garble long ids. */
+const MessageHandle = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(500));
+const MessageRef = MessageHandle.annotate({
+  description: "A message's id, as its chat note gives it.",
+});
 
 export const BOT_SEND_MAX_LENGTH = 20_000;
 export const BotSendInput = Schema.Struct({
@@ -129,7 +133,7 @@ export const BotSendInput = Schema.Struct({
   ),
 });
 export type BotSendInput = typeof BotSendInput.Type;
-export const BotSendResult = Schema.Struct({ messageId: MessageId });
+export const BotSendResult = Schema.Struct({ messageId: MessageHandle });
 export type BotSendResult = typeof BotSendResult.Type;
 
 export const BotReactInput = Schema.Struct({

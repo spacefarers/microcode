@@ -421,7 +421,6 @@ function SelectedSurface(props: RightPanelSurfaceContentProps) {
             threadRef={threadRef}
             replyTo={surface.replyTo}
             parentPanel={props.sideChatParentPanel}
-            onClose={() => onCloseSurface(surface)}
           />
         );
       // Not lazy: revealing a suspended tiptap editor tears down its view and crashes the composer.

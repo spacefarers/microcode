@@ -7,7 +7,7 @@ import {
   type ThreadId,
 } from "@t3tools/contracts";
 import { botChat, chatOf, isWrittenToBot, unsentAnswers } from "@t3tools/shared/fork/botChat";
-import { isBotConversation } from "@t3tools/shared/fork/botHighlight";
+import { isBotConversation, isQuietText } from "@t3tools/shared/fork/botHighlight";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -72,7 +72,7 @@ export const answerOf = (messages: ReadonlyArray<OrchestrationV2ConversationMess
   const sent = messages.filter(({ chat }) => chat?.sent === true);
   return (sent.length === 0 ? messages.slice(-1) : sent)
     .map(({ text }) => text.trim())
-    .filter((text) => text !== "")
+    .filter((text) => text !== "" && !isQuietText(text))
     .join("\n\n");
 };
 

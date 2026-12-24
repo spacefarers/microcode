@@ -26,7 +26,7 @@ import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import * as McpToolAccess from "../mcp/McpToolAccess.ts";
 import { dispatchFailure, unavailable } from "../mcp/threadAccess.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
-import { chatItem, replyRoot } from "./botChatRecord.ts";
+import { chatItem, handleOf, replyRoot, resolveHandle } from "./botChatRecord.ts";
 
 type Threads = ThreadManagementService.ThreadManagementServiceShape;
 
@@ -136,6 +136,16 @@ const inBotChat = Effect.fnUntraced(function* () {
   return { threads, threadId: scope.thread.threadId };
 });
 
+/** The message a call names, or a refusal the bot can act on. */
+const named = Effect.fnUntraced(function* (threads: Threads, threadId: ThreadId, handle: string) {
+  const messageId = yield* resolveHandle(threads, threadId, handle).pipe(
+    Effect.mapError(unavailable),
+  );
+  return messageId === undefined
+    ? yield* refuse(`No message ${handle} is here. A message's chat note gives its id.`)
+    : messageId;
+});
+
 const send = Effect.fn("BotChat.send")(function* (input: BotSendInput, activeRunId: RunId | null) {
   const { threads, threadId } = yield* inBotChat();
   const text = sentText(input);
@@ -153,17 +163,15 @@ const send = Effect.fn("BotChat.send")(function* (input: BotSendInput, activeRun
   const replyTo =
     input.replyTo === undefined
       ? runReplyTo(inOrder)
-      : yield* replyRoot(readsOf(threads), threadId, input.replyTo).pipe(
-          Effect.mapError(unavailable),
-        );
-  if (input.replyTo !== undefined && replyTo === undefined)
-    return yield* refuse(
-      `No message ${input.replyTo} is here. Take \`replyTo\` from a message's chat note, or leave it out.`,
-    );
+      : yield* replyRoot(
+          readsOf(threads),
+          threadId,
+          yield* named(threads, threadId, input.replyTo),
+        ).pipe(Effect.mapError(unavailable));
   // A client that heard no answer calls again; the person must not read it twice.
   const last = inOrder.findLast((item) => item.type === "assistant_message" && item.chat?.sent);
   if (last?.type === "assistant_message" && last.text === text && last.chat?.replyTo === replyTo)
-    return { messageId: last.messageId };
+    return { messageId: handleOf(last.messageId) };
   const random = yield* SecureRandom.SecureRandom;
   const messageId = MessageId.make(`message:bot:${yield* random.uuidV4()}`);
   yield* recordChat(threads, threadId, messageId, {
@@ -178,25 +186,27 @@ const send = Effect.fn("BotChat.send")(function* (input: BotSendInput, activeRun
         : { choices: input.choices }),
     },
   });
-  return { messageId };
+  return { messageId: handleOf(messageId) };
 });
 
 export const layer = McpToolAccess.toLayer(BotChatToolkit, {
   bot_send: McpToolAccess.actsAsCaller(send),
-  bot_react: McpToolAccess.actsAsCaller(({ messageId, emoji, remove }) =>
+  bot_react: McpToolAccess.actsAsCaller(({ messageId: handle, emoji, remove }) =>
     Effect.gen(function* () {
       const { threads, threadId } = yield* inBotChat();
+      const messageId = yield* named(threads, threadId, handle);
       yield* recordChat(threads, threadId, messageId, {
         type: "react",
         emoji,
         ...(remove === undefined ? {} : { remove }),
       });
-      return { messageId };
+      return { messageId: handle };
     }),
   ),
-  bot_edit: McpToolAccess.actsAsCaller(({ messageId, text }) =>
+  bot_edit: McpToolAccess.actsAsCaller(({ messageId: handle, text }) =>
     Effect.gen(function* () {
       const { threads, threadId } = yield* inBotChat();
+      const messageId = yield* named(threads, threadId, handle);
       const item = yield* chatItem(readsOf(threads), threadId, messageId).pipe(
         Effect.mapError(unavailable),
       );
@@ -210,7 +220,7 @@ export const layer = McpToolAccess.toLayer(BotChatToolkit, {
           ...(label === "result" || label === "question" ? { kind: label } : {}),
         }),
       });
-      return { messageId };
+      return { messageId: handle };
     }),
   ),
 });
