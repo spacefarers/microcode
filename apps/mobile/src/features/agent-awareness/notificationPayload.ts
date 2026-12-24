@@ -78,11 +78,9 @@ function normalizeThreadDeepLink(value: string): string | null {
 }
 
 export function threadDeepLinkOnScreen(pathname: string): string | null {
-  const match = /^\/threads\/([^/]+)\/([^/]+)(?:\/|$)/.exec(pathname);
-  if (!match?.[1] || !match[2]) {
-    return null;
-  }
-  return `/threads/${match[1]}/${match[2]}`;
+  // microcode: a path can carry a query, and leaves the colons of an id as they are; a push encodes them
+  const match = /^\/threads\/[^/?#]+\/[^/?#]+(?=[/?#]|$)/.exec(pathname);
+  return match && normalizeThreadDeepLink(match[0]);
 }
 
 export function extractAgentNotificationDeepLink(response: unknown): string | null {
