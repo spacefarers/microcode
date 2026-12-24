@@ -39,7 +39,7 @@ Add a second Claude instance in **Settings → Providers** (or **Add Claude acco
 
 ## Steering, usage limits, and tasks
 
-- **Steering**: If Claude hasn't read your message and a shell command or subagent has been running for three seconds, Microcode asks Claude to move that work to the background. Claude can then read your message while the work continues. Other tools may need to finish first. If Claude exits or drops the message, Microcode queues it for the next turn.
+- **Steering**: If shell commands or subagents are running when you steer, Microcode asks Claude to move them to the background, so Claude can read your message while the work continues. Claude can move a command once it has run for three seconds. Some work has to finish first: a reply Claude is writing, file edits, other MCP tools, and a command that later steps in the same message wait for. Background results and scheduled messages leave running work where it is. If Claude exits or drops the message, Microcode queues it for the next turn.
 - **Usage limits**: Mid-turn limit hits display the window and reset time; Claude holds the turn until reset, or you can stop and resume later.
 - **Task lists**: For multi-step work, Claude breaks the request into tasks and checks them off under the working line, above the composer, on web and desktop. To turn this off, set `CLAUDE_CODE_ENABLE_TODO_TOOLS=0` in the instance's **Environment → Variables**.
 - **Auto mode**: Uses Claude Code's native auto mode (disabled if `disableAutoMode` is set in Claude's managed, user, or project settings). See [Permission modes](./permission-modes.md).

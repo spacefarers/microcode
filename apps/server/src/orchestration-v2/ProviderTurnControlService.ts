@@ -21,6 +21,7 @@ import * as Stream from "effect/Stream";
 
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import { withOpenQuestions } from "../fork/openQuestionsNote.ts"; // microcode
+import { isAutomaticSteer } from "../fork/steerMoves.ts"; // microcode
 import * as McpAppModelContext from "../mcpApps/McpAppModelContext.ts";
 import * as EventSink from "./EventSink.ts";
 import { isLaunchCompletion, withMessageReferences } from "./NotificationMailbox.ts";
@@ -449,6 +450,7 @@ export const layer: Layer.Layer<
                 : { modelSelection: input.modelSelection }),
               ...(appContext.length === 0 ? {} : { appContext }),
               ...(isLaunchCompletion(storedMessage) ? { requeuedIfUnread: true } : {}),
+              ...(isAutomaticSteer(storedMessage) ? { automatic: true } : {}), // microcode
               message: {
                 messageId: message.id,
                 // microcode: names a bot's open questions

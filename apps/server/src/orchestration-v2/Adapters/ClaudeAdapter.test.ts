@@ -368,6 +368,7 @@ const makeClaudeHarness = Effect.fn("ClaudeAdapter.test.makeHarness")(function* 
       readonly appContext?: ProviderAdapter.ProviderAdapterTurnInput["appContext"];
       readonly creationSource?: ProviderAdapter.ProviderAdapterTurnMessage["creationSource"];
       readonly requeuedIfUnread?: boolean;
+      readonly automatic?: boolean;
     } = {},
   ) =>
     harness.session.steerTurn({
@@ -379,6 +380,7 @@ const makeClaudeHarness = Effect.fn("ClaudeAdapter.test.makeHarness")(function* 
         nativeTurnId: `turn:${turn.attemptId}`,
       }),
       ...(opts.requeuedIfUnread === undefined ? {} : { requeuedIfUnread: opts.requeuedIfUnread }),
+      ...(opts.automatic === undefined ? {} : { automatic: opts.automatic }),
       message: {
         createdBy: "user",
         creationSource: opts.creationSource ?? "web",
@@ -4084,6 +4086,50 @@ describe("ClaudeAdapter skills, steering & model/selection updates", () => {
       yield* h.steerTurn(turn, "hi");
       yield* TestClock.adjust("10 seconds");
       assert.deepEqual(moves, []);
+    }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
+  // microcode: the first of two parallel commands held a steer until it finished
+  it.effect("moves parallel commands at once for a person's steer, and none for a notice", () =>
+    Effect.gen(function* () {
+      const moves: Array<string> = [];
+      const h = yield* makeClaudeHarness({
+        query: { onBackgroundTasks: (id) => Effect.sync(() => (moves.push(id), true)) },
+      });
+      const turn = yield* h.startTurn("Run both suites.");
+      const ids = ["toolu-parallel-a", "toolu-parallel-b"];
+      yield* h.claude.emitAndWait(
+        F.assistantToolUse(
+          ids.map((id) => ({ id, name: "Bash", input: { command: `suite ${id}` } })),
+          { userMessageUuids: [h.claude.promptUuid(0)] },
+        ),
+      );
+      const started = (toolUseId: string) =>
+        h.claude.emitAndWait(
+          F.taskStarted({
+            taskId: `task-${toolUseId}`,
+            toolUseId,
+            description: "Suite",
+            isBackgrounded: false,
+            taskType: "local_bash",
+          }),
+        );
+      yield* h.steerTurn(turn, "Background task finished.", { automatic: true });
+      yield* started(ids[0]!);
+      yield* TestClock.adjust("10 seconds");
+      assert.deepEqual(moves, []);
+
+      yield* h.steerTurn(turn, "Skip the slow one.");
+      yield* TestClock.adjust(1);
+      assert.deepEqual(
+        moves,
+        [ids[1]],
+        "the first call waits while the second may not have started",
+      );
+      moves.length = 0;
+      yield* started(ids[1]!);
+      yield* TestClock.adjust(1);
+      assert.include(moves, ids[0]);
     }).pipe(Effect.provide(layerAdapterTest)),
   );
 

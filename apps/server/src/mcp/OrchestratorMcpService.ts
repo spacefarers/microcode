@@ -139,6 +139,7 @@ import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import { threadWakeId } from "../fork/threadWakes.ts"; // microcode
+import { endWaitOnSteer } from "../fork/steerMoves.ts"; // microcode
 import * as ServerSettings from "../serverSettings.ts";
 import {
   clientModeCeiling,
@@ -2485,7 +2486,15 @@ const make = Effect.gen(function* () {
     // The finalizer runs uninterruptibly, and only the wait and the fallback read are
     // restored, so a cancel just before or after the wait still upgrades without the read
     // acknowledging a result the caller never receives.
-    const waited = yield* restore(waitForTask(scope, taskId, timeoutMs)).pipe(
+    // microcode: a steer ends the wait, so the agent reads it now
+    const waited = yield* restore(
+      endWaitOnSteer(
+        threadManagement,
+        scope.thread.threadId,
+        waitForTask(scope, taskId, timeoutMs),
+        Effect.succeedNone,
+      ),
+    ).pipe(
       Effect.onExit((exit) =>
         Exit.isSuccess(exit) && delivered(exit.value) ? Effect.void : upgradeWake,
       ),
@@ -4366,8 +4375,9 @@ const make = Effect.gen(function* () {
         scope.client?.linked === true
           ? Math.min(MAX_WAIT_TIMEOUT_MS, Math.max(1, input.timeoutMs ?? DEFAULT_WAIT_TIMEOUT_MS))
           : yield* validateThreadWaitTimeoutMs(input.timeoutMs);
-      const result = yield* threadManagement
-        .waitForThread({
+      // microcode: a steer ends the wait, so the agent reads it now
+      const waitFor = (timeoutMs: number) =>
+        threadManagement.waitForThread({
           projectId: target.thread.projectId,
           threadId: input.threadId,
           ...(input.runId === undefined ? {} : { runId: input.runId }),
@@ -4375,8 +4385,13 @@ const make = Effect.gen(function* () {
           timeoutMs,
           ...(input.untilDelegatedWorkSettled === true ? { untilDelegatedWorkSettled: true } : {}),
           ...(input.untilOutput === true ? { untilOutput: true } : {}),
-        })
-        .pipe(Effect.mapError(threadManagementFailure));
+        });
+      const result = yield* endWaitOnSteer(
+        threadManagement,
+        scope.thread?.threadId,
+        waitFor(timeoutMs),
+        waitFor(1),
+      ).pipe(Effect.mapError(threadManagementFailure));
       const status = result.run === null ? "idle" : runOutcome(result.run);
       // A task's first run carries no task id; the child's untagged runs continue that task
       // until it has a result.

@@ -31,6 +31,7 @@ import {
   unavailable,
   validateThreadWaitTimeoutMs,
 } from "../mcp/threadAccess.ts";
+import { endWaitOnSteer } from "../fork/steerMoves.ts"; // microcode
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import * as PeerLinks from "./PeerLinks.ts";
 import * as PeerMcpClient from "./PeerMcpClient.ts";
@@ -282,12 +283,15 @@ const make = Effect.gen(function* () {
       OrchestratorMcpFailure
     > = tool.name === "t3_thread_wait"
       ? (validateThreadWaitTimeoutMs((params as OrchestratorMcpThreadWaitInput).timeoutMs).pipe(
-          Effect.flatMap((timeoutMs) =>
-            waitForThread(scope, environmentId, {
-              ...(params as OrchestratorMcpThreadWaitInput),
-              timeoutMs,
-            }),
-          ),
+          Effect.flatMap((timeoutMs) => {
+            const waitFor = (timeoutMs: number) =>
+              waitForThread(scope, environmentId, {
+                ...(params as OrchestratorMcpThreadWaitInput),
+                timeoutMs,
+              });
+            // microcode: a steer ends the wait, so the agent reads it now
+            return endWaitOnSteer(threads, scope.thread?.threadId, waitFor(timeoutMs), waitFor(1));
+          }),
         ) as Effect.Effect<Tool.Success<typeof tool>, OrchestratorMcpFailure>)
       : newest === undefined
         ? forwardTool(params)
