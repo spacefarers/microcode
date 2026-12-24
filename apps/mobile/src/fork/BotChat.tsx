@@ -31,6 +31,7 @@ import { AppText as Text } from "../components/ui/AppText";
 import * as Dialog from "../components/ui/Dialog";
 import { Menu } from "../components/ui/Menu";
 import type { ThreadStatusLineModel } from "../features/threads/thread-context-divider";
+import type { ThreadContentPresentation } from "../features/threads/threadContentPresentation";
 import type { ThreadFeedHistoryControls } from "../features/threads/ThreadFeed";
 import { useMessageTimeFormatter } from "../features/threads/useMessageTimeFormatter";
 import { useAppActive } from "../lib/appState";
@@ -175,6 +176,16 @@ export function useOwnJump(
   }, [key]);
   return root === undefined ? messageId : null;
 }
+
+/** Still loading while nothing said is loaded yet, rather than an empty conversation. */
+export const contentOfChat = (
+  content: ThreadContentPresentation,
+  rows: Rows,
+  history: ThreadFeedHistoryControls | undefined,
+): ThreadContentPresentation =>
+  content.kind === "ready" && rows.length === 0 && history?.hasMoreHistory
+    ? { kind: "loading" }
+    : content;
 
 /** Reactions and replies need a server that keeps them. */
 function useCanChat(ref: ScopedThreadRef | null): boolean {

@@ -16,6 +16,7 @@ import * as Dialog from "../../components/ui/Dialog";
 import { useThreadWake } from "../../fork/useThreadWake"; // microcode
 import {
   BotChatContext,
+  contentOfChat,
   useBotChatRows,
   useBotView,
   useMarkRepliesRead,
@@ -574,6 +575,11 @@ function ThreadTimelineFeed(
               jumpToMessageId,
               historyControls,
               statusLines: withoutShownQuestion(feedProps.statusLines, rows),
+              contentPresentation: contentOfChat(
+                feedProps.contentPresentation,
+                rows,
+                feedProps.historyControls,
+              ),
             })}
       />
     </BotChatContext>
