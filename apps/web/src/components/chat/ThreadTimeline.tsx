@@ -13,6 +13,7 @@ import {
   BotChatProvider,
   botChatViewKey,
   useBotChatRows,
+  useOwnCitation,
   useOwnMessages,
   useRepliesFromStart,
 } from "../../fork/BotChat"; // microcode
@@ -43,9 +44,13 @@ export function ThreadTimeline({
   detailLoading: boolean;
 }) {
   // microcode: a bot's conversation shows what was said, and a reply panel one thread of it
-  const { rows: visibleTurnItems, chat } = useBotChatRows(
-    threadDetailRef,
-    useTimelineVisibleTurnItems(threadDetailRef),
+  const allTurnItems = useTimelineVisibleTurnItems(threadDetailRef);
+  const { rows: visibleTurnItems, chat } = useBotChatRows(threadDetailRef, allTurnItems);
+  const citationRequest = useOwnCitation(
+    chat,
+    allTurnItems,
+    visibleTurnItems,
+    timelineProps.citationRequest,
   );
   useRepliesFromStart(chat, timelineProps.historyControls);
   const optimisticMessages = useOwnMessages(entriesInput.optimisticMessages);
@@ -78,6 +83,7 @@ export function ThreadTimeline({
     <BotChatProvider chat={chat}>
       <MessagesTimeline
         {...timelineProps}
+        citationRequest={citationRequest} // microcode
         // microcode: no working line, and a list position of its own for each view
         {...(chat === null
           ? {}

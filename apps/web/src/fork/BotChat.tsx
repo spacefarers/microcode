@@ -10,7 +10,13 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import { botChat, type BotChat, headedThread, QUICK_REACTIONS } from "@t3tools/shared/fork/botChat";
+import {
+  botChat,
+  type BotChat,
+  chatOf,
+  headedThread,
+  QUICK_REACTIONS,
+} from "@t3tools/shared/fork/botChat";
 import { isBotConversation } from "@t3tools/shared/fork/botHighlight";
 import * as DateTime from "effect/DateTime";
 import { part, plural, T, useGT, useMessages } from "gt-react";
@@ -126,6 +132,27 @@ export function useRepliesFromStart(
   useEffect(() => {
     if (isDue) loadEarlier();
   }, [isDue]);
+}
+
+/** A link to a message leads to the view that shows it: this one, or the reply thread it is in. */
+export function useOwnCitation<
+  R extends { readonly key: string; readonly citation: { readonly messageId: string } },
+>(chat: Chat | null, all: Rows, shown: Rows, request: R | null | undefined): R | null {
+  const cites = ({ item }: Rows[number]) =>
+    "messageId" in item && item.messageId === request?.citation.messageId;
+  const elsewhere =
+    chat !== null && request != null && !shown.some(cites) ? all.find(cites)?.item : undefined;
+  const root =
+    chat?.root === null && elsewhere !== undefined ? chatOf(elsewhere)?.replyTo : undefined;
+  const key = root === undefined ? null : request!.key;
+  const open = useEffectEvent(() => {
+    if (chat !== null && root !== undefined) openReplies(chat.threadRef, root);
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a followed link opens the panel once its message has loaded
+  useEffect(() => {
+    if (key !== null) open();
+  }, [key]);
+  return elsewhere === undefined ? (request ?? null) : null;
 }
 
 /** Each view of a thread remembers its own rows and scroll position. */
