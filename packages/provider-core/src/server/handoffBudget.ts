@@ -1,3 +1,4 @@
+import { isKeptFromAgent } from "@t3tools/shared/fork/botChat"; // microcode
 import type {
   ChatAttachment,
   ModelSelection,
@@ -158,6 +159,7 @@ export function historicalMessage(
   item: OrchestrationV2TurnItem,
 ): OrchestrationV2HistoricalMessage | null {
   let text: string;
+  if (isKeptFromAgent(item)) return null; // microcode
   switch (item.type) {
     case "user_message":
       text = withMessageSenderNote(item, item.text);

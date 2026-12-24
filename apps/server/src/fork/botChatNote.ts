@@ -3,7 +3,7 @@ import type {
   OrchestrationV2ConversationMessage,
   OrchestrationV2TurnItem,
 } from "@t3tools/contracts";
-import { chatOf, unsentAnswers } from "@t3tools/shared/fork/botChat";
+import { chatOf, isWrittenToBot, unsentAnswers } from "@t3tools/shared/fork/botChat";
 import { isBotConversation, plainLine } from "@t3tools/shared/fork/botHighlight";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -40,7 +40,8 @@ export function chatNote(input: {
   const since = Math.max(
     0,
     ...recent.flatMap((item) =>
-      item.type === "user_message" && item.messageId !== message.id && !item.chat?.mirrored
+      // Only a written message carried a note, so only that told the bot of earlier reactions.
+      isWrittenToBot(item) && "messageId" in item && item.messageId !== message.id
         ? [ms(item)]
         : [],
     ),

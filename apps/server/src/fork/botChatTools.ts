@@ -14,7 +14,7 @@ import {
   type RunId,
   type ThreadId,
 } from "@t3tools/contracts";
-import { sentText, unsentAnswers } from "@t3tools/shared/fork/botChat";
+import { BOT_MESSAGE_PREFIX, sentText, unsentAnswers } from "@t3tools/shared/fork/botChat";
 import { isBotConversation } from "@t3tools/shared/fork/botHighlight";
 import * as Effect from "effect/Effect";
 import * as Semaphore from "effect/Semaphore";
@@ -180,7 +180,7 @@ const send = Effect.fn("BotChat.send")(function* (input: BotSendInput, activeRun
   if (last?.type === "assistant_message" && last.text === text && last.chat?.replyTo === replyTo)
     return { messageId: handleOf(last.messageId) };
   const random = yield* SecureRandom.SecureRandom;
-  const messageId = MessageId.make(`message:bot:${yield* random.uuidV4()}`);
+  const messageId = MessageId.make(`${BOT_MESSAGE_PREFIX}${yield* random.uuidV4()}`);
   yield* recordChat(threads, threadId, messageId, {
     type: "post",
     role: "assistant",
@@ -352,6 +352,17 @@ const mirror = Effect.fn("BotChat.mirror")(function* (input: MirrorInput) {
     return under === undefined || under === messageId ? {} : { replyTo: under };
   };
 
+  const edit = Effect.fnUntraced(function* (messageId: MessageId, words: string) {
+    const { storedEvents } = yield* recordChat(threads, threadId, messageId, {
+      type: "edit",
+      text: words,
+    });
+    return {
+      messageId,
+      outcome: storedEvents.length === 0 ? ("unchanged" as const) : ("changed" as const),
+    };
+  });
+
   if (input.existingMessageId !== undefined) {
     const messageId = input.existingMessageId;
     if (same !== undefined && same.messageId !== messageId)
@@ -375,8 +386,7 @@ const mirror = Effect.fn("BotChat.mirror")(function* (input: MirrorInput) {
 
   if (input.deliver === true && input.author !== "bot") {
     // Given to the bot already, by this call before or as a turn of its own.
-    if (same !== undefined && same.mirrored === null)
-      return { messageId: same.messageId, outcome: "unchanged" as const };
+    if (same !== undefined && same.mirrored === null) return yield* edit(same.messageId, text);
     const chat: BotChatFields = {
       source,
       shown: text,
@@ -405,16 +415,7 @@ const mirror = Effect.fn("BotChat.mirror")(function* (input: MirrorInput) {
     return { messageId, outcome: "delivered" as const, runId: sent.run.id };
   }
 
-  if (same !== undefined) {
-    const { storedEvents } = yield* recordChat(threads, threadId, same.messageId, {
-      type: "edit",
-      text,
-    });
-    return {
-      messageId: same.messageId,
-      outcome: storedEvents.length === 0 ? ("unchanged" as const) : ("changed" as const),
-    };
-  }
+  if (same !== undefined) return yield* edit(same.messageId, text);
   yield* recordChat(threads, threadId, id, {
     type: "post",
     role: input.author === "bot" ? "assistant" : "user",

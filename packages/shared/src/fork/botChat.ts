@@ -1,7 +1,7 @@
 import type { BotChatFields, MessageId, OrchestrationV2TurnItem } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 
-import { resolveT3McpToolId } from "../t3McpToolPresentation.ts";
+import { looksLikeInterimNarration } from "../orchestrationV2Timeline.ts";
 import {
   homeWidgetIdFromToolItem,
   htmlRenderFromToolItem,
@@ -18,22 +18,10 @@ import {
 import { botHighlight, isQuietText } from "./botHighlight.ts";
 
 type Item = OrchestrationV2TurnItem;
-type AssistantItem = Extract<Item, { readonly type: "assistant_message" }>;
 type Row = { readonly item: Item };
 
-/** Tools that only tidy up, so text after one is a sign-off and not news. */
-const TIDY_TOOLS: ReadonlySet<string> = new Set([
-  "bot_send",
-  "bot_react",
-  "bot_edit",
-  "close_question",
-  "page_user",
-  "request_secret",
-  "send_to_user",
-  "wake_me",
-  "t3_background_wait",
-  "t3_thread_organize",
-]);
+/** Names the messages bots send, so a caller that sees only ids can tell them from other text. */
+export const BOT_MESSAGE_PREFIX = "message:bot:";
 
 const LABELS = { result: "Result", question: "Question" } as const;
 
@@ -78,30 +66,23 @@ export const threadUnder = (item: Item): MessageId | undefined => {
   return item.chat?.replyTo ?? item.chat?.copyOf ?? item.messageId;
 };
 
-const isWork = (item: Item): boolean => {
-  switch (item.type) {
-    case "command_execution":
-    case "file_change":
-    case "file_search":
-    case "web_search":
-    case "subagent":
-    case "thread_created":
-      return true;
-    case "dynamic_tool":
-      return !TIDY_TOOLS.has(resolveT3McpToolId(item.toolName) ?? "");
-    default:
-      return false;
-  }
+/** What the agent must not hear of: copies it never got, and messages taken back. */
+export const isKeptFromAgent = (item: Item): boolean => {
+  const chat = chatOf(item);
+  return chat?.mirrored === true || chat?.deletedAt !== undefined;
 };
 
 const isSent = (item: Item) =>
-  item.type === "assistant_message" &&
-  (item.chat?.sent === true || item.chat?.source !== undefined);
+  item.type === "assistant_message" && (item.chat?.sent === true || item.chat?.mirrored === true);
 
 const isSilent = (text: string) => text.trim() === "" || isQuietText(text);
 
 function foldEntry(item: Item): TurnFoldReplyEntry | null {
-  if (item.type === "user_message") return isWrittenToBot(item) ? { kind: "steer" } : null;
+  if (item.type === "user_message")
+    return item.inputIntent === "steer" || item.inputIntent === "promoted_queued_to_steer"
+      ? { kind: "steer" }
+      : null;
+  if (isSent(item)) return null;
   if (item.type !== "assistant_message") {
     if (item.type === "checkpoint" || item.type === "system_notice" || item.type === "todo_list")
       return null;
@@ -119,57 +100,55 @@ function foldEntry(item: Item): TurnFoldReplyEntry | null {
   };
 }
 
-const squash = (text: string) => text.replaceAll(/[\s*_`#>]+/g, " ").trim();
+const words = (text: string) =>
+  text
+    .toLowerCase()
+    .match(/[\p{L}\p{N}]+/gu)
+    ?.filter((word) => word.length > 2 || /\d/.test(word)) ?? [];
 
-/** Whether text at `at` tells more than the last message sent, since work happened in between. */
-function isNews(part: readonly Item[], lastSent: number, at: number): boolean {
-  if (lastSent < 0) return true;
-  if (at < lastSent) return false;
-  // A long turn loads with its work folded into one row, which says how far it reaches.
-  const sentAt = part[lastSent]!.ordinal;
-  return part.some(
-    (item, index) =>
-      (index > lastSent && index < at && isWork(item)) ||
-      (item.deferredWork !== undefined && item.deferredWork.lastOrdinal > sentAt),
-  );
+const CLOSING_MAX = 260;
+/** "I've sent that to the chat": about a message, and no message itself. */
+const CLOSING =
+  /\b(?:sent|posted|shared) (?:it|that|this|them|both|(?:the|my) (?:answer|reply|message))\b|\b(?:in|to) the chat\b|\balready in the (?:conversation|thread)\b|\breacted to\b/i;
+
+/**
+ * Whether text beside sent messages says nothing they don't: the same words again, a remark that
+ * something was sent, or what the bot was about to do. In doubt it is an answer, and shows.
+ */
+function repeatsSent(text: string, sent: ReadonlySet<string>): boolean {
+  const own = words(text);
+  if (own.length > 0 && own.filter((word) => sent.has(word)).length >= own.length * 0.8)
+    return true;
+  return text.length <= CLOSING_MAX && (CLOSING.test(text) || looksLikeInterimNarration(text));
 }
 
 /**
- * Text a bot wrote without sending it, that the person must read all the same. An answer is never lost when a bot forgets the tool, has not switched to
- * it yet or has no tools at all: such a turn shows what a folded turn has always shown.
+ * Text a bot wrote without sending it, that the person must read all the same. An answer is never
+ * lost when a bot forgets the tool, has not switched to it yet or has no tools at all: such a turn
+ * shows what a folded turn has always shown.
  */
 export function unsentAnswers(items: readonly Item[], ended: boolean): ReadonlySet<string> {
   const shown = new Set<string>();
-  const sent = items.filter(isSent) as readonly AssistantItem[];
-  const wroteIt = (body: string) =>
-    sent.some((message) => squash(message.text).includes(squash(body)));
-  const starts = items.flatMap((item, index) => (isWrittenToBot(item) ? [index] : []));
-  if (starts[0] !== 0) starts.unshift(0);
-  const entries = items.map(foldEntry);
   const kept = new Set<string>();
   if (ended) {
-    const list = entries.filter((entry) => entry !== null);
+    const list = items.map(foldEntry).filter((entry) => entry !== null);
     for (const id of selectRetainedTurnFoldAssistantIds(list)) kept.add(id);
     for (const id of selectTurnFoldSteerAnswerIds(list)) kept.add(id);
     const terminal = list[findTerminalTurnFoldAssistantIndex(list)];
     if (terminal?.kind === "assistant") kept.add(terminal.id);
   }
-  for (const [index, start] of starts.entries()) {
-    const end = starts[index + 1] ?? items.length;
-    const part = items.slice(start, end);
-    const lastSent = part.findLastIndex(isSent);
-    for (const [at, item] of part.entries()) {
-      if (item.type !== "assistant_message" || isSent(item) || isSilent(item.text)) continue;
-      if (item.streaming) continue;
-      const highlight = botHighlight(item.text);
-      if (
-        item.delivery === "async" ||
-        (kept.has(item.id) && isNews(part, lastSent, at)) ||
-        (highlight !== null &&
-          (sent.length === 0 || (highlight.body !== item.text && !wroteIt(highlight.body))))
-      )
-        shown.add(item.id);
-    }
+  const sent = new Set(
+    items.flatMap((item) =>
+      item.type === "assistant_message" && isSent(item) ? words(item.text) : [],
+    ),
+  );
+  for (const item of items) {
+    if (item.type !== "assistant_message" || isSent(item) || isSilent(item.text)) continue;
+    if (item.streaming) continue;
+    // A labeled answer or a question is meant for the person wherever in the turn it stands.
+    const wanted =
+      item.delivery === "async" || kept.has(item.id) || botHighlight(item.text) !== null;
+    if (wanted && (sent.size === 0 || !repeatsSent(item.text, sent))) shown.add(item.id);
   }
   return shown;
 }
@@ -243,28 +222,27 @@ export function botChat<R extends Row>(
   for (const [runId, items] of runs)
     for (const id of unsentOfRun(items, isEnded(runId as NonNullable<Item["runId"]>)))
       unsent.add(id);
+  const isShown = ({ item }: R): boolean => {
+    if (item.type === "user_message")
+      return (
+        (isWrittenToBot(item) || item.chat?.mirrored === true) && item.chat?.copyOf === undefined
+      );
+    if (item.type === "assistant_message")
+      return isSent(item) || item.runId === null || unsent.has(item.id);
+    return isForPerson(item);
+  };
+  const said = rows.filter(isShown);
   const roots = new Set(
-    rows.flatMap(({ item }) =>
-      (item.type === "user_message" || item.type === "assistant_message") &&
-      chatOf(item)?.replyTo === undefined
-        ? [item.messageId as string]
-        : [],
+    said.flatMap(({ item }) =>
+      "messageId" in item && chatOf(item)?.replyTo === undefined ? [item.messageId as string] : [],
     ),
   );
   const main: R[] = [];
   const replies = new Map<string, R[]>();
   const heads = new Set<string>();
-  for (const row of rows) {
+  for (const row of said) {
     const { item } = row;
-    let root: MessageId | undefined;
-    if (item.type === "user_message") {
-      if (!isWrittenToBot(item) && item.chat?.mirrored !== true) continue;
-      if (item.chat?.copyOf !== undefined) continue;
-      root = item.chat?.replyTo;
-    } else if (item.type === "assistant_message") {
-      if (!isSent(item) && item.runId !== null && !unsent.has(item.id)) continue;
-      root = item.chat?.replyTo;
-    } else if (!isForPerson(item)) continue;
+    const root = chatOf(item)?.replyTo;
     if (root === undefined) {
       main.push(row);
       continue;

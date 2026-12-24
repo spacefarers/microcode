@@ -221,8 +221,8 @@ export const planBotChat = Effect.fn("BotChat.plan")(function* <E, F>(
             message: {
               ...message,
               text: item.text,
+              // Its times stay: a change made here is not the person writing again.
               ...(item.chat === undefined ? {} : { chat: item.chat }),
-              updatedAt: now,
             },
           }),
     } satisfies BotChatChange;
@@ -348,6 +348,16 @@ export const keepStoredChat = Effect.fnUntraced(function* (
     FROM orchestration_v2_projection_turn_items
     WHERE thread_id = ${payload.threadId} AND turn_item_id = ${payload.id}
   `;
-  const chat = rows[0]?.chat;
+  // A queued message has no row of its own until its turn starts, and what it carries is on the
+  // message alone.
+  const chat =
+    rows[0]?.chat ??
+    (payload.type === "user_message"
+      ? (yield* sql<{ readonly chat: string | null }>`
+          SELECT json_extract(payload_json, '$.chat') AS chat
+          FROM orchestration_v2_projection_messages
+          WHERE thread_id = ${payload.threadId} AND message_id = ${payload.messageId}
+        `)[0]?.chat
+      : undefined);
   return chat ? { ...event, payload: { ...payload, chat: yield* decodeChat(chat) } } : event;
 });

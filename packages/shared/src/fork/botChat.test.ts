@@ -1,0 +1,113 @@
+import {
+  type BotChatFields,
+  MessageId,
+  type OrchestrationV2TurnItem,
+  RunId,
+  ThreadId,
+  TurnItemId,
+} from "@t3tools/contracts";
+import * as DateTime from "effect/DateTime";
+import { describe, expect, it } from "vite-plus/test";
+
+import { botChat, sentText, unsentAnswers } from "./botChat.ts";
+
+const at = DateTime.makeUnsafe(0);
+let ordinal = 0;
+const item = (fields: object) =>
+  ({
+    id: TurnItemId.make(`item-${(ordinal += 1)}`),
+    threadId: ThreadId.make("bot"),
+    runId: RunId.make("run-1"),
+    nodeId: null,
+    providerThreadId: null,
+    providerTurnId: null,
+    nativeItemRef: null,
+    parentItemId: null,
+    ordinal,
+    status: "completed",
+    title: null,
+    startedAt: at,
+    completedAt: at,
+    updatedAt: at,
+    ...fields,
+  }) as OrchestrationV2TurnItem;
+const asks = (text: string, chat?: BotChatFields, inputIntent = "turn_start") =>
+  item({
+    type: "user_message",
+    messageId: MessageId.make(`asked:${text}`),
+    text,
+    attachments: [],
+    createdBy: "user",
+    creationSource: "web",
+    inputIntent,
+    ...(chat ? { chat } : {}),
+  });
+const says = (text: string, chat?: BotChatFields) =>
+  item({
+    type: "assistant_message",
+    messageId: MessageId.make(`said:${text}`),
+    text,
+    streaming: false,
+    ...(chat ? { chat, delivery: "async" } : {}),
+  });
+const works = () => item({ type: "command_execution", input: "ls" });
+const texts = (rows: readonly { readonly item: OrchestrationV2TurnItem }[]) =>
+  rows.map((row) => ("text" in row.item ? row.item.text : row.item.type));
+const view = (items: OrchestrationV2TurnItem[]) => {
+  const { main, replies } = botChat(
+    items.map((one) => ({ item: one })),
+    () => true,
+  );
+  return { main: texts(main), replies: [...replies.values()].map(texts) };
+};
+
+describe("text a bot did not send", () => {
+  const sent = { sent: true } as const;
+  it.each([
+    ["the last words of a turn without the tool", [asks("When?"), works(), says("At 10:15.")]],
+    [
+      "an answer after a sent remark, without work between",
+      [asks("When?"), says("Let me think about the standup.", sent), says("At 10:15.")],
+    ],
+    [
+      "an answer before a sent question",
+      [asks("When?"), says("At 10:15."), says("Question: Move it?", sent)],
+    ],
+    [
+      "an answer before a copy a bridge brought later",
+      [asks("When?"), says("At 10:15."), says("Good morning", { mirrored: true })],
+    ],
+    [
+      "a labeled answer in the middle of a turn",
+      [asks("When?"), says("Result: At 10:15."), works(), says("Cleaned up the calendar.")],
+    ],
+  ])("shows %s", (_name, items) => {
+    expect(view(items).main.some((text) => text.includes("At 10:15."))).toBe(true);
+  });
+
+  it.each([
+    ["a closing word", "(done)"],
+    ["the same words again", "Standup is at 10:15."],
+    ["a remark that it was sent", "I've sent that to the chat."],
+  ])("hides %s beside the sent answer", (_name, closing) => {
+    const items = [asks("When?"), says("Result: Standup is at **10:15**.", sent), says(closing)];
+    expect(unsentAnswers(items, true).size).toBe(0);
+  });
+});
+
+it("keeps a reply in reach while the message above it is not loaded", () => {
+  const under = { replyTo: MessageId.make("asked:Long ago") };
+  const replies = [asks("And now?", under), says("Now too.", { ...under, sent: true })];
+  expect(view(replies)).toEqual({ main: ["And now?"], replies: [["And now?", "Now too."]] });
+  expect(view([asks("Long ago"), ...replies])).toEqual({
+    main: ["Long ago"],
+    replies: [["And now?", "Now too."]],
+  });
+});
+
+it("labels what a bot sends the way older apps read it", () => {
+  expect(sentText({ text: "Ship it?", kind: "question", choices: ["Yes", "No"] })).toBe(
+    "Question: Ship it?\n\n1. Yes\n2. No",
+  );
+  expect(sentText({ text: "Question: Ship it?", kind: "question" })).toBe("Question: Ship it?");
+});

@@ -7,6 +7,7 @@ import {
   type RuntimeRequestId,
   type ThreadId,
 } from "@t3tools/contracts";
+import { isBotConversation } from "@t3tools/shared/fork/botHighlight";
 import { botMain, isBotGroup } from "@t3tools/shared/fork/threadBots";
 import { formatThreadLink } from "@t3tools/shared/threadLinks";
 import * as DateTime from "effect/DateTime";
@@ -24,7 +25,7 @@ import { runOutcome } from "../orchestration-v2/RestartBackgroundNote.ts";
 import * as RuntimePolicy from "../orchestration-v2/RuntimePolicy.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import { forkParked } from "../serverActivation.ts";
-import { answerOf, makeFollowBotChat } from "./botChatEvents.ts";
+import { answerOfRun, makeFollowBotChat } from "./botChatEvents.ts";
 import * as BotChatMode from "./botChatMode.ts";
 import { workPlace } from "./botChatPlaces.ts";
 import { recordBotNotes } from "./botNotes.ts";
@@ -158,7 +159,9 @@ const makeReports = Effect.gen(function* () {
       SELECT run.run_id AS "runId"
       FROM orchestration_v2_projection_messages AS message
       JOIN orchestration_v2_projection_runs AS run
-        ON run.thread_id = ${bot} AND run.requested_at <= message.created_at
+        ON run.thread_id = ${bot}
+        -- Started by then: a message queued meanwhile asked for nothing yet.
+        AND json_extract(run.payload_json, '$.startedAt') <= message.created_at
       WHERE message.thread_id = ${thread} AND message.role = 'user'
         AND json_extract(message.payload_json, '$.senderThreadId') = ${bot}
       ORDER BY message.created_at DESC, run.ordinal DESC
@@ -361,7 +364,9 @@ const makeReports = Effect.gen(function* () {
       const outcome = runOutcome(run);
       const answer =
         paused === null
-          ? answerOf(messages)
+          ? isBotConversation(thread.group)
+            ? yield* answerOfRun(projections, threadId, run.id)
+            : (messages.at(-1)?.text.trim() ?? "")
           : messages
               .map((message) => message.text.trim())
               .filter((text) => text !== "")

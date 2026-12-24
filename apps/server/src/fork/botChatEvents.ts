@@ -8,13 +8,14 @@ import {
   type ThreadId,
 } from "@t3tools/contracts";
 import { botChat, isWrittenToBot, unsentAnswers } from "@t3tools/shared/fork/botChat";
-import { isBotConversation, isQuietText } from "@t3tools/shared/fork/botHighlight";
+import { isBotConversation } from "@t3tools/shared/fork/botHighlight";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 
 import type { ProjectionStoreV2Shape } from "../orchestration-v2/ProjectionStore.ts";
 import type { ThreadManagementServiceShape } from "../orchestration-v2/ThreadManagementService.ts";
+import type { ThreadReads } from "./botChatRecord.ts";
 import { itemsOfRun } from "./botChatPlaces.ts";
 import { placeUnsent, reactAsBot } from "./botChatTools.ts";
 
@@ -44,14 +45,22 @@ export const unsentMessages = Effect.fn("BotChat.unsentMessages")(function* (
   return messages;
 });
 
-/** What the person read of a turn: what the bot sent, or else its last words. */
-export const answerOf = (messages: ReadonlyArray<OrchestrationV2ConversationMessage>): string => {
-  const sent = messages.filter(({ chat }) => chat?.sent === true);
-  return (sent.length === 0 ? messages.slice(-1) : sent)
-    .map(({ text }) => text.trim())
-    .filter((text) => text !== "" && !isQuietText(text))
+/** Everything the person read of a bot's turn, in the order it came. */
+export const answerOfRun = Effect.fn("BotChat.answerOfRun")(function* <E>(
+  projections: Pick<ThreadReads<E>, "getThreadRecords">,
+  threadId: ThreadId,
+  runId: OrchestrationV2Run["id"],
+) {
+  const items = yield* itemsOfRun(projections, threadId, runId);
+  const unsent = unsentAnswers(items, true);
+  return items
+    .flatMap((item) =>
+      item.type === "assistant_message" && (item.chat?.sent === true || unsent.has(item.id))
+        ? [item.text.trim()]
+        : [],
+    )
     .join("\n\n");
-};
+});
 
 /**
  * Follows bots' turns: marks the messages a bot has read, puts what it left unsent in its reply

@@ -291,9 +291,12 @@ export const startQuestions = Effect.fnUntraced(function* <E>(
     message.role === "assistant" &&
     (message.creationSource === "provider" || message.chat?.sent === true) &&
     !message.streaming &&
-    // Better wording of a question the person may have answered already.
-    message.chat?.editedAt === undefined &&
+    message.chat?.deletedAt === undefined &&
     asksQuestion(message.text);
+  /** A message filed, described, edited or taken back later: it asked, if at all, when it came. */
+  const isRewrite = ({ chat }: OrchestrationV2ConversationMessage) =>
+    chat !== undefined &&
+    (chat.sent !== true || chat.editedAt !== undefined || chat.deletedAt !== undefined);
   /** Text a bot with chat tools wrote beside them. Whether anybody reads it shows as the turn ends. */
   const isAside = (message: OrchestrationV2ConversationMessage) =>
     message.chat?.sent !== true && isChatOn(message.threadId);
@@ -337,7 +340,8 @@ export const startQuestions = Effect.fnUntraced(function* <E>(
         return readAsides(event.threadId, event.payload.id);
       if (event.type !== "message.updated") return Effect.void;
       const message = event.payload;
-      if (!asks(message) || isAside(message) || read.has(message.id)) return Effect.void;
+      if (!asks(message) || isAside(message) || isRewrite(message) || read.has(message.id))
+        return Effect.void;
       read.add(message.id);
       if (read.size > READ_KEPT) read.delete(read.values().next().value!);
       return readMessage(message);

@@ -1,3 +1,4 @@
+import { isKeptFromAgent } from "@t3tools/shared/fork/botChat"; // microcode
 import {
   type OrchestrationV2AppThread,
   OrchestrationV2ContextHandoff,
@@ -229,6 +230,7 @@ export const readForkHistoryItems = Effect.fn(
 });
 
 function summarizeDeltaItem(item: OrchestrationV2TurnItem): string | null {
+  if (isKeptFromAgent(item)) return null; // microcode
   switch (item.type) {
     case "user_message":
       return `- User: ${compactText(item.text)}`;
@@ -367,6 +369,7 @@ export const isSideChatContextHandoff = (handoff: OrchestrationV2ContextHandoff)
 
 function makeLegacyImportSummary(items: ReadonlyArray<OrchestrationV2TurnItem>): string {
   const sections = items.flatMap((item) => {
+    if (isKeptFromAgent(item)) return []; // microcode
     switch (item.type) {
       case "user_message":
         return [{ label: "User", body: item.text }];

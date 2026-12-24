@@ -22,6 +22,8 @@ import {
   type OrchestratorMcpThreadStatus,
   type OrchestratorMcpThreadTimelineItem,
 } from "@t3tools/contracts";
+import { BOT_MESSAGE_PREFIX } from "@t3tools/shared/fork/botChat"; // microcode
+import { isQuietText } from "@t3tools/shared/fork/botHighlight"; // microcode
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Console from "effect/Console";
 import * as Context from "effect/Context";
@@ -717,10 +719,17 @@ const runResultText = Effect.fn("cli.thread.runResultText")(function* (
     threadId,
     type === "assistant_message" ? "messages" : "activity",
   );
-  const item = items.findLast(
+  const replies = items.filter(
     (candidate) =>
       candidate.runId === runId && candidate.type === type && !isWithdrawnReply(candidate),
   );
+  // microcode: a bot that sends its answers ends its turn with a word nobody should read
+  const sent = replies.filter(({ messageId }) => messageId?.startsWith(BOT_MESSAGE_PREFIX));
+  if (sent.length > 0)
+    return (yield* Effect.forEach(sent, (item) => readFullText(tools, threadId, item))).join(
+      "\n\n",
+    );
+  const item = replies.findLast(({ text }) => !isQuietText(text ?? "")); // microcode
   return item === undefined ? null : yield* readFullText(tools, threadId, item);
 });
 
