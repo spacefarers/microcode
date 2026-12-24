@@ -229,8 +229,8 @@ const writtenAt = ({ item }: Row) => DateTime.toEpochMillis(item.startedAt ?? it
 
 /**
  * A bot's timeline as a conversation: what was said, without the work behind it. `isEnded` tells
- * whether a run is over. A reply whose thread starts before the loaded history stays in the main
- * list, so it is never out of reach.
+ * whether a run is over. While the message at the top of a thread is not loaded, the thread's first
+ * loaded reply stands in for it, so the thread is never out of reach.
  */
 export function botChat<R extends Row>(
   rows: readonly R[],
@@ -257,6 +257,7 @@ export function botChat<R extends Row>(
   );
   const main: R[] = [];
   const replies = new Map<string, R[]>();
+  const heads = new Set<string>();
   for (const row of rows) {
     const { item } = row;
     let root: MessageId | undefined;
@@ -269,13 +270,17 @@ export function botChat<R extends Row>(
       else if (unsent.has(item.id)) root = item.chat?.replyTo ?? unsent.get(item.id);
       else continue;
     } else if (!isForPerson(item)) continue;
-    if (root === undefined || !roots.has(root)) {
+    if (root === undefined) {
       main.push(row);
       continue;
     }
     const thread = replies.get(root);
     if (thread) thread.push(row);
     else replies.set(root, [row]);
+    if (roots.has(root) || heads.has(root) || chatOf(item)?.deletedAt !== undefined) continue;
+    if (chatOf(item)?.replyTo === undefined) continue;
+    heads.add(root);
+    main.push(row);
   }
   // A message taken back is gone, unless it heads replies that need their place.
   const isGone = ({ item }: R) =>
@@ -292,6 +297,12 @@ export function botChat<R extends Row>(
   }
   return { main: main.some(isGone) ? main.filter((row) => !isGone(row)) : main, replies };
 }
+
+/** The thread a message in the main list heads: its own, or the one it stands in for. */
+export const headedThread = (message: {
+  readonly id: MessageId;
+  readonly chat?: BotChatFields | undefined;
+}): MessageId => message.chat?.replyTo ?? message.id;
 
 /** Adds or takes back a reaction. The same list when nothing changes. */
 export function withReaction(

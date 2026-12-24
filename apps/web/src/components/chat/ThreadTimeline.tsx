@@ -46,7 +46,6 @@ export function ThreadTimeline({
     threadDetailRef,
     useTimelineVisibleTurnItems(threadDetailRef),
   );
-  const replyRoot = chat?.root ?? null;
   const optimisticMessages = useOwnMessages(entriesInput.optimisticMessages);
   const activeThreadKey = botChatViewKey(threadKey, chat);
   const remembered = peekRememberedThreadTimeline<ReadonlyArray<TimelineEntry>>(activeThreadKey);
@@ -86,9 +85,7 @@ export function ThreadTimeline({
               // Rewinding counts turns, and some have no message here.
               supportsConversationRollback: false,
               displayThreadKey: activeThreadKey ?? timelineProps.routeThreadKey,
-              ...(replyRoot !== null && displayedEntries.length > 0
-                ? { historyControls: undefined }
-                : {}),
+              ...(chat.root !== null && chat.isWhole ? { historyControls: undefined } : {}),
             })}
         syncing={syncing}
         timelineEntries={displayedEntries}

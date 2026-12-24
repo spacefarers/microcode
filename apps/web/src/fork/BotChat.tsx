@@ -10,7 +10,13 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import { botChat, type BotChat, QUICK_REACTIONS } from "@t3tools/shared/fork/botChat";
+import {
+  botChat,
+  type BotChat,
+  chatOf,
+  headedThread,
+  QUICK_REACTIONS,
+} from "@t3tools/shared/fork/botChat";
 import { isBotConversation, plainLine } from "@t3tools/shared/fork/botHighlight";
 import * as DateTime from "effect/DateTime";
 import { part, plural, T, useGT, useMessages } from "gt-react";
@@ -72,6 +78,8 @@ type Chat = {
   readonly replies: BotChat<OrchestrationV2ProjectedTurnItem>["replies"];
   /** The reply thread on screen, or null in the conversation itself. */
   readonly root: MessageId | null;
+  /** The thread's first message is loaded. */
+  readonly isWhole: boolean;
 };
 const ChatContext = createContext<Chat | null>(null);
 
@@ -91,15 +99,14 @@ export function useBotChatRows(
       ? EMPTY
       : new Set<string>(runs.flatMap((run) => (run.completedAt === null ? [run.id] : [])));
   const { main, replies } = botChat(rows, (runId) => !running.has(runId));
+  const top =
+    root === null
+      ? undefined
+      : main.find(({ item }) => "messageId" in item && item.messageId === root);
   return {
-    chat: { threadRef: ref, replies, root },
+    chat: { threadRef: ref, replies, root, isWhole: root === null || top !== undefined },
     rows:
-      root === null
-        ? main
-        : [
-            ...main.filter(({ item }) => "messageId" in item && item.messageId === root),
-            ...(replies.get(root) ?? []),
-          ],
+      root === null ? main : [...(top === undefined ? [] : [top]), ...(replies.get(root) ?? [])],
   };
 }
 
@@ -210,7 +217,7 @@ function Actions({ chat, message }: { chat: Chat; message: ChatMessage }) {
               size="xs"
               variant="ghost"
               aria-label={gt`Reply in thread`}
-              onClick={() => openReplies(chat.threadRef, messageId)}
+              onClick={() => openReplies(chat.threadRef, headedThread(message))}
             />
           }
           label={gt`Reply in thread`}
@@ -229,7 +236,7 @@ export const openReplies = (ref: ScopedThreadRef, messageId: MessageId) =>
 export function BotMessageFooter(props: { message: ChatMessage; end?: boolean }) {
   const chat = use(ChatContext);
   const { message } = props;
-  const replies = chat?.root === null ? chat.replies.get(message.id) : undefined;
+  const replies = chat?.root === null ? chat.replies.get(headedThread(message)) : undefined;
   const { source, reactions = [], deletedAt } = message.chat ?? {};
   if (chat === null || (!source && !replies && reactions.length === 0 && !deletedAt)) return null;
   return (
@@ -300,12 +307,15 @@ function Reactions({ chat, message }: { chat: Chat; message: ChatMessage }) {
 function RepliesLink(props: { chat: Chat; message: ChatMessage; replies: Rows }) {
   const gt = useGT();
   const m = useMessages();
-  const count = props.replies.filter(({ item }) => "messageId" in item).length;
+  const count = props.replies.filter(
+    ({ item }) => "messageId" in item && item.messageId !== props.message.id,
+  ).length;
+  if (count === 0) return null;
   const last = props.replies.at(-1)!.item;
   const at = DateTime.formatIso(last.startedAt ?? last.updatedAt);
   return (
     <span className="flex items-center gap-1.5">
-      <InlineButton onClick={() => openReplies(props.chat.threadRef, props.message.id)}>
+      <InlineButton onClick={() => openReplies(props.chat.threadRef, headedThread(props.message))}>
         {gt`${plural(
           { count },
           { one: part`${{ count }} reply`, other: part`${{ count }} replies` },
@@ -369,10 +379,12 @@ export function useBotChatFooter(ref: ScopedThreadRef | null) {
       own === undefined ? 0 : timeOf(own),
     );
     const fresh = replies.filter(
-      (row) =>
-        row.item.type === "assistant_message" && !row.item.chat?.mirrored && timeOf(row) > since,
+      (row) => row.item.type === "assistant_message" && timeOf(row) > since,
     );
-    const top = rows.find(({ item }) => "messageId" in item && item.messageId === root)?.item;
+    const top = rows.find(
+      ({ item }) =>
+        "messageId" in item && (item.messageId === root || chatOf(item)?.replyTo === root),
+    )?.item;
     if (fresh.length === 0 || (top?.type !== "user_message" && top?.type !== "assistant_message"))
       continue;
     unread.push({
