@@ -144,7 +144,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `packages/shared/src/favicon.ts`                                                       | M      | No Google favicon lookups for linked hosts                                                                                        |
 | `packages/contracts/src/settings.ts`                                                   | M      | Agent feedback off by default; default branch prefix `microcode`; bot question delay                                              |
 | `apps/server/src/cli/feedback.ts`                                                      | M      | Feedback reports stay local; no upstream team to send them to                                                                     |
-| `apps/server/src/mcp/{OrchestratorMcpService,toolkits/feedback/tools}.ts`              | M      | Feedback tool records locally and names no recipient; a bot's secret card does not wait                                           |
+| `apps/server/src/mcp/{OrchestratorMcpService,toolkits/feedback/tools}.ts`              | M      | Feedback tool records locally and names no recipient; a bot's secret card does not wait; a steer ends a wait                      |
 | `apps/server/src/provider/agentContextBudget.json`                                     | M      | Measured MCP tool list size after the fork's tool copy changes                                                                    |
 | `apps/server/src/orchestration-v2/Orchestrator.ts`                                     | M      | Feedback reports stay local; bot groups work with Thread groups off, keep their question stamp, file threads by botThreadMoves.ts |
 | `packages/client-runtime/src/{feedbackRequest,work-log/threadFeed}.ts`                 | M      | Feedback cards read as saved locally                                                                                              |
@@ -373,14 +373,14 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 
 ### Task steps
 
-| Path                                                         | Change | Reason                                                                                                 |
-| ------------------------------------------------------------ | ------ | ------------------------------------------------------------------------------------------------------ |
-| `packages/provider-core/src/server/taskSteps.ts`             | A      | Asks every agent to break work into short steps                                                        |
-| `apps/server/src/fork/claudeTaskSteps.ts`                    | A      | Turns on Claude's task tools and starts a new list for a new request                                   |
-| `apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts` | M      | Uses claudeTaskSteps.ts for the process environment and task list; a bot's question tool holds no turn |
-| `apps/web/src/fork/LiveTaskSteps.tsx`                        | A      | The agent's steps, checked off live under the working line                                             |
-| `apps/web/src/components/ChatView.tsx`                       | M      | Shows LiveTaskSteps at the end of the timeline                                                         |
-| `apps/web/src/components/chat/MessagesTimeline.logic.ts`     | M      | Hides duplicate active-run todo rows while LiveTaskSteps is shown                                      |
+| Path                                                         | Change | Reason                                                                                                                                      |
+| ------------------------------------------------------------ | ------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/provider-core/src/server/taskSteps.ts`             | A      | Asks every agent to break work into short steps                                                                                             |
+| `apps/server/src/fork/claudeTaskSteps.ts`                    | A      | Turns on Claude's task tools and starts a new list for a new request                                                                        |
+| `apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts` | M      | Uses claudeTaskSteps.ts for the process environment and task list; a bot's question tool holds no turn; a steer moves parallel commands too |
+| `apps/web/src/fork/LiveTaskSteps.tsx`                        | A      | The agent's steps, checked off live under the working line                                                                                  |
+| `apps/web/src/components/ChatView.tsx`                       | M      | Shows LiveTaskSteps at the end of the timeline                                                                                              |
+| `apps/web/src/components/chat/MessagesTimeline.logic.ts`     | M      | Hides duplicate active-run todo rows while LiveTaskSteps is shown                                                                           |
 
 ### Mobile
 
@@ -472,7 +472,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/server/src/scheduledTasks/webhookRoute.ts`                     | M      | Takes answers from bots' notifications                                                                               |
 | `apps/server/src/fork/closeQuestion.ts`                              | A      | `close_question`, offered to a bot's own conversation alone                                                          |
 | `apps/server/src/fork/openQuestionsNote.ts`                          | A      | Names a bot's open questions after each message that may answer one                                                  |
-| `apps/server/src/orchestration-v2/ProviderTurnControlService.ts`     | M      | A message steered into a bot's turn names its open questions                                                         |
+| `apps/server/src/orchestration-v2/ProviderTurnControlService.ts`     | M      | A message steered into a bot's turn names its open questions; marks automatic steers                                 |
 | `apps/server/src/orchestration-v2/ProviderTurnStartService.ts`       | M      | A message to a bot names its open questions                                                                          |
 | `apps/server/src/fork/serverBrowserProxy.ts`                         | A      | Parses optional `T3CODE_SERVER_BROWSER_PROXY` settings while keeping loopback previews direct                        |
 | `apps/server/src/preview/ServerBrowserContexts.ts`                   | M      | Applies optional server browser proxy, executable override, and desktop-Chrome footprint to headless sessions        |
@@ -483,6 +483,8 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/server/src/orchestration-v2/ProviderRuntimeRecoveryService.ts` | M      | A restart keeps a bot's secret cards open                                                                            |
 | `apps/server/src/orchestration-v2/RestartBackgroundNote.ts`          | M      | A bot's open secret card does not stop its cut turn from going on after a restart                                    |
 | `apps/server/src/secrets/SecretRequests.ts`                          | M      | A bot's card can be answered after the run that opened it                                                            |
+| `apps/server/src/fork/steerMoves.ts`                                 | A      | A steer moves running work to the background or ends a wait; notices do neither                                      |
+| `apps/server/src/peer/PeerForwarding.ts`                             | M      | A steer ends a wait on a thread in a linked environment                                                              |
 
 ### Web
 
@@ -593,7 +595,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `packages/shared/src/t3McpToolPresentation.ts`                           | M      | Names `wake_me` in the work log                                                                 |
 | `packages/provider-core/src/server/wakeInstructions.ts`                  | A      | Tells every agent to wait and watch with `wake_me`                                              |
 | `packages/provider-core/package.json`                                    | M      | Exports botInstructions.ts                                                                      |
-| `packages/provider-core/src/server/ProviderAdapter.ts`                   | M      | The runtime policy says when a thread is a bot's main one                                       |
+| `packages/provider-core/src/server/ProviderAdapter.ts`                   | M      | The runtime policy says when a thread is a bot's main one; `automatic` on a steer               |
 | `packages/provider-core/src/server/botInstructions.ts`                   | A      | What every bot is told: delegate, and keep its own thread small                                 |
 | `packages/provider-pi/src/server/adapter.ts`                             | M      | Hands Pi a bot's instructions when it starts                                                    |
 | `packages/provider-pi/src/server/mcpExtensionSource.ts`                  | M      | Adds a bot's instructions to Pi's system prompt                                                 |
@@ -621,6 +623,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `packages/shared/src/fork/botPush.ts`                                    | A      | What server and phone agree on about a bot's push; levels and mutes                             |
 | `packages/client-runtime/src/state/threadListRefresh.ts`                 | A      | Reconnects and resyncs every thread list, and says when it is done                              |
 | `packages/client-runtime/src/state/botSecretCard.ts`                     | A      | A bot's open secret cards as items web and mobile can show and answer                           |
+| `packages/provider-opencode/src/server/v2/adapter.ts`                    | M      | Notices leave running work in the foreground                                                    |
 
 ### Other
 

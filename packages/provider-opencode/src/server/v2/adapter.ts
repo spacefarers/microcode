@@ -5829,6 +5829,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
           if (
             state.active === turn &&
             !turn.interrupted &&
+            steerInput.automatic !== true && // microcode
             turn.steers.has(inboxID) &&
             [...turn.tools.values()].some((tool) => tool.canBackground)
           ) {

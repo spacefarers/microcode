@@ -263,6 +263,7 @@ import {
   t3CodeOrchestrationInstructions,
 } from "@t3tools/provider-core/server/orchestrationInstructions";
 import { buildBotInstructions } from "@t3tools/provider-core/server/botInstructions"; // microcode
+import { makeSteerMove, type SteerMove, steersMoveWork } from "../../fork/steerMoves.ts"; // microcode
 import { botAsksInMessage } from "../../fork/botAsksInMessage.ts"; // microcode
 import { buildRuntimeInstructions } from "@t3tools/provider-core/server/runtimeInstructions";
 import {
@@ -5919,6 +5920,7 @@ interface ActiveClaudeTurnContext {
       readonly text: string;
       /** The orchestrator requeues this steer if it stays unread, so nobody is asked to resend it. */
       readonly requeuedIfUnread: boolean;
+      readonly automatic: boolean; // microcode
       readonly liveQuery: ClaudeLiveQueryContext;
       readonly pdfReservation: Effect.Success<ReturnType<typeof reserveClaudePdfBudget>>;
       readonly appContextOffered: ReadonlyMap<string, string> | undefined;
@@ -5927,7 +5929,7 @@ interface ActiveClaudeTurnContext {
   >;
   // Claude may settle a turn with a result that echoes only a steer's uuid.
   readonly steerUuids: Set<string>;
-  readonly steerBackgroundMoves: Set<string>;
+  readonly steerBackgroundMoves: Map<string, SteerMove>; // microcode
   // Top-level tool uses without a result yet, in arrival order, keyed to their assistant message id.
   readonly unresolvedToolUseBatches: Map<string, string>;
   // A completed result whose turn stays open while Claude still holds a steer; it settles the
@@ -6032,6 +6034,8 @@ interface ActiveClaudeToolCall {
   readonly startedAt: DateTime.Utc;
   readonly presentation?: ClaudeToolPresentation;
   backgrounded?: boolean;
+  /** microcode: Claude runs it as a foreground task, so it has started and can move. */
+  foregroundTask?: boolean;
 }
 
 interface ClaudeSubagentProjectionTarget {
@@ -11052,12 +11056,23 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
 
         // Claude Code starts the next call of a batch as soon as one moves to the background,
         // so a call that later calls in its batch wait on has to finish in the foreground.
+        // microcode: a later call that already runs beside it waits on nothing.
+        const hasStarted = (context: ActiveClaudeTurnContext, toolUseId: string) => {
+          const call = context.toolCalls.get(toolUseId);
+          return (
+            call?.foregroundTask === true ||
+            call?.backgrounded === true ||
+            [...context.subagentsByTaskId.values()].some(
+              (subagent) => subagent.runToolUseId === toolUseId,
+            )
+          );
+        };
         const hasLaterCallInBatch = (context: ActiveClaudeTurnContext, toolUseId: string) => {
           const batch = context.unresolvedToolUseBatches.get(toolUseId);
           if (batch === undefined) return false;
           let after = false;
           for (const [id, other] of context.unresolvedToolUseBatches) {
-            if (after && other === batch) return true;
+            if (after && other === batch && !hasStarted(context, id)) return true; // microcode
             if (id === toolUseId) after = true;
           }
           return false;
@@ -11069,22 +11084,36 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           context: ActiveClaudeTurnContext,
           live: ClaudeLiveQueryContext,
         ) {
-          if (context.pendingSteers.size === 0) return;
+          if (!steersMoveWork(context.pendingSteers)) return; // microcode
           const schedule = Effect.fnUntraced(function* (
             toolUseId: string,
             startedAt: DateTime.Utc,
+            registered: boolean, // microcode
             isForeground: () => boolean,
             onMoved: Effect.Effect<void>,
           ) {
-            if (context.steerBackgroundMoves.has(toolUseId) || !isForeground()) return;
-            context.steerBackgroundMoves.add(toolUseId);
-            const delay =
-              DateTime.toEpochMillis(startedAt) +
-              STEER_TOOL_GRACE_MS -
-              (yield* Clock.currentTimeMillis);
+            if (!isForeground()) return;
+            // microcode: a registered call moves now, not after the grace or the next retry
+            const pending = context.steerBackgroundMoves.get(toolUseId);
+            if (pending !== undefined) {
+              if (registered) yield* pending.hurry;
+              return;
+            }
+            const steerMove = yield* makeSteerMove;
+            const release = () => {
+              if (context.steerBackgroundMoves.get(toolUseId) === steerMove) {
+                context.steerBackgroundMoves.delete(toolUseId);
+              }
+            };
+            context.steerBackgroundMoves.set(toolUseId, steerMove);
+            const delay = registered
+              ? 0
+              : DateTime.toEpochMillis(startedAt) +
+                STEER_TOOL_GRACE_MS -
+                (yield* Clock.currentTimeMillis);
             const move = Effect.gen(function* () {
               if (
-                context.pendingSteers.size === 0 ||
+                !steersMoveWork(context.pendingSteers) || // microcode
                 context.steersClosed ||
                 live.stopping ||
                 (yield* Ref.get(activeTurn)) !== context ||
@@ -11093,33 +11122,37 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                 !isForeground() ||
                 hasLaterCallInBatch(context, toolUseId)
               ) {
+                release(); // microcode: the event that clears the way must find no pending move
                 return;
               }
               const moved = yield* live.query.backgroundTasks(toolUseId);
               if (moved && isForeground()) yield* onMoved;
               return moved;
             });
-            yield* move.pipe(
-              Effect.repeat({
-                schedule: Schedule.spaced("1 second"),
-                while: (moved) => moved === false,
-              }),
+            // microcode: each pause ends early when Claude registers the call
+            const attempts = move.pipe(
+              Effect.tap((moved) => (moved === false ? steerMove.pause(1_000) : Effect.void)),
+              Effect.repeat({ while: (moved) => moved === false }),
               Effect.timeoutOption(STEER_MOVE_RETRY_WINDOW),
-              Effect.delay(Math.max(0, delay)),
+            );
+            yield* steerMove.pause(Math.max(0, delay)).pipe(
+              Effect.andThen(attempts),
               Effect.catch((cause) =>
                 Effect.logWarning("orchestration-v2.claude-steer-background-task-failed", {
                   toolUseId,
                   cause,
                 }),
               ),
-              Effect.ensuring(Effect.sync(() => context.steerBackgroundMoves.delete(toolUseId))),
+              Effect.ensuring(Effect.sync(release)),
               Effect.forkIn(sessionScope),
             );
           });
 
           for (const [toolUseId, call] of context.toolCalls) {
             if (
-              (call.toolName !== "Bash" &&
+              // microcode: whatever Claude runs as a foreground task can move, whatever its name
+              (call.foregroundTask !== true &&
+                call.toolName !== "Bash" &&
                 call.toolName !== "PowerShell" &&
                 call.toolName !== "Task") ||
               inputRecordValue(call.input, "run_in_background") === true
@@ -11129,6 +11162,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             yield* schedule(
               toolUseId,
               call.startedAt,
+              call.foregroundTask === true, // microcode
               () => {
                 const current = context.toolCalls.get(toolUseId);
                 return current !== undefined && !current.backgrounded;
@@ -11154,6 +11188,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             yield* schedule(
               toolUseId,
               subagent.task.startedAt,
+              true, // microcode
               () => {
                 const current = Ref.getUnsafe(sessionSubagentsByTaskId).get(taskId);
                 return (
@@ -13556,6 +13591,10 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               if (tailedCall !== undefined && message.is_backgrounded === true) {
                 tailedCall.backgrounded = true;
               }
+              // microcode
+              if (tailedCall !== undefined && message.is_backgrounded !== true) {
+                tailedCall.foregroundTask = true;
+              }
               if (
                 liveQuery.taskOutputRoot !== undefined &&
                 message.task_type === "local_bash" &&
@@ -14044,6 +14083,11 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                 }).pipe(Effect.orDie);
               }
             }
+          }
+
+          // microcode: a finished call can be the one an earlier call in its batch was kept for
+          if (message.type === "user" && context.pendingSteers.size > 0) {
+            yield* scheduleSteerBackgroundMoves(context, liveQuery);
           }
 
           const assistantParentToolUseId = parentToolUseIdFromSdkMessage(message);
@@ -16269,7 +16313,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               heldRootFrames: [],
               pendingSteers: new Map(),
               steerUuids: new Set(),
-              steerBackgroundMoves: new Set(),
+              steerBackgroundMoves: new Map(), // microcode
               unresolvedToolUseBatches: new Map(),
               heldResult: undefined,
               executedModel: undefined,
@@ -16824,6 +16868,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               messageId,
               text: turnInput.message.text,
               requeuedIfUnread,
+              automatic: turnInput.automatic === true, // microcode
               liveQuery: existing,
               pdfReservation,
               appContextOffered,

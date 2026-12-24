@@ -40,7 +40,7 @@ See [images and videos](#images-and-videos-in-messages) for previewing and savin
 Choose your default follow-up behavior in **Settings → Chat → Follow-up behavior** (per client):
 
 - **Queue**: Holds the message on the server for the next turn.
-- **Steer**: Injects the message into the running turn (when supported by the agent).
+- **Steer**: Injects the message into the running turn (when supported by the agent). If the agent is waiting for another thread or a delegated task, it stops waiting and reads your message; the other work continues.
 
 Shortcuts while a turn is running:
 

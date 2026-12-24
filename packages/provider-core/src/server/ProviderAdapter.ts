@@ -715,6 +715,11 @@ export interface ProviderAdapterSteerInput {
    * that could not be submitted as `cancelled`, and tell nobody to resend one dropped unread.
    */
   readonly requeuedIfUnread?: boolean;
+  /**
+   * microcode: nobody chose to steer now, as with a background result or a scheduled message. The
+   * adapter leaves running work in the foreground, and the agent reads this between steps.
+   */
+  readonly automatic?: boolean;
 }
 
 export interface ProviderAdapterInterruptInput {
