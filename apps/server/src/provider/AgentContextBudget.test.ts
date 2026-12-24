@@ -353,6 +353,10 @@ it.layer(layerAdvertisedTools)("AgentContextBudget", (it) => {
           ["send_to_user", { "anthropic/alwaysLoad": true }],
           ["page_user", { "anthropic/alwaysLoad": true }], // microcode: bots alone are offered it
           ["close_question", { "anthropic/alwaysLoad": true }], // microcode: and this one
+          // microcode: and these, once they have switched to them
+          ["bot_send", { "anthropic/alwaysLoad": true }],
+          ["bot_react", { "anthropic/alwaysLoad": true }],
+          ["bot_edit", { "anthropic/alwaysLoad": true }],
         ]);
       }),
   );
@@ -376,6 +380,7 @@ it.layer(layerAdvertisedTools)("AgentContextBudget", (it) => {
                   enabledWhen !== McpInvocationContext.hiddenFromThreads &&
                   enabledWhen !== McpInvocationContext.linkedCallersOnly &&
                   enabledWhen !== McpInvocationContext.botConversationsOnly && // microcode
+                  enabledWhen !== McpInvocationContext.botChatOnly && // microcode
                   // microcode: only conversations from before keep these
                   enabledWhen !== McpInvocationContext.onlyWithScheduling &&
                   enabledWhen !== McpInvocationContext.onlyWithSchedulingOrOutside

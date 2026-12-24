@@ -592,6 +592,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/web/src/components/chat/RightPanelSurfaceContent.tsx`      | M      | Shows a reply thread in the side panel                                                               |
 | `apps/web/src/components/chat/ThreadTimeline.tsx`                | M      | Shows a bot's messages without the work behind them, in the conversation or in one reply thread      |
 | `apps/web/src/fork/BotChat.tsx`                                  | A      | A bot's conversation as a chat: rows, reactions, replies, the app a message came from, Show activity |
+| `apps/web/src/fork/botActivity.ts`                               | A      | Which bots show the work behind their messages                                                       |
 | `apps/web/src/fork/BotReplyPane.tsx`                             | A      | One reply thread of a bot in the side panel                                                          |
 | `apps/web/src/reopenClosedView.ts`                               | M      | Reopens a closed replies tab                                                                         |
 | `apps/web/src/rightPanelStore.ts`                                | M      | The replies tab, which shows the reply thread opened last                                            |

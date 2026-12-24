@@ -22,7 +22,6 @@ import * as DateTime from "effect/DateTime";
 import { part, plural, T, useGT, useMessages } from "gt-react";
 import { MessageSquareReplyIcon, MessagesSquareIcon, SmilePlusIcon } from "lucide-react";
 import { createContext, type ReactNode, use, useEffect, useEffectEvent } from "react";
-import { create } from "zustand";
 
 import { Button, InlineButton } from "../components/ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../components/ui/popover";
@@ -42,23 +41,9 @@ import { threadEnvironment } from "../state/threads";
 import { useAtomCommand } from "../state/use-atom-command";
 import { formatDayAwareTimestamp } from "../timestampFormat";
 import type { ChatMessage } from "../types";
+import { useActivityShown } from "./botActivity";
 
 type Rows = ReadonlyArray<OrchestrationV2ProjectedTurnItem>;
-
-/** Bots whose work the person chose to see, for as long as the window is open. */
-const useActivityShown = create<{ readonly keys: ReadonlySet<string> }>(() => ({
-  keys: new Set(),
-}));
-
-export const isBotActivityShown = (ref: ScopedThreadRef) =>
-  useActivityShown.getState().keys.has(scopedThreadKey(ref));
-
-export const toggleBotActivity = (ref: ScopedThreadRef) =>
-  useActivityShown.setState(({ keys }) => {
-    const next = new Set(keys);
-    if (!next.delete(scopedThreadKey(ref))) next.add(scopedThreadKey(ref));
-    return { keys: next };
-  });
 
 /** Set in a panel that shows one reply thread of the bot instead of the whole conversation. */
 export const BotReplyRootContext = createContext<MessageId | null>(null);
