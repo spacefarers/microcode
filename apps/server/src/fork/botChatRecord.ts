@@ -155,7 +155,7 @@ export const planBotChat = Effect.fn("BotChat.plan")(function* <E, F>(
     // the last one the timeline still shows.
     const run =
       runs.findLast(({ status }) => ACTIVE.includes(status)) ??
-      runs.findLast(({ status }) => status !== "rolled_back" && status !== "queued");
+      runs.findLast(({ status, startedAt }) => status !== "rolled_back" && startedAt !== null);
     const written = change.at === undefined ? now : DateTime.make(change.at).pipe(Option.getOrNull);
     if (written === null)
       return yield* new BotChatRefusedError({ detail: `\`at\` is no time: ${change.at}` });
