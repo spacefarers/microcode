@@ -238,6 +238,8 @@ export interface StartThreadTurnInput extends ThreadCommandInput {
   readonly dispatchMode?: "auto" | "queue" | "steer" | "restart" | "start";
   /** Start a new provider session; needs the server's `freshContext` capability. */
   readonly freshContext?: boolean;
+  /** microcode: the reply thread of a bot's conversation it goes in; needs `botChat`. */
+  readonly chat?: { readonly replyTo: MessageId } | undefined;
   /** Defaults to true. Callers with their own retry queue opt out so a dead socket fails fast. */
   readonly resendAfterSocketLoss?: boolean;
 }
@@ -801,6 +803,25 @@ export const markThreadUnread = Effect.fn("EnvironmentCommands.markThreadUnread"
   });
 });
 
+// microcode
+export interface ReactToMessageInput extends ThreadCommandInput {
+  readonly messageId: MessageId;
+  readonly emoji: string;
+  readonly remove?: boolean;
+}
+export const reactToMessage = Effect.fn("EnvironmentCommands.reactToMessage")(function* (
+  input: ReactToMessageInput,
+) {
+  return yield* dispatch({
+    type: "message.react",
+    commandId: yield* allocateCommandId(input),
+    threadId: input.threadId,
+    messageId: input.messageId,
+    emoji: input.emoji,
+    ...(input.remove === undefined ? {} : { remove: input.remove }),
+  });
+});
+
 export const updateThreadMetadata = Effect.fn("EnvironmentCommands.updateThreadMetadata")(
   function* (input: UpdateThreadMetadataInput) {
     const commandId = yield* allocateCommandId(input);
@@ -996,6 +1017,7 @@ export const startThreadTurn = Effect.fn("EnvironmentCommands.startThreadTurn")(
           ? {}
           : { sourcePlanRef: input.sourceProposedPlan }),
         ...(input.freshContext ? { freshContext: true } : {}),
+        ...(input.chat === undefined ? {} : { chat: input.chat }), // microcode
         dispatchMode: { type: "start_immediately" },
       },
       resend,
@@ -1026,6 +1048,7 @@ export const startThreadTurn = Effect.fn("EnvironmentCommands.startThreadTurn")(
         ? {}
         : { sourcePlanRef: input.sourceProposedPlan }),
       ...(input.freshContext ? { freshContext: true } : {}),
+      ...(input.chat === undefined ? {} : { chat: input.chat }), // microcode
       ...(requestedMode !== "queue" ? { deliveryIntent: requestedMode } : {}),
       dispatchMode,
     },

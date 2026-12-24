@@ -3,7 +3,13 @@ import {
   scopedThreadKey,
   scopeThreadRef,
 } from "@t3tools/client-runtime/environment";
-import { EnvironmentId, RunId, ThreadId, type ScopedThreadRef } from "@t3tools/contracts";
+import {
+  EnvironmentId,
+  MessageId,
+  RunId,
+  ThreadId,
+  type ScopedThreadRef,
+} from "@t3tools/contracts";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
@@ -124,12 +130,25 @@ export type RightPanelSurface =
       title: string;
     };
 
-export type ThreadSurface = { id: `thread:${string}`; kind: "thread"; threadId: ThreadId };
+export type ThreadSurface = {
+  id: `thread:${string}`;
+  kind: "thread";
+  threadId: ThreadId;
+  replyTo?: MessageId; // microcode: one reply thread of the bot this panel is beside
+};
 
 const threadSurface = (threadId: ThreadId): ThreadSurface => ({
   id: `thread:${threadId}`,
   kind: "thread",
   threadId,
+});
+
+// microcode: one tab, whichever thread of replies it shows
+const repliesSurface = (threadId: ThreadId, replyTo: MessageId): ThreadSurface => ({
+  id: `thread:${threadId}:replies`,
+  kind: "thread",
+  threadId,
+  replyTo,
 });
 
 /**
@@ -139,6 +158,9 @@ const threadSurface = (threadId: ThreadId): ThreadSurface => ({
 export function decodeThreadSurface(surface: object): ThreadSurface | null {
   const { kind, threadId } = surface as Record<string, unknown>;
   if ((kind !== "thread" && kind !== "side-chat") || typeof threadId !== "string") return null;
+  // microcode
+  if ("replyTo" in surface && typeof surface.replyTo === "string")
+    return repliesSurface(ThreadId.make(threadId), MessageId.make(surface.replyTo));
   return threadId === "" ? null : threadSurface(ThreadId.make(threadId));
 }
 
@@ -218,6 +240,7 @@ interface RightPanelStoreState {
   ) => void;
   /** Opens a side chat or subagent of `ref`'s environment as a tab; `ref` itself has no tab. */
   openThread: (ref: ScopedThreadRef, threadId: ThreadId) => void;
+  openReplies: (ref: ScopedThreadRef, replyTo: MessageId) => void; // microcode
   openLinkedThread: (ref: ScopedThreadRef, target: LinkedThreadTarget) => void;
   /** Records the title the linked environment gave, so the tab and a reopened one show it. */
   setLinkedThreadTitle: (ref: ScopedThreadRef, surfaceId: string, title: string) => void;
@@ -1157,6 +1180,13 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
             : userAction(state, scopedThreadKey(ref), (current) =>
                 upsertSurface(current, threadSurface(threadId)),
               ),
+        ),
+      // microcode
+      openReplies: (ref, replyTo) =>
+        set((state) =>
+          userAction(state, scopedThreadKey(ref), (current) =>
+            upsertSurface(current, repliesSurface(ref.threadId, replyTo)),
+          ),
         ),
       openLinkedThread: (ref, target) =>
         set((state) =>

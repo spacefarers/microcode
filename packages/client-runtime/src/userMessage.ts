@@ -1,4 +1,5 @@
 import {
+  type BotChatFields, // microcode
   type ChatAttachment,
   type ChatFileAttachment,
   type ComposerContextRecord,
@@ -143,6 +144,7 @@ export function resolveUserMessagePresentation(message: {
   readonly creationSource?: OrchestrationV2CreationSource;
   readonly scheduledTaskId?: ScheduledTaskId | undefined;
   readonly context?: { readonly guest?: GuestMessageAttribution | undefined } | undefined;
+  readonly chat?: BotChatFields | undefined; // microcode
 }): {
   readonly text: string;
   readonly attribution: "automation" | "agent" | "t3code" | "guest" | null;
@@ -153,6 +155,15 @@ export function resolveUserMessagePresentation(message: {
   if (message.role !== "user") {
     return { text: message.text, attribution: null, scheduledTaskId: undefined };
   }
+  // microcode: from another app, by the owner or somebody named; its header is for the agent
+  const { source, shown } = message.chat ?? {};
+  if (source !== undefined)
+    return {
+      text: shown ?? message.text,
+      attribution: source.author === undefined ? null : "guest",
+      scheduledTaskId: undefined,
+      ...(source.author === undefined ? {} : { guestName: source.author }),
+    };
   // The stored text names the guest for the agent; people see the guest's own words.
   const guest = message.context?.guest;
   if (guest !== undefined) {

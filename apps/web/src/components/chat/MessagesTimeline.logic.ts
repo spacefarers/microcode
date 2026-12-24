@@ -1965,6 +1965,7 @@ export function deriveMessagesTimelineRows(
     worktreeSetup?: WorktreeSetupSnapshot | null;
     toolCallVisibility?: ToolCallVisibility;
     revealedMessageId?: MessageId | null;
+    conversation?: boolean | undefined; // microcode: every row was said to somebody, so none folds
   },
   resolve: MessageResolver = mSource,
 ): MessagesTimelineRow[] {
@@ -2034,7 +2035,7 @@ export function deriveMessagesTimelineRows(
     activeVisualResponseRunIds,
   );
   const turnGroups =
-    input.toolCallVisibility === "zen"
+    input.toolCallVisibility === "zen" || input.conversation // microcode
       ? null
       : groupTimelineEntriesByTurn(timelineEntries, undefined, separateWakeRunIds);
   const foldsByAnchorEntryId =
@@ -2831,7 +2832,7 @@ export function deriveMessagesTimelineRows(
 
     const showAssistantMeta =
       timelineEntry.message.role === "assistant" &&
-      terminalAssistantMessageIds.has(timelineEntry.message.id) &&
+      (terminalAssistantMessageIds.has(timelineEntry.message.id) || input.conversation === true) && // microcode
       !assistantResponseStillInProgress;
 
     nextRows.push({

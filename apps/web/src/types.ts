@@ -90,6 +90,7 @@ export interface ChatMessage {
   readonly createdAt: string;
   readonly updatedAt: string;
   readonly inputIntent?: OrchestrationV2UserMessageInputIntent | undefined;
+  readonly chat?: import("@t3tools/contracts").BotChatFields | undefined; // microcode
 }
 
 export interface ProposedPlan {

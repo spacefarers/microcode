@@ -9,6 +9,12 @@ import {
   resolveThreadSwitchTimeline,
   timelineHasEphemeralPreviewUrls,
 } from "../ChatView.logic";
+import {
+  BotChatProvider,
+  botChatViewKey,
+  useBotChatRows,
+  useOwnMessages,
+} from "../../fork/BotChat"; // microcode
 import { MessagesTimeline } from "./MessagesTimeline";
 
 /**
@@ -21,7 +27,7 @@ export function ThreadTimeline({
   threadDetailRef,
   entriesInput,
   draftEntries,
-  activeThreadKey,
+  activeThreadKey: threadKey, // microcode
   syncing,
   detailLoading,
   ...timelineProps
@@ -35,12 +41,20 @@ export function ThreadTimeline({
   syncing: boolean;
   detailLoading: boolean;
 }) {
-  const visibleTurnItems = useTimelineVisibleTurnItems(threadDetailRef);
+  // microcode: a bot's conversation shows what was said, and a reply panel one thread of it
+  const { rows: visibleTurnItems, chat } = useBotChatRows(
+    threadDetailRef,
+    useTimelineVisibleTurnItems(threadDetailRef),
+  );
+  const replyRoot = chat?.root ?? null;
+  const optimisticMessages = useOwnMessages(entriesInput.optimisticMessages);
+  const activeThreadKey = botChatViewKey(threadKey, chat);
   const remembered = peekRememberedThreadTimeline<ReadonlyArray<TimelineEntry>>(activeThreadKey);
   const serverEntries = useIncrementalTimelineEntries(
     activeThreadKey,
     {
       ...entriesInput,
+      optimisticMessages, // microcode
       visibleTurnItems,
     },
     remembered,
@@ -60,6 +74,25 @@ export function ThreadTimeline({
     rememberReadyThreadTimeline({ threadKey: activeThreadKey, entries });
   }, [activeThreadKey, detailLoading, entries]);
   return (
-    <MessagesTimeline {...timelineProps} syncing={syncing} timelineEntries={displayedEntries} />
+    <BotChatProvider chat={chat}>
+      <MessagesTimeline
+        {...timelineProps}
+        // microcode: no working line, and a list position of its own for each view
+        {...(chat === null
+          ? {}
+          : {
+              isWorking: false,
+              conversation: true,
+              // Rewinding counts turns, and some have no message here.
+              supportsConversationRollback: false,
+              displayThreadKey: activeThreadKey ?? timelineProps.routeThreadKey,
+              ...(replyRoot !== null && displayedEntries.length > 0
+                ? { historyControls: undefined }
+                : {}),
+            })}
+        syncing={syncing}
+        timelineEntries={displayedEntries}
+      />
+    </BotChatProvider>
   );
 }

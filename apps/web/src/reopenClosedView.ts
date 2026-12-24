@@ -158,7 +158,8 @@ export async function reopenClosedView(
       panels.openIssue(ref, surface);
       break;
     case "thread":
-      panels.openThread(ref, surface.threadId);
+      if (surface.replyTo) panels.openReplies(ref, surface.replyTo); // microcode
+      else panels.openThread(ref, surface.threadId);
       break;
     case "linked-thread":
       panels.openLinkedThread(ref, surface);

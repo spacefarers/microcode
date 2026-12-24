@@ -28,6 +28,7 @@ import { serverEnvironment } from "../../state/server";
 import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
 import { composerFileLinksToPlainText } from "@t3tools/shared/composerInlineTokens";
 import { memo, use, useState, type ReactNode } from "react";
+import { BotMessageActions, BotMessageFooter } from "../../fork/BotChat"; // microcode
 import { animateSentMessage } from "./sendFlight"; // microcode
 import {
   createMessageAttachmentPreviewProjector,
@@ -1103,6 +1104,7 @@ function UserTimelineRow({
         {typeof revertTurnCount === "number" && (
           <RevertUserMessageButton turnCount={revertTurnCount} messageId={row.message.id} />
         )}
+        <BotMessageActions message={row.message} /> {/* microcode */}
         {copyText && (
           <MessageCopyButton
             text={contextClipboardFragment ? copyText : plainText}
@@ -1384,6 +1386,7 @@ function UserTimelineRow({
           </div>
         ) : null}
       </div>
+      <BotMessageFooter message={row.message} end /> {/* microcode */}
       <UserMessageProjectedStatus row={row} />
       {note ? (
         <div className="flex w-full max-w-[80%] min-w-0 flex-wrap-reverse items-center justify-end gap-x-2 pe-1">

@@ -732,6 +732,7 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
         createdAt,
         updatedAt: DateTime.formatIso(item.updatedAt),
         ...(item.type === "user_message" ? { inputIntent: item.inputIntent } : {}),
+        ...(item.chat === undefined ? {} : { chat: item.chat }), // microcode
       };
       committedMessageIds.add(message.id);
       entries.push({

@@ -475,6 +475,7 @@ import { pastedSecretReferenceFiles } from "@t3tools/client-runtime/secret-reque
 import { useDraftEnvironmentRouting } from "./chat/useDraftEnvironmentRouting";
 import { branchMismatchBannerItem, extensionStatusBannerItem } from "./chat/ThreadActivityBanners";
 import { ThreadNow, ThreadNowLine, ThreadSyncStatus } from "./chat/ThreadNow"; // microcode: ThreadNowLine
+import { UnreadReplies, useBotChatFooter, useBotReplyDraft } from "../fork/BotChat"; // microcode
 import { useThreadWake } from "../fork/useThreadWake"; // microcode
 import { EarlierBotQuestions, useEarlierBotQuestions } from "../fork/BotQuestions"; // microcode
 import { OpenSecretCards } from "../fork/OpenSecretCards"; // microcode
@@ -677,8 +678,9 @@ export default function ChatView(props: ChatViewProps) {
   const environmentById = new Map(
     environments.map((environment) => [environment.environmentId, environment]),
   );
+  const replyDraftTarget = useBotReplyDraft(routeThreadRef); // microcode
   const baseComposerDraftTarget: ScopedThreadRef | DraftId =
-    routeKind === "server" ? routeThreadRef : props.draftId;
+    replyDraftTarget ?? (routeKind === "server" ? routeThreadRef : props.draftId); // microcode
   const draftThread = useComposerDraftStore((store) =>
     routeKind === "server"
       ? store.getDraftSessionByRef(routeThreadRef)
@@ -3957,19 +3959,26 @@ export default function ChatView(props: ChatViewProps) {
   // The end of the timeline holds the thread's present and next turns: what it is doing now,
   // its lifecycle status, guest messages awaiting you, then your queued messages.
   // microcode: the agent's steps, live under the working line
-  const liveSteps = liveTaskList(findLatestTaskList(serverProjection), {
-    id: activeLatestRun?.runId ?? null,
-    isWorking,
-  });
+  const botChatView = useBotChatFooter(isServerThread ? activeThreadRef : null);
+  const liveSteps = botChatView
+    ? null
+    : liveTaskList(findLatestTaskList(serverProjection), {
+        id: activeLatestRun?.runId ?? null,
+        isWorking,
+      });
   const wakeNow = useThreadWake(environmentId, isServerThread ? activeThreadRef : null); // microcode
   // microcode: a bot's open questions that are not its last message
   const earlierQuestions = useEarlierBotQuestions(
-    isServerThread ? activeThreadRef : null,
-    serverProjection?.messages.at(-1)?.id,
+    isServerThread && !botChatView?.isReply ? activeThreadRef : null,
+    botChatView ? botChatView.lastMessageId : serverProjection?.messages.at(-1)?.id,
   );
-  const openSecrets = useOpenSecretCards(isServerThread ? activeThreadRef : null); // microcode
+  // microcode
+  const openSecrets = useOpenSecretCards(
+    isServerThread && !botChatView?.isReply ? activeThreadRef : null,
+  );
   const timelineFooter =
     openSecrets.length === 0 && // microcode
+    !botChatView?.unread.length && // microcode
     earlierQuestions.length === 0 && // microcode
     liveSteps === null && // microcode
     wakeNow === null && // microcode
@@ -3983,7 +3992,13 @@ export default function ChatView(props: ChatViewProps) {
       <>
         {pendingHandoff}
         {liveSteps ? <LiveTaskSteps plan={liveSteps} /> : null}
-        <ThreadNow key={routeThreadKey} attention={attentionNow} work={workNow} goal={goalNow} />
+        <ThreadNow
+          key={routeThreadKey}
+          attention={attentionNow}
+          work={botChatView ? null : workNow /* microcode */}
+          goal={goalNow}
+        />
+        {botChatView ? <UnreadReplies {...botChatView} /> : null /* microcode */}
         {wakeNow ? <ThreadNowLine item={wakeNow} /> : null /* microcode */}
         {earlierQuestions.length > 0 && activeThreadRef /* microcode */ ? (
           <EarlierBotQuestions threadRef={activeThreadRef} questions={earlierQuestions} />

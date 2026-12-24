@@ -8,6 +8,7 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { requestCustomSnooze } from "../components/customSnoozeDialogStore";
 import { isBotMainThread, openBotInstructions } from "../fork/BotInstructionsDialog"; // microcode
+import { isBotActivityShown, toggleBotActivity } from "../fork/BotChat"; // microcode
 import { botToggle } from "../fork/SidebarBots"; // microcode
 import { botMenuTargets, useBotThreadMoves } from "../fork/botThreadMoves"; // microcode
 import { isBotThread } from "@t3tools/shared/fork/threadBots"; // microcode
@@ -184,6 +185,7 @@ export function useThreadActionMenu(input: {
         isBot: isBotThread(thread), // microcode
         isBotMain: isBotMainThread(thread), // microcode
         botTargets: botMenuTargets(thread), // microcode
+        botActivity: isBotActivityShown(threadRef), // microcode
         ...(shortcutLabel ? { shortcutLabel } : {}),
       },
       m,
@@ -248,6 +250,9 @@ export function useThreadActionMenu(input: {
           return;
         case "bot-instructions": // microcode
           openBotInstructions(thread);
+          return;
+        case "bot-activity": // microcode
+          toggleBotActivity(threadRef);
           return;
         case "bot": // microcode: out of a bot goes through the bot move, with undo
           if (isBotThread(thread)) botThreadMoves.moveThread(thread, null);

@@ -200,6 +200,23 @@ function isForPerson(item: Item): boolean {
   }
 }
 
+const settled = new WeakMap<
+  Item,
+  { readonly items: readonly Item[]; readonly shown: ReadonlyMap<string, MessageId | undefined> }
+>();
+
+/** The same answer for a finished turn that did not change, since a view asks at every update. */
+function unsentOfRun(items: readonly Item[], ended: boolean) {
+  if (!ended) return unsentAnswers(items, false);
+  const last = items.at(-1)!;
+  const known = settled.get(last);
+  if (known?.items.length === items.length && items.every((item, at) => item === known.items[at]))
+    return known.shown;
+  const shown = unsentAnswers(items, true);
+  settled.set(last, { items, shown });
+  return shown;
+}
+
 export type BotChat<R extends Row> = {
   readonly main: readonly R[];
   /** By the message at the top of the thread, oldest first. */
@@ -226,7 +243,7 @@ export function botChat<R extends Row>(
   }
   const unsent = new Map<string, MessageId | undefined>();
   for (const [runId, items] of runs)
-    for (const [id, replyTo] of unsentAnswers(items, isEnded(runId as NonNullable<Item["runId"]>)))
+    for (const [id, replyTo] of unsentOfRun(items, isEnded(runId as NonNullable<Item["runId"]>)))
       unsent.set(id, replyTo);
   const roots = new Set(
     rows.flatMap(({ item }) =>
@@ -283,3 +300,6 @@ export function withReaction(
     : [...reactions, { emoji, by, at }];
   return next.length === 0 ? rest : { ...rest, reactions: next };
 }
+
+/** The reactions offered at a tap. Any other emoji a bot or bridge uses shows all the same. */
+export const QUICK_REACTIONS = ["👍", "✅", "👀", "🙏", "❤️", "🎉", "❌"] as const;

@@ -12,6 +12,7 @@ export type ThreadActionMenuId =
   | "turn-into-project"
   | "bot" // microcode
   | "bot-instructions" // microcode
+  | "bot-activity" // microcode
   | "bot-move" // microcode
   | `${typeof BOT_MOVE_MENU_PREFIX}${string}` // microcode
   | "project-settings"
@@ -151,6 +152,8 @@ export interface ThreadActionMenuState {
   readonly isBotMain?: boolean;
   /** microcode: the bots the thread can move under. */
   readonly botTargets?: ReadonlyArray<{ readonly id: string; readonly name: string }>;
+  /** microcode: its conversation shows the work behind it. */
+  readonly botActivity?: boolean;
   /** Only for the open thread's menu: elsewhere these shortcuts would act on another thread. */
   readonly shortcutLabel?: (command: KeybindingCommand) => string | null;
 }
@@ -175,6 +178,7 @@ export type SidebarThreadMenuState = Omit<
 export function threadActionRequiresOperate(action: ThreadActionMenuId): boolean {
   return ![
     "find",
+    "bot-activity", // microcode
     "organize",
     "hand-off",
     "popout",
@@ -218,7 +222,7 @@ export function isThreadTriageAction(action: string): boolean {
 
 // microcode
 function botMenuItems(
-  state: Pick<ThreadActionMenuState, "isBot" | "isBotMain" | "botTargets">,
+  state: Pick<ThreadActionMenuState, "isBot" | "isBotMain" | "botTargets" | "botActivity">,
   resolve: MessageResolver,
 ): ContextMenuItem<ThreadActionMenuId>[] {
   if (state.isBot === undefined) return [];
@@ -228,6 +232,11 @@ function botMenuItems(
           {
             id: "bot-instructions" as const,
             label: resolve(msg("Bot instructions")),
+            icon: "bot",
+          },
+          {
+            id: "bot-activity" as const,
+            label: resolve(state.botActivity ? msg("Hide activity") : msg("Show activity")),
             icon: "bot",
           },
         ]

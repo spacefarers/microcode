@@ -689,6 +689,7 @@ function surfaceTitle(
     case "device":
       return surface.title ?? surface.target?.name ?? resolve(msg("Device"));
     case "thread":
+      if (surface.replyTo) return resolve(msg("Replies")); // microcode
       // Until the thread's own title loads.
       return resolve(msg("Thread"));
     case "workflow-run":
@@ -803,6 +804,7 @@ function SurfaceIcon({
     case "issue":
       return <IssueSurfaceIcon surface={surface} environmentId={environmentId} />;
     case "thread":
+      if (surface.replyTo) return <MessagesSquare className="size-3 shrink-0" />; // microcode
       return <SideChatTabIcon environmentId={environmentId} threadId={surface.threadId} />;
     case "linked-thread":
       return <MessagesSquare className="size-3 shrink-0" />;
@@ -1116,7 +1118,7 @@ function RightPanelTab(
     };
   }, [groupTranslation, tabListRef]);
   const sideChatShellAtom =
-    surface.kind === "thread" && props.environmentId !== null
+    surface.kind === "thread" && !surface.replyTo && props.environmentId !== null // microcode
       ? environmentThreadShells.quietThreadShellAtom(
           scopeThreadRef(props.environmentId, surface.threadId),
         )
