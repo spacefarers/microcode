@@ -26,7 +26,7 @@ const decodeSwitched = Schema.decodeEffect(Switched);
 const encodeSwitched = Schema.encodeEffect(Switched);
 
 /** When the prompt cache behind a bot's last request is surely gone. */
-export function cacheEndsAt(
+function cacheEndsAt(
   turn: Pick<OrchestrationV2ProviderTurn, "tokenUsage"> | undefined,
   lastRunEndedAt: DateTime.Utc | null | undefined,
 ): number {
@@ -58,7 +58,7 @@ export class BotChatMode extends Context.Service<
   }
 >()("t3/fork/botChatMode") {}
 
-export const make = Effect.gen(function* () {
+const make = Effect.gen(function* () {
   const store = yield* ProjectionStore.ProjectionStoreV2;
   const { stateDir } = yield* ServerConfig.ServerConfig;
   const fs = yield* FileSystem.FileSystem;

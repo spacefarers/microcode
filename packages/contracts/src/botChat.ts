@@ -110,7 +110,7 @@ const MessageRef = MessageHandle.annotate({
   description: "A message's id, as its chat note gives it.",
 });
 
-export const BOT_SEND_MAX_LENGTH = 20_000;
+const BOT_SEND_MAX_LENGTH = 20_000;
 export const BotSendInput = Schema.Struct({
   text: Schema.String.check(
     Schema.isMinLength(1),

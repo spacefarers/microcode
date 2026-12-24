@@ -30,7 +30,7 @@ const quote = (item: OrchestrationV2TurnItem) =>
     : "";
 
 /** What a bot is told about a message beside its words, or an empty list. */
-export function chatNote(input: {
+function chatNote(input: {
   readonly message: Pick<OrchestrationV2ConversationMessage, "id" | "chat" | "runId">;
   /** The bot sends with tools, so it needs ids to answer with. */
   readonly toolsOn: boolean;

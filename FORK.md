@@ -499,6 +499,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/server/src/orchestration-v2/ContextHandoffService.ts`          | M      | Copies the agent never got stay out of its handoff                                                                                           |
 | `apps/server/src/orchestration-v2/EventSink.ts`                      | M      | A provider's own copy of a message keeps its reactions, edits and place                                                                      |
 | `apps/server/src/orchestration-v2/threadHistoryPaging.ts`            | M      | A bot's labeled answer inside a turn loads with the conversation; its closing word does not count                                            |
+| `apps/server/testkit/OrchestratorScenario.ts`                        | M      | Test commands for reactions and bot messages name their thread                                                                               |
 
 ### Web
 

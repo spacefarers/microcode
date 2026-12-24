@@ -59,6 +59,8 @@ To make a bot, open a thread's menu and choose **Turn into bot** (in the sidebar
 
 A bot keeps its main conversation small. It answers quick questions itself and hands everything else to a new thread, or to the thread that already does that work. When that thread finishes or asks something, the bot tells you. In the main conversation, the reply that ends each of its turns has a thin line beside it so you can scan for answers, and a question still waiting on you is marked **Needs you** until you reply. This works for threads on the bot's own machine; a thread it starts on a linked machine reports back only the first time it finishes.
 
+On the web and on the desktop, a bot's main conversation shows only what was said, not the work behind it. Choose **Show activity** in its menu to see that too. The bot answers in the replies under your message: click **1 reply** to read them beside the conversation, and write there to go on with that subject. What the bot brings up itself starts a message of its own. You can react to any message, and the bot sees your reactions the next time you write. A bot that is already running changes to this when you run `/compact` in it, or once it has been idle for about an hour.
+
 When a bot asks you something, the question shows as a **Needs you** card, even at the end of a longer message. If you don't answer, the bot asks again on its own after 2 hours, then after 4 and 8 more hours, and then stops. Any reply clears it, including "drop it". To change the first wait, set `botQuestionReminderMinutes` in the server's `settings.json` (5 to 10080 minutes), or set it to `null` to turn reminders off.
 
 When you are away from your computer, a bot's question also reaches your iPhone, and a decision that cannot wait sounds until you react. See [Mobile notifications](./mobile-notifications.md#bots).
@@ -72,6 +74,8 @@ Each bot keeps a notes file, `~/.microcode/userdata/bot-notes/<bot>.md`. Every t
 To tell a bot what it is for, choose **Bot instructions** in its main conversation's menu, or the pencil beside its name in the sidebar. The instructions apply from its next message. With Pi, they apply when its session next starts.
 
 Scripts can do the same with `microcode bot add <thread> "<name>"`, and set its instructions with `--instructions "<text>"`. Threads added under one name share one bot. Bots do not need the Thread groups setting.
+
+A bridge to another app can show that app's messages in a bot's conversation with `microcode bot mirror`. They carry the app's name and a link to the original. `microcode bot mirror --help` lists the fields.
 
 ### Thread groups (beta)
 

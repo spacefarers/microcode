@@ -64,7 +64,7 @@ export const toggleBotActivity = (ref: ScopedThreadRef) =>
 export const BotReplyRootContext = createContext<MessageId | null>(null);
 
 /** Whether a view shows a bot's conversation as a chat, without the work behind it. */
-export function useIsBotChat(ref: ScopedThreadRef | null): boolean {
+function useIsBotChat(ref: ScopedThreadRef | null): boolean {
   const root = use(BotReplyRootContext);
   const isBot = useQuietThreadShellSelector(ref, (shell) => isBotConversation(shell?.group));
   const activity = useActivityShown(({ keys }) => ref !== null && keys.has(scopedThreadKey(ref)));

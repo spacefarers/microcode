@@ -99,7 +99,7 @@ const readsOf = ({ getThreadRecords, getTurnItem }: Threads) => ({
     getTurnItem(input).pipe(Effect.map((found) => found?.item)),
 });
 
-export const recordChat = Effect.fnUntraced(function* (
+const recordChat = Effect.fnUntraced(function* (
   threads: Threads,
   threadId: ThreadId,
   messageId: MessageId,

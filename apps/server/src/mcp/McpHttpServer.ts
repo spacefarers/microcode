@@ -1669,7 +1669,7 @@ export const layerCloseQuestionToolkit = servedToolkitRegistration(
 );
 
 // microcode
-export const layerBotChatToolkit = Layer.mergeAll(
+const layerBotChatToolkit = Layer.mergeAll(
   servedToolkitRegistration(BotChatTools.BotChatToolkit, BotChatTools.layer),
   servedToolkitRegistration(BotChatTools.BotMirrorToolkit, BotChatTools.layerMirror),
 );
