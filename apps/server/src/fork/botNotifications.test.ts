@@ -79,6 +79,10 @@ const withBot = <A, E>(
   test: (tools: {
     /** Has the bot end a turn with these words, which the server stamps as a question. */
     readonly ask: (text: string, runId?: RunId) => Effect.Effect<void>;
+    /** Has the bot send a question in the replies under one of the person's messages. */
+    readonly askUnder: (root: MessageId, text: string) => Effect.Effect<void>;
+    /** Which reply threads the person's messages are in, oldest first. */
+    readonly places: Effect.Effect<ReadonlyArray<MessageId | undefined>>;
     /** The same, but stored while nothing listened, as around a restart. */
     readonly missed: (text: string) => Effect.Effect<void>;
     readonly pushes: Queue.Queue<RelayBotPushRequest>;
@@ -95,7 +99,7 @@ const withBot = <A, E>(
       next: (open: readonly BotQuestion[]) => readonly BotQuestion[],
     ) => Effect.Effect<void>;
     /** The person writes in the bot's thread, from the app, and the bot's turn runs to its end. */
-    readonly write: (text: string) => Effect.Effect<void>;
+    readonly write: (text: string) => Effect.Effect<MessageId>;
     readonly bots: () => (typeof BotNotifications.BotNotifications)["Service"];
     /** Stops the service and starts it again on what it saved. */
     readonly restart: Effect.Effect<void>;
@@ -232,13 +236,31 @@ const withBot = <A, E>(
         questions,
         close: (text) => change((open) => without(open, (question) => question.text === text)),
         change,
+        askUnder: Effect.fnUntraced(function* (root, text) {
+          const at = DateTime.formatIso(yield* DateTime.now);
+          yield* engine.dispatch({
+            type: "bot-chat.record",
+            commandId: CommandId.make(`sent:${at}`),
+            threadId,
+            messageId: MessageId.make(`message:bot:${at}`),
+            change: { type: "post", role: "assistant", text, chat: { sent: true, replyTo: root } },
+          });
+          yield* Queue.take(questions);
+        }, Effect.orDie),
+        places: engine.getThreadRecords(threadId, ["messages"]).pipe(
+          Effect.orDie,
+          Effect.map(({ messages }) =>
+            messages.filter(({ role }) => role === "user").map(({ chat }) => chat?.replyTo),
+          ),
+        ),
         write: Effect.fnUntraced(function* (text) {
           const now = DateTime.formatIso(yield* DateTime.now);
+          const messageId = MessageId.make(`message:wrote:${now}`);
           yield* engine.dispatch({
             type: "message.dispatch",
             commandId: CommandId.make(`wrote:${now}`),
             threadId,
-            messageId: MessageId.make(`message:wrote:${now}`),
+            messageId,
             text,
             attachments: [],
             dispatchMode: { type: "queue_after_active" },
@@ -247,6 +269,7 @@ const withBot = <A, E>(
           });
           yield* worker.drain();
           yield* Queue.take(ended);
+          return messageId;
         }, Effect.orDie),
         page: engine.getThreadShell(threadId).pipe(
           Effect.orDie,
@@ -328,6 +351,24 @@ it.effect("a question reaches the phone once, and the answer from there reaches 
         wakeApp: true,
         data: { kind: "answered" },
       });
+    }),
+  ),
+);
+
+it.effect("an answer from the phone goes in the reply thread that asked", () =>
+  withBot(({ askUnder, bots, places, pushes, turns, write }) =>
+    Effect.gen(function* () {
+      const root = yield* write("Ship the release.");
+      yield* TestClock.adjust("1 minute");
+      yield* askUnder(root, "Question: Which version?");
+      yield* TestClock.adjust("2 minutes");
+      const push = yield* Queue.take(pushes);
+      expect(push.alert?.body).toBe("Which version?");
+      const reply = tap("tap-00000003", { action: "reply", text: "2.0" });
+      expect(yield* bots().answer(tokenOf(push), reply)).toBe("accepted");
+      yield* turns;
+      expect(yield* places).toEqual([undefined, root]);
+      expect(yield* Queue.size(pushes)).toBe(0);
     }),
   ),
 );
