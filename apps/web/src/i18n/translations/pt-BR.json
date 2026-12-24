@@ -7767,7 +7767,6 @@
   "1764defd1d3b1deb": "Dispositivo",
   "c3117cc485d775d5": "Acompanhe um iOS Simulator ou Android Emulator.",
   "e00d3a5841d2ccdc": "Faça uma pergunta paralela enquanto esta thread continua trabalhando.",
-  "ca3e574d4e2ad304": "Respostas",
   "39727ba5f67a4a40": ["Thread em ", ["label"]],
   "f95dc5670367329e": "precisa de aprovação",
   "89d8a5ccb300286d": "precisa de resposta",
@@ -8825,18 +8824,7 @@
   "95f022c48452dc26": "Erro desconhecido de remoção do IndexedDB",
   "209af684ae725118": "Erro desconhecido de cursor do IndexedDB",
   "3d972ff4e82a7a4a": "O armazenamento seguro do desktop não está disponível neste contexto do sistema.",
-  "bb1e647ee84ab0ba": "Responder na conversa",
   "5416f2a1863a0bed": "Aguardando uma thread que iniciou",
-  "5184e6d4ef8a5468": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " nova resposta"],
-        "other": [["count"], " novas respostas"]
-      }
-    ]
-  ],
   "1b7c524fccf06537": "Precisa de você",
   "201ec95b9bcd4859": ["Instruções para ", ["bot"]],
   "fa8f95c395c173c3": "Adicione um projeto para iniciar um bot",
@@ -15233,7 +15221,6 @@
       }
     ]
   ],
-  "d6c8fad26b565faa": "Excluída",
   "801cd3f59a6edbbd": "Corrigir",
   "0887eae742bd79c9": [
     [

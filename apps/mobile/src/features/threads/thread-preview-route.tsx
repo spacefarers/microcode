@@ -69,11 +69,7 @@ function createThreadPreviewNavigator<
   return createNavigatorFactory(ThreadPreviewNavigator)(config);
 }
 
-type ThreadPreviewParams = {
-  readonly environmentId: string;
-  readonly threadId: string;
-  readonly replyTo?: string; // microcode
-};
+type ThreadPreviewParams = { readonly environmentId: string; readonly threadId: string };
 
 const Preview = createThreadPreviewNavigator<{ Thread: ThreadPreviewParams }>();
 
@@ -89,12 +85,12 @@ export function ThreadPreviewRoute(
 ) {
   const host = useNavigation();
   const theme = useMobileNavigationTheme();
-  const { environmentId, threadId, replyTo } = props; // microcode: replyTo
+  const { environmentId, threadId } = props;
   return (
     <NavigationIndependentTree>
       <NavigationContainer theme={theme} onUnhandledAction={host.dispatch}>
-        <Preview.Navigator key={`${environmentId}:${threadId}:${replyTo ?? ""}`}>
-          <Preview.Screen name="Thread" initialParams={{ environmentId, threadId, replyTo }}>
+        <Preview.Navigator key={`${environmentId}:${threadId}`}>
+          <Preview.Screen name="Thread" initialParams={{ environmentId, threadId }}>
             {(screen) => props.children(screen.route)}
           </Preview.Screen>
         </Preview.Navigator>

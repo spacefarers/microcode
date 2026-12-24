@@ -433,7 +433,7 @@ import {
 } from "./threadFeedEndFollow";
 import { useMessageTimeFormatter } from "./useMessageTimeFormatter";
 import { BotHighlightLabel, botHighlightClassName, useBotHighlight } from "../../fork/BotHighlight"; // microcode
-import { BotMessageActions, BotMessageFooter, BotSourceMark } from "../../fork/BotChat"; // microcode
+import { BotMessageFooter, BotSourceMark } from "../../fork/BotChat"; // microcode
 import { perfProbe, type PerfProbe } from "../development/perf-probe-hooks";
 
 // iOS interactive dismissal starts only once the finger reaches the keyboard, below the floating
@@ -2273,13 +2273,6 @@ const AssistantMessageRow = memo(function AssistantMessageRow(props: AssistantMe
               sourceTitle={props.threadTitle}
             />
           ) : null}
-          {/* microcode */}
-          <BotMessageActions
-            message={message}
-            iconColor={iconSubtleColor}
-            buttonSize={props.replyActionSize.button}
-            iconSize={props.replyActionSize.icon}
-          />
           <ReadAloudButton
             id={readAloudId}
             text={renderedText}
@@ -3133,13 +3126,6 @@ function renderFeedEntry(
                   <SymbolView name="pencil" size={14} tintColor={iconSubtleColor} />
                 </Pressable>
               ) : null}
-              {/* microcode */}
-              <BotMessageActions
-                message={message}
-                iconColor={iconSubtleColor}
-                buttonSize={28}
-                iconSize={13}
-              />
               {renderedText.trim().length > 0 ? (
                 <UserMessageCopyButton
                   text={renderedText}

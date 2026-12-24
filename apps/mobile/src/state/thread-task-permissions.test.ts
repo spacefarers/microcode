@@ -81,8 +81,6 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock("react", () => ({
-  createContext: <A>(value: A) => value, // microcode
-  use: <A>(value: A) => value, // microcode
   useCallback: <A>(callback: A) => callback,
   useEffect: () => {},
   useLayoutEffect: () => {},

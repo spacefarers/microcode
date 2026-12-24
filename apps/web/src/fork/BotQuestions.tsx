@@ -18,7 +18,6 @@ import { useState } from "react";
 import { InlineButton } from "../components/ui/button";
 import { stackedThreadToast, toastManager } from "../components/ui/toast";
 import { connectionAtomRuntime } from "../connection/runtime";
-import { openReplies } from "./BotChat";
 import { useQuietThreadShellSelector } from "../state/entities";
 import { useEnvironmentScope } from "../state/session";
 import { useAtomCommand } from "../state/use-atom-command";
@@ -100,20 +99,9 @@ export function EarlierBotQuestions(props: {
             aria-hidden
             className="mt-0.5 size-3.5 shrink-0 self-start text-primary"
           />
-          {question.replyTo === undefined ? (
-            <span className="line-clamp-3 min-w-0 wrap-anywhere" dir="auto">
-              {question.text}
-            </span>
-          ) : (
-            <button
-              type="button"
-              className="line-clamp-3 min-w-0 rounded-sm text-start wrap-anywhere hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-              dir="auto"
-              onClick={() => openReplies(props.threadRef, question.replyTo!)}
-            >
-              {question.text}
-            </button>
-          )}
+          <span className="line-clamp-3 min-w-0 wrap-anywhere" dir="auto">
+            {question.text}
+          </span>
           <span className="shrink-0 text-muted-foreground">
             <DismissBotQuestion threadRef={props.threadRef} question={question} />
           </span>

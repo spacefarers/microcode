@@ -7767,7 +7767,6 @@
   "1764defd1d3b1deb": "Dispositivo",
   "c3117cc485d775d5": "Mira un simulador de iOS o un emulador de Android.",
   "e00d3a5841d2ccdc": "Haz una pregunta aparte mientras este hilo sigue trabajando.",
-  "ca3e574d4e2ad304": "Respuestas",
   "39727ba5f67a4a40": ["Hilo en ", ["label"]],
   "f95dc5670367329e": "necesita aprobación",
   "89d8a5ccb300286d": "necesita respuesta",
@@ -8797,18 +8796,7 @@
   "95f022c48452dc26": "Error de eliminación desconocido de IndexedDB",
   "209af684ae725118": "Error de cursor desconocido de IndexedDB",
   "3d972ff4e82a7a4a": "El almacenamiento seguro del escritorio no está disponible en este contexto del sistema.",
-  "bb1e647ee84ab0ba": "Responder en el hilo",
   "5416f2a1863a0bed": "Esperando un hilo que inició",
-  "5184e6d4ef8a5468": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " respuesta nueva"],
-        "other": [["count"], " respuestas nuevas"]
-      }
-    ]
-  ],
   "1b7c524fccf06537": "Te necesita",
   "201ec95b9bcd4859": ["Instrucciones para ", ["bot"]],
   "fa8f95c395c173c3": "Añade un proyecto para iniciar un bot",
@@ -15189,7 +15177,6 @@
       }
     ]
   ],
-  "d6c8fad26b565faa": "Eliminado",
   "801cd3f59a6edbbd": "Corregir",
   "0887eae742bd79c9": [
     [

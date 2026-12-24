@@ -10682,29 +10682,7 @@
     ["feature"],
     " solo están disponibles en la app de escritorio."
   ],
-  "bb1e647ee84ab0ba": "Responder en el hilo",
   "5416f2a1863a0bed": "Esperando un hilo que inició",
-  "5184e6d4ef8a5468": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " respuesta nueva"],
-        "other": [["count"], " respuestas nuevas"]
-      }
-    ]
-  ],
-  "bc8ccbc339c3b31e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " respuesta"],
-        "other": [["count"], " respuestas"]
-      }
-    ]
-  ],
-  "d6c8fad26b565faa": "Eliminado",
   "4b4347a583a51a97": "Te necesita",
   "0ac4469a7b43683d": "Mover a bot",
   "93809983349e46d3": "Sacar del bot",
@@ -13130,7 +13108,6 @@
   "004a7c346792b455": ["No se puede acceder a ", ["environment"]],
   "b0ef7fe4b1bf4c1d": "El hilo se abre cuando se conecte.",
   "4f612bf1873cfdc6": "Reintentando…",
-  "ca3e574d4e2ad304": "Respuestas",
   "4e7c2a355bae7758": ["Subagente de ", ["title"]],
   "6dc6e15aee107fc5": ["De ", ["origin"]],
   "41205c2f80ac7c09": "No se pudo reanudar el hilo",

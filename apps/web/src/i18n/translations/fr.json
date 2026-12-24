@@ -7814,7 +7814,6 @@
   "1764defd1d3b1deb": "Appareil",
   "c3117cc485d775d5": "Regardez un simulateur iOS ou un émulateur Android.",
   "e00d3a5841d2ccdc": "Posez une question annexe pendant que ce fil continue de travailler.",
-  "ca3e574d4e2ad304": "Réponses",
   "39727ba5f67a4a40": ["Fil sur ", ["label"]],
   "f95dc5670367329e": "approbation requise",
   "89d8a5ccb300286d": "réponse requise",
@@ -8847,18 +8846,7 @@
   "95f022c48452dc26": "Erreur de suppression IndexedDB inconnue",
   "209af684ae725118": "Erreur de curseur IndexedDB inconnue",
   "3d972ff4e82a7a4a": "Le stockage sécurisé de l’app desktop n’est pas disponible dans ce contexte système.",
-  "bb1e647ee84ab0ba": "Répondre dans le fil",
   "5416f2a1863a0bed": "En attente d’un fil qu’il a lancé",
-  "5184e6d4ef8a5468": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " nouvelle réponse"],
-        "other": [["count"], " nouvelles réponses"]
-      }
-    ]
-  ],
   "1b7c524fccf06537": "Attend ta réponse",
   "201ec95b9bcd4859": ["Instructions pour ", ["bot"]],
   "fa8f95c395c173c3": "Ajoutez un projet pour y lancer un bot",
@@ -15265,7 +15253,6 @@
       }
     ]
   ],
-  "d6c8fad26b565faa": "Supprimé",
   "801cd3f59a6edbbd": "Corriger",
   "0887eae742bd79c9": [
     [

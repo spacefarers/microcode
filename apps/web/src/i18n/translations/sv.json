@@ -7705,7 +7705,6 @@
   "1764defd1d3b1deb": "Enhet",
   "c3117cc485d775d5": "Titta på en iOS-simulator eller Android-emulator.",
   "e00d3a5841d2ccdc": "Ställ en sidofråga medan tråden fortsätter arbeta.",
-  "ca3e574d4e2ad304": "Svar",
   "39727ba5f67a4a40": ["Tråd på ", ["label"]],
   "f95dc5670367329e": "behöver godkännande",
   "89d8a5ccb300286d": "behöver input",
@@ -8746,18 +8745,7 @@
   "95f022c48452dc26": "Okänt borttagningsfel i IndexedDB",
   "209af684ae725118": "Okänt markörfel i IndexedDB",
   "3d972ff4e82a7a4a": "Skrivbordsappens säkra lagring är inte tillgänglig i den här systemkontexten.",
-  "bb1e647ee84ab0ba": "Svara i tråden",
   "5416f2a1863a0bed": "Väntar på en tråd den startade",
-  "5184e6d4ef8a5468": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " nytt svar"],
-        "other": [["count"], " nya svar"]
-      }
-    ]
-  ],
   "1b7c524fccf06537": "Behöver dig",
   "201ec95b9bcd4859": ["Instruktioner för ", ["bot"]],
   "fa8f95c395c173c3": "Lägg till ett projekt att starta en bot i",
@@ -15128,7 +15116,6 @@
       }
     ]
   ],
-  "d6c8fad26b565faa": "Raderat",
   "801cd3f59a6edbbd": "Åtgärda",
   "0887eae742bd79c9": [
     [

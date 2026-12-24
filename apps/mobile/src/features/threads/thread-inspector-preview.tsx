@@ -35,11 +35,7 @@ export function ThreadInspectorPreview(props: {
   readonly onClose: () => void;
   readonly onOpen: (target: ThreadInspectorTarget) => void;
   readonly renderThread: (
-    props: StaticScreenProps<{
-      readonly environmentId: string;
-      readonly threadId: string;
-      readonly replyTo?: string; // microcode
-    }> & {
+    props: StaticScreenProps<{ readonly environmentId: string; readonly threadId: string }> & {
       readonly inspectorPresentation: ThreadInspectorPresentation;
     },
   ) => ReactNode;
@@ -91,11 +87,7 @@ export function ThreadInspectorPreview(props: {
           />
         ) : (
           <View className="flex-1 bg-screen">
-            <ThreadPreviewRoute
-              environmentId={target.environmentId}
-              threadId={target.threadId}
-              replyTo={target.replyTo} // microcode
-            >
+            <ThreadPreviewRoute environmentId={target.environmentId} threadId={target.threadId}>
               {(route) =>
                 props.renderThread({
                   route,
@@ -105,7 +97,6 @@ export function ThreadInspectorPreview(props: {
                       navigation.navigate("ThreadInspectorFullscreen", {
                         environmentId: route.params.environmentId,
                         threadId: route.params.threadId,
-                        replyTo: route.params.replyTo, // microcode
                       }),
                   },
                 })

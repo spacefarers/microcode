@@ -14,7 +14,6 @@ import type {
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { lazy, Suspense, useState } from "react";
 import { LinkedThreadPane } from "./LinkedThreadPane";
-import { BotReplyPane } from "../../fork/BotReplyPane"; // microcode
 import SideThreadPane from "./SideThreadPane";
 import { ThreadSubagentsPanel } from "./ThreadSubagentsPanel";
 import type { ComposerImageAttachment, DraftId } from "../../composerDraftStore";
@@ -413,16 +412,6 @@ function SelectedSurface(props: RightPanelSurfaceContentProps) {
     case "subagents":
       return <ThreadSubagentsPanel key={scopedThreadKey(threadRef)} threadRef={threadRef} />;
     case "thread":
-      // microcode
-      if (surface.replyTo)
-        return (
-          <BotReplyPane
-            key={`${surface.id}:${surface.replyTo}`}
-            threadRef={threadRef}
-            replyTo={surface.replyTo}
-            parentPanel={props.sideChatParentPanel}
-          />
-        );
       // Not lazy: revealing a suspended tiptap editor tears down its view and crashes the composer.
       return (
         <SideThreadPane

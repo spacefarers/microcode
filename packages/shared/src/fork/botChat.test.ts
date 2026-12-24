@@ -9,7 +9,7 @@ import {
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 
-import { botChat, botWork, newReplies, sentText, unsentAnswers } from "./botChat.ts";
+import { botChat, botWork, flatBotChat, sentText, unsentAnswers, workByNewest } from "./botChat.ts";
 
 const at = DateTime.makeUnsafe(0);
 let ordinal = 0;
@@ -129,17 +129,36 @@ it("keeps a reply in reach while the message above it is not loaded", () => {
   });
 });
 
-it("counts the replies that came since the person last read or wrote in the thread", () => {
-  const under = { replyTo: MessageId.make("asked:When?"), sent: true } as const;
-  const from = (...replies: ReturnType<typeof item>[]) =>
-    newReplies(replies.map((one) => ({ item: one }))).map(({ item: one }) =>
-      one.type === "assistant_message" ? one.text : one.type,
-    );
-  const first = says("At 10.", under);
-  const late = says("Moved to 11.", under);
-  expect(from(first, late)).toEqual(["At 10.", "Moved to 11."]);
-  expect(from(says("At 10.", { ...under, read: true }), late)).toEqual(["Moved to 11."]);
-  expect(from(first, asks("Sure?", under), late)).toEqual(["Moved to 11."]);
+it("shows every message in the order it was written, whichever message it answers", () => {
+  const later = (minutes: number, one: OrchestrationV2TurnItem) => ({
+    item: { ...one, startedAt: DateTime.makeUnsafe(minutes * 60_000) },
+  });
+  const under = { replyTo: MessageId.make("asked:Build it"), sent: true } as const;
+  const deletedAt = "1970-01-01T00:00:00.000Z";
+  const rows = [
+    later(1, asks("Build it")),
+    later(9, says("Result: Built.", under)),
+    later(2, works()),
+    later(3, says("On it.", under)),
+    later(5, asks("What's for lunch?")),
+    later(6, says("Soup.", { replyTo: MessageId.make("asked:What's for lunch?"), sent: true })),
+    later(4, says("Taken back", { ...under, deletedAt })),
+    // Its first message is not loaded, which hides nothing.
+    later(8, says("Rain at noon.", { replyTo: MessageId.make("asked:Long ago"), sent: true })),
+  ];
+  const flat = flatBotChat(rows, () => true);
+  expect(texts(flat)).toEqual([
+    "Build it",
+    "On it.",
+    "What's for lunch?",
+    "Soup.",
+    "Rain at noon.",
+    "Result: Built.",
+  ]);
+  // The ring stands under the newest message of what is worked on, where the answer will come.
+  expect([...workByNewest(flat, new Map([["asked:Build it", "working"]]))]).toEqual([
+    ["said:Result: Built.", "working"],
+  ]);
 });
 
 it("labels what a bot sends the way older apps read it", () => {

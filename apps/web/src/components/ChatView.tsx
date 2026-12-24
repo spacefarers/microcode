@@ -475,7 +475,7 @@ import { pastedSecretReferenceFiles } from "@t3tools/client-runtime/secret-reque
 import { useDraftEnvironmentRouting } from "./chat/useDraftEnvironmentRouting";
 import { branchMismatchBannerItem, extensionStatusBannerItem } from "./chat/ThreadActivityBanners";
 import { ThreadNow, ThreadNowLine, ThreadSyncStatus } from "./chat/ThreadNow"; // microcode: ThreadNowLine
-import { useBotChatFooter, useBotReplyDraft } from "../fork/BotChat"; // microcode
+import { useBotChatFooter } from "../fork/BotChat"; // microcode
 import { useThreadWake } from "../fork/useThreadWake"; // microcode
 import { EarlierBotQuestions, useEarlierBotQuestions } from "../fork/BotQuestions"; // microcode
 import { OpenSecretCards } from "../fork/OpenSecretCards"; // microcode
@@ -678,9 +678,8 @@ export default function ChatView(props: ChatViewProps) {
   const environmentById = new Map(
     environments.map((environment) => [environment.environmentId, environment]),
   );
-  const replyDraftTarget = useBotReplyDraft(routeThreadRef); // microcode
   const baseComposerDraftTarget: ScopedThreadRef | DraftId =
-    replyDraftTarget ?? (routeKind === "server" ? routeThreadRef : props.draftId); // microcode
+    routeKind === "server" ? routeThreadRef : props.draftId;
   const draftThread = useComposerDraftStore((store) =>
     routeKind === "server"
       ? store.getDraftSessionByRef(routeThreadRef)
@@ -3969,13 +3968,10 @@ export default function ChatView(props: ChatViewProps) {
   const wakeNow = useThreadWake(environmentId, isServerThread ? activeThreadRef : null); // microcode
   // microcode: a bot's open questions that are not its last message
   const earlierQuestions = useEarlierBotQuestions(
-    isServerThread && !botChatView?.isReply ? activeThreadRef : null,
+    isServerThread ? activeThreadRef : null,
     botChatView ? botChatView.lastMessageId : serverProjection?.messages.at(-1)?.id,
   );
-  // microcode
-  const openSecrets = useOpenSecretCards(
-    isServerThread && !botChatView?.isReply ? activeThreadRef : null,
-  );
+  const openSecrets = useOpenSecretCards(isServerThread ? activeThreadRef : null); // microcode
   const timelineFooter =
     openSecrets.length === 0 && // microcode
     earlierQuestions.length === 0 && // microcode

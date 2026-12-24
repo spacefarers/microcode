@@ -10710,29 +10710,7 @@
   "8bac05ba4a2e72e0": ["Der lokale Verbindungskatalog konnte nicht migriert werden: ", ["cause"]],
   "fae7a198c6fa085d": ["Die Identität des Mobilgeräts konnte nicht geladen werden: ", ["cause"]],
   "4a7775ae5fe46d1b": [["feature"], "-Umgebungen sind nur in der Desktop-App verfügbar."],
-  "bb1e647ee84ab0ba": "Im Thread antworten",
   "5416f2a1863a0bed": "Wartet auf einen Thread, den er gestartet hat",
-  "5184e6d4ef8a5468": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " neue Antwort"],
-        "other": [["count"], " neue Antworten"]
-      }
-    ]
-  ],
-  "bc8ccbc339c3b31e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " Antwort"],
-        "other": [["count"], " Antworten"]
-      }
-    ]
-  ],
-  "d6c8fad26b565faa": "Gelöscht",
   "4b4347a583a51a97": "Braucht dich",
   "0ac4469a7b43683d": "In Bot verschieben",
   "93809983349e46d3": "Aus dem Bot verschieben",
@@ -13177,7 +13155,6 @@
   "004a7c346792b455": [["environment"], " nicht erreichbar"],
   "b0ef7fe4b1bf4c1d": "Der Thread wird geöffnet, sobald die Verbindung steht.",
   "4f612bf1873cfdc6": "Erneuter Versuch…",
-  "ca3e574d4e2ad304": "Antworten",
   "4e7c2a355bae7758": ["Subagent von ", ["title"]],
   "6dc6e15aee107fc5": ["Von ", ["origin"]],
   "41205c2f80ac7c09": "Thread konnte nicht fortgesetzt werden",

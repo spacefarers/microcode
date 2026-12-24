@@ -16,22 +16,14 @@ import * as Dialog from "../../components/ui/Dialog";
 import { useThreadWake } from "../../fork/useThreadWake"; // microcode
 import {
   BotChatContext,
-  BotReplyWork,
   contentOfChat,
   useBotChatRows,
-  useBotView,
-  useMarkRepliesRead,
+  useIsBotChat,
   useMayLookBack,
-  useOpenSentReplies,
-  useOwnBotMessages,
-  useOwnJump,
-  useRepliesHistory,
   withoutShownQuestion,
 } from "../../fork/BotChat"; // microcode
 import { useEarlierBotQuestions } from "../../fork/botQuestions"; // microcode
 import { OpenSecretCards } from "../../fork/BotSecretCards"; // microcode
-import { BotReplyRootContext } from "../../fork/botReplyRoot"; // microcode
-import { useOpenBotReplies } from "../../fork/useOpenBotReplies"; // microcode
 import { useOpenSecretCards } from "../../fork/useOpenSecretCards"; // microcode
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { mobilePreferencesAtom } from "../../state/preferences";
@@ -119,7 +111,6 @@ import type { FollowUpBehavior } from "../../lib/followUpBehavior";
 import type { ActiveTurnComposerAction } from "@t3tools/client-runtime/state/composer-dispatch";
 import * as Haptics from "expo-haptics";
 import {
-  use,
   useCallback,
   useEffect,
   useEffectEvent,
@@ -529,17 +520,8 @@ function ThreadTimelineFeed(
     !projectedMessages?.some((message) => message.id === pendingCreationMessage.messageId)
       ? [pendingThreadCreationMessage(pendingCreationMessage)]
       : [];
-  // microcode: a bot's conversation shows what was said, and a replies screen one thread of it
+  // microcode: a bot's conversation shows what was said
   const { rows, chat } = useBotChatRows(feedProps.detailRef, timelineVisibleTurnItems);
-  const jumpToMessageId = useOwnJump(
-    chat,
-    timelineVisibleTurnItems,
-    rows,
-    feedProps.jumpToMessageId ?? null,
-  );
-  const historyControls = useRepliesHistory(chat, feedProps.historyControls);
-  const queuedMessages = useOwnBotMessages(feedProps.queuedMessages);
-  useMarkRepliesRead(chat);
   const baseFeed = buildThreadFeed(rows, {
     anchoredMessages: pendingCreation,
     attempts: structure?.projection.attempts,
@@ -554,11 +536,9 @@ function ThreadTimelineFeed(
     sequence,
     projectedMessages,
   });
-  const ownAcknowledgments = useOwnBotMessages(pendingAcknowledgments); // microcode
-  useOpenSentReplies(chat, rows, queuedMessages); // microcode
   const feed = appendAcceptedThreadMessages(
     baseFeed,
-    ownAcknowledgments,
+    pendingAcknowledgments,
     pendingCreation.length > 0 ? pendingCreationMessage : null,
   );
   // microcode: a list of its own, which opens at the end, for each way to show the thread
@@ -568,7 +548,6 @@ function ThreadTimelineFeed(
         key={chat === null ? "thread" : "chat"}
         {...feedProps}
         feed={feed}
-        queuedMessages={queuedMessages}
         {...(chat === null
           ? {}
           : {
@@ -578,19 +557,7 @@ function ThreadTimelineFeed(
               activeWorkStartedAt: null,
               runlessWorkActive: false,
               onOpenAgents: undefined,
-              jumpToMessageId,
-              historyControls,
               statusLines: withoutShownQuestion(feedProps.statusLines, rows),
-              ...(chat.root !== null && chat.work.has(chat.root)
-                ? {
-                    footer: (
-                      <>
-                        <BotReplyWork chat={chat} />
-                        {feedProps.footer}
-                      </>
-                    ),
-                  }
-                : {}),
               contentPresentation: contentOfChat(
                 feedProps.contentPresentation,
                 rows,
@@ -1031,17 +998,14 @@ function ThreadDetailBody(
   })();
   const wakeLine = useThreadWake(props.environmentId, props.selectedThread.id, lifecycleNow); // microcode
   // microcode: a bot's open questions that are not its last message, and its open secret cards
-  const botView = useBotView(props.selectedThreadDetailRef);
-  const earlierQuestions = useEarlierBotQuestions(
+  const isBotChat = useIsBotChat(props.selectedThreadDetailRef);
+  const questionLines = useEarlierBotQuestions(
     props.environmentId,
     props.selectedThread.id,
     props.selectedThreadDetailRef,
-    botView !== null,
-    useOpenBotReplies(),
+    isBotChat,
   );
-  const openSecretCards = useOpenSecretCards(props.environmentId, props.selectedThread.id);
-  const questionLines = botView === "replies" ? [] : earlierQuestions;
-  const secretCards = botView === "replies" ? [] : openSecretCards;
+  const secretCards = useOpenSecretCards(props.environmentId, props.selectedThread.id);
   // microcode: wakeLine and questionLines
   const statusLines = [userActionLine, wakeLine, ...questionLines, lifecycleLine].filter(
     (line) => line !== null,
@@ -1049,7 +1013,7 @@ function ThreadDetailBody(
   // The turn still names an archived child; the agents sheet leaves it out.
   // microcode: moved here, since a bot's conversation shows no work
   const agentsSegment =
-    hasSubagents && botView === null ? resolveSubagentPillSegment(turnSubagents, messages) : null;
+    hasSubagents && !isBotChat ? resolveSubagentPillSegment(turnSubagents, messages) : null;
   const goalPresentation =
     props.selectedThread.goal !== null && contentPresentationKind === "ready"
       ? presentProviderGoal(props.selectedThread.goal, props.activeThreadBusy, messages)
@@ -1551,11 +1515,6 @@ function ThreadDetailBody(
       ),
     [userInputCoverageApplies],
   );
-  // microcode: a bot's conversation and its replies hand a jump to each other, so it lapses there
-  const isRepliesScreen = use(BotReplyRootContext) !== null;
-  const endJumpOnClose = useEffectEvent((threadKey: string) => {
-    if (botView === null && !isRepliesScreen) finishThreadMessageJump(threadKey);
-  });
   // A jump this thread never reached lets go when it closes.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- aborts the thread scope, clears its timers and ends a pending message jump when the thread changes
   useEffect(() => {
@@ -1564,7 +1523,7 @@ function ThreadDetailBody(
     return () => {
       scope.abort();
       if (composerHeightSettle.current !== null) clearTimeout(composerHeightSettle.current);
-      endJumpOnClose(selectedThreadKey); // microcode
+      finishThreadMessageJump(selectedThreadKey);
     };
   }, [selectedThreadKey]);
   const handleToggleUserInputCollapsed = () => {

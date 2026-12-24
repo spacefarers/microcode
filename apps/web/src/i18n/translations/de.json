@@ -7829,7 +7829,6 @@
   "1764defd1d3b1deb": "Gerät",
   "c3117cc485d775d5": "Einen iOS-Simulator oder Android-Emulator ansehen.",
   "e00d3a5841d2ccdc": "Stelle eine Nebenfrage, während dieser Thread weiterarbeitet.",
-  "ca3e574d4e2ad304": "Antworten",
   "39727ba5f67a4a40": ["Thread auf ", ["label"]],
   "f95dc5670367329e": "Genehmigung nötig",
   "89d8a5ccb300286d": "Eingabe nötig",
@@ -8862,18 +8861,7 @@
   "95f022c48452dc26": "Unbekannter IndexedDB-Fehler beim Entfernen",
   "209af684ae725118": "Unbekannter IndexedDB-Cursorfehler",
   "3d972ff4e82a7a4a": "Der sichere Desktop-Speicher ist in diesem Systemkontext nicht verfügbar.",
-  "bb1e647ee84ab0ba": "Im Thread antworten",
   "5416f2a1863a0bed": "Wartet auf einen Thread, den er gestartet hat",
-  "5184e6d4ef8a5468": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " neue Antwort"],
-        "other": [["count"], " neue Antworten"]
-      }
-    ]
-  ],
   "1b7c524fccf06537": "Braucht dich",
   "201ec95b9bcd4859": ["Anweisungen für ", ["bot"]],
   "fa8f95c395c173c3": "Füge ein Projekt hinzu, um einen Bot zu starten",
@@ -15269,7 +15257,6 @@
       }
     ]
   ],
-  "d6c8fad26b565faa": "Gelöscht",
   "801cd3f59a6edbbd": "Beheben",
   "0887eae742bd79c9": [
     [

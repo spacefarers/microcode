@@ -288,23 +288,31 @@ export function botChat<R extends Row>(
   return { main: main.some(isGone) ? main.filter((row) => !isGone(row)) : main, replies };
 }
 
-/** The thread a message in the main list heads: its own, or the one it stands in for. */
-export const headedThread = (message: {
-  readonly id: MessageId;
-  readonly chat?: BotChatFields | undefined;
-}): MessageId => message.chat?.replyTo ?? message.id;
+/**
+ * Everything said in a bot's conversation in the order it was written, whichever message it answers:
+ * an answer is read where it arrives, without opening anything.
+ */
+export function flatBotChat<R extends Row>(
+  rows: readonly R[],
+  isEnded: (runId: NonNullable<Item["runId"]>) => boolean,
+): readonly R[] {
+  const { main, replies } = botChat(rows, isEnded);
+  const said = new Set([...main, ...[...replies.values()].flat()]);
+  return rows
+    .filter((row) => said.has(row) && chatOf(row.item)?.deletedAt === undefined)
+    .sort((a, b) => writtenAt(a) - writtenAt(b));
+}
 
-/** Written by the person themselves, here or in another app, so they have read up to it. */
-const isOwn = (item: Item): boolean =>
-  item.type === "user_message" &&
-  (item.chat?.source === undefined
-    ? item.createdBy === "user"
-    : item.chat.source.author === undefined);
-
-/** The replies of a thread, oldest first, that came since the person last had it open. */
-export function newReplies<R extends Row>(replies: readonly R[]): readonly R[] {
-  const seen = replies.findLastIndex(({ item }) => isOwn(item) || chatOf(item)?.read === true);
-  return replies.slice(seen + 1).filter(({ item }) => "messageId" in item);
+/** The message each piece of work shows under: the newest one shown of what the work is about. */
+export function workByNewest(
+  rows: readonly Row[],
+  work: ReadonlyMap<string, BotWork>,
+): ReadonlyMap<string, BotWork> {
+  if (work.size === 0) return work;
+  const newest = new Map<string, string>();
+  for (const { item } of rows)
+    if ("messageId" in item) newest.set(chatOf(item)?.replyTo ?? item.messageId, item.messageId);
+  return new Map([...work].map(([root, state]) => [newest.get(root) ?? root, state]));
 }
 
 /** `working` while a turn is on a message, `waiting` while only a thread it led to still runs. */

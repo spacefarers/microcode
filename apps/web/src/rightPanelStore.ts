@@ -3,13 +3,7 @@ import {
   scopedThreadKey,
   scopeThreadRef,
 } from "@t3tools/client-runtime/environment";
-import {
-  EnvironmentId,
-  MessageId,
-  RunId,
-  ThreadId,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+import { EnvironmentId, RunId, ThreadId, type ScopedThreadRef } from "@t3tools/contracts";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
@@ -130,25 +124,12 @@ export type RightPanelSurface =
       title: string;
     };
 
-export type ThreadSurface = {
-  id: `thread:${string}`;
-  kind: "thread";
-  threadId: ThreadId;
-  replyTo?: MessageId; // microcode: one reply thread of the bot this panel is beside
-};
+export type ThreadSurface = { id: `thread:${string}`; kind: "thread"; threadId: ThreadId };
 
 const threadSurface = (threadId: ThreadId): ThreadSurface => ({
   id: `thread:${threadId}`,
   kind: "thread",
   threadId,
-});
-
-// microcode: one tab, whichever thread of replies it shows
-const repliesSurface = (threadId: ThreadId, replyTo: MessageId): ThreadSurface => ({
-  id: `thread:${threadId}:replies`,
-  kind: "thread",
-  threadId,
-  replyTo,
 });
 
 /**
@@ -158,9 +139,7 @@ const repliesSurface = (threadId: ThreadId, replyTo: MessageId): ThreadSurface =
 export function decodeThreadSurface(surface: object): ThreadSurface | null {
   const { kind, threadId } = surface as Record<string, unknown>;
   if ((kind !== "thread" && kind !== "side-chat") || typeof threadId !== "string") return null;
-  // microcode
-  if ("replyTo" in surface && typeof surface.replyTo === "string")
-    return repliesSurface(ThreadId.make(threadId), MessageId.make(surface.replyTo));
+  if ("replyTo" in surface) return null; // microcode: .30 to .32 kept a bot's replies in a panel
   return threadId === "" ? null : threadSurface(ThreadId.make(threadId));
 }
 
@@ -240,8 +219,6 @@ interface RightPanelStoreState {
   ) => void;
   /** Opens a side chat or subagent of `ref`'s environment as a tab; `ref` itself has no tab. */
   openThread: (ref: ScopedThreadRef, threadId: ThreadId) => void;
-  /** microcode: `automatic` leaves typing focus where it is. */
-  openReplies: (ref: ScopedThreadRef, replyTo: MessageId, automatic?: boolean) => void;
   openLinkedThread: (ref: ScopedThreadRef, target: LinkedThreadTarget) => void;
   /** Records the title the linked environment gave, so the tab and a reopened one show it. */
   setLinkedThreadTitle: (ref: ScopedThreadRef, surfaceId: string, title: string) => void;
@@ -1182,18 +1159,6 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
                 upsertSurface(current, threadSurface(threadId)),
               ),
         ),
-      // microcode
-      openReplies: (ref, replyTo, automatic = false) =>
-        set((state) =>
-          (automatic ? automaticUpdate : userAction)(state, scopedThreadKey(ref), (current) => {
-            const surface = repliesSurface(ref.threadId, replyTo);
-            const next = upsertSurface(current, surface);
-            return {
-              ...next,
-              surfaces: next.surfaces.map((entry) => (entry.id === surface.id ? surface : entry)),
-            };
-          }),
-        ),
       openLinkedThread: (ref, target) =>
         set((state) =>
           userAction(state, scopedThreadKey(ref), (current) => {
@@ -1873,8 +1838,7 @@ useRightPanelStore.subscribe((next, previous) => {
 });
 
 function isConversationSurface(surface: RightPanelSurface) {
-  // microcode: a bot's replies are part of its own conversation
-  return (surface.kind === "thread" && !surface.replyTo) || surface.kind === "linked-thread";
+  return surface.kind === "thread" || surface.kind === "linked-thread";
 }
 
 /**

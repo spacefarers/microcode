@@ -1,54 +1,36 @@
 import { useAtomValue } from "@effect/atom-react";
-import { useIsFocused } from "@react-navigation/native";
 import { runningThreads } from "@t3tools/client-runtime/state/bot-mark";
 import { resolveThreadConnectionStatus } from "@t3tools/client-runtime/state/models";
 import type { ThreadFeedMessage } from "@t3tools/client-runtime/work-log/thread-feed";
-import {
-  AuthOrchestrationOperateScope,
-  type MessageId,
-  type OrchestrationV2ProjectedTurnItem,
-  type ScopedThreadRef,
+import type {
+  MessageId,
+  OrchestrationV2ProjectedTurnItem,
+  ScopedThreadRef,
 } from "@t3tools/contracts";
-import {
-  botChat,
-  type BotChat,
-  chatOf,
-  botWork,
-  type BotWork,
-  headedThread,
-  newReplies,
-} from "@t3tools/shared/fork/botChat";
+import { botWork, type BotWork, flatBotChat, workByNewest } from "@t3tools/shared/fork/botChat";
 import { isBotConversation } from "@t3tools/shared/fork/botHighlight";
-import * as DateTime from "effect/DateTime";
 import { Atom } from "effect/reactivity";
-import { part, plural, T, useGT } from "gt-react-native";
-import { createContext, use, useEffect, useEffectEvent, useState } from "react";
-import { type ColorValue, Platform, Pressable, View } from "react-native";
+import { useGT } from "gt-react-native";
+import { createContext, use, useEffect, useState } from "react";
+import { Pressable, View } from "react-native";
 
 import { SymbolView } from "../components/ui/AppSymbol";
 import { AppText as Text } from "../components/ui/AppText";
 import type { ThreadStatusLineModel } from "../features/threads/thread-context-divider";
 import type { ThreadContentPresentation } from "../features/threads/threadContentPresentation";
-import { useMessageTimeFormatter } from "../features/threads/useMessageTimeFormatter";
-import { useAppActive } from "../lib/appState";
 import { cn } from "../lib/cn";
 import { tryOpenWebLink } from "../lib/openExternalUrl";
 import { scopedThreadKey } from "../lib/scopedEntities";
-import { useEnvironmentServerConfig, useQuietThreadShellSelector } from "../state/entities";
-import { useEnvironmentScope } from "../state/session";
+import { useQuietThreadShellSelector } from "../state/entities";
 import {
   environmentThreadDetails,
   environmentThreadShells,
-  threadEnvironment,
   unconfirmedEnvironmentAtom,
 } from "../state/threads";
-import { useAtomCommand } from "../state/use-atom-command";
 import { useQuietThreadStructure } from "../state/use-thread-detail";
 import { botActivityShownAtom } from "./botActivity";
 import { questionLineKey } from "./botQuestions";
-import { BotReplyRootContext } from "./botReplyRoot";
 import { ThreadActivityRing } from "./ThreadActivityRing";
-import { useOpenBotReplies, useOpenRepliesBeside } from "./useOpenBotReplies";
 
 type Rows = ReadonlyArray<OrchestrationV2ProjectedTurnItem>;
 
@@ -62,13 +44,7 @@ type History = {
 };
 
 type Chat = {
-  readonly threadRef: ScopedThreadRef;
-  readonly replies: BotChat<OrchestrationV2ProjectedTurnItem>["replies"];
-  /** The reply thread on screen, or null in the conversation itself. */
-  readonly root: MessageId | null;
-  /** The thread's first message is loaded. */
-  readonly isWhole: boolean;
-  /** What still goes on, by the message its outcome goes under. */
+  /** What still goes on, by the message it shows under. */
   readonly work: ReadonlyMap<string, BotWork>;
 };
 export const BotChatContext = createContext<Chat | null>(null);
@@ -78,22 +54,20 @@ const NO_STATUS_ATOM = Atom.make(null);
 const CONFIRMED_ATOM = Atom.make(false);
 
 /** Whether a screen shows a bot's conversation as a chat, without the work behind it. */
-function useIsBotChat(ref: ScopedThreadRef | null): boolean {
-  const root = use(BotReplyRootContext);
+export function useIsBotChat(ref: ScopedThreadRef | null): boolean {
   const isBot = useQuietThreadShellSelector(ref, (shell) => isBotConversation(shell?.group));
   const activity = useAtomValue(
     botActivityShownAtom,
     (shown) => ref !== null && scopedThreadKey(ref.environmentId, ref.threadId) in shown,
   );
-  return isBot && (root !== null || !activity);
+  return isBot && !activity;
 }
 
-/** The rows a screen shows, and what its messages need to show their replies. */
+/** The rows a screen shows, and what its messages say of the work they led to. */
 export function useBotChatRows(
   ref: ScopedThreadRef | null,
-  rows: Rows,
+  allRows: Rows,
 ): { readonly rows: Rows; readonly chat: Chat | null } {
-  const root = use(BotReplyRootContext);
   const on = useIsBotChat(ref);
   const runningNow = useAtomValue(environmentThreadShells.quietThreadShellsAtom, (threads) =>
     on && ref !== null ? runningThreads(threads, ref) : "",
@@ -105,40 +79,29 @@ export function useBotChatRows(
   );
   const projection = useQuietThreadStructure(on ? ref : null)?.projection;
   const runs = projection?.runs;
-  if (!on || ref === null) return { rows, chat: null };
+  if (!on || ref === null) return { rows: allRows, chat: null };
   const running =
     runs === undefined
       ? EMPTY
       : new Set<string>(runs.flatMap((run) => (run.completedAt === null ? [run.id] : [])));
-  const { main, replies } = botChat(rows, (runId) => !running.has(runId));
-  const top =
-    root === null
-      ? undefined
-      : main.find(({ item }) => "messageId" in item && item.messageId === root);
+  const rows = flatBotChat(allRows, (runId) => !running.has(runId));
   const work =
     connected && projection !== undefined
-      ? botWork({
+      ? workByNewest(
           rows,
-          runs: projection.runs,
-          messages: projection.messages,
-          running: runningNow === "" ? [] : runningNow.split("\n"),
-        })
+          botWork({
+            rows: allRows,
+            runs: projection.runs,
+            messages: projection.messages,
+            running: runningNow === "" ? [] : runningNow.split("\n"),
+          }),
+        )
       : new Map<string, BotWork>();
-  return {
-    chat: { threadRef: ref, replies, root, isWhole: root === null || top !== undefined, work },
-    rows:
-      root === null ? main : [...(top === undefined ? [] : [top]), ...(replies.get(root) ?? [])],
-  };
+  return { chat: { work }, rows };
 }
 
 const messageIdOf = (row: Rows[number] | undefined): MessageId | null =>
   row !== undefined && "messageId" in row.item ? row.item.messageId : null;
-
-/** What a screen shows of a thread: a bot's conversation, one reply thread of it, or all of it. */
-export function useBotView(ref: ScopedThreadRef | null): "chat" | "replies" | null {
-  const root = use(BotReplyRootContext);
-  return useIsBotChat(ref) ? (root === null ? "chat" : "replies") : null;
-}
 
 /** The lines at the end of a conversation, without the question its last message asks anyway. */
 export function withoutShownQuestion(
@@ -149,73 +112,6 @@ export function withoutShownQuestion(
   return lines?.filter(({ key }) => last === null || key !== questionLineKey(last));
 }
 
-/** Which of the messages still on their way belong on this screen. */
-export function useOwnBotMessages<M extends { readonly chat?: { readonly replyTo: MessageId } }>(
-  messages: ReadonlyArray<M>,
-): ReadonlyArray<M> {
-  const root = use(BotReplyRootContext);
-  const own = messages.filter(({ chat }) => (chat?.replyTo ?? null) === root);
-  return own.length === messages.length ? messages : own;
-}
-
-/**
- * Loads back to the message a reply screen is about, which an old question may have far behind it.
- * Returns the history controls: once that message shows, only gaps after it can still load.
- */
-export function useRepliesHistory<H extends History>(
-  chat: Chat | null,
-  history: H | undefined,
-): H | undefined {
-  const isDue =
-    chat !== null &&
-    !chat.isWhole &&
-    history !== undefined &&
-    history.hasMoreHistory &&
-    !history.loading &&
-    history.error === null;
-  const loadEarlier = useEffectEvent(() => history?.onLoadEarlier());
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- pages the thread's history until the screen's first message is loaded
-  useEffect(() => {
-    if (isDue) loadEarlier();
-  }, [isDue]);
-  if (chat === null || chat.root === null || !chat.isWhole || history === undefined) return history;
-  return history.gaps.length > 0 ? { ...history, hasMoreHistory: false } : undefined;
-}
-
-/**
- * A message to open at leads to the screen that shows it: this one, or the reply thread it is in,
- * which then opens at it.
- */
-export function useOwnJump(
-  chat: Chat | null,
-  all: Rows,
-  shown: Rows,
-  messageId: MessageId | null,
-): MessageId | null {
-  const openReplies = useOpenBotReplies();
-  const focused = useIsFocused();
-  const isTarget = (row: Rows[number]) => messageIdOf(row) === messageId;
-  const elsewhere =
-    chat !== null && messageId !== null && !shown.some(isTarget)
-      ? all.find(isTarget)?.item
-      : undefined;
-  const root = elsewhere === undefined ? undefined : chatOf(elsewhere)?.replyTo;
-  const key = chat?.root === null && root !== undefined ? messageId : null;
-  const open = useEffectEvent(() => {
-    if (chat !== null && root !== undefined) openReplies(chat.threadRef, root);
-  });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a followed link opens the reply thread once its message has loaded
-  useEffect(() => {
-    if (key !== null) open();
-  }, [key]);
-  // A replies screen that is closing, or lacks the message, leaves it to the conversation, which
-  // shares the request.
-  return root !== undefined ||
-    (chat !== null && chat.root !== null && (!focused || !shown.some(isTarget)))
-    ? null
-    : messageId;
-}
-
 /** Longer than a reconnected phone takes to hear of what happened meanwhile. */
 const CATCH_UP_MS = 1_500;
 
@@ -224,7 +120,6 @@ const CATCH_UP_MS = 1_500;
  * tapped before its message arrives, while the thread still counts as current.
  */
 export function useMayLookBack(ref: ScopedThreadRef | null, messageId: MessageId | null): boolean {
-  const isReplies = use(BotReplyRootContext) !== null;
   const isBot = useQuietThreadShellSelector(ref, (shell) => isBotConversation(shell?.group));
   const live = useAtomValue(
     ref === null ? NO_STATUS_ATOM : environmentThreadDetails.statusAtom(ref),
@@ -233,7 +128,7 @@ export function useMayLookBack(ref: ScopedThreadRef | null, messageId: MessageId
   const unconfirmed = useAtomValue(
     ref === null ? CONFIRMED_ATOM : unconfirmedEnvironmentAtom(ref.environmentId),
   );
-  const waitsFor = isBot && !isReplies && live && !unconfirmed ? messageId : null;
+  const waitsFor = isBot && live && !unconfirmed ? messageId : null;
   const [caughtUpFor, setCaughtUpFor] = useState<MessageId | null>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a timer gives the server time to send what is new
   useEffect(() => {
@@ -241,7 +136,7 @@ export function useMayLookBack(ref: ScopedThreadRef | null, messageId: MessageId
     const timer = setTimeout(() => setCaughtUpFor(waitsFor), CATCH_UP_MS);
     return () => clearTimeout(timer);
   }, [waitsFor]);
-  return (!isBot && !isReplies) || (waitsFor !== null && caughtUpFor === waitsFor);
+  return !isBot || (waitsFor !== null && caughtUpFor === waitsFor);
 }
 
 /** Still loading while nothing said is loaded yet, rather than an empty conversation. */
@@ -254,89 +149,14 @@ export const contentOfChat = (
     ? { kind: "loading" }
     : content;
 
-/** Replies need a server that keeps them. */
-function useCanChat(ref: ScopedThreadRef | null): boolean {
-  const config = useEnvironmentServerConfig(ref?.environmentId ?? null);
-  const canOperate = useEnvironmentScope(ref?.environmentId ?? null, AuthOrchestrationOperateScope);
-  return canOperate && config?.environment.capabilities.botChat === true;
-}
-
-/** Marks the replies on screen as read, here and on every other device. */
-export function useMarkRepliesRead(chat: Chat | null) {
-  const focused = useIsFocused();
-  const active = useAppActive();
-  const canChat = useCanChat(chat?.threadRef ?? null);
-  const read = useAtomCommand(threadEnvironment.readMessage, { reportFailure: false });
-  const last =
-    chat === null || chat.root === null
-      ? null
-      : messageIdOf(newReplies(chat.replies.get(chat.root) ?? []).at(-1));
-  const messageId = canChat && focused && active ? last : null;
-  const markRead = useEffectEvent((id: MessageId) => {
-    if (chat === null) return;
-    const { environmentId, threadId } = chat.threadRef;
-    void read({ environmentId, input: { threadId, messageId: id } });
-  });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the server which reply is on screen
-  useEffect(() => {
-    if (messageId !== null) markRead(messageId);
-  }, [messageId]);
-}
-
-/** Reply, among a message's other actions. */
-export function BotMessageActions(props: {
-  readonly message: ThreadFeedMessage;
-  readonly iconColor: ColorValue;
-  readonly buttonSize: number;
-  readonly iconSize: number;
-}) {
-  const chat = use(BotChatContext);
-  if (
-    chat === null ||
-    chat.root !== null ||
-    props.message.runId === null ||
-    props.message.streaming
-  )
-    return null;
-  return <ReplyAction {...props} chat={chat} />;
-}
-
-function ReplyAction(props: Parameters<typeof BotMessageActions>[0] & { readonly chat: Chat }) {
-  const gt = useGT();
-  const openReplies = useOpenBotReplies();
-  const { chat, message } = props;
-  if (!useCanChat(chat.threadRef)) return null;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={gt`Reply in thread`}
-      onPress={() => openReplies(chat.threadRef, headedThread(message))}
-      className="h-7 w-7 items-center justify-center"
-      style={
-        Platform.OS === "android"
-          ? { width: props.buttonSize, height: props.buttonSize }
-          : undefined
-      }
-    >
-      <SymbolView
-        name="bubble.left"
-        size={props.iconSize}
-        tintColor={props.iconColor}
-        type="monochrome"
-      />
-    </Pressable>
-  );
-}
-
-/** Where a message came from, its replies, and whether the bot is still on it, under the message. */
+/** Where a message came from, and whether the bot is still on it, under the message. */
 export function BotMessageFooter(props: { readonly message: ThreadFeedMessage; end?: boolean }) {
   const chat = use(BotChatContext);
   const { message } = props;
-  const replies = chat?.root === null ? chat.replies.get(headedThread(message)) : undefined;
-  const work = chat?.root === null ? chat.work.get(headedThread(message)) : undefined;
-  const { source, deletedAt } = message.chat ?? {};
+  const work = chat?.work.get(message.id);
+  const { source } = message.chat ?? {};
   const place = source?.place ?? (source?.url === undefined ? undefined : source.app);
-  if (chat === null || (!place && !replies && !work && !deletedAt)) return null;
+  if (chat === null || (!place && !work)) return null;
   const url = source?.url;
   return (
     <View
@@ -345,11 +165,6 @@ export function BotMessageFooter(props: { readonly message: ThreadFeedMessage; e
         props.end ? "mt-1 justify-end pr-1" : "mt-1.5",
       )}
     >
-      {deletedAt ? (
-        <Text className="text-xs text-foreground-muted">
-          <T>Deleted</T>
-        </Text>
-      ) : null}
       {place === undefined ? null : url === undefined ? (
         <Text numberOfLines={1} className="shrink text-xs text-foreground-muted">
           {place}
@@ -366,9 +181,6 @@ export function BotMessageFooter(props: { readonly message: ThreadFeedMessage; e
           </Text>
         </Pressable>
       )}
-      {replies && replies.length > 0 ? (
-        <RepliesLink chat={chat} message={message} replies={replies} />
-      ) : null}
       {work ? <WorkMark work={work} /> : null}
     </View>
   );
@@ -383,81 +195,6 @@ function WorkMark({ work }: { readonly work: BotWork }) {
     >
       <ThreadActivityRing state={work} colorClassName="text-foreground-muted" />
     </View>
-  );
-}
-
-/** At the end of a reply thread, where the answer will appear. */
-export function BotReplyWork({ chat }: { readonly chat: Chat }) {
-  const work = chat.root === null ? undefined : chat.work.get(chat.root);
-  return work === undefined ? null : (
-    <View className="mb-3 flex-row px-1">
-      <WorkMark work={work} />
-    </View>
-  );
-}
-
-/** Opens the replies of a message sent here, once it is in the conversation, where a pane has room. */
-export function useOpenSentReplies(
-  chat: Chat | null,
-  rows: Rows,
-  sending: ReadonlyArray<{ readonly messageId: MessageId }>,
-) {
-  const openBeside = useOpenRepliesBeside();
-  const latest = chat?.root === null ? (sending.at(-1)?.messageId ?? null) : null;
-  const [sent, setSent] = useState<MessageId | null>(null);
-  if (latest !== null && latest !== sent) setSent(latest);
-  const arrived = sent !== null && rows.some((row) => messageIdOf(row) === sent) ? sent : null;
-  const open = useEffectEvent((messageId: MessageId) => {
-    if (chat?.root === null) openBeside(chat.threadRef, messageId);
-  });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a sent message opens its pane when the server's copy of it arrives
-  useEffect(() => {
-    if (arrived !== null) open(arrived);
-  }, [arrived]);
-}
-
-function RepliesLink(props: {
-  readonly chat: Chat;
-  readonly message: ThreadFeedMessage;
-  readonly replies: Rows;
-}) {
-  const gt = useGT();
-  const openReplies = useOpenBotReplies();
-  const formatTime = useMessageTimeFormatter();
-  const others = (rows: Rows) =>
-    rows.filter((row) => ![null, props.message.id].includes(messageIdOf(row))).length;
-  const count = others(props.replies);
-  const unread = others(newReplies(props.replies));
-  // A reply that stands in for the message above it, which is not loaded, still leads to its thread.
-  if (count === 0 && props.message.chat?.replyTo === undefined) return null;
-  const last = props.replies.at(-1)!.item;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      hitSlop={10}
-      onPress={() => openReplies(props.chat.threadRef, headedThread(props.message))}
-      className="flex-row items-center gap-1.5 active:opacity-70"
-    >
-      <Text className="font-t3-medium text-xs text-foreground-muted">
-        {count === 0
-          ? gt`Replies`
-          : unread > 0
-            ? gt`${plural(
-                { count: unread },
-                {
-                  one: part`${{ count: unread }} new reply`,
-                  other: part`${{ count: unread }} new replies`,
-                },
-              )}`
-            : gt`${plural(
-                { count },
-                { one: part`${{ count }} reply`, other: part`${{ count }} replies` },
-              )}`}
-      </Text>
-      <Text className="font-chrome text-xs tabular-nums text-foreground-muted">
-        {formatTime(DateTime.formatIso(last.startedAt ?? last.updatedAt))}
-      </Text>
-    </Pressable>
   );
 }
 

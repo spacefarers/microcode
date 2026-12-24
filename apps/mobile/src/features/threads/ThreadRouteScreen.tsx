@@ -164,7 +164,6 @@ import { useStartSideChat } from "./useStartSideChat";
 // microcode: side chat entry points (header menu, pull gesture, parent link, unused cleanup).
 import { useNewSideChat, useSideChatParent } from "./useSideChatActions";
 import { useDiscardUnusedSideChat } from "./useDiscardUnusedSideChat";
-import { BotReplyRootContext } from "../../fork/botReplyRoot"; // microcode
 import { useThreadStatusAnnouncements } from "./useThreadStatusAnnouncements";
 import type { ThreadInspectorMode, ThreadInspectorTarget } from "./thread-inspector-navigation";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
@@ -240,7 +239,6 @@ type ThreadRouteScreenRouteProps = StaticScreenProps<{
   readonly threadId?: string;
   readonly draft?: NewTaskDraftRouteParams;
   readonly inspector?: ThreadInspectorTarget;
-  readonly replyTo?: string; // microcode: shows one reply thread of a bot
   readonly prompt?: string | string[];
 }>;
 
@@ -474,7 +472,6 @@ function ReopenedThreadClose(props: {
 }
 
 export function ThreadRouteScreen(props: ThreadRouteScreenProps) {
-  const replyTo = props.route.params?.replyTo; // microcode
   return (
     <ThreadScreenHost>
       {props.route.params?.draft ? (
@@ -483,10 +480,7 @@ export function ThreadRouteScreen(props: ThreadRouteScreenProps) {
           route={{ ...props.route, params: props.route.params.draft }}
         />
       ) : (
-        // microcode
-        <BotReplyRootContext value={replyTo === undefined ? null : MessageId.make(replyTo)}>
-          <LiveThreadRouteController {...props} />
-        </BotReplyRootContext>
+        <LiveThreadRouteController {...props} />
       )}
     </ThreadScreenHost>
   );
@@ -591,8 +585,7 @@ function LiveThreadRouteController(props: ThreadRouteScreenProps) {
     props.inspectorPresentation ? (
       <InspectorHeaderShownContext value>
         <ThreadInspectorHeader
-          // microcode: the title of a bot's reply thread
-          title={params.replyTo ? gt`Replies` : (selectedThread?.title ?? gt`Thread`)}
+          title={selectedThread?.title ?? gt`Thread`}
           {...props.inspectorPresentation}
         />
         {content}
@@ -1078,7 +1071,6 @@ function ThreadRouteContent(
         onOpen={(inspector) => {
           if (
             inspector.type === "thread" &&
-            inspector.replyTo === undefined && // microcode
             inspector.environmentId === environmentId &&
             inspector.threadId === threadId
           ) {
@@ -1602,10 +1594,9 @@ function ThreadRouteContent(
     : null;
   const inspectorHeader = props.inspectorPresentation ? (
     <ThreadInspectorHeader
-      // microcode: a bot's reply thread has a title of its own, and no menu
-      title={params.replyTo ? gt`Replies` : (selectedThread?.title ?? gt`Thread`)}
+      title={selectedThread?.title ?? gt`Thread`}
       subtitle={threadStatusLabel ?? undefined}
-      activityMenu={params.replyTo ? null : activityMenu}
+      activityMenu={activityMenu}
       {...props.inspectorPresentation}
     />
   ) : null;
@@ -1669,8 +1660,7 @@ function ThreadRouteContent(
         canOperateThread={canOperateThread}
         selectedThread={selectedThreadWithDraftSettings ?? selectedThread}
         selectedThreadDetailRef={selectedThreadDetailRef}
-        // microcode: list every side chat, not only those waiting on you, and none beside replies
-        sideChats={params.replyTo ? undefined : sideChats}
+        sideChats={sideChats} // microcode: list every side chat, not only those waiting on you
         onCloseSideChats={activity?.kind === "side-chats" ? hideActivity : undefined}
         onCloseBackground={activity?.kind === "background" ? hideActivity : undefined}
         onOpenAgentsInspector={props.inspectorPresentation ? undefined : handleOpenAgentsInspector}
@@ -1755,8 +1745,7 @@ function ThreadRouteContent(
         onResumeQueue={composer.canResume && missingWorkspace === null ? handleResumeQueue : null}
         onSendMessage={composer.onSendMessage}
         offersSideChat={composer.sideChatUnavailableReason === null}
-        // microcode: pull-past-the-end gesture
-        onStartSideChat={params.replyTo ? undefined : (startNewSideChat ?? undefined)}
+        onStartSideChat={startNewSideChat ?? undefined} // microcode: pull-past-the-end gesture
         onSendCommand={composer.onSendCommand}
         onReconnectEnvironment={handleReconnectEnvironment}
         canSwitchThreadProvider={composer.canSwitchThreadProvider}
@@ -1774,7 +1763,6 @@ export function FullscreenThreadRouteScreen(
   props: StaticScreenProps<{
     readonly environmentId: string;
     readonly threadId: string;
-    readonly replyTo?: string; // microcode
   }>,
 ) {
   const navigation = useNavigation();

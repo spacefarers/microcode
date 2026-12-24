@@ -11466,33 +11466,7 @@
   ],
   "fae7a198c6fa085d": ["Nie udało się wczytać tożsamości urządzenia mobilnego: ", ["cause"]],
   "4a7775ae5fe46d1b": ["Środowiska ", ["feature"], " są dostępne tylko w aplikacji desktopowej."],
-  "bb1e647ee84ab0ba": "Odpowiedz w wątku",
   "5416f2a1863a0bed": "Czeka na wątek, który uruchomił",
-  "5184e6d4ef8a5468": [
-    [
-      "count",
-      "plural",
-      {
-        "few": [["count"], " nowe odpowiedzi"],
-        "many": [["count"], " nowych odpowiedzi"],
-        "one": [["count"], " nowa odpowiedź"],
-        "other": [["count"], " nowej odpowiedzi"]
-      }
-    ]
-  ],
-  "bc8ccbc339c3b31e": [
-    [
-      "count",
-      "plural",
-      {
-        "few": [["count"], " odpowiedzi"],
-        "many": [["count"], " odpowiedzi"],
-        "one": [["count"], " odpowiedź"],
-        "other": [["count"], " odpowiedzi"]
-      }
-    ]
-  ],
-  "d6c8fad26b565faa": "Usunięto",
   "4b4347a583a51a97": "Czeka na ciebie",
   "0ac4469a7b43683d": "Przenieś do bota",
   "93809983349e46d3": "Wyjmij z bota",
@@ -14178,7 +14152,6 @@
   "004a7c346792b455": ["Nie można połączyć się z ", ["environment"]],
   "b0ef7fe4b1bf4c1d": "Wątek otworzy się po nawiązaniu połączenia.",
   "4f612bf1873cfdc6": "Ponawianie…",
-  "ca3e574d4e2ad304": "Odpowiedzi",
   "4e7c2a355bae7758": ["Subagent wątku ", ["title"]],
   "6dc6e15aee107fc5": ["Z ", ["origin"]],
   "41205c2f80ac7c09": "Nie udało się wznowić wątku",

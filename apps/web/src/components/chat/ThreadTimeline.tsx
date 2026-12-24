@@ -9,17 +9,7 @@ import {
   resolveThreadSwitchTimeline,
   timelineHasEphemeralPreviewUrls,
 } from "../ChatView.logic";
-import {
-  BotChatProvider,
-  botChatViewKey,
-  BotReplyWork,
-  useBotChatRows,
-  useMarkRepliesRead,
-  useOwnCitation,
-  useOwnMessages,
-  useRepliesFromStart,
-  withoutEarlier,
-} from "../../fork/BotChat"; // microcode
+import { BotChatProvider, botChatViewKey, useBotChatRows } from "../../fork/BotChat"; // microcode
 import { MessagesTimeline } from "./MessagesTimeline";
 
 /**
@@ -46,29 +36,18 @@ export function ThreadTimeline({
   syncing: boolean;
   detailLoading: boolean;
 }) {
-  // microcode: a bot's conversation shows what was said, and a reply panel one thread of it
-  const allTurnItems = useTimelineVisibleTurnItems(threadDetailRef);
-  const optimisticMessages = useOwnMessages(entriesInput.optimisticMessages);
+  // microcode: a bot's conversation shows what was said
   const { rows: visibleTurnItems, chat } = useBotChatRows(
     threadDetailRef,
-    allTurnItems,
-    optimisticMessages,
+    useTimelineVisibleTurnItems(threadDetailRef),
+    entriesInput.optimisticMessages,
   );
-  const citationRequest = useOwnCitation(
-    chat,
-    allTurnItems,
-    visibleTurnItems,
-    timelineProps.citationRequest,
-  );
-  useRepliesFromStart(chat, timelineProps.historyControls);
-  useMarkRepliesRead(chat);
   const activeThreadKey = botChatViewKey(threadKey, chat);
   const remembered = peekRememberedThreadTimeline<ReadonlyArray<TimelineEntry>>(activeThreadKey);
   const serverEntries = useIncrementalTimelineEntries(
     activeThreadKey,
     {
       ...entriesInput,
-      optimisticMessages, // microcode
       visibleTurnItems,
     },
     remembered,
@@ -91,8 +70,7 @@ export function ThreadTimeline({
     <BotChatProvider chat={chat}>
       <MessagesTimeline
         {...timelineProps}
-        citationRequest={citationRequest} // microcode
-        // microcode: no working line but a mark, and a list position of its own for each view
+        // microcode: no working line but a mark, and a list position of its own
         {...(chat === null
           ? {}
           : {
@@ -101,21 +79,6 @@ export function ThreadTimeline({
               // Rewinding counts turns, and some have no message here.
               supportsConversationRollback: false,
               displayThreadKey: activeThreadKey ?? timelineProps.routeThreadKey,
-              // A reply thread has a first message, though it may still be on its way.
-              ...(chat.root === null ? {} : { hideEmptyPlaceholder: true }),
-              ...(chat.root !== null && chat.work.has(chat.root)
-                ? {
-                    footer: (
-                      <>
-                        <BotReplyWork chat={chat} />
-                        {timelineProps.footer}
-                      </>
-                    ),
-                  }
-                : {}),
-              ...(chat.root !== null && chat.isWhole
-                ? { historyControls: withoutEarlier(timelineProps.historyControls) }
-                : {}),
             })}
         syncing={syncing}
         timelineEntries={displayedEntries}

@@ -52,7 +52,7 @@ export const questionLineKey = (messageId: MessageId) => `question:${messageId}`
 
 /**
  * The bot's open questions that the conversation has moved on from, so none is scrolled away.
- * Tapping one opens the reply thread it stands in, or shows it whole.
+ * Tapping one shows it whole.
  */
 export function useEarlierBotQuestions(
   environmentId: EnvironmentId,
@@ -60,7 +60,6 @@ export function useEarlierBotQuestions(
   detailRef: ScopedThreadRef | null,
   /** Every open question, for a screen that knows better which one it shows last. */
   every: boolean,
-  openReplies: (thread: ScopedThreadRef, replyTo: MessageId) => void,
 ): ThreadStatusLineModel[] {
   const gt = useGT();
   const dismiss = useDismissBotQuestions();
@@ -73,25 +72,20 @@ export function useEarlierBotQuestions(
   );
   return questions
     .filter(({ card, messageId }) => card === undefined && messageId !== lastMessageId)
-    .map(({ at, messageId, replyTo, text }) => {
+    .map(({ at, messageId, text }) => {
       const drop = () => void dismiss(environmentId, threadId, [at]);
       return {
         key: questionLineKey(messageId),
         icon: "questionmark.circle.fill",
         label: text,
         accessibilityLabel: gt`Waiting on you: ${{ text }}`,
-        onOpen: () => {
-          if (replyTo !== undefined) {
-            openReplies({ environmentId, threadId }, replyTo);
-            return;
-          }
+        onOpen: () =>
           Dialog.alert(gt`Waiting on you`, text, [
             { text: gt`Close`, style: "cancel" },
             ...(canOperate
               ? [{ text: gt`Dismiss`, style: "destructive" as const, onPress: drop }]
               : []),
-          ]);
-        },
+          ]),
         action: {
           label: gt`Dismiss`,
           accessibilityLabel: gt`Dismiss the question: ${{ text }}`,

@@ -1,6 +1,5 @@
 // microcode: the product name in side-chat copy.
 import { PRODUCT_NAME } from "@t3tools/shared/productIdentity";
-import { BotReplyRootContext, replyDraft, replyDraftKey } from "../fork/botReplyRoot"; // microcode
 import { useComposerAttachmentActions } from "./use-composer-attachment-actions";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import * as Effect from "effect/Effect";
@@ -33,7 +32,7 @@ import {
   deriveThreadStructureRuntime,
   threadRuntimeHasInterruptibleRun,
 } from "@t3tools/client-runtime/state/thread-execution";
-import { use, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   CommandId,
@@ -207,18 +206,13 @@ export function appendReviewCommentToDraft(
 }
 
 /** Resolve per call so callbacks created before editing still target the current draft. */
-function activeComposerDraftKey(
-  thread: {
-    readonly environmentId: EnvironmentId;
-    readonly id: ThreadId;
-  },
-  replyRoot: MessageId | null, // microcode
-): string {
+function activeComposerDraftKey(thread: {
+  readonly environmentId: EnvironmentId;
+  readonly id: ThreadId;
+}): string {
   const threadKey = scopedThreadKey(thread.environmentId, thread.id);
   const edit = getQueuedRunEdit(threadKey);
-  return edit === null
-    ? replyDraftKey(threadKey, replyRoot) // microcode
-    : queuedEditDraftKey(threadKey, edit.runId);
+  return edit === null ? threadKey : queuedEditDraftKey(threadKey, edit.runId);
 }
 
 export function useThreadDraftForThread(input: {
@@ -254,7 +248,6 @@ export function useThreadComposerState(input: {
     selectedEnvironmentRuntime,
   } = useThreadSelection();
   const resolve = useMessages();
-  const replyRoot = use(BotReplyRootContext); // microcode
   const selectedThreadProjection = useSelectedQuietThreadStructure();
   const selectedThreadVisibleTurnItems = useSelectedQuietVisibleTurnItems();
   const acknowledgedMessages = useAtomValue(acknowledgedThreadMessagesAtom);
@@ -339,13 +332,10 @@ export function useThreadComposerState(input: {
     selectedThreadKey === null
       ? null
       : queuedRunEdit === null
-        ? replyDraftKey(selectedThreadKey, replyRoot) // microcode
+        ? selectedThreadKey
         : queuedEditDraftKey(selectedThreadKey, queuedRunEdit.runId);
+  const selectedDraft = useComposerDraftSettings(composerDraftKey);
   const threadDraftSettings = useComposerDraftSettings(selectedThreadKey);
-  // microcode: a reply runs on the settings picked for the conversation
-  const ownDraftSettings = useComposerDraftSettings(composerDraftKey);
-  const selectedDraft =
-    replyRoot !== null && queuedRunEdit === null ? threadDraftSettings : ownDraftSettings;
   const selectedThreadQueueCount = selectedThreadQueuedMessages.length;
   const selectedThread = selectedThreadShell;
   const serverConfig = selectedEnvironmentRuntime?.serverConfig;
@@ -679,13 +669,8 @@ export function useThreadComposerState(input: {
 
     // Until a side chat start settles, its draft may be only partly back in the composer.
     if (startingSideChatRef.current) return null;
-    // microcode: a reply has a draft of its own
-    const threadKey = replyDraftKey(editKey, replyRoot);
-    const readDraft = () =>
-      replyRoot === null
-        ? getComposerDraftSnapshot(threadKey)
-        : replyDraft(getComposerDraftSnapshot(editKey), getComposerDraftSnapshot(threadKey));
-    const draft = readDraft();
+    const threadKey = scopedThreadKey(selectedThreadShell.environmentId, selectedThreadShell.id);
+    const draft = getComposerDraftSnapshot(threadKey);
     if (appAtomRegistry.get(composerContextImportsAtom)[threadKey]) return null;
     const thread = selectedThreadShell;
     const text = trimMessageText(draft.text);
@@ -830,7 +815,7 @@ export function useThreadComposerState(input: {
       draft.context === undefined &&
       isClearComposerCommand(text)
     ) {
-      setFreshSessionPending(editKey, true); // microcode
+      setFreshSessionPending(threadKey, true);
       clearComposerDraftContent(threadKey);
       return null;
     }
@@ -867,11 +852,11 @@ export function useThreadComposerState(input: {
           clearDraft: () => clearComposerDraftContent(threadKey),
           onUpdate: (submission) => {
             setFeedbackSubmissionsByThreadKey((current) => {
-              const existing = current[editKey] ?? []; // microcode
+              const existing = current[threadKey] ?? [];
               const found = existing.some((entry) => entry.id === submission.id);
               return {
                 ...current,
-                [editKey]: found // microcode
+                [threadKey]: found
                   ? existing.map((entry) => (entry.id === submission.id ? submission : entry))
                   : [...existing, submission],
               };
@@ -897,7 +882,7 @@ export function useThreadComposerState(input: {
       // A context paste still landing, or any draft or settings change while approvals were
       // declined, means this snapshot is no longer what the user sent.
       if (appAtomRegistry.get(composerContextImportsAtom)[threadKey]) return null;
-      const current = readDraft(); // microcode
+      const current = getComposerDraftSnapshot(threadKey);
       if (
         current.text !== draft.text ||
         JSON.stringify(current.context) !== JSON.stringify(draft.context) ||
@@ -932,7 +917,7 @@ export function useThreadComposerState(input: {
         : followUpAction;
 
     // A redirect belongs to the approval it answers; the armed session waits for the next message.
-    const freshContext = beforeDispatch === undefined && isFreshSessionPending(editKey); // microcode
+    const freshContext = beforeDispatch === undefined && isFreshSessionPending(threadKey);
     const metadata = makeQueuedMessageMetadata();
     // A fresh session drops the context a compaction would summarize. Only a send the notice
     // announced compacts, since the notice's minute clock can trail the exact deadline.
@@ -940,7 +925,7 @@ export function useThreadComposerState(input: {
       compactTokens !== null &&
       !freshContext &&
       followUpDispatchMode === null &&
-      appAtomRegistry.get(fullHistoryThreadKeysAtom)[editKey] !== true && // microcode
+      appAtomRegistry.get(fullHistoryThreadKeysAtom)[threadKey] !== true &&
       resumeCompactionTokens(modelSelection, text, metadata.createdAt) !== null;
     const messageId = MessageId.make(metadata.messageId);
     onWillEnqueue?.(
@@ -951,7 +936,7 @@ export function useThreadComposerState(input: {
         !attachments.length &&
         !draft.context?.records.length,
     );
-    clearThreadComposerError(editKey); // microcode
+    clearThreadComposerError(threadKey);
     const enqueuePromise = enqueueThreadOutboxMessage({
       environmentId: selectedThreadShell.environmentId,
       threadId: selectedThreadShell.id,
@@ -969,14 +954,13 @@ export function useThreadComposerState(input: {
           ? {}
           : { dispatchMode: followUpDispatchMode }),
       ...(freshContext ? { freshContext: true } : {}),
-      ...(replyRoot === null ? {} : { chat: { replyTo: replyRoot } }), // microcode
       createdAt: metadata.createdAt,
     });
     clearComposerDraftContent(threadKey, { deferAttachmentCleanup: true });
-    if (freshContext) setFreshSessionPending(editKey, false); // microcode
+    if (freshContext) setFreshSessionPending(threadKey, false);
     enqueuePromise.then(
       () => {
-        setKeepFullHistory(editKey, false); // microcode
+        setKeepFullHistory(threadKey, false);
         scheduleUnusedComposerAttachmentCleanup(attachments);
       },
       (error: unknown) => {
@@ -987,9 +971,9 @@ export function useThreadComposerState(input: {
           attachments: [],
         });
         appendComposerDraftAttachments(threadKey, attachments, { restore: true });
-        if (freshContext) setFreshSessionPending(editKey, true); // microcode
+        if (freshContext) setFreshSessionPending(threadKey, true);
         setThreadComposerError(
-          editKey, // microcode
+          threadKey,
           errorDisplayMessage(error, resolve) ?? resolve(msg("Failed to save the queued message.")),
         );
       },
@@ -1078,7 +1062,7 @@ export function useThreadComposerState(input: {
       return;
     }
 
-    const threadKey = activeComposerDraftKey(selectedThreadShell, replyRoot); // microcode
+    const threadKey = activeComposerDraftKey(selectedThreadShell);
     setComposerDraftText(threadKey, value);
   };
 
@@ -1089,7 +1073,7 @@ export function useThreadComposerState(input: {
     onNativePasteText,
     onAttachPreviewFile,
   } = useComposerAttachmentActions({
-    draftKey: selectedThreadShell ? activeComposerDraftKey(selectedThreadShell, replyRoot) : null,
+    draftKey: selectedThreadShell ? activeComposerDraftKey(selectedThreadShell) : null,
     serverConfig: selectedEnvironmentRuntime?.serverConfig,
     queuedEditThreadKey: queuedRunEdit === null ? null : selectedThreadKey,
   });
@@ -1099,7 +1083,7 @@ export function useThreadComposerState(input: {
       return;
     }
 
-    const threadKey = activeComposerDraftKey(selectedThreadShell, replyRoot); // microcode
+    const threadKey = activeComposerDraftKey(selectedThreadShell);
     removeComposerDraftAttachment(threadKey, imageId);
   };
 

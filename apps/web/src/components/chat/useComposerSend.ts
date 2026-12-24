@@ -8,7 +8,6 @@ import {
   parseSideChatCommand,
 } from "@t3tools/shared/composerTrigger";
 import { readWorktreeBaseBranch } from "../../worktreeRepositoryChoiceStore";
-import { useBotReplyTarget, useOpenSentReplies } from "../../fork/BotChat"; // microcode
 import { armFreshSession, disarmFreshSession, readFreshSessionArm } from "./freshSessionArms";
 import {
   mergeDirectPreviewAnnotation,
@@ -457,8 +456,6 @@ export function useComposerSend(input: ComposerSendInput) {
     setThreadError,
   });
   const { sendInFlight: sendInFlightRef } = draftSendState(routeThreadKey);
-  const botReply = useBotReplyTarget(); // microcode
-  const openSentReplies = useOpenSentReplies(); // microcode
   const composerSendGenerationRef = useRef(0);
   const environmentUnavailableSendToastSlotRef = useRef(0);
   // A send awaits uploads before it declines, so it reads the approvals pending by then.
@@ -1570,7 +1567,6 @@ export function useComposerSend(input: ComposerSendInput) {
         : phase === "running" && dispatchMode === "steer"
           ? { inputIntent: "steer" as const }
           : {}),
-      ...(botReply === undefined ? {} : { chat: botReply }), // microcode
     };
     // After leaving the thread during an upload, its previews were already released and the
     // message is never shown, so tracking them would keep them alive past the thread.
@@ -1753,7 +1749,6 @@ export function useComposerSend(input: ComposerSendInput) {
           interactionMode: DEFAULT_INTERACTION_MODE,
           dispatchMode: turnDispatchMode,
           ...(freshArm === undefined ? {} : { freshContext: true }),
-          ...(botReply === undefined ? {} : { chat: botReply }), // microcode
           ...(bootstrap ? { bootstrap } : {}),
           createdAt: messageCreatedAt,
         },
@@ -1787,13 +1782,6 @@ export function useComposerSend(input: ComposerSendInput) {
         failure = startResult;
       } else {
         turnStartSucceeded = true;
-        // microcode: the answer to a bot's new message arrives in its replies
-        if (submissionIntent === "foreground" && !shouldQueueBehindActiveRun)
-          openSentReplies(
-            scopeThreadRef(environmentId, threadIdForSend),
-            { id: messageIdForSend, text: messageTextForSend },
-            sendGroup,
-          );
         if (isSkillReloadCommand(trimmed)) {
           void refreshProviders({
             environmentId,

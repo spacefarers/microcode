@@ -58,7 +58,6 @@ import {
   botNotificationSettingsAtom,
   botQuestionTitle,
   mayAlert,
-  openAlertedReplies,
   withBotQuestion,
 } from "../fork/botAlerts"; // microcode
 
@@ -260,7 +259,6 @@ export function startThreadNotifications(
           children: m(msg("Open thread")),
           onClick: () => {
             toastManager.close(toastId);
-            openAlertedReplies(state); // microcode
             if (revealThreadPopout(threadRef)) return;
             void router.navigate({
               to: "/$environmentId/$threadId",
@@ -294,7 +292,6 @@ export function startThreadNotifications(
       trackNotification(environmentId, thread, notification);
       notification.addEventListener("click", () => {
         notification.close();
-        openAlertedReplies(state); // microcode
         if (revealThreadPopout(threadRef)) return;
         window.focus();
         void window.desktopBridge?.revealWindow().catch(() => undefined);
