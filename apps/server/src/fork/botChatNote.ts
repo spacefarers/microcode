@@ -3,7 +3,13 @@ import type {
   OrchestrationV2ConversationMessage,
   OrchestrationV2TurnItem,
 } from "@t3tools/contracts";
-import { chatOf, isWrittenToBot, unsentAnswers } from "@t3tools/shared/fork/botChat";
+import {
+  chatOf,
+  isReadByBot,
+  isWrittenToBot,
+  threadUnder,
+  unsentAnswers,
+} from "@t3tools/shared/fork/botChat";
 import { isBotConversation, plainLine } from "@t3tools/shared/fork/botHighlight";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -25,7 +31,7 @@ const quote = (item: OrchestrationV2TurnItem) =>
 
 /** What a bot is told about a message beside its words, or an empty list. */
 export function chatNote(input: {
-  readonly message: Pick<OrchestrationV2ConversationMessage, "id" | "chat">;
+  readonly message: Pick<OrchestrationV2ConversationMessage, "id" | "chat" | "runId">;
   /** The bot sends with tools, so it needs ids to answer with. */
   readonly toolsOn: boolean;
   readonly root: OrchestrationV2TurnItem | undefined;
@@ -60,6 +66,20 @@ export function chatNote(input: {
     previous.length > 0 &&
     unsentAnswers(previous, true).size > 0 &&
     !previous.some((item) => chatOf(item)?.sent);
+  // Several messages in one turn: a bot tends to answer them all under the last.
+  const unanswered = recent.filter(
+    (item, index) =>
+      toolsOn &&
+      message.runId !== null &&
+      item.runId === message.runId &&
+      isReadByBot(item) &&
+      "messageId" in item &&
+      item.messageId !== message.id &&
+      !recent.slice(index).some((later) => {
+        const chat = chatOf(later);
+        return chat?.sent === true && chat.replyTo === threadUnder(item);
+      }),
+  );
   return [
     ...(toolsOn ? [`This message's id: ${handleOf(message.chat?.copyOf ?? message.id)}`] : []),
     ...(root === undefined
@@ -67,6 +87,10 @@ export function chatNote(input: {
       : [
           `It is a reply in the thread under ${toolsOn && "messageId" in root ? `${handleOf(root.messageId)}, ` : ""}${quote(root)}. Your answer goes there too.`,
         ]),
+    ...unanswered.map(
+      (item) =>
+        `You have not answered ${"messageId" in item ? handleOf(item.messageId) : ""}, ${quote(item)}, yet. If it needs an answer, send that one by itself, with \`replyTo\`.`,
+    ),
     ...reactions,
     ...(forgot
       ? ["Your last turn ended in plain text, so it was shown for you. Use `bot_send`."]
