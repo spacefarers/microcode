@@ -2,7 +2,7 @@ import { requireOptionalNativeModule } from "expo";
 import * as Notifications from "expo-notifications";
 import { enabledEnvironmentIds } from "@t3tools/client-runtime/state/connections";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { isBotThread, openBotPage, openBotQuestion } from "@t3tools/shared/fork/threadBots";
 import { Atom } from "effect/reactivity";
 import { getMessages, msg, useLocale } from "gt-react-native";
@@ -10,7 +10,6 @@ import { useEffect, useRef } from "react";
 import { AppState, Platform } from "react-native";
 
 import { environmentCatalog } from "../connection/catalog";
-import { requestThreadMessageJump } from "../features/threads/threadMessageJump";
 import { scopedThreadKey } from "../lib/scopedEntities";
 import { appAtomRegistry } from "../state/atom-registry";
 import { environmentShell } from "../state/shell";
@@ -84,21 +83,6 @@ async function clearAnswered(): Promise<void> {
     }
     await Notifications.dismissNotificationAsync(request.identifier);
   }
-}
-
-/** Opens the conversation at the question a push was about, in the reply thread it stands in. */
-export function openAtBotQuestion(data: Record<string, unknown> | null | undefined): void {
-  const { environmentId, messageId, threadId } = data ?? {};
-  if (
-    typeof environmentId !== "string" ||
-    typeof threadId !== "string" ||
-    typeof messageId !== "string"
-  )
-    return;
-  requestThreadMessageJump(
-    scopedThreadKey(EnvironmentId.make(environmentId), ThreadId.make(threadId)),
-    MessageId.make(messageId),
-  );
 }
 
 /** Puts a reply that never arrived back in the thread's composer; its notification is gone. */

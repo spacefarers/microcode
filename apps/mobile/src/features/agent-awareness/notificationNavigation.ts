@@ -1,7 +1,7 @@
 import * as Notifications from "expo-notifications";
 
-import { openAtBotQuestion, restoreUnsentReply } from "../../fork/botNotificationRuntime"; // microcode
-import { botPushData } from "../../fork/botNotifications"; // microcode
+import { restoreUnsentReply } from "../../fork/botNotificationRuntime"; // microcode
+import { botPushData, openAtBotQuestion } from "../../fork/botNotifications"; // microcode
 import { whenRootNavigationReady } from "../../lib/rootNavigation";
 import { consumeAndroidLaunchIntent } from "../../native/androidLaunchIntent";
 import { setAndroidThreadOnScreen } from "./androidNotifications";

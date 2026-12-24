@@ -1,3 +1,4 @@
+import { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts";
 import type { BotPushData, BotPushKind } from "@t3tools/shared/fork/botPush";
 import { BOT_ACTION, botPushCategory } from "@t3tools/shared/fork/botPush";
 import {
@@ -9,7 +10,9 @@ import {
 } from "expo-notifications";
 import { msg } from "gt-react-native";
 
+import { requestThreadMessageJump } from "../features/threads/threadMessageJump";
 import type { MessageResolver } from "../i18n/messages";
+import { scopedThreadKey } from "../lib/scopedEntities";
 
 /** Pushes that wait for an answer. `missed` only reports, so it stays until it is opened. */
 const OPEN_KINDS: ReadonlySet<string> = new Set<BotPushKind>(["ask", "asks", "page"]);
@@ -52,6 +55,18 @@ export function botPushData(
 }
 
 export const waitsForAnswer = (kind: BotPushKind) => OPEN_KINDS.has(kind);
+
+/** Opens the conversation at the question a push was about, in the reply thread it stands in. */
+export function openAtBotQuestion(data: Record<string, unknown> | null | undefined): void {
+  const environmentId = text(data, "environmentId");
+  const threadId = text(data, "threadId");
+  const messageId = text(data, "messageId");
+  if (environmentId === null || threadId === null || messageId === null) return;
+  requestThreadMessageJump(
+    scopedThreadKey(EnvironmentId.make(environmentId), ThreadId.make(threadId)),
+    MessageId.make(messageId),
+  );
+}
 
 /** The words of a reply that did not arrive, so opening its notification can bring them back. */
 export function unsentReplyText(data: Record<string, unknown> | null | undefined): string | null {
