@@ -3041,7 +3041,8 @@ function renderFeedEntry(
                       })}
                     </View>
                   ) : null}
-                  <BotSourceMark message={message} /> {/* microcode */}
+                  {/* microcode */}
+                  <BotSourceMark message={message} />
                   {renderedText.trim().length > 0 ? (
                     <MarkdownImageAvailableWidthContext value={bubbleContentMaxWidth}>
                       <CollapsibleUserMessageBody
@@ -3078,7 +3079,8 @@ function renderFeedEntry(
               ) : null}
             </Animated.View>
           ) : null}
-          <BotMessageFooter message={message} end /> {/* microcode */}
+          {/* microcode */}
+          <BotMessageFooter message={message} end />
           {bubbleBodyVisible ? (
             <View className="mt-1 flex-row items-center justify-end gap-1 pr-0.5">
               {foldRowId !== null && senderRef ? (

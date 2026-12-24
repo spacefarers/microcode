@@ -92,6 +92,7 @@ import {
 } from "../../state/use-composer-drafts";
 import { useQuietThreadStructure } from "../../state/use-thread-detail";
 import { activeComposerDraftKey, useQueuedRunEdit } from "../../state/queued-run-edit";
+import { isReplyDraftKey } from "../../fork/botReplyRoot"; // microcode
 import { selectThreadModel } from "../../state/thread-model-selection";
 import { useThreadSelection } from "../../state/use-thread-selection";
 import { useSelectedThreadWorktree } from "../../state/use-selected-thread-worktree";
@@ -1299,7 +1300,11 @@ export function ExistingThreadSettingsRouteScreen({
   const draftKey = activeComposerDraftKey(threadKey, route.params.draftKey, queuedRunEdit);
   const draftSettings = useComposerDraftSettings(draftKey);
   const threadDraftSettings = useComposerDraftSettings(threadKey);
-  const prompt = useComposerDraft(draftKey).text;
+  // microcode: a reply has words of its own, on the conversation's settings
+  const promptKey = isReplyDraftKey(threadKey, route.params.draftKey)
+    ? route.params.draftKey
+    : draftKey;
+  const prompt = useComposerDraft(promptKey).text;
 
   if (!selectedThread) {
     return <View className="flex-1 bg-sheet" />;
@@ -1335,7 +1340,7 @@ export function ExistingThreadSettingsRouteScreen({
       providerGroups={groupByProvider(modelOptions)}
       selectedModel={modelSelection}
       prompt={prompt}
-      onPromptChange={(text) => setComposerDraftText(draftKey, text)}
+      onPromptChange={(text) => setComposerDraftText(promptKey, text)} // microcode
       reportedModelSelection={reportedModelSelection}
       onSelectModel={(option) => {
         const selection = withStoredThreadModelOptions(option, selectedThread.modelSelection);

@@ -20,6 +20,7 @@ import {
   useBotChatRows,
   useBotView,
   useMarkRepliesRead,
+  useMayLookBack,
   useOwnBotMessages,
   useOwnJump,
   useRepliesHistory,
@@ -27,6 +28,8 @@ import {
 } from "../../fork/BotChat"; // microcode
 import { useEarlierBotQuestions } from "../../fork/botQuestions"; // microcode
 import { OpenSecretCards } from "../../fork/BotSecretCards"; // microcode
+import { BotReplyRootContext } from "../../fork/botReplyRoot"; // microcode
+import { useOpenBotReplies } from "../../fork/useOpenBotReplies"; // microcode
 import { useOpenSecretCards } from "../../fork/useOpenSecretCards"; // microcode
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { mobilePreferencesAtom } from "../../state/preferences";
@@ -114,6 +117,7 @@ import type { FollowUpBehavior } from "../../lib/followUpBehavior";
 import type { ActiveTurnComposerAction } from "@t3tools/client-runtime/state/composer-dispatch";
 import * as Haptics from "expo-haptics";
 import {
+  use,
   useCallback,
   useEffect,
   useEffectEvent,
@@ -485,7 +489,6 @@ const ANDROID_LONG_PRESS_MS = 400;
 const NO_RUN_STOP_ATOM = Atom.make<RunStopPresentation | null>(null).pipe(
   Atom.withLabel("mobile-thread-run-stop:empty"),
 );
-const NO_DETAIL_STATUS_ATOM = Atom.make(null); // microcode
 const EMPTY_TIMELINE_SEQUENCE_ATOM = Atom.make(0).pipe(
   Atom.withLabel("mobile-thread-timeline-sequence:empty"),
 );
@@ -1021,6 +1024,7 @@ function ThreadDetailBody(
     props.selectedThread.id,
     props.selectedThreadDetailRef,
     botView !== null,
+    useOpenBotReplies(),
   );
   const openSecretCards = useOpenSecretCards(props.environmentId, props.selectedThread.id);
   const questionLines = botView === "replies" ? [] : earlierQuestions;
@@ -1196,17 +1200,12 @@ function ThreadDetailBody(
     (historyForJump.hasMoreHistory ||
       historyForJump.gaps.length > 0 ||
       historyForJump.hasDeferredTurnWork);
-  // microcode: a cached copy may lack the message a notification is about
-  const detailLive =
-    useAtomValue(
-      props.selectedThreadDetailRef === null
-        ? NO_DETAIL_STATUS_ATOM
-        : environmentThreadDetails.statusAtom(props.selectedThreadDetailRef),
-    ) === "live";
+  // microcode: a bot's new message may still be on its way
+  const mayLookBack = useMayLookBack(props.selectedThreadDetailRef, botView, jumpMessageId);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- requests earlier history from the server until the jump target message loads, or ends the jump
   useEffect(() => {
     if (jumpMessageId === null || jumpMessageLoaded || contentPresentationKind !== "ready") return;
-    if (historyForJump?.loading || !detailLive) return; // microcode: detailLive
+    if (historyForJump?.loading || !mayLookBack) return; // microcode: mayLookBack
     if (!jumpHistoryUnloaded || historyForJump?.error !== null) {
       finishThreadMessageJump(selectedThreadKey);
       return;
@@ -1214,7 +1213,7 @@ function ThreadDetailBody(
     loadEarlierForJump();
   }, [
     contentPresentationKind,
-    detailLive, // microcode
+    mayLookBack, // microcode
     historyForJump?.error,
     historyForJump?.loading,
     jumpHistoryUnloaded,
@@ -1539,6 +1538,7 @@ function ThreadDetailBody(
       ),
     [userInputCoverageApplies],
   );
+  const isRepliesScreen = use(BotReplyRootContext) !== null; // microcode
   // A jump this thread never reached lets go when it closes.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- aborts the thread scope, clears its timers and ends a pending message jump when the thread changes
   useEffect(() => {
@@ -1547,9 +1547,10 @@ function ThreadDetailBody(
     return () => {
       scope.abort();
       if (composerHeightSettle.current !== null) clearTimeout(composerHeightSettle.current);
-      finishThreadMessageJump(selectedThreadKey);
+      // microcode: a replies screen that closes leaves the jump to the conversation
+      if (!isRepliesScreen) finishThreadMessageJump(selectedThreadKey);
     };
-  }, [selectedThreadKey]);
+  }, [selectedThreadKey, isRepliesScreen]);
   const handleToggleUserInputCollapsed = () => {
     if (activeUserInputRequestId === null) {
       return;

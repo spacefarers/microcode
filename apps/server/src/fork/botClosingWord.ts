@@ -20,6 +20,9 @@ export function isClosingWord(
         : null;
   if (written?.threadId !== threadId) return false;
   if (isQuietText(written.text)) return true;
-  const start = written.text.trim().toLowerCase();
+  const start = written.text
+    .trimStart()
+    .replace(/^[`*_]+/, "")
+    .toLowerCase();
   return written.streaming && CLOSING_WORD.startsWith(start);
 }

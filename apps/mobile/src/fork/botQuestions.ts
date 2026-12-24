@@ -25,7 +25,6 @@ import { useEnvironmentScope } from "../state/session";
 import { environmentThreadShells } from "../state/threads";
 import { useAtomCommand } from "../state/use-atom-command";
 import { useQuietThreadStructure } from "../state/use-thread-detail";
-import { useOpenBotReplies } from "./useOpenBotReplies";
 
 const dismissQuestions = createEnvironmentRpcCommand(connectionAtomRuntime, {
   label: "mobile:bots:dismiss-questions",
@@ -61,10 +60,10 @@ export function useEarlierBotQuestions(
   detailRef: ScopedThreadRef | null,
   /** Every open question, for a screen that knows better which one it shows last. */
   every: boolean,
+  openReplies: (thread: ScopedThreadRef, replyTo: MessageId) => void,
 ): ThreadStatusLineModel[] {
   const gt = useGT();
   const dismiss = useDismissBotQuestions();
-  const openReplies = useOpenBotReplies();
   const lastId = useQuietThreadStructure(detailRef)?.projection.messages.at(-1)?.id;
   const lastMessageId = every ? undefined : lastId;
   const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);

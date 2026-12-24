@@ -22,8 +22,9 @@ import {
 } from "@t3tools/shared/fork/botChat";
 import { isBotConversation } from "@t3tools/shared/fork/botHighlight";
 import * as DateTime from "effect/DateTime";
+import { Atom } from "effect/reactivity";
 import { part, plural, T, useGT, useMessages } from "gt-react-native";
-import { createContext, use, useEffect, useEffectEvent } from "react";
+import { createContext, use, useEffect, useEffectEvent, useState } from "react";
 import { type ColorValue, Platform, Pressable, View } from "react-native";
 
 import { SymbolView } from "../components/ui/AppSymbol";
@@ -32,7 +33,6 @@ import * as Dialog from "../components/ui/Dialog";
 import { Menu } from "../components/ui/Menu";
 import type { ThreadStatusLineModel } from "../features/threads/thread-context-divider";
 import type { ThreadContentPresentation } from "../features/threads/threadContentPresentation";
-import type { ThreadFeedHistoryControls } from "../features/threads/ThreadFeed";
 import { useMessageTimeFormatter } from "../features/threads/useMessageTimeFormatter";
 import { useAppActive } from "../lib/appState";
 import { cn } from "../lib/cn";
@@ -40,7 +40,11 @@ import { tryOpenWebLink } from "../lib/openExternalUrl";
 import { scopedThreadKey } from "../lib/scopedEntities";
 import { useEnvironmentServerConfig, useQuietThreadShellSelector } from "../state/entities";
 import { useEnvironmentScope } from "../state/session";
-import { threadEnvironment } from "../state/threads";
+import {
+  environmentThreadDetails,
+  threadEnvironment,
+  unconfirmedEnvironmentAtom,
+} from "../state/threads";
 import { useAtomCommand } from "../state/use-atom-command";
 import { useQuietThreadStructure } from "../state/use-thread-detail";
 import { botActivityShownAtom } from "./botActivity";
@@ -49,6 +53,15 @@ import { BotReplyRootContext } from "./botReplyRoot";
 import { useOpenBotReplies } from "./useOpenBotReplies";
 
 type Rows = ReadonlyArray<OrchestrationV2ProjectedTurnItem>;
+
+/** What this needs of the feed's history controls, which importing them would make circular. */
+type History = {
+  readonly hasMoreHistory: boolean;
+  readonly loading: boolean;
+  readonly error: string | null;
+  readonly gaps: ReadonlyArray<unknown>;
+  readonly onLoadEarlier: () => void;
+};
 
 type Chat = {
   readonly threadRef: ScopedThreadRef;
@@ -61,6 +74,8 @@ type Chat = {
 export const BotChatContext = createContext<Chat | null>(null);
 
 const EMPTY: ReadonlySet<string> = new Set();
+const NO_STATUS_ATOM = Atom.make(null);
+const CONFIRMED_ATOM = Atom.make(false);
 
 /** Whether a screen shows a bot's conversation as a chat, without the work behind it. */
 function useIsBotChat(ref: ScopedThreadRef | null): boolean {
@@ -129,10 +144,10 @@ export function useOwnBotMessages<M extends { readonly chat?: { readonly replyTo
  * Loads back to the message a reply screen is about, which an old question may have far behind it.
  * Returns the history controls: once that message shows, only gaps after it can still load.
  */
-export function useRepliesHistory(
+export function useRepliesHistory<H extends History>(
   chat: Chat | null,
-  history: ThreadFeedHistoryControls | undefined,
-): ThreadFeedHistoryControls | undefined {
+  history: H | undefined,
+): H | undefined {
   const isDue =
     chat !== null &&
     !chat.isWhole &&
@@ -174,14 +189,47 @@ export function useOwnJump(
   useEffect(() => {
     if (key !== null) open();
   }, [key]);
-  return root === undefined ? messageId : null;
+  // A replies screen leaves every other message to the conversation, which shares the request.
+  return root !== undefined || (chat !== null && chat.root !== null && !shown.some(isTarget))
+    ? null
+    : messageId;
+}
+
+/** Longer than a reconnected phone takes to hear of what happened meanwhile. */
+const CATCH_UP_MS = 1_500;
+
+/**
+ * Whether a message that is not loaded may be looked for further back, or given up. A push can be
+ * tapped before its message arrives, while the thread still counts as current.
+ */
+export function useMayLookBack(
+  ref: ScopedThreadRef | null,
+  view: ReturnType<typeof useBotView>,
+  messageId: MessageId | null,
+): boolean {
+  const live = useAtomValue(
+    ref === null ? NO_STATUS_ATOM : environmentThreadDetails.statusAtom(ref),
+    (status) => status === "live",
+  );
+  const unconfirmed = useAtomValue(
+    ref === null ? CONFIRMED_ATOM : unconfirmedEnvironmentAtom(ref.environmentId),
+  );
+  const waitsFor = view === "chat" && live && !unconfirmed ? messageId : null;
+  const [caughtUpFor, setCaughtUpFor] = useState<MessageId | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a timer gives the server time to send what is new
+  useEffect(() => {
+    if (waitsFor === null) return;
+    const timer = setTimeout(() => setCaughtUpFor(waitsFor), CATCH_UP_MS);
+    return () => clearTimeout(timer);
+  }, [waitsFor]);
+  return view === null || (waitsFor !== null && caughtUpFor === waitsFor);
 }
 
 /** Still loading while nothing said is loaded yet, rather than an empty conversation. */
 export const contentOfChat = (
   content: ThreadContentPresentation,
   rows: Rows,
-  history: ThreadFeedHistoryControls | undefined,
+  history: History | undefined,
 ): ThreadContentPresentation =>
   content.kind === "ready" && rows.length === 0 && history?.hasMoreHistory
     ? { kind: "loading" }

@@ -253,7 +253,8 @@ export const placeUnsent = Effect.fn("BotChat.placeUnsent")(function* (
       yield* recordChat(threads, threadId, item.messageId, {
         type: "place",
         replyTo,
-        ...(isOld ? { read: true } : {}),
+        // A bridge can link a message of today too, whose answer has its place already.
+        ...(isOld && item.chat?.replyTo === undefined ? { read: true } : {}),
       });
     placed.set(item.messageId, replyTo);
   }
