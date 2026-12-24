@@ -54,7 +54,7 @@ export const chatOf = (item: Item): BotChatFields | undefined =>
   item.type === "user_message" || item.type === "assistant_message" ? item.chat : undefined;
 
 /** A message somebody wrote to the bot, unlike a report, a wake or a copy it never received. */
-export const isWrittenToBot = (item: Item): boolean =>
+const isWrittenToBot = (item: Item): boolean =>
   item.type === "user_message" &&
   item.creationSource !== "server" &&
   item.scheduledTaskId === undefined &&
