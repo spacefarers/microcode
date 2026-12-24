@@ -26,7 +26,7 @@ import { recordBotNotes } from "./botNotes.ts";
 import { reportRecipients } from "./botThreadMoves.ts";
 import { QUESTION_REMINDER_PREFIX, startQuestions } from "./botQuestions.ts";
 import { settleSecretCard } from "./botSecretCards.ts";
-import { threadWakeId } from "./threadWakes.ts";
+import { threadWakeId, wakesAgain } from "./threadWakes.ts";
 
 const ENDED: ReadonlySet<OrchestrationV2Run["status"]> = new Set([
   "completed",
@@ -323,11 +323,7 @@ const makeReports = Effect.gen(function* () {
         if (thread.activeRunId !== null || !background) return;
         paused = "background";
       }
-      const wakes = yield* sql`
-        SELECT 1 FROM scheduled_tasks
-        WHERE task_id = ${threadWakeId(threadId)} AND enabled = 1 AND next_run_at IS NOT NULL
-      `;
-      if (wakes.length > 0) paused ??= "asleep";
+      if (yield* wakesAgain(sql, threadId)) paused ??= "asleep";
       // The bot heard about this work when the request's own run paused; the run that ends it reports.
       if (paused !== null && !direct) return;
       const { messages } = yield* projections.getThreadRecords(threadId, ["messages"], {

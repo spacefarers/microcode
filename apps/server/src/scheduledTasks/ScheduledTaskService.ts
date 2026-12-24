@@ -1310,9 +1310,11 @@ export const layer = Layer.effect(
           taskId,
           startedAtIso,
           messageId,
+          threadId,
           runId: run.id,
           status: run.status,
           started: run.startedAt !== null,
+          completedAt: run.completedAt === null ? null : iso(run.completedAt),
         });
         // Clears Queued in the same write, so no read sees the run as succeeded meanwhile.
         const updated = yield* sql`
@@ -1455,6 +1457,9 @@ export const layer = Layer.effect(
         ) {
           return { task: active, threadId: null, dispatchFailed: false };
         }
+        // microcode
+        if (trigger === "scheduled" && (yield* threadWakes.putOffRetry(active)))
+          return { task: active, threadId: null, dispatchFailed: false };
         // A thread that stays busy would otherwise collect one copy of the
         // prompt per interval. A failed read falls through to the normal send.
         const checksQueuedRun =

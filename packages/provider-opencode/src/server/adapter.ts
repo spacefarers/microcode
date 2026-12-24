@@ -1234,6 +1234,7 @@ export const makeOpenCodeAdapter = Effect.fn("makeOpenCodeAdapter")(function* (
           hasT3Mcp,
           mcpSession?.capabilities?.has("device") === true,
           mcpSession?.capabilities?.has("preview") === true,
+          input.runtimePolicy.keepsScheduling, // microcode
         );
         if (hasT3Mcp) {
           yield* OpenCodeRuntime.runOpenCodeSdk("mcp.add", () =>

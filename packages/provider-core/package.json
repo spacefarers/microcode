@@ -15,6 +15,10 @@
       "types": "./src/server/botInstructions.ts",
       "import": "./src/server/botInstructions.ts"
     },
+    "./server/wakeInstructions": {
+      "types": "./src/server/wakeInstructions.ts",
+      "import": "./src/server/wakeInstructions.ts"
+    },
     "./server/adapterDriver": {
       "types": "./src/server/adapterDriver.ts",
       "import": "./src/server/adapterDriver.ts"

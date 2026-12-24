@@ -18,6 +18,7 @@ import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as ServerConfig from "../config.ts";
 import * as RuntimePolicy from "../orchestration-v2/RuntimePolicy.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
+import { wakeNow } from "./threadWakes.ts";
 
 // Microcode has no scheduled tasks: an agent that repeats work chooses each next wake itself with
 // `wake_me`. Upstream's scheduler stays, because a wake is stored as a one-time task.
@@ -33,9 +34,37 @@ const refuse = (taskId?: ScheduledTaskId) =>
     }),
   );
 
-/** Nothing shows a saved task any more, so none may go on by itself. Its row and history stay. */
+const RETIRED_AT_FILE = "automations-retired-at";
+
+/** When this server first ran without scheduled tasks. */
+const readRetiredAt = Effect.fnUntraced(function* (stateDir: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const file = path.join(stateDir, RETIRED_AT_FILE);
+  if (!(yield* fs.exists(file))) {
+    // Linked into place whole, so whoever comes second reads the first one's time.
+    const draft = yield* fs.makeTempFileScoped({ directory: stateDir });
+    yield* fs.writeFileString(draft, DateTime.formatIso(yield* DateTime.now));
+    yield* fs.link(draft, file).pipe(Effect.ignore);
+  }
+  return (yield* fs.readFileString(file)).trim();
+}, Effect.scoped);
+
+/**
+ * Nothing shows a saved task any more, so none may go on by itself. Its row and history stay. A wake
+ * that an older version gave up on stays given up: that version did not try again, and the user may
+ * have stopped it.
+ */
 const pauseSavedTasks = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
+  const { stateDir } = yield* ServerConfig.ServerConfig;
+  const retiredAt = yield* readRetiredAt(stateDir);
+  yield* sql`
+    UPDATE scheduled_tasks SET enabled = 0
+    WHERE enabled = 1 AND next_run_at IS NULL AND pending_outcome_message_id IS NULL
+      AND last_run_status <> 'running' AND updated_at < ${retiredAt}
+      AND json_extract(schedule_json, '$.wake') IS NOT NULL
+  `;
   const saved = yield* sql<{ readonly task_id: ScheduledTaskId; readonly title: string }>`
     SELECT task_id, title FROM scheduled_tasks WHERE enabled = 1
   `;
@@ -67,8 +96,7 @@ const wakesOnly = Effect.gen(function* () {
     }),
     runNow: Effect.fn("RetireAutomations.runNow")(function* (input) {
       if (!isThreadWakeId(input.id)) return yield* refuse(input.id);
-      // Waking a paused agent resumes it, so a failed turn is tried again.
-      yield* sql`UPDATE scheduled_tasks SET enabled = 1 WHERE task_id = ${input.id}`.pipe(
+      yield* wakeNow(sql, input.id).pipe(
         Effect.mapError(
           (cause) =>
             new ScheduledTaskError({
@@ -89,7 +117,6 @@ export const layer = Layer.effect(ScheduledTaskService.ScheduledTaskService, wak
   Layer.provide(Layer.effectDiscard(pauseSavedTasks)),
 );
 
-const RETIRED_AT_FILE = "automations-retired-at";
 const decodeForkedFrom = Schema.decodeUnknownOption(
   Schema.fromJsonString(
     Schema.Struct({
@@ -99,20 +126,6 @@ const decodeForkedFrom = Schema.decodeUnknownOption(
     }),
   ),
 );
-
-/** When this server first ran without scheduled tasks. */
-const readRetiredAt = Effect.fnUntraced(function* (stateDir: string) {
-  const fs = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
-  const file = path.join(stateDir, RETIRED_AT_FILE);
-  if (!(yield* fs.exists(file))) {
-    // Linked into place whole, so whoever comes second reads the first one's time.
-    const draft = yield* fs.makeTempFileScoped({ directory: stateDir });
-    yield* fs.writeFileString(draft, DateTime.formatIso(yield* DateTime.now));
-    yield* fs.link(draft, file).pipe(Effect.ignore);
-  }
-  return (yield* fs.readFileString(file)).trim();
-}, Effect.scoped);
 
 /**
  * Tells conversations that began with the scheduling tools from the rest. Tools and instructions
@@ -170,8 +183,9 @@ export const makeKeepsScheduling = Effect.gen(function* () {
       Effect.tap((done) => Effect.sync(() => done && dropped.add(threadId))),
       Effect.map((done) => !done),
       Effect.catchCause((cause) =>
+        // Only an older conversation is asked about again and again, and it must not lose them.
         Effect.logWarning("Could not tell whether a thread keeps its scheduling tools", cause).pipe(
-          Effect.as(false),
+          Effect.as(true),
         ),
       ),
     );

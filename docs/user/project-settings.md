@@ -66,7 +66,7 @@ The agent sleeps until a time it picks, at most a year away, or until the output
 - A wake survives restarts. One that came due while the server was off runs when it is back.
 - If the turn fails, such as during a provider outage or at a usage limit, the server wakes the agent again after 5 minutes, then later each time, up to 6 hours apart.
 - If the agent finishes without choosing its next wake, it is asked for one. If it still doesn't choose, the thread says so.
-- If you stop a turn that a wake started, the wake is paused until you choose **Wake now**.
+- If you stop a turn that a wake started, before the agent set its next wake, nothing wakes it again until you choose **Wake now**.
 
 Commands need a thread with full access; other threads can still wake at a time. A wake stays on its machine: an agent that [moves to another one](./remote-access.md) is told to set it again.
 

@@ -454,7 +454,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/server/src/fork/bots.ts`                                       | A      | Tells a bot's main thread it is a bot, wakes it with results and its open threads, saves notes                                               |
 | `apps/server/src/fork/codexBotContext.ts`                            | A      | A bot's instructions as Codex context entries under its size limit                                                                           |
 | `apps/server/src/mcp/toolkits/project/handlers.ts`                   | M      | A bot hears back from threads it launches without asking to; their brief carries its notes                                                   |
-| `apps/server/src/orchestration-v2/Adapters/CodexAdapter.ts`          | M      | Sends a bot its instructions; its question tool holds no turn                                                                                |
+| `apps/server/src/orchestration-v2/Adapters/CodexAdapter.ts`          | M      | Sends a bot its instructions; its question tool holds no turn; older conversations keep their scheduling text                                |
 | `apps/server/src/orchestration-v2/runtimeLayer.ts`                   | M      | Adds bots to the runtime policy; runs the scheduler for wakes alone                                                                          |
 | `apps/server/src/auth/RpcAuthorization.ts`                           | M      | Read scope for `pullRequests.checkLogs`                                                                                                      |
 | `apps/server/src/observability/RpcInstrumentation.ts`                | M      | Traces the check log and rerun RPCs as pull request calls                                                                                    |
@@ -634,6 +634,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `packages/client-runtime/src/state/threadListRefresh.ts`                 | A      | Reconnects and resyncs every thread list, and says when it is done                              |
 | `packages/client-runtime/src/state/botSecretCard.ts`                     | A      | A bot's open secret cards as items web and mobile can show and answer                           |
 | `packages/provider-opencode/src/server/v2/adapter.ts`                    | M      | Notices leave running work in the foreground                                                    |
+| `packages/provider-opencode/src/server/adapter.ts`                       | M      | Older conversations keep the scheduling text                                                    |
 
 ### Other
 

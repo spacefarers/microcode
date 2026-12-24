@@ -1,3 +1,4 @@
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import {
   EventId,
@@ -10,6 +11,9 @@ import {
 import { wokenNote } from "@t3tools/shared/fork/threadWake";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
@@ -21,6 +25,7 @@ import {
 } from "../../testkit/CapturingCodexAdapter.ts";
 import { makeThread } from "../../testkit/PersistenceFixtures.ts";
 import { makeScheduledTaskServiceLayer } from "../../testkit/ScheduledTaskHarness.ts";
+import * as ServerConfig from "../config.ts";
 import * as EffectWorker from "../orchestration-v2/EffectWorker.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
@@ -28,6 +33,7 @@ import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts
 import * as RetireAutomations from "./retireAutomations.ts";
 import {
   checkDelayMinutes,
+  makeThreadWakes,
   retryDelayMinutes,
   threadWakeId,
   WAKE_DROPPED_ERROR,
@@ -40,6 +46,12 @@ const modelSelection = {
   instanceId: ProviderInstanceId.make("codex"),
   model: "gpt-5.4",
 } as const;
+
+const layerWakesOnly = RetireAutomations.layer.pipe(
+  Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "t3-wakes-only-" })),
+  Layer.provide(NodeServices.layer),
+  Layer.orDie,
+);
 
 const withWaitingThread = <A, E>(
   runtimeMode: RuntimeMode,
@@ -75,7 +87,8 @@ const withWaitingThread = <A, E>(
     `;
     yield* Effect.gen(function* () {
       const service = yield* ScheduledTaskService.ScheduledTaskService;
-      yield* EffectWorker.runDaemon.pipe(Effect.forkScoped);
+      // Ends with the test, before the harness removes the folder its checkpoints write to.
+      const worker = yield* EffectWorker.runDaemon.pipe(Effect.forkScoped);
       const events = yield* EventSink.EventSinkV2;
       const createdAt = DateTime.makeUnsafe(START);
       const thread = makeThread(threadId, createdAt, { projectId, runtimeMode, modelSelection });
@@ -114,7 +127,7 @@ const withWaitingThread = <A, E>(
           );
         }),
         turns: Ref.get(captured).pipe(Effect.map((all) => all.map((turn) => turn.text))),
-      });
+      }).pipe(Effect.ensuring(Fiber.interrupt(worker)));
     }).pipe(
       Effect.provide(
         makeScheduledTaskServiceLayer(
@@ -172,7 +185,7 @@ const withWaitingThread = <A, E>(
                 ),
             },
           },
-          RetireAutomations.layer,
+          layerWakesOnly,
         ),
       ),
     );
@@ -206,6 +219,12 @@ it.effect("checks without the agent, then wakes it once with what changed", () =
       yield* pass(30);
       expect(yield* turns).toHaveLength(2);
       expect(checksRun()).toBe(7);
+
+      // Waking it by hand gives the agent its work, not the reminder again.
+      yield* service.runNow({ id: threadWakeId(threadId) });
+      yield* pass(0);
+      expect((yield* turns)[2]).toContain("The user woke you now.");
+      expect((yield* turns)[2]).toContain("Before you finish, call `wake_me`");
     }),
   ),
 );
@@ -292,6 +311,7 @@ it.effect("wakes the agent again, later each time, while its turns fail", () =>
       yield* pass(0);
       const retry = yield* service.find(threadWakeId(threadId));
       expect(retry).toMatchObject({ runCount: 2, nextRunAt: "2026-12-21T09:45:00.000Z" });
+      expect(retry!.prompt.match(/Check what is already done/g)).toHaveLength(1);
 
       yield* arm({ note: "Write the half-year report.", at: "2027-06-01T09:00:00-07:00" });
       const { schedule, nextRunAt } = (yield* service.find(threadWakeId(threadId)))!;
@@ -327,3 +347,65 @@ it.effect("runs nothing but wakes", () =>
 it("waits longer between failed turns, but never gives up for more than six hours", () => {
   expect([1, 2, 3, 7, 40].map(retryDelayMinutes)).toEqual([5, 10, 20, 320, 360]);
 });
+
+it.effect("tells a wake the user stopped from one a restart cut short", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const taskId = threadWakeId(threadId);
+    const wakes = makeThreadWakes({
+      sql,
+      scope: yield* Effect.scope,
+      processRunner: Option.none(),
+      getThread: () => Effect.succeed(null),
+      notifyChanged: Effect.void,
+      fail: (message) => message,
+    });
+    const run = { taskId, threadId, startedAtIso: START, messageId: "message" };
+    const pausedBy = Effect.fnUntraced(function* (
+      ended: { readonly runId: string; readonly status: string; readonly started: boolean },
+      completedAt: string,
+    ) {
+      yield* sql`DELETE FROM scheduled_tasks`;
+      yield* sql`
+        INSERT INTO scheduled_tasks
+          (task_id, title, prompt, enabled, schedule_json, project_id, thread_id,
+           workspace_strategy_json, model_selection_json, runtime_mode, interaction_mode, created_by,
+           creation_source, created_at, updated_at, last_run_at, last_run_status, run_count,
+           pending_outcome_message_id)
+        VALUES (${taskId}, 'Wait', 'Go on', 1,
+          ${JSON.stringify({ type: "once", runAt: START, wake: { note: "Wait", quiet: 0 } })},
+          ${projectId}, ${threadId}, '{"type":"root"}', ${JSON.stringify(modelSelection)},
+          'full-access', 'default', 'agent', 'mcp', ${START}, ${START}, ${START}, 'succeeded', 1,
+          'message')
+      `;
+      yield* wakes.settleUnfinished({ ...run, ...ended, completedAt });
+      const [row] = yield* sql<{ enabled: number }>`SELECT enabled FROM scheduled_tasks`;
+      return row!.enabled === 0;
+    });
+    const restart = "2026-12-21T10:00:00.000Z";
+    yield* sql`
+      INSERT INTO orchestration_command_receipts
+        (command_id, aggregate_kind, aggregate_id, accepted_at, result_sequence, status, command_type)
+      VALUES ('reconcile', 'thread', ${threadId}, ${restart}, 1, 'accepted',
+        'provider-runtime.reconcile')
+    `;
+    yield* sql`
+      INSERT INTO orchestration_v2_projection_turn_items
+        (turn_item_id, thread_id, run_id, ordinal, type, status, updated_at, payload_json)
+      VALUES ('stop', ${threadId}, 'stopped', 1, 'run_interrupt_request', 'completed', ${START}, '{}')
+    `;
+    const later = "2026-12-21T11:00:00.000Z";
+    const unsent = { runId: "unsent", status: "cancelled", started: false };
+    expect(yield* pausedBy(unsent, later)).toBe(true);
+    expect(yield* pausedBy(unsent, restart)).toBe(false);
+    expect(yield* pausedBy({ runId: "stopped", status: "interrupted", started: true }, later)).toBe(
+      true,
+    );
+    expect(yield* pausedBy({ runId: "cut", status: "cancelled", started: true }, restart)).toBe(
+      false,
+    );
+    expect(yield* pausedBy({ runId: "failed", status: "failed", started: true }, later)).toBe(
+      false,
+    );
+  }).pipe(Effect.scoped, Effect.provide(SqlitePersistence.layerMemory)),
+);

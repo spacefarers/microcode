@@ -1483,7 +1483,8 @@ const make = Effect.gen(function* () {
     const readScheduledThreadIds = Effect.fn("StorageCleanup.readScheduledThreadIds")(function* () {
       const scheduled = yield* sql<{ threadId: string }>`
         SELECT thread_id AS "threadId" FROM scheduled_tasks
-        WHERE enabled = 1 AND thread_id IS NOT NULL
+        -- microcode: tasks from before agents woke themselves are paused, but keep their files
+        WHERE (enabled = 1 OR json_extract(schedule_json, '$.wake') IS NULL) AND thread_id IS NOT NULL
       `.pipe(NodeSqliteClient.readOnly);
       return new Set(scheduled.map((task) => task.threadId));
     });

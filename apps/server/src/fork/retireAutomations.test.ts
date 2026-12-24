@@ -17,6 +17,12 @@ const BEFORE = "2026-12-20T09:00:00.000Z";
 const AFTER = "2026-12-25T09:00:00.000Z";
 const LATER = "2026-12-26T09:00:00.000Z";
 
+const layerWakesOnly = RetireAutomations.layer.pipe(
+  Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "t3-wakes-only-" })),
+  Layer.provide(NodeServices.layer),
+  Layer.orDie,
+);
+
 const addThread = Effect.fnUntraced(function* (id: string, createdAt: string, parent?: string) {
   const sql = yield* SqlClient.SqlClient;
   const forkedFrom = parent === undefined ? null : { type: "run", threadId: parent, runId: "run" };
@@ -72,6 +78,7 @@ it.effect("a conversation keeps its scheduling tools until it is compacted", () 
 
 it.effect("pauses saved tasks before they can run, and leaves an agent's wake alone", () =>
   Effect.gen(function* () {
+    yield* TestClock.setTime(Date.parse(RETIRED));
     const sql = yield* SqlClient.SqlClient;
     for (const id of ["scheduled-task:weekly", "thread-wake:thread:waiting"]) {
       yield* sql`
@@ -84,11 +91,23 @@ it.effect("pauses saved tasks before they can run, and leaves an agent's wake al
           'default', 'agent', 'mcp', ${BEFORE}, ${BEFORE}, ${AFTER}, 'never', 0)
       `;
     }
+    // An older version gave up here, or the user stopped it, so an upgrade must not start it again.
+    yield* sql`
+      INSERT INTO scheduled_tasks
+        (task_id, title, prompt, enabled, schedule_json, project_id, workspace_strategy_json,
+         model_selection_json, runtime_mode, interaction_mode, created_by, creation_source,
+         created_at, updated_at, next_run_at, last_run_status, run_count)
+      VALUES ('thread-wake:stopped', 'Stopped', 'Go on', 1,
+        ${JSON.stringify({ type: "once", runAt: BEFORE, wake: { note: "Go on", quiet: 0 } })},
+        'project', '{"type":"root"}', '{"instanceId":"codex","model":"gpt-5.4"}', 'full-access',
+        'default', 'agent', 'mcp', ${BEFORE}, ${BEFORE}, NULL, 'failed', 1)
+    `;
     yield* Effect.gen(function* () {
       const service = yield* ScheduledTaskService.ScheduledTaskService;
       const { tasks } = yield* service.list();
       expect(tasks.map(({ id, enabled, nextRunAt }) => [id, enabled, nextRunAt])).toEqual([
         ["scheduled-task:weekly", false, null],
+        ["thread-wake:stopped", false, null],
         ["thread-wake:thread:waiting", true, AFTER],
       ]);
       const [weekly] = tasks;
@@ -99,6 +118,6 @@ it.effect("pauses saved tasks before they can run, and leaves an agent's wake al
         const refused = yield* Effect.flip(act);
         expect(refused.message).toBe(RetireAutomations.AUTOMATIONS_RETIRED_ERROR);
       }
-    }).pipe(Effect.provide(makeScheduledTaskServiceLayer({ sql }, RetireAutomations.layer)));
+    }).pipe(Effect.provide(makeScheduledTaskServiceLayer({ sql }, layerWakesOnly)));
   }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
 );

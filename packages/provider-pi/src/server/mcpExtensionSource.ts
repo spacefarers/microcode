@@ -4,6 +4,13 @@ import {
   T3_CODE_ORCHESTRATION_INSTRUCTIONS,
   t3CodeOrchestrationSections,
 } from "@t3tools/provider-core/server/orchestrationInstructions";
+// microcode
+import {
+  SCHEDULE_ONLY,
+  SCHEDULE_ONLY_WITH_SCHEDULING,
+  WAKE_INSTRUCTIONS,
+  WAKE_INSTRUCTIONS_WITH_SCHEDULING,
+} from "@t3tools/provider-core/server/wakeInstructions";
 import { PULL_REQUEST_LINKING_INSTRUCTIONS } from "@t3tools/provider-core/server/runtimeInstructions";
 import { SKILL_TRAILING_PUNCTUATION } from "@t3tools/shared/composerInlineTokens";
 import { SCRIPT_PUNCTUATION } from "@t3tools/shared/markdownLinks";
@@ -14,6 +21,8 @@ export const T3_MCP_BROWSER_TOOLS_ENV = "T3_MCP_BROWSER_TOOLS";
 
 /** microcode: a bot's instructions, fixed when Pi starts. */
 export const T3_BOT_INSTRUCTIONS_ENV = "T3_BOT_INSTRUCTIONS";
+/** microcode: "1" for a conversation that began with `schedule_task`, whose text still names it. */
+export const T3_KEEPS_SCHEDULING_ENV = "T3_KEEPS_SCHEDULING";
 export const T3_MCP_URL_ENV = "T3_MCP_URL";
 export const T3_MCP_BEARER_ENV = "T3_MCP_BEARER_TOKEN";
 export const T3_PI_RUNTIME_MODE_ENV = "T3_PI_RUNTIME_MODE";
@@ -114,6 +123,11 @@ const TOKEN_ENV = ${JSON.stringify(T3_MCP_BEARER_ENV)};
 const RUNTIME_MODE_ENV = ${JSON.stringify(T3_PI_RUNTIME_MODE_ENV)};
 const EXTENSION_PATH_ENV = ${JSON.stringify(T3_PI_MCP_EXTENSION_PATH_ENV)};
 const BOT_INSTRUCTIONS_ENV = ${JSON.stringify(T3_BOT_INSTRUCTIONS_ENV)};
+const KEEPS_SCHEDULING_ENV = ${JSON.stringify(T3_KEEPS_SCHEDULING_ENV)};
+const SCHEDULING_TEXT = ${JSON.stringify([
+  [SCHEDULE_ONLY, SCHEDULE_ONLY_WITH_SCHEDULING],
+  [WAKE_INSTRUCTIONS, WAKE_INSTRUCTIONS_WITH_SCHEDULING],
+])};
 const BROWSER_TOOLS_ENV = ${JSON.stringify(T3_MCP_BROWSER_TOOLS_ENV)};
 const BROWSER_INSTRUCTIONS = ${JSON.stringify(T3_CODE_BROWSER_TOOL_INSTRUCTIONS.trim())};
 const ORCHESTRATION_INSTRUCTIONS = ${JSON.stringify(T3_CODE_ORCHESTRATION_INSTRUCTIONS.trim())};
@@ -875,7 +889,8 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
   // Keep guidance in the system prompt so leading slash commands still expand.
   pi.on("before_agent_start", (event, ctx) => {
     reconcileDiscovery(ctx);
-    const orchestration = pi.getActiveTools().includes("subagent") ? ORCHESTRATION_INSTRUCTIONS : DELEGATE_ONLY_INSTRUCTIONS;
+    const current = pi.getActiveTools().includes("subagent") ? ORCHESTRATION_INSTRUCTIONS : DELEGATE_ONLY_INSTRUCTIONS;
+    const orchestration = env(KEEPS_SCHEDULING_ENV) === "1" ? SCHEDULING_TEXT.reduce((text, [now, before]) => text.replace(now, () => before), current) : current;
     const instructions = orchestration + "\\n\\n" + PULL_REQUEST_LINKING_INSTRUCTIONS + (env(BROWSER_TOOLS_ENV) === "1" ? "\\n\\n" + BROWSER_INSTRUCTIONS : "") + (env(BOT_INSTRUCTIONS_ENV) ? "\\n\\n" + env(BOT_INSTRUCTIONS_ENV) : "");
     const sections = event.systemPromptOptions?.sections;
     if (sections && typeof sections === "object" && event.systemPromptOptions?.forceSystemPrompt === undefined) {

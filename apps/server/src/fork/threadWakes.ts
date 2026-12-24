@@ -17,6 +17,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Result from "effect/Result";
+import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import type * as SqlClient from "effect/sql/SqlClient";
@@ -77,6 +78,10 @@ function wakePrompt(note: string, reason: string, details?: string): string {
   ].join("\n\n");
 }
 
+/** Leads the prompt of another try, because part of the work may be done already. */
+const RETRY_NOTE =
+  "Your last wake ended before you finished, so you are awake again. Check what is already done before you go on.";
+
 const reminderPrompt = (note: string) =>
   [
     "Your last turn ended without a next wake, so nothing would wake you again.",
@@ -104,6 +109,51 @@ export const threadsWaitingToWake = (sql: SqlClient.SqlClient) =>
   `.pipe(
     NodeSqliteClient.readOnly,
     Effect.map((rows): ReadonlySet<string> => new Set(rows.map((row) => row.thread_id))),
+  );
+
+/**
+ * The user wakes the agent now, which is the wake it waited for: nothing else fires later, and the
+ * agent gets its work back even when the last thing it was sent was only a reminder.
+ */
+export const wakeNow = Effect.fn("ThreadWakes.wakeNow")(function* (
+  sql: SqlClient.SqlClient,
+  taskId: ScheduledTaskId,
+) {
+  const [row] = yield* sql<{ readonly schedule_json: string }>`
+    SELECT schedule_json FROM scheduled_tasks
+    WHERE task_id = ${taskId} AND last_run_status <> 'running'
+  `;
+  const schedule = row && Option.getOrUndefined(decodeSchedule(row.schedule_json));
+  const wake = schedule && threadWakeOf(schedule);
+  if (row === undefined || wake === undefined) return;
+  const now = DateTime.formatIso(yield* DateTime.now);
+  const { note, quiet } = wake;
+  yield* sql`
+    UPDATE scheduled_tasks
+    SET enabled = 1, next_run_at = NULL, updated_at = ${now},
+        prompt = ${wakePrompt(note, "The user woke you now.")},
+        schedule_json = ${encodeSchedule({ type: "once", runAt: now, wake: { note, quiet } })}
+    WHERE task_id = ${taskId} AND schedule_json = ${row.schedule_json}
+      AND last_run_status <> 'running'
+  `;
+});
+
+/**
+ * Whether the server still wakes this thread's agent, for something that reads it as a run ends. The
+ * wake that started the run is settled just after, with another try or a reminder, so this waits a
+ * moment for that.
+ */
+export const wakesAgain = (sql: SqlClient.SqlClient, threadId: ThreadId) =>
+  sql<{ readonly settled: number }>`
+    SELECT pending_outcome_message_id IS NULL AND last_run_status <> 'running' AS settled
+    FROM scheduled_tasks WHERE task_id = ${threadWakeId(threadId)} AND enabled = 1
+  `.pipe(
+    Effect.repeat({
+      schedule: Schedule.spaced("250 millis"),
+      times: 20,
+      until: ([row]) => row === undefined || row.settled === 1,
+    }),
+    Effect.map((rows) => rows.length > 0),
   );
 
 /** What an agent that moves to another machine must set again there, since its wake stays here. */
@@ -146,6 +196,7 @@ export const makeThreadWakes = <E>(services: {
     readonly projectId: string;
     readonly worktreePath: string | null;
     readonly runtimeMode: string;
+    readonly activeRunId: string | null;
   } | null>;
   readonly notifyChanged: Effect.Effect<void>;
   readonly fail: (message: string, cause?: unknown) => E;
@@ -407,17 +458,29 @@ export const makeThreadWakes = <E>(services: {
 
   /** Follows a woken turn that did not complete. Whoever stopped it decides when it goes on. */
   const settleUnfinished = Effect.fn("ThreadWakes.settleUnfinished")(function* (
-    run: WokenRun & { readonly runId: string; readonly status: string; readonly started: boolean },
+    run: WokenRun & {
+      readonly threadId: ThreadId;
+      readonly runId: string;
+      readonly status: string;
+      readonly started: boolean;
+      readonly completedAt: string | null;
+    },
   ) {
-    // A restart that could not continue the turn also cancels it, but leaves no stop request.
+    // Recovery cancels what a restart cut short and could not continue. Nobody stopped that.
     const stopped =
       run.status !== "failed" &&
-      (!run.started ||
-        run.status === "rolled_back" ||
+      run.status !== "completed" &&
+      (run.status === "rolled_back" ||
         (yield* sql`
           SELECT 1 FROM orchestration_v2_projection_turn_items
           WHERE run_id = ${run.runId} AND type = 'run_interrupt_request' LIMIT 1
-        `).length > 0);
+        `).length > 0 ||
+        (!run.started &&
+          (yield* sql`
+            SELECT 1 FROM orchestration_command_receipts
+            WHERE aggregate_id = ${run.threadId} AND command_type = 'provider-runtime.reconcile'
+              AND accepted_at = ${run.completedAt} LIMIT 1
+          `).length === 0));
     if (!stopped) return;
     yield* sql`
       UPDATE scheduled_tasks SET enabled = 0
@@ -427,16 +490,25 @@ export const makeThreadWakes = <E>(services: {
     `;
   });
 
-  /** Sets another wake for every agent whose last one failed, however it failed. */
+  /**
+   * Sets another wake for every agent whose last one ended without an answer to what comes next,
+   * however that happened. A row that did not fail is left alone for a minute: its run may just be
+   * starting.
+   */
   const retryFailed = Effect.fn("ThreadWakes.retryFailed")(function* () {
-    const rows = yield* sql<{ readonly task_id: string; readonly schedule_json: string }>`
-      SELECT task_id, schedule_json FROM scheduled_tasks
-      WHERE enabled = 1 AND next_run_at IS NULL AND last_run_status = 'failed'
-        AND pending_outcome_message_id IS NULL
+    const now = yield* DateTime.now;
+    const rows = yield* sql<{
+      readonly task_id: string;
+      readonly prompt: string;
+      readonly schedule_json: string;
+    }>`
+      SELECT task_id, prompt, schedule_json FROM scheduled_tasks
+      WHERE enabled = 1 AND next_run_at IS NULL AND pending_outcome_message_id IS NULL
+        AND (last_run_status = 'failed' OR (last_run_status <> 'running'
+          AND updated_at < ${DateTime.formatIso(DateTime.addDuration(now, -MINUTE_MS))}))
         AND json_extract(schedule_json, '$.wake') IS NOT NULL
     `.pipe(NodeSqliteClient.readOnly);
     if (rows.length === 0) return;
-    const now = yield* DateTime.now;
     for (const row of rows) {
       const schedule = Option.getOrUndefined(decodeSchedule(row.schedule_json));
       if (schedule?.type !== "once" || schedule.wake === undefined) continue;
@@ -447,12 +519,34 @@ export const makeThreadWakes = <E>(services: {
       yield* sql`
         UPDATE scheduled_tasks
         SET schedule_json = ${encodeSchedule({ type: "once", runAt, wake: { ...schedule.wake, failures } })},
+            prompt = ${failures === 1 ? `${RETRY_NOTE}\n\n${row.prompt}` : row.prompt},
             next_run_at = ${runAt}
         WHERE task_id = ${row.task_id} AND schedule_json = ${row.schedule_json}
-          AND enabled = 1 AND next_run_at IS NULL AND last_run_status = 'failed'
+          AND enabled = 1 AND next_run_at IS NULL AND last_run_status <> 'running'
       `;
     }
     yield* notifyChanged;
+  });
+
+  /**
+   * Puts off another try while the thread works, as when the user asked the agent to go on. That
+   * turn may do the job and set the next wake, and a queued copy would then do it twice.
+   */
+  const putOffRetry = Effect.fn("ThreadWakes.putOffRetry")(function* (task: ScheduledTask) {
+    const wake = threadWakeOf(task.schedule);
+    if (task.threadId === null || !((wake?.failures ?? 0) > 0)) return false;
+    const thread = yield* services.getThread(ThreadId.make(task.threadId));
+    if (thread === null || thread.activeRunId === null) return false;
+    const runAt = DateTime.formatIso(
+      DateTime.addDuration(yield* DateTime.now, RETRY_MINUTES * MINUTE_MS),
+    );
+    yield* sql`
+      UPDATE scheduled_tasks
+      SET next_run_at = ${runAt}, schedule_json = json_set(schedule_json, '$.runAt', ${runAt})
+      WHERE task_id = ${task.id} AND enabled = 1 AND next_run_at = ${task.nextRunAt}
+    `;
+    yield* notifyChanged;
+    return true;
   });
 
   const runDueChecks = Effect.gen(function* () {
@@ -506,6 +600,7 @@ export const makeThreadWakes = <E>(services: {
   return {
     arm,
     runDueChecks,
+    putOffRetry,
     settleCompleted,
     settleUnfinished,
     /** Call with every write that `notifyChanged` announces. */
