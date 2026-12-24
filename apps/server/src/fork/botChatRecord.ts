@@ -137,14 +137,26 @@ export type BotChatChange = {
 
 /**
  * The turn a message without one of its own is shown in. Runless rows sort before the whole
- * conversation, so it joins the turn it arrived in, or the last one the timeline still shows.
+ * conversation, so it joins the turn it arrived in, or the last one the timeline still shows. One
+ * written before that turn joins the turn of its time, where its history page loads it.
  */
-const runToJoin = Effect.fnUntraced(function* <E>(store: ThreadReads<E>, threadId: ThreadId) {
+const runToJoin = Effect.fnUntraced(function* <E>(
+  store: ThreadReads<E>,
+  threadId: ThreadId,
+  written?: DateTime.Utc,
+) {
+  const isShown = ({ status, startedAt }: OrchestrationV2Run) =>
+    status !== "rolled_back" && startedAt !== null;
   const { runs } = yield* store.getThreadRecords(threadId, ["runs"], { latestRunLimit: RUNS_READ });
-  return (
-    runs.findLast(({ status }) => ACTIVE.includes(status)) ??
-    runs.findLast(({ status, startedAt }) => status !== "rolled_back" && startedAt !== null)
-  );
+  const newest = runs.findLast(({ status }) => ACTIVE.includes(status)) ?? runs.findLast(isShown);
+  if (written === undefined) return newest;
+  const hadBegun = ({ startedAt }: OrchestrationV2Run) =>
+    startedAt === null || DateTime.isLessThanOrEqualTo(startedAt, written);
+  if (newest === undefined || hadBegun(newest)) return newest;
+  const recent = runs.findLast((run) => isShown(run) && hadBegun(run));
+  if (recent !== undefined) return recent;
+  const { runs: all } = yield* store.getThreadRecords(threadId, ["runs"]);
+  return all.findLast((run) => isShown(run) && hadBegun(run)) ?? all.find(isShown);
 });
 
 const itemOf = (
@@ -172,7 +184,7 @@ const itemOf = (
   updatedAt: message.updatedAt,
   messageId: message.id,
   text: message.text,
-  attachments: [],
+  attachments: message.attachments,
   ...(message.chat === undefined ? {} : { chat: message.chat }),
   ...(message.role === "user"
     ? {
@@ -206,7 +218,7 @@ export const planBotChat = Effect.fn("BotChat.plan")(function* <E, F>(
     const written = change.at === undefined ? now : DateTime.make(change.at).pipe(Option.getOrNull);
     if (written === null)
       return yield* new BotChatRefusedError({ detail: `\`at\` is no time: ${change.at}` });
-    const run = yield* runToJoin(store, threadId);
+    const run = yield* runToJoin(store, threadId, written);
     const message: OrchestrationV2ConversationMessage = {
       createdBy: "agent",
       creationSource: "mcp",
@@ -217,17 +229,18 @@ export const planBotChat = Effect.fn("BotChat.plan")(function* <E, F>(
       nodeId: change.chat.mirrored ? null : (run?.rootNodeId ?? null),
       role: change.role,
       text: change.text,
-      attachments: [],
+      attachments: change.attachments ?? [],
       chat: change.chat,
       streaming: false,
       createdAt: written,
-      updatedAt: now,
+      updatedAt: written,
     };
     return {
       item: itemOf(message, run, yield* nextOrdinal, "completed"),
       message,
       run,
       at: now,
+      isQuiet: change.chat.read === true,
     } satisfies BotChatChange;
   }
 
@@ -240,6 +253,7 @@ export const planBotChat = Effect.fn("BotChat.plan")(function* <E, F>(
   // What the agent read, or is about to, stays as it was; people see the new words.
   const isPlain = existing !== undefined && chat?.shown === undefined;
   let next: BotChatFields | undefined;
+  let attachments = current.attachments ?? [];
   switch (change.type) {
     case "edit":
       if ((chat?.shown ?? current.text) !== change.text)
@@ -264,10 +278,15 @@ export const planBotChat = Effect.fn("BotChat.plan")(function* <E, F>(
       const described = {
         ...rest,
         source: change.source,
-        ...(change.shown === undefined ? {} : { shown: change.shown }),
+        ...(change.shown === undefined ||
+        (chat?.shown === undefined && change.shown === current.text)
+          ? {}
+          : { shown: change.shown }),
         ...(change.replyTo === undefined ? {} : { replyTo: change.replyTo }),
       };
-      if (chat === undefined || !sameChat(described, chat)) next = described;
+      const bringsFiles = change.attachments !== undefined;
+      if (bringsFiles) attachments = change.attachments;
+      if (chat === undefined || !sameChat(described, chat) || bringsFiles) next = described;
     }
   }
   if (next === undefined) return null;
@@ -275,6 +294,7 @@ export const planBotChat = Effect.fn("BotChat.plan")(function* <E, F>(
   if (existing === undefined) {
     const message = {
       ...current,
+      attachments,
       chat: next,
       updatedAt: now,
     } as OrchestrationV2ConversationMessage;
@@ -293,9 +313,11 @@ export const planBotChat = Effect.fn("BotChat.plan")(function* <E, F>(
   // Apps show when a message last changed, and only its words count.
   const updatedAt = change.type === "edit" || change.type === "delete" ? now : existing.updatedAt;
   return {
-    item: { ...existing, text, chat: next, updatedAt },
+    item: { ...existing, text, attachments, chat: next, updatedAt },
     // Its times stay: a change made here is not the person writing again.
-    ...(stored === undefined || isQuiet ? {} : { message: { ...stored, text, chat: next } }),
+    ...(stored === undefined || isQuiet
+      ? {}
+      : { message: { ...stored, text, attachments, chat: next } }),
     run: undefined,
     at: now,
     isQuiet,

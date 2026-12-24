@@ -29,6 +29,8 @@ import { makeScheduledTaskServiceLayer } from "../../testkit/ScheduledTaskHarnes
 import * as EffectWorker from "../orchestration-v2/EffectWorker.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
+import * as ServerConfig from "../config.ts";
+import * as DocumentText from "../provider/DocumentText.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import { mirror } from "./botChatTools.ts";
 
@@ -53,6 +55,8 @@ const withBot = <A, E, R>(
     readonly message: (
       id: MessageId,
     ) => Effect.Effect<OrchestrationV2ConversationMessage | undefined>;
+    /** The turn a message is shown in. */
+    readonly runOf: (id: MessageId) => Effect.Effect<string | null | undefined>;
     /** What the person sees in the conversation itself. */
     readonly heads: Effect.Effect<ReadonlyArray<string>>;
     readonly cancelQueued: Effect.Effect<void>;
@@ -123,6 +127,14 @@ const withBot = <A, E, R>(
             Effect.map(({ messages }) => messages[0]),
             Effect.orDie,
           ),
+        runOf: (id) =>
+          engine.getThreadRecords(threadId, ["turnItems"]).pipe(
+            Effect.map(
+              ({ turnItems }) =>
+                turnItems.find((item) => "messageId" in item && item.messageId === id)?.runId,
+            ),
+            Effect.orDie,
+          ),
         heads: engine.getThreadRecords(threadId, ["turnItems"]).pipe(
           Effect.map(({ turnItems }) =>
             botChat(
@@ -147,7 +159,10 @@ const withBot = <A, E, R>(
     }).pipe(
       Effect.provide(
         Layer.mergeAll(
-          NodeServices.layer,
+          DocumentText.layer.pipe(
+            Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "t3-bot-chat-" })),
+            Layer.provideMerge(NodeServices.layer),
+          ),
           makeScheduledTaskServiceLayer({
             sql,
             adapters: [makeCapturingCodexAdapter(captured, { response: "Done.", modelSelection })],
@@ -223,4 +238,39 @@ it.effect("a thread whose first message was taken back in the queue keeps its pl
       expect(yield* heads).toEqual(expect.arrayContaining([deleted, cancelled]));
     }),
   ),
+);
+
+it.effect(
+  "an old message joins the turn of its time, and the thread's first message leads it",
+  () =>
+    withBot(({ bring, heads, runOf, message, turns }) =>
+      Effect.gen(function* () {
+        const reply = yield* bring("a", "2", {
+          author: "owner",
+          deliver: true,
+          text: "and today?",
+        });
+        yield* turns;
+        const other = yield* bring("b", "1", { author: "owner", deliver: true, text: "else" });
+        yield* turns;
+        const answer = yield* bring("a", "3", {
+          author: "bot",
+          text: "Today too.",
+          at: "2026-12-22T09:01:30.000Z",
+          read: true,
+        });
+        expect(yield* runOf(answer)).toBe(yield* runOf(reply));
+        expect(yield* runOf(answer)).not.toBe(yield* runOf(other));
+        const head = yield* bring("a", "1", {
+          author: "person",
+          authorName: "Dana",
+          text: "The build is slow.",
+          at: "2026-12-22T08:00:00.000Z",
+          head: true,
+        });
+        expect((yield* message(reply))?.chat?.replyTo).toBe(head);
+        expect((yield* message(answer))?.chat).toMatchObject({ replyTo: head, read: true });
+        expect(yield* heads).not.toContain(reply);
+      }),
+    ),
 );

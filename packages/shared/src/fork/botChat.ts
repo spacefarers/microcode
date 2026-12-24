@@ -21,7 +21,7 @@ import {
   turnItemFoldReplyEntry,
   type TurnFoldReplyEntry,
 } from "../turnFoldReplies.ts";
-import { botHighlight, isQuietText } from "./botHighlight.ts";
+import { asksQuestion, botHighlight, isQuietText } from "./botHighlight.ts";
 
 type Item = OrchestrationV2TurnItem;
 type Row = { readonly item: Item };
@@ -147,12 +147,21 @@ export function unsentAnswers(items: readonly Item[], ended: boolean): ReadonlyS
     const terminal = list[findTerminalTurnFoldAssistantIndex(list)];
     if (terminal?.kind === "assistant") kept.add(terminal.id);
   }
+  // What a turn posted in another app, unless it was asked here: what else it wrote is about that.
+  const outside = items.some((item) => isReadByBot(item) && chatOf(item)?.source === undefined)
+    ? []
+    : items.flatMap((item) =>
+        item.type === "assistant_message" && item.chat?.mirrored === true ? [item.text] : [],
+      );
   const sent = items.flatMap((item) =>
     item.type === "assistant_message" && isSent(item) ? [wordsOf(item.text)] : [],
   );
   for (const item of items) {
     if (item.type !== "assistant_message" || isSent(item) || isSilent(item.text)) continue;
     if (item.streaming) continue;
+    // A question is kept unless it was asked there too.
+    const isQuestion = botHighlight(item.text)?.kind === "question";
+    if (outside.length > 0 && (!isQuestion || outside.some(asksQuestion))) continue;
     // A labeled answer or a question is meant for the person wherever in the turn it stands.
     const wanted =
       item.delivery === "async" || kept.has(item.id) || botHighlight(item.text) !== null;

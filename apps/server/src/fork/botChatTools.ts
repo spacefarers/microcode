@@ -17,15 +17,19 @@ import {
 import { BOT_MESSAGE_PREFIX, chatOf, sentText, unsentAnswers } from "@t3tools/shared/fork/botChat";
 import { isBotConversation } from "@t3tools/shared/fork/botHighlight";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Semaphore from "effect/Semaphore";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as SqlClient from "effect/sql/SqlClient";
 import { McpSchema, Tool, Toolkit } from "effect/ai";
 
+import * as ServerConfig from "../config.ts";
 import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import * as McpToolAccess from "../mcp/McpToolAccess.ts";
 import { dispatchFailure, unavailable } from "../mcp/threadAccess.ts";
+import * as AttachmentClaims from "../orchestration-v2/AttachmentClaims.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
+import * as DocumentText from "../provider/DocumentText.ts";
 import { answerPlace, itemsOfRun } from "./botChatPlaces.ts";
 import { chatItem, handleOf, replyRoot, resolveHandle } from "./botChatRecord.ts";
 
@@ -228,7 +232,13 @@ const BotMirrorTool = Tool.make("bot_mirror", {
   success: BotMirrorResult,
   failure: OrchestratorMcpFailure,
   failureMode: "return",
-  dependencies: [...dependencies, SqlClient.SqlClient],
+  dependencies: [
+    ...dependencies,
+    SqlClient.SqlClient,
+    ServerConfig.ServerConfig,
+    FileSystem.FileSystem,
+    DocumentText.DocumentText,
+  ],
 })
   .annotate(Tool.Title, "Mirror a message")
   .annotate(Tool.Destructive, false)
@@ -295,6 +305,26 @@ const readOutside = Effect.fnUntraced(function* (input: MirrorInput) {
   `.pipe(Effect.mapError(unavailable));
 });
 
+/**
+ * Puts a message that heads a reply thread, and everything under it, in the thread of `to`: the two
+ * turned out to be one outside thread.
+ */
+const joinThreads = Effect.fnUntraced(function* (
+  threads: Threads,
+  threadId: ThreadId,
+  head: MessageId,
+  to: MessageId,
+) {
+  const sql = yield* SqlClient.SqlClient;
+  const under = yield* sql<{ readonly messageId: MessageId }>`
+    SELECT message_id AS "messageId"
+    FROM orchestration_v2_projection_messages
+    WHERE thread_id = ${threadId} AND json_extract(payload_json, '$.chat.replyTo') = ${head}
+  `.pipe(Effect.mapError(unavailable));
+  for (const messageId of [head, ...under.map((row) => row.messageId)])
+    yield* recordChat(threads, threadId, messageId, { type: "place", replyTo: to });
+});
+
 export const mirror = Effect.fn("BotChat.mirror")(function* (input: MirrorInput) {
   const threads = yield* ThreadManagementService.ThreadManagementService;
   const random = yield* SecureRandom.SecureRandom;
@@ -327,7 +357,8 @@ export const mirror = Effect.fn("BotChat.mirror")(function* (input: MirrorInput)
     return { messageId: same.messageId, outcome: "changed" as const };
   }
   const { text } = input;
-  if (text === undefined || text.trim() === "") return yield* refuse("`text` is empty.");
+  if (text === undefined || (text.trim() === "" && !input.attachments?.length))
+    return yield* refuse("`text` is empty.");
   if (input.app === undefined) return yield* refuse("`app` names the app the message is from.");
   if (input.author === "person" && input.authorName === undefined)
     return yield* refuse("A person's message needs `authorName`.");
@@ -343,6 +374,25 @@ export const mirror = Effect.fn("BotChat.mirror")(function* (input: MirrorInput)
   const id = MessageId.make(
     `message:mirror:${[input.bridge, input.outsideThread, input.outsideMessage].map(encodeURIComponent).join(":")}`,
   );
+  const isThread = READS_AS[input.conversation ?? "group"] === "thread";
+  /** What stood in for the first message of the outside thread goes under it once it comes. */
+  const gather = Effect.fnUntraced(function* (head: MessageId) {
+    if (!isThread || input.head !== true) return;
+    for (const { messageId, replyTo } of outside)
+      if (replyTo === null && messageId !== head)
+        yield* joinThreads(threads, threadId, messageId, head);
+  });
+  /** Moves the uploads that come with it into this conversation. */
+  const claimed =
+    input.attachments === undefined
+      ? Effect.succeed({})
+      : AttachmentClaims.claimPendingAttachments({
+          threadId,
+          attachments: input.attachments,
+        }).pipe(
+          Effect.map(({ attachments }) => ({ attachments })),
+          Effect.mapError(({ message }) => refuse(message)),
+        );
   /** The bot answers what it has read, or what it only saw there; never what still waits. */
   const isAnswerable = (one: Outside) => {
     if (one.role !== "user") return false;
@@ -352,7 +402,7 @@ export const mirror = Effect.fn("BotChat.mirror")(function* (input: MirrorInput)
       : turn.runId === null || turn.runStartedAt !== null;
   };
   const inThread = Effect.fnUntraced(function* (messageId: MessageId) {
-    const isThread = READS_AS[input.conversation ?? "group"] === "thread";
+    if (input.head === true) return {};
     const under = isThread
       ? outside.find(({ replyTo }) => replyTo === null)
       : input.author === "bot"
@@ -409,20 +459,27 @@ export const mirror = Effect.fn("BotChat.mirror")(function* (input: MirrorInput)
     const messageId = input.existingMessageId;
     if (same !== undefined && same.messageId !== messageId)
       return { messageId: same.messageId, outcome: "unchanged" as const };
-    // What the bot said is in the thread it answered in already.
+    const item = yield* chatItem(readsOf(threads), threadId, messageId).pipe(
+      Effect.mapError(unavailable),
+    );
+    // What the bot said is in the thread it answered in already, unless a bridge filed it.
     const answered =
-      input.author === "bot"
-        ? yield* chatItem(readsOf(threads), threadId, messageId).pipe(
-            Effect.map((item) => item && chatOf(item)?.replyTo),
-            Effect.mapError(unavailable),
-          )
+      input.author === "bot" && (same === undefined || !isThread)
+        ? item && chatOf(item)?.replyTo
         : undefined;
+    const hasFiles =
+      item !== undefined && item.attachments !== undefined && item.attachments.length > 0;
+    const place = answered === undefined ? yield* inThread(messageId) : { replyTo: answered };
     const { storedEvents } = yield* recordChat(threads, threadId, messageId, {
       type: "describe",
       source,
       shown: text,
-      ...(answered === undefined ? yield* inThread(messageId) : { replyTo: answered }),
+      ...place,
+      ...(hasFiles ? {} : yield* claimed),
     });
+    if (isThread && "replyTo" in place)
+      yield* joinThreads(threads, threadId, messageId, place.replyTo);
+    yield* gather(messageId);
     // What the bot answered back then belongs under it too.
     const { messages } = yield* threads
       .getThreadRecords(threadId, ["messages"], { messageIds: [messageId] })
@@ -478,9 +535,16 @@ export const mirror = Effect.fn("BotChat.mirror")(function* (input: MirrorInput)
     type: "post",
     role: input.author === "bot" ? "assistant" : "user",
     text,
-    chat: { source, mirrored: true, ...(yield* inThread(id)) },
+    chat: {
+      source,
+      mirrored: true,
+      ...(input.read === undefined ? {} : { read: input.read }),
+      ...(yield* inThread(id)),
+    },
     ...(input.at === undefined ? {} : { at: input.at }),
+    ...(yield* claimed),
   });
+  yield* gather(id);
   return { messageId: id, outcome: "added" as const };
 });
 

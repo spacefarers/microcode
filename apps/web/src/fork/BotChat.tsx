@@ -379,24 +379,27 @@ function RepliesLink(props: { chat: Chat; message: ChatMessage; replies: Rows })
     rows.filter(({ item }) => "messageId" in item && item.messageId !== props.message.id).length;
   const count = others(props.replies);
   const unread = others(newReplies(props.replies));
-  if (count === 0) return null;
+  // A reply that stands in for the message above it, which is not loaded, still leads to its thread.
+  if (count === 0 && props.message.chat?.replyTo === undefined) return null;
   const last = props.replies.at(-1)!.item;
   const at = DateTime.formatIso(last.startedAt ?? last.updatedAt);
   return (
     <span className="flex items-center gap-1.5">
       <InlineButton onClick={() => openReplies(props.chat.threadRef, headedThread(props.message))}>
-        {unread > 0
-          ? gt`${plural(
-              { count: unread },
-              {
-                one: part`${{ count: unread }} new reply`,
-                other: part`${{ count: unread }} new replies`,
-              },
-            )}`
-          : gt`${plural(
-              { count },
-              { one: part`${{ count }} reply`, other: part`${{ count }} replies` },
-            )}`}
+        {count === 0
+          ? gt`Replies`
+          : unread > 0
+            ? gt`${plural(
+                { count: unread },
+                {
+                  one: part`${{ count: unread }} new reply`,
+                  other: part`${{ count: unread }} new replies`,
+                },
+              )}`
+            : gt`${plural(
+                { count },
+                { one: part`${{ count }} reply`, other: part`${{ count }} replies` },
+              )}`}
       </InlineButton>
       <span className="tabular-nums">
         {formatDayAwareTimestamp(at, "locale", undefined, undefined, m)}

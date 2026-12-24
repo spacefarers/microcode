@@ -107,6 +107,18 @@ describe("text a bot did not send", () => {
   });
 });
 
+it("leaves out what a bot wrote here about an answer it gave in the app it was asked in", () => {
+  const source = { app: "Chat", bridge: "chat", thread: "1", message: "1" };
+  const answer = says("At 10:15.", { source, mirrored: true });
+  const texts = [says("Answered in Chat: the standup is at 10:15."), says("Question: Move it?")];
+  const shown = (asked: OrchestrationV2TurnItem) => [
+    ...unsentAnswers([asked, answer, ...texts], true),
+  ];
+  expect(shown(asks("When?", { source }))).toEqual([texts[1]!.id]);
+  // Asked here, so the answer here is the one.
+  expect(shown(asks("When?"))).toContain(texts[1]!.id);
+});
+
 it("keeps a reply in reach while the message above it is not loaded", () => {
   const under = { replyTo: MessageId.make("asked:Long ago") };
   const replies = [asks("And now?", under), says("Now too.", { ...under, sent: true })];

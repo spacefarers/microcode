@@ -428,7 +428,8 @@ function RepliesLink(props: {
     rows.filter((row) => ![null, props.message.id].includes(messageIdOf(row))).length;
   const count = others(props.replies);
   const unread = others(newReplies(props.replies));
-  if (count === 0) return null;
+  // A reply that stands in for the message above it, which is not loaded, still leads to its thread.
+  if (count === 0 && props.message.chat?.replyTo === undefined) return null;
   const last = props.replies.at(-1)!.item;
   return (
     <Pressable
@@ -438,18 +439,20 @@ function RepliesLink(props: {
       className="flex-row items-center gap-1.5 active:opacity-70"
     >
       <Text className="font-t3-medium text-xs text-foreground-muted">
-        {unread > 0
-          ? gt`${plural(
-              { count: unread },
-              {
-                one: part`${{ count: unread }} new reply`,
-                other: part`${{ count: unread }} new replies`,
-              },
-            )}`
-          : gt`${plural(
-              { count },
-              { one: part`${{ count }} reply`, other: part`${{ count }} replies` },
-            )}`}
+        {count === 0
+          ? gt`Replies`
+          : unread > 0
+            ? gt`${plural(
+                { count: unread },
+                {
+                  one: part`${{ count: unread }} new reply`,
+                  other: part`${{ count: unread }} new replies`,
+                },
+              )}`
+            : gt`${plural(
+                { count },
+                { one: part`${{ count }} reply`, other: part`${{ count }} replies` },
+              )}`}
       </Text>
       <Text className="font-chrome text-xs tabular-nums text-foreground-muted">
         {formatTime(DateTime.formatIso(last.startedAt ?? last.updatedAt))}

@@ -1,10 +1,19 @@
-import { BotMirrorInput, BotMirrorResult, NonNegativeInt, ThreadId } from "@t3tools/contracts";
+import {
+  AttachmentCreateUploadUrlResult,
+  BotMirrorInput,
+  BotMirrorResult,
+  NonNegativeInt,
+  ThreadId,
+} from "@t3tools/contracts";
 import { botGroup } from "@t3tools/shared/fork/threadBots";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import { Argument, Command, Flag } from "effect/cli";
+import { FetchHttpClient, HttpBody, HttpClient, HttpClientRequest } from "effect/http";
 
 import { projectLocationFlags } from "../cli/config.ts";
 import {
@@ -13,6 +22,7 @@ import {
   jsonFlag,
   printJson,
   readMessageArgument,
+  type ThreadTools,
   reportThreadErrors,
   threadIsIdle,
   ThreadUsageError,
@@ -86,7 +96,46 @@ const botRemoveCommand = Command.make("remove", {
   ),
 );
 
-const decodeMirrored = Schema.decodeUnknownEffect(Schema.fromJsonString(BotMirrorInput));
+const MirroredFile = Schema.Struct({
+  path: Schema.String,
+  mimeType: Schema.String,
+  name: Schema.optional(Schema.String),
+});
+const MirroredLine = Schema.Struct({
+  ...BotMirrorInput.fields,
+  files: Schema.optional(Schema.Array(MirroredFile)),
+});
+const decodeMirrored = Schema.decodeUnknownEffect(Schema.fromJsonString(MirroredLine));
+
+/** Uploads a file on this machine for the message it came with. */
+const uploadFile = Effect.fn("cli.bot.uploadFile")(function* (
+  tools: ThreadTools,
+  { path, mimeType, name }: typeof MirroredFile.Type,
+) {
+  const failed = (cause: unknown) =>
+    new ThreadUsageError({ detail: `The file ${path} could not be sent.`, cause });
+  const bytes = yield* (yield* FileSystem.FileSystem).readFile(path).pipe(Effect.mapError(failed));
+  const upload = {
+    type: /^image\//i.test(mimeType) ? ("image" as const) : ("file" as const),
+    name: name ?? (yield* Path.Path).basename(path),
+    mimeType,
+    sizeBytes: bytes.byteLength,
+  };
+  const prepared = yield* tools.call(
+    "t3_attachment_prepare_upload",
+    { upload },
+    Schema.Struct({ ...AttachmentCreateUploadUrlResult.fields, uploadUrl: Schema.String }),
+  );
+  const { status } = yield* (yield* HttpClient.HttpClient)
+    .execute(
+      HttpClientRequest.post(prepared.uploadUrl).pipe(
+        HttpClientRequest.setBody(HttpBody.uint8Array(bytes, mimeType)),
+      ),
+    )
+    .pipe(Effect.mapError(failed));
+  if (status !== 204) return yield* failed(`HTTP ${status}`);
+  return { ...upload, id: prepared.attachmentId };
+});
 
 const botMirrorCommand = Command.make("mirror", {
   ...projectLocationFlags,
@@ -106,6 +155,8 @@ const botMirrorCommand = Command.make("mirror", {
       "The outside ids name a message, so sending it again changes nothing and new text edits it.",
       'Messages of one outside thread share a reply thread, unless "conversation" is "direct".',
       '"deliver": true also gives the message to the bot as a turn, with "agentText" in place of "text" when the bot needs a header.',
+      '"files": [{"path", "mimeType", "name"}] are shown with it. "read": true keeps an old message from showing as new.',
+      '"head": true marks the first message of an outside thread, so it leads the thread whenever it comes.',
       '"existingMessageId" describes a message that is here already, so an old one shows as "text".',
     ].join(" "),
   ),
@@ -127,7 +178,13 @@ const botMirrorCommand = Command.make("mirror", {
       yield* withThreadTools(
         flags,
         Effect.fn("cli.bot.mirror")(function* (tools) {
-          for (const input of mirrored) {
+          for (const { files, ...line } of mirrored) {
+            const input = {
+              ...line,
+              ...(files === undefined
+                ? {}
+                : { attachments: yield* Effect.forEach(files, (file) => uploadFile(tools, file)) }),
+            };
             const { threadId } = input;
             const text = input.agentText ?? input.text ?? "";
             const followWakes = flags.wait ? yield* threadIsIdle(tools, threadId) : false;
@@ -155,7 +212,7 @@ const botMirrorCommand = Command.make("mirror", {
           }
         }),
       );
-    }).pipe(reportThreadErrors),
+    }).pipe(Effect.provide(FetchHttpClient.layer), reportThreadErrors),
   ),
 );
 

@@ -1,4 +1,5 @@
 import * as Schema from "effect/Schema";
+import * as Struct from "effect/Struct";
 
 import {
   CommandId,
@@ -8,6 +9,7 @@ import {
   ThreadId,
   TrimmedNonEmptyString,
 } from "./baseSchemas.ts";
+import { AgentChatFileAttachment, ChatAttachment, ChatImageAttachment } from "./chatAttachment.ts";
 
 /** Where a message came from when a bridge brought it here from another app. */
 export const BotChatSource = Schema.Struct({
@@ -61,6 +63,11 @@ export const BotChatReadCommand = Schema.Struct({
 });
 export type BotChatReadCommand = typeof BotChatReadCommand.Type;
 
+/** Without the screenshot tree of an image, whose recursion breaks tool schemas. */
+const BridgedAttachments = Schema.Array(
+  Schema.Union([ChatImageAttachment.mapFields(Struct.omit(["source"])), AgentChatFileAttachment]),
+);
+
 /** Changes only the server makes: what the bot sends, and what a bridge brings. */
 export const BotChatRecordCommand = Schema.Struct({
   type: Schema.Literal("bot-chat.record"),
@@ -75,6 +82,7 @@ export const BotChatRecordCommand = Schema.Struct({
       chat: BotChatFields,
       /** When it was written, for a message that arrives later. */
       at: Schema.optional(IsoDateTime),
+      attachments: Schema.optional(Schema.Array(ChatAttachment)),
     }),
     Schema.Struct({ type: Schema.Literal("edit"), text: Schema.String }),
     Schema.Struct({ type: Schema.Literal("delete") }),
@@ -90,6 +98,7 @@ export const BotChatRecordCommand = Schema.Struct({
       source: BotChatSource,
       shown: Schema.optional(Schema.String),
       replyTo: BotChatFields.fields.replyTo,
+      attachments: Schema.optional(Schema.Array(ChatAttachment)),
     }),
   ]),
 });
@@ -154,6 +163,12 @@ export const BotMirrorInput = Schema.Struct({
   author: Schema.optional(Schema.Literals(["owner", "bot", "person"])),
   authorName: BotChatSource.fields.author,
   text: Schema.optional(Schema.String),
+  /** Uploads that come with it. */
+  attachments: Schema.optional(BridgedAttachments),
+  /** The first message of its outside thread: the rest goes under it, also what came before it. */
+  head: Schema.optional(Schema.Literal(true)),
+  /** An old message, so it never shows as new. */
+  read: BotChatFields.fields.read,
   app: Schema.optional(BotChatSource.fields.app),
   place: BotChatSource.fields.place,
   url: BotChatSource.fields.url,
