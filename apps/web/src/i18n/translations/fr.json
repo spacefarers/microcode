@@ -7814,6 +7814,7 @@
   "1764defd1d3b1deb": "Appareil",
   "c3117cc485d775d5": "Regardez un simulateur iOS ou un émulateur Android.",
   "e00d3a5841d2ccdc": "Posez une question annexe pendant que ce fil continue de travailler.",
+  "ca3e574d4e2ad304": "Réponses",
   "39727ba5f67a4a40": ["Fil sur ", ["label"]],
   "f95dc5670367329e": "approbation requise",
   "89d8a5ccb300286d": "réponse requise",
@@ -8724,6 +8725,8 @@
   "e33e526a47f7ef55": "Branche",
   "ab5f392a477e78d2": "Abandonner le brouillon",
   "c481c54a8fbf7b1d": "Instructions du bot",
+  "cd841add2ef467f5": "Masquer l’activité",
+  "6a49c22382097a03": "Afficher l’activité",
   "0ac4469a7b43683d": "Déplacer vers un bot",
   "93809983349e46d3": "Retirer du bot",
   "7ae7628f353590f5": "Transformer en bot",
@@ -8844,6 +8847,13 @@
   "95f022c48452dc26": "Erreur de suppression IndexedDB inconnue",
   "209af684ae725118": "Erreur de curseur IndexedDB inconnue",
   "3d972ff4e82a7a4a": "Le stockage sécurisé de l’app desktop n’est pas disponible dans ce contexte système.",
+  "898ceb20cc59d474": "Impossible de réagir",
+  "33f6692e2bd9c70b": "Réagir",
+  "b72fabac88ade055": "Réactions",
+  "8748c5d75a58f27c": ["Réagir avec ", ["emoji"]],
+  "bb1e647ee84ab0ba": "Répondre dans le fil",
+  "85788a19c4717011": ["Retirer ", ["emoji"]],
+  "0d491bba23e43d8f": ["Réagir avec ", ["emoji"], ", comme le bot"],
   "1b7c524fccf06537": "Attend ta réponse",
   "201ec95b9bcd4859": ["Instructions pour ", ["bot"]],
   "fa8f95c395c173c3": "Ajoutez un projet pour y lancer un bot",
@@ -15250,6 +15260,7 @@
       }
     ]
   ],
+  "d6c8fad26b565faa": "Supprimé",
   "801cd3f59a6edbbd": "Corriger",
   "0887eae742bd79c9": [
     [

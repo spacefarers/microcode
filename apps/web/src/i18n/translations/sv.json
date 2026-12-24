@@ -7705,6 +7705,7 @@
   "1764defd1d3b1deb": "Enhet",
   "c3117cc485d775d5": "Titta på en iOS-simulator eller Android-emulator.",
   "e00d3a5841d2ccdc": "Ställ en sidofråga medan tråden fortsätter arbeta.",
+  "ca3e574d4e2ad304": "Svar",
   "39727ba5f67a4a40": ["Tråd på ", ["label"]],
   "f95dc5670367329e": "behöver godkännande",
   "89d8a5ccb300286d": "behöver input",
@@ -8623,6 +8624,8 @@
   "e33e526a47f7ef55": "Gren",
   "ab5f392a477e78d2": "Kasta utkast",
   "c481c54a8fbf7b1d": "Botinstruktioner",
+  "cd841add2ef467f5": "Dölj aktivitet",
+  "6a49c22382097a03": "Visa aktivitet",
   "0ac4469a7b43683d": "Flytta till bot",
   "93809983349e46d3": "Flytta ut ur bot",
   "7ae7628f353590f5": "Gör till bot",
@@ -8743,6 +8746,13 @@
   "95f022c48452dc26": "Okänt borttagningsfel i IndexedDB",
   "209af684ae725118": "Okänt markörfel i IndexedDB",
   "3d972ff4e82a7a4a": "Skrivbordsappens säkra lagring är inte tillgänglig i den här systemkontexten.",
+  "898ceb20cc59d474": "Det gick inte att reagera",
+  "33f6692e2bd9c70b": "Reagera",
+  "b72fabac88ade055": "Reaktioner",
+  "8748c5d75a58f27c": ["Reagera med ", ["emoji"]],
+  "bb1e647ee84ab0ba": "Svara i tråden",
+  "85788a19c4717011": ["Ta tillbaka ", ["emoji"]],
+  "0d491bba23e43d8f": ["Reagera med ", ["emoji"], ", som boten"],
   "1b7c524fccf06537": "Behöver dig",
   "201ec95b9bcd4859": ["Instruktioner för ", ["bot"]],
   "fa8f95c395c173c3": "Lägg till ett projekt att starta en bot i",
@@ -15113,6 +15123,7 @@
       }
     ]
   ],
+  "d6c8fad26b565faa": "Raderat",
   "801cd3f59a6edbbd": "Åtgärda",
   "0887eae742bd79c9": [
     [

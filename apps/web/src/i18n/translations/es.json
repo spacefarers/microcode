@@ -7767,6 +7767,7 @@
   "1764defd1d3b1deb": "Dispositivo",
   "c3117cc485d775d5": "Mira un simulador de iOS o un emulador de Android.",
   "e00d3a5841d2ccdc": "Haz una pregunta aparte mientras este hilo sigue trabajando.",
+  "ca3e574d4e2ad304": "Respuestas",
   "39727ba5f67a4a40": ["Hilo en ", ["label"]],
   "f95dc5670367329e": "necesita aprobación",
   "89d8a5ccb300286d": "necesita respuesta",
@@ -8677,6 +8678,8 @@
   "e33e526a47f7ef55": "Rama",
   "ab5f392a477e78d2": "Descartar borrador",
   "c481c54a8fbf7b1d": "Instrucciones del bot",
+  "cd841add2ef467f5": "Ocultar actividad",
+  "6a49c22382097a03": "Mostrar actividad",
   "0ac4469a7b43683d": "Mover a bot",
   "93809983349e46d3": "Sacar del bot",
   "7ae7628f353590f5": "Convertir en bot",
@@ -8794,6 +8797,13 @@
   "95f022c48452dc26": "Error de eliminación desconocido de IndexedDB",
   "209af684ae725118": "Error de cursor desconocido de IndexedDB",
   "3d972ff4e82a7a4a": "El almacenamiento seguro del escritorio no está disponible en este contexto del sistema.",
+  "898ceb20cc59d474": "No se pudo reaccionar",
+  "33f6692e2bd9c70b": "Reaccionar",
+  "b72fabac88ade055": "Reacciones",
+  "8748c5d75a58f27c": ["Reaccionar con ", ["emoji"]],
+  "bb1e647ee84ab0ba": "Responder en el hilo",
+  "85788a19c4717011": ["Quitar ", ["emoji"]],
+  "0d491bba23e43d8f": ["Reaccionar con ", ["emoji"], ", como hizo el bot"],
   "1b7c524fccf06537": "Te necesita",
   "201ec95b9bcd4859": ["Instrucciones para ", ["bot"]],
   "fa8f95c395c173c3": "Añade un proyecto para iniciar un bot",
@@ -15174,6 +15184,7 @@
       }
     ]
   ],
+  "d6c8fad26b565faa": "Eliminado",
   "801cd3f59a6edbbd": "Corregir",
   "0887eae742bd79c9": [
     [

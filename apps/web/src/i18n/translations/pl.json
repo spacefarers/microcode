@@ -8537,6 +8537,7 @@
   "1764defd1d3b1deb": "Urządzenie",
   "c3117cc485d775d5": "Oglądaj symulator iOS lub emulator Android.",
   "e00d3a5841d2ccdc": "Zadaj poboczne pytanie, podczas gdy ten wątek dalej pracuje.",
+  "ca3e574d4e2ad304": "Odpowiedzi",
   "39727ba5f67a4a40": ["Wątek na ", ["label"]],
   "f95dc5670367329e": "wymaga zatwierdzenia",
   "89d8a5ccb300286d": "wymaga danych wejściowych",
@@ -9609,6 +9610,8 @@
   "e33e526a47f7ef55": "Gałąź",
   "ab5f392a477e78d2": "Odrzuć szkic",
   "c481c54a8fbf7b1d": "Instrukcje bota",
+  "cd841add2ef467f5": "Ukryj aktywność",
+  "6a49c22382097a03": "Pokaż aktywność",
   "0ac4469a7b43683d": "Przenieś do bota",
   "93809983349e46d3": "Usuń z bota",
   "7ae7628f353590f5": "Zmień w bota",
@@ -9738,6 +9741,13 @@
   "95f022c48452dc26": "Nieznany błąd usuwania IndexedDB",
   "209af684ae725118": "Nieznany błąd kursora IndexedDB",
   "3d972ff4e82a7a4a": "Bezpieczny magazyn desktopa jest niedostępny w tym kontekście systemowym.",
+  "898ceb20cc59d474": "Nie udało się zareagować",
+  "33f6692e2bd9c70b": "Zareaguj",
+  "b72fabac88ade055": "Reakcje",
+  "8748c5d75a58f27c": ["Zareaguj: ", ["emoji"]],
+  "bb1e647ee84ab0ba": "Odpowiedz w wątku",
+  "85788a19c4717011": ["Cofnij ", ["emoji"]],
+  "0d491bba23e43d8f": ["Zareaguj: ", ["emoji"], ", tak jak bot"],
   "1b7c524fccf06537": "Czeka na ciebie",
   "201ec95b9bcd4859": ["Instrukcje dla: ", ["bot"]],
   "fa8f95c395c173c3": "Dodaj projekt, w którym uruchomisz bota",
@@ -16517,6 +16527,7 @@
       }
     ]
   ],
+  "d6c8fad26b565faa": "Usunięto",
   "801cd3f59a6edbbd": "Napraw",
   "0887eae742bd79c9": [
     [
