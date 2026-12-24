@@ -175,6 +175,7 @@ export function useOwnJump(
   messageId: MessageId | null,
 ): MessageId | null {
   const openReplies = useOpenBotReplies();
+  const focused = useIsFocused();
   const isTarget = (row: Rows[number]) => messageIdOf(row) === messageId;
   const elsewhere =
     chat !== null && messageId !== null && !shown.some(isTarget)
@@ -189,8 +190,10 @@ export function useOwnJump(
   useEffect(() => {
     if (key !== null) open();
   }, [key]);
-  // A replies screen leaves every other message to the conversation, which shares the request.
-  return root !== undefined || (chat !== null && chat.root !== null && !shown.some(isTarget))
+  // A replies screen that is closing, or lacks the message, leaves it to the conversation, which
+  // shares the request.
+  return root !== undefined ||
+    (chat !== null && chat.root !== null && (!focused || !shown.some(isTarget)))
     ? null
     : messageId;
 }
@@ -202,11 +205,9 @@ const CATCH_UP_MS = 1_500;
  * Whether a message that is not loaded may be looked for further back, or given up. A push can be
  * tapped before its message arrives, while the thread still counts as current.
  */
-export function useMayLookBack(
-  ref: ScopedThreadRef | null,
-  view: ReturnType<typeof useBotView>,
-  messageId: MessageId | null,
-): boolean {
+export function useMayLookBack(ref: ScopedThreadRef | null, messageId: MessageId | null): boolean {
+  const isReplies = use(BotReplyRootContext) !== null;
+  const isBot = useQuietThreadShellSelector(ref, (shell) => isBotConversation(shell?.group));
   const live = useAtomValue(
     ref === null ? NO_STATUS_ATOM : environmentThreadDetails.statusAtom(ref),
     (status) => status === "live",
@@ -214,7 +215,7 @@ export function useMayLookBack(
   const unconfirmed = useAtomValue(
     ref === null ? CONFIRMED_ATOM : unconfirmedEnvironmentAtom(ref.environmentId),
   );
-  const waitsFor = view === "chat" && live && !unconfirmed ? messageId : null;
+  const waitsFor = isBot && !isReplies && live && !unconfirmed ? messageId : null;
   const [caughtUpFor, setCaughtUpFor] = useState<MessageId | null>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a timer gives the server time to send what is new
   useEffect(() => {
@@ -222,7 +223,7 @@ export function useMayLookBack(
     const timer = setTimeout(() => setCaughtUpFor(waitsFor), CATCH_UP_MS);
     return () => clearTimeout(timer);
   }, [waitsFor]);
-  return view === null || (waitsFor !== null && caughtUpFor === waitsFor);
+  return (!isBot && !isReplies) || (waitsFor !== null && caughtUpFor === waitsFor);
 }
 
 /** Still loading while nothing said is loaded yet, rather than an empty conversation. */

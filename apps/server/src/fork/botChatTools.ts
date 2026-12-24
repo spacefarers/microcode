@@ -238,8 +238,11 @@ export const placeUnsent = Effect.fn("BotChat.placeUnsent")(function* (
   threads: Threads,
   threadId: ThreadId,
   runId: RunId,
-  /** From before its answers had reply threads, so none of them is new. */
-  isOld = false,
+  /**
+   * For a turn of any age that a bridge links to: an answer that had no place until now is from
+   * before there were reply threads, and not new.
+   */
+  hadPlace?: (messageId: MessageId, replyTo: MessageId | undefined) => boolean,
 ) {
   const items = yield* itemsOfRun(threads, threadId, runId).pipe(Effect.mapError(unavailable));
   const shown = unsentAnswers(items, true);
@@ -253,8 +256,7 @@ export const placeUnsent = Effect.fn("BotChat.placeUnsent")(function* (
       yield* recordChat(threads, threadId, item.messageId, {
         type: "place",
         replyTo,
-        // A bridge can link a message of today too, whose answer has its place already.
-        ...(isOld && item.chat?.replyTo === undefined ? { read: true } : {}),
+        ...(hadPlace?.(item.messageId, item.chat?.replyTo) === false ? { read: true } : {}),
       });
     placed.set(item.messageId, replyTo);
   }
@@ -467,7 +469,11 @@ export const mirror = Effect.fn("BotChat.mirror")(function* (input: MirrorInput)
     const { messages } = yield* threads
       .getThreadRecords(threadId, ["messages"], { messageIds: [messageId] })
       .pipe(Effect.mapError(unavailable));
-    if (messages[0]?.runId) yield* placeUnsent(threads, threadId, messages[0].runId, true);
+    if (messages[0]?.runId)
+      yield* placeUnsent(threads, threadId, messages[0].runId, (id, replyTo) =>
+        // The answer linked here got its place just now.
+        id === messageId ? answered !== undefined : replyTo !== undefined,
+      );
     return {
       messageId,
       outcome: storedEvents.length === 0 ? ("unchanged" as const) : ("changed" as const),

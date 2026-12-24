@@ -694,7 +694,6 @@ const RootStackConfig = createWorkspaceStackNavigator({
     // microcode
     ThreadReplies: createNativeStackScreen({
       screen: BotRepliesScreen,
-      linking: `${THREAD_LINKING_PREFIX}/replies/:replyTo`,
       options: pageRoute({ duoMinimize: "onScrollUp" }),
     }),
     NewTaskProject: createNativeStackScreen({

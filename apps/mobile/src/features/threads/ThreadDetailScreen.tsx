@@ -1201,7 +1201,7 @@ function ThreadDetailBody(
       historyForJump.gaps.length > 0 ||
       historyForJump.hasDeferredTurnWork);
   // microcode: a bot's new message may still be on its way
-  const mayLookBack = useMayLookBack(props.selectedThreadDetailRef, botView, jumpMessageId);
+  const mayLookBack = useMayLookBack(props.selectedThreadDetailRef, jumpMessageId);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- requests earlier history from the server until the jump target message loads, or ends the jump
   useEffect(() => {
     if (jumpMessageId === null || jumpMessageLoaded || contentPresentationKind !== "ready") return;
@@ -1538,7 +1538,11 @@ function ThreadDetailBody(
       ),
     [userInputCoverageApplies],
   );
-  const isRepliesScreen = use(BotReplyRootContext) !== null; // microcode
+  // microcode: a bot's conversation and its replies hand a jump to each other, so it lapses there
+  const isRepliesScreen = use(BotReplyRootContext) !== null;
+  const endJumpOnClose = useEffectEvent((threadKey: string) => {
+    if (botView === null && !isRepliesScreen) finishThreadMessageJump(threadKey);
+  });
   // A jump this thread never reached lets go when it closes.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- aborts the thread scope, clears its timers and ends a pending message jump when the thread changes
   useEffect(() => {
@@ -1547,10 +1551,9 @@ function ThreadDetailBody(
     return () => {
       scope.abort();
       if (composerHeightSettle.current !== null) clearTimeout(composerHeightSettle.current);
-      // microcode: a replies screen that closes leaves the jump to the conversation
-      if (!isRepliesScreen) finishThreadMessageJump(selectedThreadKey);
+      endJumpOnClose(selectedThreadKey); // microcode
     };
-  }, [selectedThreadKey, isRepliesScreen]);
+  }, [selectedThreadKey]);
   const handleToggleUserInputCollapsed = () => {
     if (activeUserInputRequestId === null) {
       return;
