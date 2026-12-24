@@ -443,6 +443,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/mobile/src/fork/useOpenBotReplies.ts`                                  | A      | Opens a reply thread on top, or beside the conversation on an iPad                        |
 | `apps/mobile/src/state/edit-pending-thread-message.ts`                       | M      | An unsent reply goes back to its own composer                                             |
 | `apps/mobile/src/state/thread-outbox-model.ts`                               | M      | An unsent message remembers its reply thread                                              |
+| `apps/mobile/src/features/threads/ThreadSettingsSheet.tsx`                   | M      | A reply's words stay apart from the conversation's when an effort adds words              |
 
 ### Server
 
