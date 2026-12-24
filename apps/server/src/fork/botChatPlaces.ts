@@ -1,5 +1,6 @@
 import type {
   MessageId,
+  OrchestrationV2AppThread,
   OrchestrationV2ConversationMessage,
   OrchestrationV2Run,
   OrchestrationV2TurnItem,
@@ -7,6 +8,7 @@ import type {
   ThreadId,
 } from "@t3tools/contracts";
 import { isReadByBot, threadUnder } from "@t3tools/shared/fork/botChat";
+import { isBotConversation } from "@t3tools/shared/fork/botHighlight";
 import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
 import * as Effect from "effect/Effect";
 
@@ -64,9 +66,6 @@ const nameOf = (item: Item) =>
 const sourceOf = (
   message: OrchestrationV2ConversationMessage,
 ): ((item: Item) => boolean) | "end" | null => {
-  if (message.scheduledTaskId !== undefined)
-    return (item) =>
-      item.type === "dynamic_tool" && resolveT3McpToolId(item.toolName) === "wake_me";
   const { notification } = message;
   if (notification === undefined) return null;
   switch (notification.source.kind) {
@@ -140,9 +139,34 @@ export const answerPlace = Effect.fn("BotChat.answerPlace")(function* <E>(
 ) {
   const run = yield* readRun(store, threadId, runId);
   if (run === undefined) return undefined;
-  const items = yield* itemsOfRun(store, threadId, runId);
-  return placeIn(items, yield* originOf(store, threadId, run, 0), before, false);
+  const { turnItems } = yield* store.getThreadRecords(threadId, ["turnItems"], {
+    turnItemRunIds: [runId],
+    turnItemTypes: ["user_message"],
+  });
+  const read = turnItems.toSorted((a, b) => a.ordinal - b.ordinal);
+  return placeIn(read, yield* originOf(store, threadId, run, 0), before, false);
 });
+
+/** What a wake a bot sets now is about, or undefined for any other thread. */
+export const wakePlace = Effect.fn("BotChat.wakePlace")(
+  function* <E>(
+    store: Reads<E>,
+    thread: Pick<OrchestrationV2AppThread, "id" | "group">,
+    runs: readonly OrchestrationV2Run[],
+  ) {
+    const run = runs.findLast(({ status }) => status === "running" || status === "waiting");
+    if (run === undefined || !isBotConversation(thread.group)) return undefined;
+    const items = yield* itemsOfRun(store, thread.id, run.id);
+    const origin = yield* originOf(store, thread.id, run, 0);
+    return placeIn(items, origin, Number.POSITIVE_INFINITY, true);
+  },
+  // Where it is shown matters less than that it comes.
+  Effect.catchCause((cause) =>
+    Effect.logWarning("Could not tell what a bot's wake is about", cause).pipe(
+      Effect.as(undefined),
+    ),
+  ),
+);
 
 /**
  * Where the bot asked for the work `about` is doing. What it told the person about that thread, with

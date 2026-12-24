@@ -18,6 +18,7 @@ import { derive } from "@t3tools/provider-core/server/IdAllocator";
 import { chatOf, withReaction } from "@t3tools/shared/fork/botChat";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import type * as SqlClient from "effect/sql/SqlClient";
 
@@ -100,6 +101,8 @@ export const chatItem = Effect.fn("BotChat.item")(function* <E>(
   );
 });
 
+/** Past this many turns taken back in a row, a copy joins none. */
+const RUNS_READ = 50;
 const ACTIVE: ReadonlyArray<OrchestrationV2Run["status"]> = [
   "preparing",
   "starting",
@@ -120,7 +123,8 @@ export const replyRoot = Effect.fn("BotChat.replyRoot")(function* <E>(
 });
 
 export type BotChatChange = {
-  readonly item: OrchestrationV2TurnItem;
+  /** Missing for a message that waits in the queue: its turn makes the item. */
+  readonly item?: OrchestrationV2TurnItem;
   /** The stored message, when it changes too. */
   readonly message?: OrchestrationV2ConversationMessage;
   readonly run: OrchestrationV2Run | undefined;
@@ -140,16 +144,21 @@ export const planBotChat = Effect.fn("BotChat.plan")(function* <E, F>(
       ? { type: "react" as const, emoji: command.emoji, remove: command.remove }
       : command.change;
   const existing = yield* chatItem(store, threadId, messageId);
+  const stored = yield* store.getThreadRecords(threadId, ["messages"], { messageIds: [messageId] });
 
   if (change.type === "post") {
-    if (existing !== undefined) return null;
+    if (existing !== undefined || stored.messages.length > 0) return null;
     const { runs } = yield* store.getThreadRecords(threadId, ["runs"], {
-      runStatuses: ACTIVE,
-      latestRunLimit: 1,
+      latestRunLimit: RUNS_READ,
     });
-    // Runless rows sort before the whole conversation, so a copy joins the turn it arrived in.
-    const run = runs.findLast(({ status }) => ACTIVE.includes(status)) ?? runs.at(-1);
-    const written = change.at === undefined ? now : DateTime.makeUnsafe(change.at);
+    // Runless rows sort before the whole conversation, so a copy joins the turn it arrived in, or
+    // the last one the timeline still shows.
+    const run =
+      runs.findLast(({ status }) => ACTIVE.includes(status)) ??
+      runs.findLast(({ status }) => status !== "rolled_back" && status !== "queued");
+    const written = change.at === undefined ? now : DateTime.make(change.at).pipe(Option.getOrNull);
+    if (written === null)
+      return yield* new BotChatRefusedError({ detail: `\`at\` is no time: ${change.at}` });
     const user = change.role === "user";
     const message: OrchestrationV2ConversationMessage = {
       createdBy: "agent",
@@ -199,6 +208,22 @@ export const planBotChat = Effect.fn("BotChat.plan")(function* <E, F>(
     return { item, message, run } satisfies BotChatChange;
   }
 
+  const [waiting] = stored.messages;
+  if (existing === undefined && waiting !== undefined) {
+    const { chat } = waiting;
+    const changed =
+      change.type === "edit" && chat?.shown !== change.text
+        ? { ...chat, shown: change.text, editedAt: at }
+        : change.type === "delete" && chat?.deletedAt === undefined
+          ? { ...chat, deletedAt: at }
+          : null;
+    return changed === null
+      ? null
+      : ({
+          message: { ...waiting, chat: changed, updatedAt: now },
+          run: undefined,
+        } satisfies BotChatChange);
+  }
   if (existing === undefined)
     return yield* new BotChatRefusedError({
       detail: `Message ${messageId} is not in this thread.`,
@@ -207,26 +232,21 @@ export const planBotChat = Effect.fn("BotChat.plan")(function* <E, F>(
     const { chat: _, ...item } = existing;
     return { ...item, text, ...(chat === undefined ? {} : { chat }), updatedAt: now };
   };
-  const withMessage = Effect.fnUntraced(function* (item: ChatItem) {
-    const { messages } = yield* store.getThreadRecords(threadId, ["messages"], {
-      messageIds: [messageId],
-    });
-    const [message] = messages;
-    return {
+  const withMessage = (item: ChatItem) =>
+    ({
       item,
       run: undefined,
-      ...(message === undefined
+      ...(waiting === undefined
         ? {}
         : {
             message: {
-              ...message,
+              ...waiting,
               text: item.text,
               // Its times stay: a change made here is not the person writing again.
               ...(item.chat === undefined ? {} : { chat: item.chat }),
             },
           }),
-    } satisfies BotChatChange;
-  });
+    }) satisfies BotChatChange;
   const { chat } = existing;
   switch (change.type) {
     case "react": {
@@ -242,20 +262,18 @@ export const planBotChat = Effect.fn("BotChat.plan")(function* <E, F>(
       const shown = chat?.shown === undefined ? existing.text : chat.shown;
       if (shown === change.text) return null;
       const edited = { ...chat, editedAt: at };
-      return yield* withMessage(
+      return withMessage(
         chat?.shown === undefined
           ? next(edited, change.text)
           : next({ ...edited, shown: change.text }),
       );
     }
     case "delete":
-      return chat?.deletedAt === undefined
-        ? yield* withMessage(next({ ...chat, deletedAt: at }))
-        : null;
+      return chat?.deletedAt === undefined ? withMessage(next({ ...chat, deletedAt: at })) : null;
     case "place":
       return chat?.replyTo === change.replyTo
         ? null
-        : yield* withMessage(next({ ...chat, replyTo: change.replyTo }));
+        : withMessage(next({ ...chat, replyTo: change.replyTo }));
     case "describe": {
       const { replyTo: _, ...rest } = chat ?? {};
       const described = {
@@ -264,9 +282,7 @@ export const planBotChat = Effect.fn("BotChat.plan")(function* <E, F>(
         ...(change.shown === undefined ? {} : { shown: change.shown }),
         ...(change.replyTo === undefined ? {} : { replyTo: change.replyTo }),
       };
-      return chat !== undefined && sameChat(described, chat)
-        ? null
-        : yield* withMessage(next(described));
+      return chat !== undefined && sameChat(described, chat) ? null : withMessage(next(described));
     }
   }
 });
@@ -278,18 +294,20 @@ export function botChatEvents(
 ): ReadonlyArray<Omit<OrchestrationV2DomainEvent, "id">> {
   if (change === null) return [];
   const { item, message, run } = change;
+  const about = item ?? message;
+  if (about === undefined) return [];
   const base = {
-    threadId: item.threadId,
+    threadId: about.threadId,
     providerInstanceId: run?.providerInstanceId ?? thread.providerInstanceId,
-    occurredAt: item.updatedAt,
-    ...(item.runId === null ? {} : { runId: item.runId }),
-    ...(item.nodeId === null ? {} : { nodeId: item.nodeId }),
+    occurredAt: about.updatedAt,
+    ...(about.runId === null ? {} : { runId: about.runId }),
+    ...(about.nodeId === null ? {} : { nodeId: about.nodeId }),
   };
   return [
     ...(message === undefined
       ? []
       : [{ ...base, type: "message.updated" as const, payload: message }]),
-    { ...base, type: "turn-item.updated" as const, payload: item },
+    ...(item === undefined ? [] : [{ ...base, type: "turn-item.updated" as const, payload: item }]),
   ];
 }
 

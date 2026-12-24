@@ -67,11 +67,12 @@ export const answerOfRun = Effect.fn("BotChat.answerOfRun")(function* <E>(
  * thread, and keeps a turn that said nothing from showing as unread.
  */
 export const makeFollowBotChat = Effect.fnUntraced(function* (
-  projections: Projections,
+  projections: Projections & Pick<ProjectionStoreV2Shape, "getShellSnapshot">,
   threads: ThreadManagementServiceShape,
   /** Hears where the unsent words of a turn went, since a question may be among them. */
   onPlaced: (
     threadId: ThreadId,
+    runId: OrchestrationV2Run["id"],
     placed: ReadonlyMap<MessageId, MessageId | undefined>,
   ) => Effect.Effect<void>,
 ) {
@@ -103,7 +104,7 @@ export const makeFollowBotChat = Effect.fnUntraced(function* (
     const shell = yield* isBot(threadId);
     if (shell === null) return;
     const { items, placed } = yield* placeUnsent(threads, threadId, run.id);
-    yield* onPlaced(threadId, placed);
+    yield* onPlaced(threadId, run.id, placed);
     const { main, replies } = botChat(
       items.map((item) => ({ item })),
       () => true,
@@ -130,8 +131,22 @@ export const makeFollowBotChat = Effect.fnUntraced(function* (
     });
   });
 
+  /** Files what the last turn before a restart left unsent. Doing it again changes nothing. */
+  const catchUp = Effect.gen(function* () {
+    const { threads: active } = yield* projections.getShellSnapshot({ location: "active" });
+    for (const { id, group } of active) {
+      if (!isBotConversation(group)) continue;
+      const { runs } = yield* projections.getThreadRecords(id, ["runs"], { latestRunLimit: 1 });
+      const run = runs.at(-1);
+      if (run !== undefined && run.completedAt !== null) yield* onEnded(id, run);
+    }
+  }).pipe(
+    Effect.provideService(SecureRandom.SecureRandom, random),
+    Effect.catchCause((cause) => Effect.logWarning("Could not file bots' last words", { cause })),
+  );
+
   /** Null for the many events that change nothing here. */
-  return (event: OrchestrationV2DomainEvent) => {
+  const follow = (event: OrchestrationV2DomainEvent) => {
     const { threadId } = event;
     const followed =
       event.type === "run.updated" && event.payload.status === "running"
@@ -159,4 +174,5 @@ export const makeFollowBotChat = Effect.fnUntraced(function* (
       ),
     );
   };
+  return { follow, catchUp };
 });

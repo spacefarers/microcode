@@ -11,10 +11,11 @@ import {
   CommandId,
   MessageId,
   OrchestratorMcpFailure,
+  type OrchestrationV2Run,
   type RunId,
   type ThreadId,
 } from "@t3tools/contracts";
-import { BOT_MESSAGE_PREFIX, sentText, unsentAnswers } from "@t3tools/shared/fork/botChat";
+import { BOT_MESSAGE_PREFIX, chatOf, sentText, unsentAnswers } from "@t3tools/shared/fork/botChat";
 import { isBotConversation } from "@t3tools/shared/fork/botHighlight";
 import * as Effect from "effect/Effect";
 import * as Semaphore from "effect/Semaphore";
@@ -286,42 +287,73 @@ const mirroring = Semaphore.makeUnsafe(1);
 
 type Outside = {
   readonly messageId: MessageId;
+  readonly role: "user" | "assistant";
+  readonly text: string;
+  readonly createdAt: string;
+  readonly outsideThread: string;
   readonly outsideMessage: string;
   readonly replyTo: MessageId | null;
+  readonly copyOf: MessageId | null;
+  readonly shown: string | null;
   readonly mirrored: number | null;
-  readonly type: "user_message" | "assistant_message";
+  readonly runId: RunId | null;
+  readonly runStatus: OrchestrationV2Run["status"] | null;
 };
 
+/** Read from the messages, since one that waits in the queue has no timeline item yet. */
 const readOutside = Effect.fnUntraced(function* (input: MirrorInput) {
   const sql = yield* SqlClient.SqlClient;
   return yield* sql<Outside>`
     SELECT
-      json_extract(payload_json, '$.messageId') AS "messageId",
-      json_extract(payload_json, '$.chat.source.message') AS "outsideMessage",
-      json_extract(payload_json, '$.chat.replyTo') AS "replyTo",
-      json_extract(payload_json, '$.chat.mirrored') AS "mirrored",
-      type
-    FROM orchestration_v2_projection_turn_items
-    WHERE thread_id = ${input.threadId}
-      AND type IN ('user_message', 'assistant_message')
-      AND json_extract(payload_json, '$.chat.source.bridge') = ${input.bridge}
-      AND json_extract(payload_json, '$.chat.source.thread') = ${input.outsideThread}
-      AND json_extract(payload_json, '$.chat.copyOf') IS NULL
-    ORDER BY ordinal
+      messages.message_id AS "messageId",
+      messages.role AS "role",
+      messages.created_at AS "createdAt",
+      json_extract(messages.payload_json, '$.text') AS "text",
+      json_extract(messages.payload_json, '$.chat.source.thread') AS "outsideThread",
+      json_extract(messages.payload_json, '$.chat.source.message') AS "outsideMessage",
+      json_extract(messages.payload_json, '$.chat.replyTo') AS "replyTo",
+      json_extract(messages.payload_json, '$.chat.copyOf') AS "copyOf",
+      json_extract(messages.payload_json, '$.chat.shown') AS "shown",
+      json_extract(messages.payload_json, '$.chat.mirrored') AS "mirrored",
+      messages.run_id AS "runId",
+      runs.status AS "runStatus"
+    FROM orchestration_v2_projection_messages AS messages
+    LEFT JOIN orchestration_v2_projection_runs AS runs ON runs.run_id = messages.run_id
+    WHERE messages.thread_id = ${input.threadId}
+      AND json_extract(messages.payload_json, '$.chat.source.bridge') = ${input.bridge}
+      AND (json_extract(messages.payload_json, '$.chat.source.thread') = ${input.outsideThread}
+        OR json_extract(messages.payload_json, '$.chat.source.message') = ${input.outsideMessage})
+    ORDER BY messages.created_at, messages.message_id
   `.pipe(Effect.mapError(unavailable));
 });
 
 const mirror = Effect.fn("BotChat.mirror")(function* (input: MirrorInput) {
   const threads = yield* ThreadManagementService.ThreadManagementService;
+  const random = yield* SecureRandom.SecureRandom;
   const { threadId } = input;
   const shell = yield* threads.getThreadShell(threadId).pipe(Effect.mapError(unavailable));
   if (shell === null || !isBotConversation(shell.group))
     return yield* refuse(`Thread ${threadId} is not a bot's conversation.`);
-  const outside = yield* readOutside(input);
-  const same = outside.find(({ outsideMessage }) => outsideMessage === input.outsideMessage);
+  const known = yield* readOutside(input);
+  const people = known.filter(({ copyOf }) => copyOf === null);
+  const outside = people.filter(({ outsideThread }) => outsideThread === input.outsideThread);
+  const same = people.find(({ outsideMessage }) => outsideMessage === input.outsideMessage);
+  /** What the bot gets of it: the message itself, or the turn a mirrored one was given as. */
+  const given =
+    same === undefined || same.mirrored === null
+      ? same
+      : known.find(({ copyOf }) => copyOf === same.messageId);
+  const queued = given?.runStatus === "queued" ? given.runId : null;
+  const commandId = CommandId.make(`server:bot-mirror:${yield* random.uuidV4()}`);
+
   if (input.op === "delete") {
     if (same === undefined)
       return yield* refuse(`Message ${input.outsideMessage} was never brought here.`);
+    // The bot has not read it, and must not act on what was taken back.
+    if (queued !== null)
+      yield* threads
+        .dispatch({ type: "queued-run.cancel", commandId, threadId, runId: queued })
+        .pipe(Effect.mapError(dispatchFailure));
     yield* recordChat(threads, threadId, same.messageId, { type: "delete" });
     return { messageId: same.messageId, outcome: "changed" as const };
   }
@@ -347,19 +379,39 @@ const mirror = Effect.fn("BotChat.mirror")(function* (input: MirrorInput) {
       READS_AS[input.conversation ?? "group"] === "thread"
         ? outside.find(({ replyTo }) => replyTo === null)?.messageId
         : input.author === "bot"
-          ? outside.findLast(({ type }) => type === "user_message")?.messageId
+          ? outside.findLast(({ role }) => role === "user")?.messageId
           : undefined;
     return under === undefined || under === messageId ? {} : { replyTo: under };
   };
 
-  const edit = Effect.fnUntraced(function* (messageId: MessageId, words: string) {
-    const { storedEvents } = yield* recordChat(threads, threadId, messageId, {
+  const edit = Effect.fnUntraced(function* (from: Outside) {
+    const { storedEvents } = yield* recordChat(threads, threadId, from.messageId, {
       type: "edit",
-      text: words,
+      text,
     });
+    // Still waiting for its turn, so the bot reads the new words instead.
+    if (storedEvents.length > 0 && queued !== null && given !== undefined) {
+      const before = from.shown ?? from.text;
+      if (given !== from)
+        yield* recordChat(threads, threadId, given.messageId, { type: "edit", text });
+      yield* threads
+        .dispatch({
+          type: "queued-run.edit",
+          commandId,
+          threadId,
+          runId: queued,
+          text:
+            input.agentText ??
+            (given.text.includes(before)
+              ? given.text.replace(before, () => text)
+              : `${given.text}\n\n(Edited since. It now says: ${text})`),
+        })
+        .pipe(Effect.mapError(dispatchFailure));
+    }
     return {
-      messageId,
+      messageId: from.messageId,
       outcome: storedEvents.length === 0 ? ("unchanged" as const) : ("changed" as const),
+      ...(input.deliver === true && given?.runId ? { runId: given.runId } : {}),
     };
   });
 
@@ -367,11 +419,19 @@ const mirror = Effect.fn("BotChat.mirror")(function* (input: MirrorInput) {
     const messageId = input.existingMessageId;
     if (same !== undefined && same.messageId !== messageId)
       return { messageId: same.messageId, outcome: "unchanged" as const };
+    // What the bot said is in the thread it answered in already.
+    const answered =
+      input.author === "bot"
+        ? yield* chatItem(readsOf(threads), threadId, messageId).pipe(
+            Effect.map((item) => item && chatOf(item)?.replyTo),
+            Effect.mapError(unavailable),
+          )
+        : undefined;
     const { storedEvents } = yield* recordChat(threads, threadId, messageId, {
       type: "describe",
       source,
       shown: text,
-      ...inThread(messageId),
+      ...(answered === undefined ? inThread(messageId) : { replyTo: answered }),
     });
     // What the bot answered back then belongs under it too.
     const { messages } = yield* threads
@@ -384,9 +444,14 @@ const mirror = Effect.fn("BotChat.mirror")(function* (input: MirrorInput) {
     };
   }
 
+  // Shown already, and given to the bot already if it is to get it.
+  if (
+    same !== undefined &&
+    (input.deliver !== true || input.author === "bot" || given !== undefined)
+  )
+    return yield* edit(same);
+
   if (input.deliver === true && input.author !== "bot") {
-    // Given to the bot already, by this call before or as a turn of its own.
-    if (same !== undefined && same.mirrored === null) return yield* edit(same.messageId, text);
     const chat: BotChatFields = {
       source,
       shown: text,
@@ -415,7 +480,6 @@ const mirror = Effect.fn("BotChat.mirror")(function* (input: MirrorInput) {
     return { messageId, outcome: "delivered" as const, runId: sent.run.id };
   }
 
-  if (same !== undefined) return yield* edit(same.messageId, text);
   yield* recordChat(threads, threadId, id, {
     type: "post",
     role: input.author === "bot" ? "assistant" : "user",

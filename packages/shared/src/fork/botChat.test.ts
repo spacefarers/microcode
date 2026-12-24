@@ -86,6 +86,16 @@ describe("text a bot did not send", () => {
   });
 
   it.each([
+    ["Checking whether the migration is safe to run.", "The migration is **not** safe to run."],
+    ["Looking into it.", "The bug is in the chat view. Fixed in abc123."],
+    ["Looking into it.", "I sent the invoice to Dana."],
+    ["Looking into it.", "I'll wait for your decision: ship today or hold until Monday?"],
+  ])("shows an answer that only resembles what was sent: %s", (remark, answer) => {
+    const items = [asks("When?"), says(remark, sent), works(), says(answer)];
+    expect(unsentAnswers(items, true)).toEqual(new Set([items[3]!.id]));
+  });
+
+  it.each([
     ["a closing word", "(done)"],
     ["the same words again", "Standup is at 10:15."],
     ["a remark that it was sent", "I've sent that to the chat."],

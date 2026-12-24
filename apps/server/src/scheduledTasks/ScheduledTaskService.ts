@@ -74,6 +74,7 @@ import {
   makeThreadWakes,
   threadWakeId,
   threadWakeOf,
+  wakeChat,
 } from "../fork/threadWakes.ts"; // microcode
 import * as Scheduler from "../scheduling/Scheduler.ts";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
@@ -1616,6 +1617,7 @@ export const layer = Layer.effect(
               messageId,
               scheduledTaskId: active.id,
               text: prompt,
+              ...wakeChat(active.schedule), // microcode
               attachments: [],
               mode: boundMode,
               ...(threadMode === "fresh_session" ? { freshContext: true } : {}),

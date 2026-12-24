@@ -139,6 +139,7 @@ import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import { threadWakeId } from "../fork/threadWakes.ts"; // microcode
+import { wakePlace } from "../fork/botChatPlaces.ts"; // microcode
 import { endWaitOnSteer } from "../fork/steerMoves.ts"; // microcode
 import * as ServerSettings from "../serverSettings.ts";
 import {
@@ -2876,7 +2877,9 @@ const make = Effect.gen(function* () {
       if (scheduledTasks.armWake === undefined) {
         return yield* failure("orchestration_error", "This server cannot set wakes.");
       }
-      return yield* scheduledTasks.armWake({ thread, wake: input }).pipe(saved);
+      // microcode: a bot's wake belongs to the conversation it is set in
+      const replyTo = yield* wakePlace(threadManagement, thread, parent.runs);
+      return yield* scheduledTasks.armWake({ thread, wake: input, replyTo }).pipe(saved);
     }),
     listScheduledTasks: Effect.fn("OrchestratorMcpService.listScheduledTasks")(
       function* (scope, input) {

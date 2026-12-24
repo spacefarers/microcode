@@ -1,6 +1,6 @@
 import * as Schema from "effect/Schema";
 
-import { IsoDateTime, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { IsoDateTime, MessageId, TrimmedNonEmptyString } from "./baseSchemas.ts";
 
 const Count = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
 
@@ -36,6 +36,8 @@ export const ThreadWake = Schema.Struct({
   failures: Schema.optional(Count),
   /** The last woken turn set no next wake, so the server asked the agent for one. */
   reminded: Schema.optional(Schema.Boolean),
+  /** The message whose reply thread a bot was working in, where what it finds belongs. */
+  replyTo: Schema.optional(MessageId),
 });
 export type ThreadWake = typeof ThreadWake.Type;
 

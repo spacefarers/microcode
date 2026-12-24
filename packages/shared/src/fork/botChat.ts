@@ -1,7 +1,6 @@
 import type { BotChatFields, MessageId, OrchestrationV2TurnItem } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 
-import { looksLikeInterimNarration } from "../orchestrationV2Timeline.ts";
 import {
   homeWidgetIdFromToolItem,
   htmlRenderFromToolItem,
@@ -100,26 +99,30 @@ function foldEntry(item: Item): TurnFoldReplyEntry | null {
   };
 }
 
-const words = (text: string) =>
-  text
-    .toLowerCase()
-    .match(/[\p{L}\p{N}]+/gu)
-    ?.filter((word) => word.length > 2 || /\d/.test(word)) ?? [];
+const wordsOf = (text: string) =>
+  ` ${
+    (botHighlight(text)?.body ?? text)
+      .toLowerCase()
+      .match(/[\p{L}\p{N}]+/gu)
+      ?.join(" ") ?? ""
+  } `;
 
-const CLOSING_MAX = 260;
-/** "I've sent that to the chat": about a message, and no message itself. */
-const CLOSING =
-  /\b(?:sent|posted|shared) (?:it|that|this|them|both|(?:the|my) (?:answer|reply|message))\b|\b(?:in|to) the chat\b|\balready in the (?:conversation|thread)\b|\breacted to\b/i;
+const MESSAGE = "(?:the |my |your )?(?:answer|reply|message|result|question|update)s?";
+const PLACE = "(?:in|to|into) (?:the |this |our )?(?:chat|conversation|thread)";
+/** "I've sent that to the chat." and nothing else: about a message, and no message itself. */
+const CLOSING = new RegExp(
+  `^(?:(?:done|ok|okay)[.,:]? )?(?:(?:i|i've|i have) )?(?:just |already )?(?:sent|posted|shared) (?:${MESSAGE}(?: ${PLACE})?|(?:it|that|this|them|both) ${PLACE})$|^(?:it|that|${MESSAGE}) (?:is|are) (?:already )?${PLACE}$`,
+);
 
 /**
- * Whether text beside sent messages says nothing they don't: the same words again, a remark that
- * something was sent, or what the bot was about to do. In doubt it is an answer, and shows.
+ * Whether text beside sent messages says nothing they don't: the words of one of them again, or
+ * only that something was sent. In doubt it is an answer, and shows.
  */
-function repeatsSent(text: string, sent: ReadonlySet<string>): boolean {
-  const own = words(text);
-  if (own.length > 0 && own.filter((word) => sent.has(word)).length >= own.length * 0.8)
-    return true;
-  return text.length <= CLOSING_MAX && (CLOSING.test(text) || looksLikeInterimNarration(text));
+function repeatsSent(text: string, sent: readonly string[]): boolean {
+  const own = wordsOf(text);
+  if (sent.some((words) => words.includes(own))) return true;
+  const plain = text.replace(/[*_`]/g, "").replaceAll("’", "'").trim().toLowerCase();
+  return CLOSING.test(plain.replace(/[.!]+$/, ""));
 }
 
 /**
@@ -137,10 +140,8 @@ export function unsentAnswers(items: readonly Item[], ended: boolean): ReadonlyS
     const terminal = list[findTerminalTurnFoldAssistantIndex(list)];
     if (terminal?.kind === "assistant") kept.add(terminal.id);
   }
-  const sent = new Set(
-    items.flatMap((item) =>
-      item.type === "assistant_message" && isSent(item) ? words(item.text) : [],
-    ),
+  const sent = items.flatMap((item) =>
+    item.type === "assistant_message" && isSent(item) ? [wordsOf(item.text)] : [],
   );
   for (const item of items) {
     if (item.type !== "assistant_message" || isSent(item) || isSilent(item.text)) continue;
@@ -148,7 +149,7 @@ export function unsentAnswers(items: readonly Item[], ended: boolean): ReadonlyS
     // A labeled answer or a question is meant for the person wherever in the turn it stands.
     const wanted =
       item.delivery === "async" || kept.has(item.id) || botHighlight(item.text) !== null;
-    if (wanted && (sent.size === 0 || !repeatsSent(item.text, sent))) shown.add(item.id);
+    if (wanted && (sent.length === 0 || !repeatsSent(item.text, sent))) shown.add(item.id);
   }
   return shown;
 }

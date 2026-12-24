@@ -237,6 +237,7 @@ export const startQuestions = Effect.fnUntraced(function* <E>(
   const sql = yield* SqlClient.SqlClient;
   const read = new Set<string>();
   const isChatOn = yield* BotChatMode.readIsOn;
+  const random = yield* SecureRandom.SecureRandom;
 
   /** The reminder a message answers, if that is all its turn was about. */
   const reminderOf = Effect.fnUntraced(function* (message: OrchestrationV2ConversationMessage) {
@@ -332,12 +333,6 @@ export const startQuestions = Effect.fnUntraced(function* <E>(
 
   yield* forkParked(
     Stream.runForEach(engine.streamDomainEvents, (event) => {
-      if (
-        event.type === "run.updated" &&
-        event.payload.completedAt !== null &&
-        isChatOn(event.threadId)
-      )
-        return readAsides(event.threadId, event.payload.id);
       if (event.type !== "message.updated") return Effect.void;
       const message = event.payload;
       if (!asks(message) || isAside(message) || isRewrite(message) || read.has(message.id))
@@ -478,6 +473,14 @@ export const startQuestions = Effect.fnUntraced(function* <E>(
   }).pipe(Effect.catchCause((cause) => Effect.logWarning("Bot question sweep failed", { cause })));
 
   yield* forkParked(sweep.pipe(Effect.repeat(Schedule.spaced("5 minutes"))));
+
+  return {
+    /** Call once what a turn left unsent is filed, so its questions are listed where they stand. */
+    readAsides: (threadId: ThreadId, runId: RunId) =>
+      isChatOn(threadId)
+        ? readAsides(threadId, runId).pipe(Effect.provideService(SecureRandom.SecureRandom, random))
+        : Effect.void,
+  };
 });
 
 /** The person will not answer these. The bot hears it, since it owns the work that waited. */
@@ -496,6 +499,7 @@ export const makeDismissQuestions = Effect.gen(function* () {
       if (shell === null || dismissed.length === 0) return;
       const key = `${threadId}:${dismissed.map(({ at }) => at).join(",")}`;
       const one = dismissed.length === 1;
+      const [place, ...others] = new Set(dismissed.map(({ replyTo }) => replyTo));
       // Told first: were only that to fail, the work would wait on a question nobody sees.
       // A message would bring back a bot the person archived, and cannot reach one that moved.
       if (shell.settledOverride !== "settled" && !hasMoved(shell))
@@ -509,6 +513,7 @@ export const makeDismissQuestions = Effect.gen(function* () {
             listQuestions(dismissed),
             `Don't ask ${one ? "it" : "them"} again. Drop the work that waited on ${one ? "it" : "them"}, or go on without the answer where that is safe. End your turn without a message unless the user must know something.`,
           ].join("\n\n"),
+          ...(place === undefined || others.length > 0 ? {} : { chat: { replyTo: place } }),
           notification: {
             source: { kind: "system" },
             outcome: "updated",

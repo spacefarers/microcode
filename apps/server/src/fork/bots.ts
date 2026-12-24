@@ -334,6 +334,10 @@ const makeReports = Effect.gen(function* () {
     threadId: ThreadId,
     run: OrchestrationV2Run,
     own: string,
+    /** What anybody read of a run: a bot's own words are more than its last text. */
+    saidIn: (
+      run: OrchestrationV2Run,
+    ) => Effect.Effect<string, ProjectionStore.ProjectionStoreV2Error>,
   ) {
     const { runs } = yield* projections.getThreadRecords(threadId, ["runs"]);
     const earlier = runs
@@ -357,7 +361,7 @@ const makeReports = Effect.gen(function* () {
           (message.createdBy === "user" || message.senderThreadId !== undefined),
       );
       if (written) continue;
-      const text = messages.findLast((message) => message.role === "assistant")?.text.trim() ?? "";
+      const text = yield* saidIn(candidate);
       if (text !== "") return own === "" ? text : `${text}\n\n${own}`;
       if (wake !== undefined && follows === null) return own;
     }
@@ -396,20 +400,27 @@ const makeReports = Effect.gen(function* () {
         messageRunIds: [run.id],
       });
       const outcome = runOutcome(run);
-      const fromBot = isBotConversation(thread.group);
-      const last = fromBot
-        ? yield* answerOfRun(projections, threadId, run.id)
-        : (messages.at(-1)?.text.trim() ?? "");
+      const saidIn = Effect.fnUntraced(function* ({ id }: OrchestrationV2Run) {
+        if (isBotConversation(thread.group)) return yield* answerOfRun(projections, threadId, id);
+        const said = yield* projections.getThreadRecords(threadId, ["messages"], {
+          messageRoles: ["assistant"],
+          messageRunIds: [id],
+        });
+        return said.messages.at(-1)?.text.trim() ?? "";
+      });
+      const last = yield* saidIn(run);
       const answer =
         paused === null
-          ? direct || fromBot
+          ? direct
             ? last
-            : yield* finalAnswer(threadId, run, last)
-          : messages
-              .map((message) => message.text.trim())
-              .filter((text) => text !== "")
-              .join("\n\n")
-              .slice(-RESULT_MAX_CHARS);
+            : yield* finalAnswer(threadId, run, last, saidIn)
+          : (isBotConversation(thread.group)
+              ? last
+              : messages
+                  .map((message) => message.text.trim())
+                  .filter((text) => text !== "")
+                  .join("\n\n")
+            ).slice(-RESULT_MAX_CHARS);
       // A later run that said nothing, such as a wake that found nothing new, has nothing to report.
       if (!direct && answer === "") return;
       if (paused === null && isBotGroup(thread.group))
@@ -534,17 +545,20 @@ export const startReports = Effect.gen(function* () {
       Effect.catchCause((cause) => Effect.logWarning("Bot secret card stream failed", { cause })),
     ),
   );
-  const followBotChat = yield* makeFollowBotChat(
+  const { readAsides } = yield* startQuestions((thread) => isBotMain(projections, thread));
+  const place = placeQuestions(threads, yield* SecureRandom.SecureRandom);
+  const { follow, catchUp } = yield* makeFollowBotChat(
     projections,
     threads,
-    placeQuestions(threads, yield* SecureRandom.SecureRandom),
+    (threadId, runId, placed) =>
+      Effect.andThen(place(threadId, placed), readAsides(threadId, runId)),
   );
   yield* forkParked(
     Stream.runForEach(engine.streamDomainEvents, (event) => {
-      const followed = followBotChat(event);
+      const followed = follow(event);
       return followed === null ? Effect.void : Effect.forkChild(followed);
     }).pipe(Effect.catchCause((cause) => Effect.logWarning("Bot chat stream failed", { cause }))),
   );
   yield* forkParked(reportMissed);
-  yield* startQuestions((thread) => isBotMain(projections, thread));
+  yield* forkParked(catchUp);
 });

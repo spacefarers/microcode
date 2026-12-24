@@ -2,6 +2,7 @@ import {
   DEFAULT_WAKE_CHECK_MINUTES,
   MAX_WAKE_AT_DAYS,
   MAX_WAKE_DAYS,
+  type MessageId,
   ScheduledTaskId,
   ScheduledTaskSchedule,
   ThreadId,
@@ -54,6 +55,12 @@ export const threadWakeId = (threadId: ThreadId) => ScheduledTaskId.make(threadW
 export const threadWakeOf = (schedule: ScheduledTaskSchedule): ThreadWake | undefined =>
   schedule.type === "once" ? schedule.wake : undefined;
 
+/** Files a wake with the messages it is about, so what the bot finds is answered there. */
+export const wakeChat = (schedule: ScheduledTaskSchedule) => {
+  const replyTo = threadWakeOf(schedule)?.replyTo;
+  return replyTo === undefined ? {} : { chat: { replyTo } };
+};
+
 /** Checks cost no tokens but still slow down, up to an hour apart, while they print the same. */
 export const checkDelayMinutes = (everyMinutes: number, quiet: number) =>
   Math.min(
@@ -104,7 +111,15 @@ export interface ArmWakeInput {
     "projectId" | "modelSelection" | "runtimeMode" | "interactionMode"
   > & { readonly id: ThreadId };
   readonly wake: WakeMeInput;
+  readonly replyTo?: MessageId | undefined;
 }
+
+/** What stays the same when the server wakes an agent again for the same wait. */
+const sameWait = ({ note, quiet, replyTo }: ThreadWake) => ({
+  note,
+  quiet,
+  ...(replyTo === undefined ? {} : { replyTo }),
+});
 
 /** Threads whose agent sleeps until its next wake. Archiving one by itself would hide a job that goes on. */
 export const threadsWaitingToWake = (sql: SqlClient.SqlClient) =>
@@ -133,12 +148,11 @@ export const wakeNow = Effect.fn("ThreadWakes.wakeNow")(function* (
   const wake = schedule && threadWakeOf(schedule);
   if (row === undefined || wake === undefined) return;
   const now = DateTime.formatIso(yield* DateTime.now);
-  const { note, quiet } = wake;
   yield* sql`
     UPDATE scheduled_tasks
     SET enabled = 1, next_run_at = NULL, updated_at = ${now},
-        prompt = ${wakePrompt(note, "The user woke you now.")},
-        schedule_json = ${encodeSchedule({ type: "once", runAt: now, wake: { note, quiet } })}
+        prompt = ${wakePrompt(wake.note, "The user woke you now.")},
+        schedule_json = ${encodeSchedule({ type: "once", runAt: now, wake: sameWait(wake) })}
     WHERE task_id = ${taskId} AND schedule_json = ${row.schedule_json}
       AND last_run_status <> 'running'
   `;
@@ -262,7 +276,7 @@ export const makeThreadWakes = <E>(services: {
   });
 
   const arm = Effect.fn("ThreadWakes.arm")(function* (
-    { thread, wake }: ArmWakeInput,
+    { thread, wake, replyTo }: ArmWakeInput,
     service: {
       readonly existing: ScheduledTask | null;
       readonly upsert: (input: ScheduledTaskUpsertInput) => Effect.Effect<unknown, E>;
@@ -302,8 +316,7 @@ export const makeThreadWakes = <E>(services: {
     }
     const runAtIso = DateTime.formatIso(DateTime.makeUnsafe(runAt));
     const next: ThreadWake = {
-      note,
-      quiet,
+      ...sameWait({ note, quiet, replyTo }),
       ...(wake.check === undefined || first === undefined
         ? {}
         : {
@@ -444,13 +457,13 @@ export const makeThreadWakes = <E>(services: {
     `;
     const schedule = row && Option.getOrUndefined(decodeSchedule(row.schedule_json));
     if (row === undefined || schedule?.type !== "once" || schedule.wake === undefined) return false;
-    const { note, quiet, reminded } = schedule.wake;
+    const { note, reminded } = schedule.wake;
     const now = DateTime.formatIso(yield* DateTime.now);
     const changes =
       reminded === true
         ? sql`enabled = 0, last_run_status = 'failed', last_run_error = ${WAKE_DROPPED_ERROR}`
         : sql`
-            schedule_json = ${encodeSchedule({ type: "once", runAt: now, wake: { note, quiet, reminded: true } })},
+            schedule_json = ${encodeSchedule({ type: "once", runAt: now, wake: { ...sameWait(schedule.wake), reminded: true } })},
             prompt = ${reminderPrompt(note)}, next_run_at = ${now}`;
     // A new wake, a stop or a pause since then wins.
     const changed = yield* sql`

@@ -20,6 +20,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import type * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as SecretRequests from "../secrets/SecretRequests.ts";
 import { cardIsAnswered, cardIsOpen } from "./secretCardNotes.ts";
+import { answerPlace } from "./botChatPlaces.ts";
 import { changeQuestions, tellOnce, wasTold, without } from "./botQuestions.ts";
 
 // One conversation carries everything people and other threads send a bot, so its `request_secret`
@@ -239,6 +240,10 @@ const tell = Effect.fn("BotSecretCards.tell")(function* (
   if (yield* wasTold(threads, threadId, messageId)) return;
   const asked = `the secret you asked for, "${card.label}" (${card.reason})`;
   const where = outcome === "saved" ? yield* whereSaved(card) : null;
+  const replyTo =
+    card.runId === null
+      ? undefined
+      : yield* answerPlace(threads, threadId, card.runId, card.ordinal);
   yield* tellOnce(threads, {
     type: "message.dispatch",
     commandId: CommandId.make(`server:bot-secret-card:${outcome}:${card.id}`),
@@ -252,6 +257,7 @@ const tell = Effect.fn("BotSecretCards.tell")(function* (
           : where === null
             ? `The user saved ${asked}, but it can no longer be read. Open a new card with \`request_secret\` if you still need it.`
             : `The user saved ${asked}. ${where}\n\nNow go on with the work that waited for it.`,
+    ...(replyTo === undefined ? {} : { chat: { replyTo } }),
     notification: {
       source: { kind: "system" },
       outcome: outcome === "saved" ? "completed" : "cancelled",
