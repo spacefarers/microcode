@@ -1,5 +1,5 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { EnvironmentId, RunId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, MessageId, RunId, ThreadId } from "@t3tools/contracts";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { useClosedViewStore } from "./closedViewStore";
@@ -42,6 +42,18 @@ async function reloadRightPanelStore() {
 }
 
 describe("rightPanelStore", () => {
+  it("shows the reply thread opened last in one tab, also after a reload", async () => {
+    const store = useRightPanelStore.getState();
+    store.openReplies(refA, MessageId.make("message-1"));
+    store.openReplies(refA, MessageId.make("message-2"));
+    await reloadRightPanelStore();
+    const { surfaces } = selectThreadRightPanelState(
+      useRightPanelStore.getState().byThreadKey,
+      refA,
+    );
+    expect(surfaces).toEqual([expect.objectContaining({ replyTo: "message-2" })]);
+  });
+
   it("opens a hosted side chat's panel actions in its parent's panel until unhosted", () => {
     const store = useRightPanelStore.getState();
     const unhost = hostRightPanel(refB, refA);

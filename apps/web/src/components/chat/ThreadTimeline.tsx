@@ -14,6 +14,7 @@ import {
   botChatViewKey,
   useBotChatRows,
   useOwnMessages,
+  useRepliesFromStart,
 } from "../../fork/BotChat"; // microcode
 import { MessagesTimeline } from "./MessagesTimeline";
 
@@ -46,6 +47,7 @@ export function ThreadTimeline({
     threadDetailRef,
     useTimelineVisibleTurnItems(threadDetailRef),
   );
+  useRepliesFromStart(chat, timelineProps.historyControls);
   const optimisticMessages = useOwnMessages(entriesInput.optimisticMessages);
   const activeThreadKey = botChatViewKey(threadKey, chat);
   const remembered = peekRememberedThreadTimeline<ReadonlyArray<TimelineEntry>>(activeThreadKey);

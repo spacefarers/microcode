@@ -1184,9 +1184,14 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
       // microcode
       openReplies: (ref, replyTo) =>
         set((state) =>
-          userAction(state, scopedThreadKey(ref), (current) =>
-            upsertSurface(current, repliesSurface(ref.threadId, replyTo)),
-          ),
+          userAction(state, scopedThreadKey(ref), (current) => {
+            const surface = repliesSurface(ref.threadId, replyTo);
+            const next = upsertSurface(current, surface);
+            return {
+              ...next,
+              surfaces: next.surfaces.map((entry) => (entry.id === surface.id ? surface : entry)),
+            };
+          }),
         ),
       openLinkedThread: (ref, target) =>
         set((state) =>

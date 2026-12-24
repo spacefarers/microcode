@@ -15,7 +15,7 @@ import { isBotConversation } from "@t3tools/shared/fork/botHighlight";
 import * as DateTime from "effect/DateTime";
 import { part, plural, T, useGT, useMessages } from "gt-react";
 import { MessageSquareReplyIcon, MessagesSquareIcon, SmilePlusIcon } from "lucide-react";
-import { createContext, type ReactNode, use } from "react";
+import { createContext, type ReactNode, use, useEffect, useEffectEvent } from "react";
 import { create } from "zustand";
 
 import { Button, InlineButton } from "../components/ui/button";
@@ -100,6 +100,32 @@ export function useBotChatRows(
     rows:
       root === null ? main : [...(top === undefined ? [] : [top]), ...(replies.get(root) ?? [])],
   };
+}
+
+/** Loads back to the message a reply panel is about, which an old question may have far behind it. */
+export function useRepliesFromStart(
+  chat: Chat | null,
+  history:
+    | {
+        readonly hasMoreHistory: boolean;
+        readonly loading: boolean;
+        readonly error: string | null;
+        readonly onLoadEarlier: () => void;
+      }
+    | undefined,
+) {
+  const isDue =
+    chat !== null &&
+    !chat.isWhole &&
+    history !== undefined &&
+    history.hasMoreHistory &&
+    !history.loading &&
+    history.error === null;
+  const loadEarlier = useEffectEvent(() => history?.onLoadEarlier());
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- pages the thread's history until the panel's first message is loaded
+  useEffect(() => {
+    if (isDue) loadEarlier();
+  }, [isDue]);
 }
 
 /** Each view of a thread remembers its own rows and scroll position. */
