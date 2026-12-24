@@ -71,11 +71,15 @@ export const answerOfRun = Effect.fn("BotChat.answerOfRun")(function* <E>(
 export const makeFollowBotChat = Effect.fnUntraced(function* (
   projections: Projections & Pick<ProjectionStoreV2Shape, "getShellSnapshot">,
   threads: ThreadManagementServiceShape,
-  /** Hears where the unsent words of a turn went, since a question may be among them. */
+  /**
+   * Hears where the unsent words of a turn went, since a question may be among them. After a
+   * restart, `isCatchUp`: a question found then may be closed already.
+   */
   onPlaced: (
     threadId: ThreadId,
     runId: OrchestrationV2Run["id"],
     placed: ReadonlyMap<MessageId, MessageId | undefined>,
+    isCatchUp: boolean,
   ) => Effect.Effect<void>,
 ) {
   const random = yield* SecureRandom.SecureRandom;
@@ -102,11 +106,15 @@ export const makeFollowBotChat = Effect.fnUntraced(function* (
     for (const item of turnItems) yield* markRead(threadId, item);
   });
 
-  const onEnded = Effect.fnUntraced(function* (threadId: ThreadId, run: OrchestrationV2Run) {
+  const onEnded = Effect.fnUntraced(function* (
+    threadId: ThreadId,
+    run: OrchestrationV2Run,
+    isCatchUp: boolean,
+  ) {
     const shell = yield* isBot(threadId);
     if (shell === null) return;
     const { items, placed } = yield* placeUnsent(threads, threadId, run.id);
-    yield* onPlaced(threadId, run.id, placed);
+    yield* onPlaced(threadId, run.id, placed, isCatchUp);
     const { main, replies } = botChat(
       items.map((item) => ({ item })),
       () => true,
@@ -152,7 +160,7 @@ export const makeFollowBotChat = Effect.fnUntraced(function* (
       );
       for (const [at, run] of began.entries())
         if (run.completedAt !== null && (at === last || continued.has(run.id)))
-          yield* onEnded(id, run);
+          yield* onEnded(id, run, true);
     }
   }).pipe(
     Effect.provideService(SecureRandom.SecureRandom, random),
@@ -168,7 +176,7 @@ export const makeFollowBotChat = Effect.fnUntraced(function* (
           ? undefined
           : onRunning(threadId, event.payload)
         : event.type === "run.updated" && event.payload.completedAt !== null
-          ? onEnded(threadId, event.payload)
+          ? onEnded(threadId, event.payload, false)
           : event.type === "turn-item.updated" &&
               event.payload.type === "user_message" &&
               event.payload.status === "completed" &&

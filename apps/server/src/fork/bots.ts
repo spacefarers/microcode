@@ -550,8 +550,11 @@ export const startReports = Effect.gen(function* () {
   const { follow, catchUp } = yield* makeFollowBotChat(
     projections,
     threads,
-    (threadId, runId, placed) =>
-      Effect.andThen(place(threadId, placed), readAsides(threadId, runId)),
+    (threadId, runId, placed, isCatchUp) =>
+      // The sweep lists questions a restart kept off the list, and knows which were closed.
+      isCatchUp
+        ? place(threadId, placed)
+        : Effect.andThen(place(threadId, placed), readAsides(threadId, runId)),
   );
   yield* forkParked(
     Stream.runForEach(engine.streamDomainEvents, (event) => {

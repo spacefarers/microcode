@@ -393,7 +393,15 @@ export const mirror = Effect.fn("BotChat.mirror")(function* (input: MirrorInput)
         : undefined;
     if (under === undefined || under.messageId === messageId) return {};
     // Cancelled in the queue here, so it was never shown, and replies need a message above them.
-    if (under.mirrored === null && under.runStatus === "cancelled" && under.runStartedAt === null)
+    // One cancelled by a restart as its turn began is shown, and nobody took it back.
+    if (
+      under.mirrored === null &&
+      under.runStatus === "cancelled" &&
+      under.runStartedAt === null &&
+      (yield* chatItem(readsOf(threads), threadId, under.messageId).pipe(
+        Effect.mapError(unavailable),
+      )) === undefined
+    )
       yield* recordChat(threads, threadId, under.messageId, { type: "delete" });
     return { replyTo: under.messageId };
   });
