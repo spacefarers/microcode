@@ -1872,7 +1872,8 @@ useRightPanelStore.subscribe((next, previous) => {
 });
 
 function isConversationSurface(surface: RightPanelSurface) {
-  return surface.kind === "thread" || surface.kind === "linked-thread";
+  // microcode: a bot's replies are part of its own conversation
+  return (surface.kind === "thread" && !surface.replyTo) || surface.kind === "linked-thread";
 }
 
 /**

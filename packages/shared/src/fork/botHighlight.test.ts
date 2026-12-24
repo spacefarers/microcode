@@ -9,6 +9,8 @@ describe("botHighlight", () => {
       body: "Together is faster.",
     });
     expect(botHighlight("**Question**: Ship it?")).toEqual({ kind: "question", body: "Ship it?" });
+    expect(botHighlight("Result: **Oslo** is north.")?.body).toBe("**Oslo** is north.");
+    expect(botHighlight("**Result: all of it**")?.body).toBe("**all of it**");
     expect(botHighlight("## Result:\n\n- p50 120ms")).toEqual({
       kind: "result",
       body: "- p50 120ms",

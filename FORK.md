@@ -248,13 +248,13 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 
 ### Mobile side chats
 
-| Path                                                                                                       | Change | Reason                                                            |
-| ---------------------------------------------------------------------------------------------------------- | ------ | ----------------------------------------------------------------- |
-| `apps/mobile/src/features/threads/{SideChatPullIndicator.tsx,sideChatPull*.ts}`                            | A      | Pull past the end of a thread to start a side chat                |
-| `apps/mobile/src/features/threads/{useDiscardUnusedSideChat,useSideChatActions,useSideChatPullGesture}.ts` | A      | Side chat actions, gesture state and cleanup of unused empty ones |
-| `apps/mobile/src/features/threads/Thread{DetailScreen,Feed,Header,RouteScreen}.tsx`                        | M      | Wires the pull gesture, side chat menu items and parent link      |
-| `apps/mobile/src/features/threads/useStartSideChat.ts`                                                     | M      | Empty side chats take the parent's draft model                    |
-| `apps/mobile/src/features/threads/ThreadSideChatsRow.tsx`                                                  | M      | Side chat chips get a 44pt touch target                           |
+| Path                                                                                                       | Change | Reason                                                                            |
+| ---------------------------------------------------------------------------------------------------------- | ------ | --------------------------------------------------------------------------------- |
+| `apps/mobile/src/features/threads/{SideChatPullIndicator.tsx,sideChatPull*.ts}`                            | A      | Pull past the end of a thread to start a side chat                                |
+| `apps/mobile/src/features/threads/{useDiscardUnusedSideChat,useSideChatActions,useSideChatPullGesture}.ts` | A      | Side chat actions, gesture state and cleanup of unused empty ones                 |
+| `apps/mobile/src/features/threads/Thread{DetailScreen,Feed,Header,RouteScreen}.tsx`                        | M      | Wires the pull gesture, side chat menu items, parent link and bots' conversations |
+| `apps/mobile/src/features/threads/useStartSideChat.ts`                                                     | M      | Empty side chats take the parent's draft model                                    |
+| `apps/mobile/src/features/threads/ThreadSideChatsRow.tsx`                                                  | M      | Side chat chips get a 44pt touch target                                           |
 
 ### Web side chats
 
@@ -432,6 +432,17 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/mobile/src/features/threads/SecretRequestCard.tsx`                     | M      | A bot's open card shows a line here; its form is exported for the end of the conversation |
 | `apps/mobile/src/fork/BotSecretCards.tsx`                                    | A      | The forms of a bot's open secret cards at the end of its conversation                     |
 | `apps/mobile/src/fork/useOpenSecretCards.ts`                                 | A      | Which secret cards a bot has open                                                         |
+| `apps/mobile/src/features/threads/thread-inspector-header.tsx`               | M      | A bot's reply thread has a page with Back                                                 |
+| `apps/mobile/src/features/threads/thread-inspector-navigation.ts`            | M      | The iPad pane can show one reply thread of a bot                                          |
+| `apps/mobile/src/features/threads/thread-inspector-preview.tsx`              | M      | The iPad pane can show one reply thread of a bot                                          |
+| `apps/mobile/src/features/threads/thread-preview-route.tsx`                  | M      | The iPad pane can show one reply thread of a bot                                          |
+| `apps/mobile/src/fork/BotChat.tsx`                                           | A      | A bot's conversation as a chat: rows, reactions, replies, the app a message came from     |
+| `apps/mobile/src/fork/BotRepliesScreen.tsx`                                  | A      | One reply thread of a bot, with its own composer                                          |
+| `apps/mobile/src/fork/botActivity.ts`                                        | A      | Which bots show the work behind their messages                                            |
+| `apps/mobile/src/fork/botReplyRoot.ts`                                       | A      | Which reply thread a screen shows, and the draft its composer keeps                       |
+| `apps/mobile/src/fork/useOpenBotReplies.ts`                                  | A      | Opens a reply thread on top, or beside the conversation on an iPad                        |
+| `apps/mobile/src/state/edit-pending-thread-message.ts`                       | M      | An unsent reply goes back to its own composer                                             |
+| `apps/mobile/src/state/thread-outbox-model.ts`                               | M      | An unsent message remembers its reply thread                                              |
 
 ### Server
 
@@ -500,6 +511,8 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/server/src/orchestration-v2/EventSink.ts`                      | M      | A provider's own copy of a message keeps its reactions, edits and place                                                                      |
 | `apps/server/src/orchestration-v2/threadHistoryPaging.ts`            | M      | A bot's labeled answer inside a turn loads with the conversation; its closing word does not count                                            |
 | `apps/server/testkit/OrchestratorScenario.ts`                        | M      | Test commands for reactions and bot messages name their thread                                                                               |
+| `apps/server/src/fork/botClosingWord.ts`                             | A      | The word a bot ends its turn with is never stored, so no app has to hide it                                                                  |
+| `apps/server/src/orchestration-v2/RunExecutionService.ts`            | M      | Drops the word a bot ends its turn with                                                                                                      |
 
 ### Web
 

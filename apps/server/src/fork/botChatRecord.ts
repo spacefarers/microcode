@@ -131,6 +131,7 @@ export type BotChatChange = {
   /** The stored message, when it changes too. */
   readonly message?: OrchestrationV2ConversationMessage;
   readonly run: OrchestrationV2Run | undefined;
+  readonly at: DateTime.Utc;
   /** Nothing happened in the conversation, so its activity time stays. */
   readonly isQuiet?: boolean;
 };
@@ -232,6 +233,7 @@ export const planBotChat = Effect.fn("BotChat.plan")(function* <E, F>(
       item: itemOf(message, run, yield* nextOrdinal, "completed"),
       message,
       run,
+      at: now,
     } satisfies BotChatChange;
   }
 
@@ -290,23 +292,27 @@ export const planBotChat = Effect.fn("BotChat.plan")(function* <E, F>(
       updatedAt: now,
     } as OrchestrationV2ConversationMessage;
     if (change.type !== "delete" || message.role !== "user" || next.copyOf !== undefined)
-      return { message, run: undefined, isQuiet } satisfies BotChatChange;
+      return { message, run: undefined, at: now, isQuiet } satisfies BotChatChange;
     // Its turn will never make the item, and replies under it need their place.
     const run = yield* runToJoin(store, threadId);
     return {
       item: itemOf(message, run, yield* nextOrdinal, "cancelled"),
       message,
       run,
+      at: now,
     } satisfies BotChatChange;
   }
   const text = change.type === "edit" && isPlain ? change.text : existing.text;
+  // Apps show when a message last changed, and only its words count.
+  const updatedAt = change.type === "edit" || change.type === "delete" ? now : existing.updatedAt;
   return {
-    item: { ...existing, text, chat: next, updatedAt: now },
+    item: { ...existing, text, chat: next, updatedAt },
     // Its times stay: a change made here is not the person writing again.
     ...(stored === undefined || change.type === "react" || isQuiet
       ? {}
       : { message: { ...stored, text, chat: next } }),
     run: undefined,
+    at: now,
     isQuiet,
   } satisfies BotChatChange;
 });
@@ -317,13 +323,13 @@ export function botChatEvents(
   thread: Pick<OrchestrationV2AppThread, "providerInstanceId">,
 ): ReadonlyArray<Omit<OrchestrationV2DomainEvent, "id">> {
   if (change === null) return [];
-  const { item, message, run, isQuiet } = change;
+  const { item, message, run, at, isQuiet } = change;
   const about = item ?? message;
   if (about === undefined) return [];
   const base = {
     threadId: about.threadId,
     providerInstanceId: run?.providerInstanceId ?? thread.providerInstanceId,
-    occurredAt: about.updatedAt,
+    occurredAt: at,
     ...(isQuiet ? { cleanup: true as const } : {}),
     ...(about.runId === null ? {} : { runId: about.runId }),
     ...(about.nodeId === null ? {} : { nodeId: about.nodeId }),

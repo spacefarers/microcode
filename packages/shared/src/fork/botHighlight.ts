@@ -9,7 +9,7 @@ export type BotHighlight = { readonly kind: BotHighlightKind; readonly body: str
 
 // A plain-text label, so clients without highlights and read-aloud still read it naturally.
 const LABEL =
-  /^\s*(?:#{1,6}[ \t]*)?(?:\*\*|__)?(result|question)(?:\*\*|__)?[ \t]*:[ \t]*(?:\*\*|__)?[ \t]*\n?/i;
+  /^\s*(?:#{1,6}[ \t]*)?(\*\*|__)?(result|question)(\*\*|__)?[ \t]*:[ \t]*(\*\*|__)?[ \t]*\n?/i;
 const QUESTION_PARAGRAPH = /\n[ \t>]*(?:#{1,6}[ \t]*)?(?:\*\*|__)?question(?:\*\*|__)?[ \t]*:/i;
 const FENCED = /```[\s\S]*?(?:```|$)/g;
 const TRAILING_MARKUP = /[\s*_`)"'”’\]]+$/;
@@ -78,10 +78,16 @@ export function openQuestionOf(
  */
 export function botHighlight(text: string, final = false): BotHighlight | null {
   const match = LABEL.exec(text);
-  const body = match ? text.slice(match[0].length).trimStart() : text;
+  const body = match ? afterLabel(text, match) : text;
   if (asksQuestion(body)) return { kind: "question", body };
-  if (match) return { kind: match[1]!.toLowerCase() as BotHighlightKind, body };
+  if (match) return { kind: match[2]!.toLowerCase() as BotHighlightKind, body };
   return final ? { kind: "result", body } : null;
+}
+
+/** The words after a label. Bold that began with the label's own words goes on in them. */
+function afterLabel(text: string, [label, opened, , closed, next]: RegExpExecArray): string {
+  const own = opened === undefined || closed !== undefined ? next : next ? "" : opened;
+  return (own ?? "") + text.slice(label.length).trimStart();
 }
 
 /** Whether the thread is a bot's own conversation rather than one the bot started. */
