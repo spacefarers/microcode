@@ -44,8 +44,13 @@ const readRetiredAt = Effect.fnUntraced(function* (stateDir: string) {
   if (!(yield* fs.exists(file))) {
     // Linked into place whole, so whoever comes second reads the first one's time.
     const draft = yield* fs.makeTempFileScoped({ directory: stateDir });
-    yield* fs.writeFileString(draft, DateTime.formatIso(yield* DateTime.now));
-    yield* fs.link(draft, file).pipe(Effect.ignore);
+    const now = DateTime.formatIso(yield* DateTime.now);
+    yield* fs.writeFileString(draft, now);
+    yield* fs.link(draft, file).pipe(
+      // Some disks have no hard links.
+      Effect.catch(() => fs.writeFileString(file, now, { flag: "wx" })),
+      Effect.ignore,
+    );
   }
   return (yield* fs.readFileString(file)).trim();
 }, Effect.scoped);
@@ -53,7 +58,8 @@ const readRetiredAt = Effect.fnUntraced(function* (stateDir: string) {
 /**
  * Nothing shows a saved task any more, so none may go on by itself. Its row and history stay. A wake
  * that an older version gave up on stays given up: that version did not try again, and the user may
- * have stopped it.
+ * have stopped it. One from the last day before the upgrade is tried again instead, because the
+ * upgrade itself may have cut it short.
  */
 const pauseSavedTasks = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
@@ -62,7 +68,8 @@ const pauseSavedTasks = Effect.gen(function* () {
   yield* sql`
     UPDATE scheduled_tasks SET enabled = 0
     WHERE enabled = 1 AND next_run_at IS NULL AND pending_outcome_message_id IS NULL
-      AND last_run_status <> 'running' AND updated_at < ${retiredAt}
+      AND last_run_status <> 'running'
+      AND julianday(COALESCE(last_run_at, updated_at)) < julianday(${retiredAt}) - 1
       AND json_extract(schedule_json, '$.wake') IS NOT NULL
   `;
   const saved = yield* sql<{ readonly task_id: ScheduledTaskId; readonly title: string }>`

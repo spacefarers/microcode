@@ -14,6 +14,7 @@ import * as RetireAutomations from "./retireAutomations.ts";
 
 const RETIRED = "2026-12-24T09:00:00.000Z";
 const BEFORE = "2026-12-20T09:00:00.000Z";
+const JUST_BEFORE = "2026-12-24T08:00:00.000Z";
 const AFTER = "2026-12-25T09:00:00.000Z";
 const LATER = "2026-12-26T09:00:00.000Z";
 
@@ -92,21 +93,28 @@ it.effect("pauses saved tasks before they can run, and leaves an agent's wake al
       `;
     }
     // An older version gave up here, or the user stopped it, so an upgrade must not start it again.
-    yield* sql`
-      INSERT INTO scheduled_tasks
-        (task_id, title, prompt, enabled, schedule_json, project_id, workspace_strategy_json,
-         model_selection_json, runtime_mode, interaction_mode, created_by, creation_source,
-         created_at, updated_at, next_run_at, last_run_status, run_count)
-      VALUES ('thread-wake:stopped', 'Stopped', 'Go on', 1,
-        ${JSON.stringify({ type: "once", runAt: BEFORE, wake: { note: "Go on", quiet: 0 } })},
-        'project', '{"type":"root"}', '{"instanceId":"codex","model":"gpt-5.4"}', 'full-access',
-        'default', 'agent', 'mcp', ${BEFORE}, ${BEFORE}, NULL, 'failed', 1)
-    `;
+    // The other one was still at work when the upgrade cut it short.
+    for (const [id, lastRun] of [
+      ["thread-wake:stopped", BEFORE],
+      ["thread-wake:cut", JUST_BEFORE],
+    ]) {
+      yield* sql`
+        INSERT INTO scheduled_tasks
+          (task_id, title, prompt, enabled, schedule_json, project_id, workspace_strategy_json,
+           model_selection_json, runtime_mode, interaction_mode, created_by, creation_source,
+           created_at, updated_at, next_run_at, last_run_at, last_run_status, run_count)
+        VALUES (${id}, 'Stopped', 'Go on', 1,
+          ${JSON.stringify({ type: "once", runAt: BEFORE, wake: { note: "Go on", quiet: 0 } })},
+          'project', '{"type":"root"}', '{"instanceId":"codex","model":"gpt-5.4"}', 'full-access',
+          'default', 'agent', 'mcp', ${BEFORE}, ${BEFORE}, NULL, ${lastRun}, 'failed', 1)
+      `;
+    }
     yield* Effect.gen(function* () {
       const service = yield* ScheduledTaskService.ScheduledTaskService;
       const { tasks } = yield* service.list();
       expect(tasks.map(({ id, enabled, nextRunAt }) => [id, enabled, nextRunAt])).toEqual([
         ["scheduled-task:weekly", false, null],
+        ["thread-wake:cut", true, null],
         ["thread-wake:stopped", false, null],
         ["thread-wake:thread:waiting", true, AFTER],
       ]);

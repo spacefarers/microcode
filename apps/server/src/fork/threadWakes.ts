@@ -82,12 +82,18 @@ function wakePrompt(note: string, reason: string, details?: string): string {
 const RETRY_NOTE =
   "Your last wake ended before you finished, so you are awake again. Check what is already done before you go on.";
 
-const reminderPrompt = (note: string) =>
+const REMINDER_LEAD = "Your last turn ended without a next wake, so nothing would wake you again.";
+
+export const reminderPrompt = (note: string) =>
   [
-    "Your last turn ended without a next wake, so nothing would wake you again.",
+    REMINDER_LEAD,
     wakeNoteLine(note),
     "Call `wake_me` now: set the next wake, or pass `stop: true` if this is done, no longer matters, or needs the user first. Don't do the work again, and end your turn without a message.",
   ].join("\n\n");
+
+/** Why a wake followed one that had already started the work, so the result may be in an earlier turn. */
+export const followsUnsettledWake = (prompt: string): "reminder" | "retry" | null =>
+  prompt.includes(REMINDER_LEAD) ? "reminder" : prompt.startsWith(RETRY_NOTE) ? "retry" : null;
 
 const outputBlock = (label: string, output: string) =>
   `${label}:\n\`\`\`\n${output.replaceAll("```", "'''") || "(nothing)"}\n\`\`\``;
