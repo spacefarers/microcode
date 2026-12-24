@@ -101,10 +101,10 @@ const botMirrorCommand = Command.make("mirror", {
   Command.withDescription(
     [
       "Show messages from another app in a bot's conversation, for bridges and scripts.",
-      'Each is {"threadId", "op": "upsert" | "delete", "bridge", "outsideThread", "outsideMessage", "label", "text"}.',
-      'Also "author": "owner" (default), "bot" or "person" with "authorName"; "url" to open it there; "at", when it was written.',
+      'Each is {"threadId", "op": "upsert" | "delete", "bridge", "outsideThread", "outsideMessage", "app", "text"}.',
+      'Also "author": "owner" (default), "bot" or "person" with "authorName"; "place" in that app and "url" to open it there; "at", when it was written.',
       "The outside ids name a message, so sending it again changes nothing and new text edits it.",
-      "Messages of one outside thread share a reply thread.",
+      'Messages of one outside thread share a reply thread, unless "conversation" is "direct".',
       '"deliver": true also gives the message to the bot as a turn, with "agentText" in place of "text" when the bot needs a header.',
       '"existingMessageId" describes a message that is here already, so an old one shows as "text".',
     ].join(" "),

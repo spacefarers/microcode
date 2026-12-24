@@ -11,8 +11,10 @@ import {
 
 /** Where a message came from when a bridge brought it here from another app. */
 export const BotChatSource = Schema.Struct({
-  /** Names the place in a few words, such as "Slack · DM". */
-  label: TrimmedNonEmptyString.check(Schema.isMaxLength(80)),
+  /** The other app's name, as people know it. */
+  app: TrimmedNonEmptyString.check(Schema.isMaxLength(40)),
+  /** Where in it, such as "DM" or "#general". */
+  place: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(80))),
   /** Opens the message there. */
   url: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(2_048))),
   /** The conversation there and the message in it. Together with `bridge` they name the message. */
@@ -117,7 +119,13 @@ export const BotSendInput = Schema.Struct({
   replyTo: Schema.optional(
     MessageRef.annotate({
       description:
-        "Answers in the reply thread of this message. Left out, it goes where the message you are answering is.",
+        "The message this belongs under: the one it answers, or the first message of the topic it goes on with. Left out, it answers the newest message you read this turn, or goes on with the topic that woke you.",
+    }),
+  ),
+  newTopic: Schema.optional(
+    Schema.Boolean.annotate({
+      description:
+        "Starts a topic of your own in the main conversation: something nobody asked about, such as an unrelated question, a suggestion or what a check found. Never for an answer, or for a question you need answered to finish what was asked.",
     }),
   ),
   kind: Schema.optional(
@@ -156,11 +164,14 @@ export const BotMirrorInput = Schema.Struct({
   bridge: BotChatSource.fields.bridge,
   outsideThread: BotChatSource.fields.thread,
   outsideMessage: BotChatSource.fields.message,
+  /** `direct` when only the owner and the bot are in it. Default `group`. */
+  conversation: Schema.optional(Schema.Literals(["direct", "group"])),
   /** `owner`, `bot`, or `person` with a name. */
   author: Schema.optional(Schema.Literals(["owner", "bot", "person"])),
   authorName: BotChatSource.fields.author,
   text: Schema.optional(Schema.String),
-  label: Schema.optional(BotChatSource.fields.label),
+  app: Schema.optional(BotChatSource.fields.app),
+  place: BotChatSource.fields.place,
   url: BotChatSource.fields.url,
   at: Schema.optional(IsoDateTime),
   /** Also gives it to the bot, as this text when set: the same words with a header it needs. */

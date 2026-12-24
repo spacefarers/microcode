@@ -101,6 +101,28 @@ export const changeQuestions = Effect.fn("BotQuestions.change")(function* <E, F>
   }).pipe(Effect.retry({ times: 5 }));
 });
 
+/** Text a bot did not send may ask, and is filed only once its turn ends. */
+export const placeQuestions =
+  <E, F>(threads: Threads<E, F>, random: SecureRandom.SecureRandom["Service"]) =>
+  (threadId: ThreadId, placed: ReadonlyMap<MessageId, MessageId | undefined>) =>
+    placed.size === 0
+      ? Effect.void
+      : changeQuestions(threads, threadId, (questions) =>
+          questions.some(
+            ({ messageId, replyTo }) => replyTo !== placed.get(messageId) && placed.has(messageId),
+          )
+            ? questions.map((question) => {
+                const replyTo = placed.get(question.messageId);
+                return replyTo === undefined ? question : { ...question, replyTo };
+              })
+            : questions,
+        ).pipe(
+          Effect.provideService(SecureRandom.SecureRandom, random),
+          Effect.catchCause((cause) =>
+            Effect.logWarning("Could not file a bot's question", { threadId, cause }),
+          ),
+        );
+
 type Telling = Pick<
   ThreadManagementService.ThreadManagementServiceShape,
   "dispatch" | "getThreadRecords"
@@ -145,7 +167,7 @@ export const without = (
  */
 export function withAsked(
   questions: readonly BotQuestion[],
-  { text, ...asked }: Pick<BotQuestion, "at" | "messageId" | "text">,
+  { text, ...asked }: Pick<BotQuestion, "at" | "messageId" | "text" | "replyTo">,
   reminder: string | null,
 ): readonly BotQuestion[] {
   if (questions.some(({ messageId }) => messageId === asked.messageId)) return questions;
@@ -251,7 +273,16 @@ export const startQuestions = Effect.fnUntraced(function* <E>(
       // One that was listed while a sweep read it may be closed by now.
       missed && (group.questionsReadTo ?? at) >= at
         ? questions
-        : withAsked(questions, { at, messageId: message.id, text: message.text }, reminder),
+        : withAsked(
+            questions,
+            {
+              at,
+              messageId: message.id,
+              text: message.text,
+              ...(message.chat?.replyTo === undefined ? {} : { replyTo: message.chat.replyTo }),
+            },
+            reminder,
+          ),
     );
   });
 
@@ -378,8 +409,14 @@ export const startQuestions = Effect.fnUntraced(function* <E>(
     const reminder = questionReminder(questions, minutes, DateTime.toEpochMillis(now));
     if (reminder === null) return;
     const key = `${thread.id}:${reminder.key}`;
+    const { messages } = yield* projections.getThreadRecords(thread.id, ["messages"], {
+      messageIds: questions.map(({ messageId }) => messageId),
+    });
+    // Asked again where it was asked, unless the questions stand in several places.
+    const [place, ...others] = new Set(messages.map(({ chat }) => chat?.replyTo));
     yield* tellOnce(threads, {
       type: "message.dispatch",
+      ...(place === undefined || others.length > 0 ? {} : { chat: { replyTo: place } }),
       commandId: CommandId.make(`server:bot-question-reminder:${key}`),
       threadId: thread.id,
       messageId: MessageId.make(`${QUESTION_REMINDER_PREFIX}${key}`),

@@ -29,7 +29,7 @@ import type {
 } from "../orchestration-v2/ProjectionStore.ts";
 
 /** Reads that both the projections and the thread service offer, each with errors of its own. */
-type Store<E> = {
+export type ThreadReads<E> = {
   readonly getThreadRecords: <K extends ProjectionRecordField>(
     threadId: ThreadId,
     fields: ReadonlyArray<K>,
@@ -63,7 +63,7 @@ const HANDLES_READ = 1_000;
 
 /** The message a bot means, or undefined when none of its conversation has that name. */
 export const resolveHandle = Effect.fn("BotChat.resolveHandle")(function* <E>(
-  store: Pick<Store<E>, "getThreadRecords">,
+  store: Pick<ThreadReads<E>, "getThreadRecords">,
   threadId: ThreadId,
   handle: string,
 ) {
@@ -75,7 +75,7 @@ export const resolveHandle = Effect.fn("BotChat.resolveHandle")(function* <E>(
 
 /** The timeline item of a message, whoever wrote it. */
 export const chatItem = Effect.fn("BotChat.item")(function* <E>(
-  store: Store<E>,
+  store: ThreadReads<E>,
   threadId: ThreadId,
   messageId: MessageId,
 ) {
@@ -111,7 +111,7 @@ const postedItemId = (messageId: MessageId) => TurnItemId.make(`turn-item:${mess
 
 /** The message at the top of the reply thread `messageId` is in, or itself when it is at the top. */
 export const replyRoot = Effect.fn("BotChat.replyRoot")(function* <E>(
-  store: Store<E>,
+  store: ThreadReads<E>,
   threadId: ThreadId,
   messageId: MessageId,
 ) {
@@ -128,7 +128,7 @@ export type BotChatChange = {
 
 /** What one command changes, or null when it changes nothing. Runs under the thread's lock. */
 export const planBotChat = Effect.fn("BotChat.plan")(function* <E, F>(
-  store: Store<E>,
+  store: ThreadReads<E>,
   command: BotChatReactCommand | BotChatRecordCommand,
   nextOrdinal: Effect.Effect<number, F>,
 ) {
@@ -257,8 +257,9 @@ export const planBotChat = Effect.fn("BotChat.plan")(function* <E, F>(
         ? null
         : yield* withMessage(next({ ...chat, replyTo: change.replyTo }));
     case "describe": {
+      const { replyTo: _, ...rest } = chat ?? {};
       const described = {
-        ...chat,
+        ...rest,
         source: change.source,
         ...(change.shown === undefined ? {} : { shown: change.shown }),
         ...(change.replyTo === undefined ? {} : { replyTo: change.replyTo }),

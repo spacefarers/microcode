@@ -14,7 +14,7 @@ import {
   type RunId,
   type ThreadId,
 } from "@t3tools/contracts";
-import { runReplyTo, sentText } from "@t3tools/shared/fork/botChat";
+import { sentText, unsentAnswers } from "@t3tools/shared/fork/botChat";
 import { isBotConversation } from "@t3tools/shared/fork/botHighlight";
 import * as Effect from "effect/Effect";
 import * as Semaphore from "effect/Semaphore";
@@ -26,6 +26,7 @@ import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import * as McpToolAccess from "../mcp/McpToolAccess.ts";
 import { dispatchFailure, unavailable } from "../mcp/threadAccess.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
+import { answerPlace, itemsOfRun } from "./botChatPlaces.ts";
 import { chatItem, handleOf, replyRoot, resolveHandle } from "./botChatRecord.ts";
 
 type Threads = ThreadManagementService.ThreadManagementServiceShape;
@@ -38,7 +39,7 @@ const dependencies = [
 
 const BotSendTool = Tool.make("bot_send", {
   description:
-    "Say something to the user in this conversation. It is the only thing they read: text you write outside it stays hidden. Send one short message for each thing worth telling, and nothing when there is nothing to tell. A `question` stays open in front of the user until you close it with `close_question`.",
+    "Say something to the user in this conversation. It is the only thing they read: text you write outside it stays hidden. It goes in the replies under the message it answers. A topic of your own starts with `newTopic`, one topic to a message, and everything later about it goes under that message with `replyTo`. Send nothing when there is nothing to tell. A `question` stays open in front of the user until you close it with `close_question`.",
   parameters: BotSendInput,
   success: BotSendResult,
   failure: OrchestratorMcpFailure,
@@ -160,14 +161,20 @@ const send = Effect.fn("BotChat.send")(function* (input: BotSendInput, activeRun
           })
           .pipe(Effect.mapError(unavailable));
   const inOrder = turnItems.toSorted((a, b) => a.ordinal - b.ordinal);
+  if (input.newTopic === true && input.replyTo !== undefined)
+    return yield* refuse("A new topic answers nothing. Pass `newTopic` or `replyTo`, not both.");
   const replyTo =
-    input.replyTo === undefined
-      ? runReplyTo(inOrder)
-      : yield* replyRoot(
-          readsOf(threads),
-          threadId,
-          yield* named(threads, threadId, input.replyTo),
-        ).pipe(Effect.mapError(unavailable));
+    input.newTopic === true
+      ? undefined
+      : input.replyTo !== undefined
+        ? yield* replyRoot(
+            readsOf(threads),
+            threadId,
+            yield* named(threads, threadId, input.replyTo),
+          ).pipe(Effect.mapError(unavailable))
+        : activeRunId === null
+          ? undefined
+          : yield* answerPlace(threads, threadId, activeRunId).pipe(Effect.mapError(unavailable));
   // A client that heard no answer calls again; the person must not read it twice.
   const last = inOrder.findLast((item) => item.type === "assistant_message" && item.chat?.sent);
   if (last?.type === "assistant_message" && last.text === text && last.chat?.replyTo === replyTo)
@@ -225,6 +232,27 @@ export const layer = McpToolAccess.toLayer(BotChatToolkit, {
   ),
 });
 
+/** Puts what a finished turn left unsent under the message it answers. Returns what is shown. */
+export const placeUnsent = Effect.fn("BotChat.placeUnsent")(function* (
+  threads: Threads,
+  threadId: ThreadId,
+  runId: RunId,
+) {
+  const items = yield* itemsOfRun(threads, threadId, runId).pipe(Effect.mapError(unavailable));
+  const shown = unsentAnswers(items, true);
+  const placed = new Map<MessageId, MessageId | undefined>();
+  for (const item of items) {
+    if (item.type !== "assistant_message" || !shown.has(item.id)) continue;
+    const replyTo = yield* answerPlace(threads, threadId, runId, item.ordinal).pipe(
+      Effect.mapError(unavailable),
+    );
+    if (replyTo !== undefined)
+      yield* recordChat(threads, threadId, item.messageId, { type: "place", replyTo });
+    placed.set(item.messageId, replyTo);
+  }
+  return { items, placed };
+});
+
 const BotMirrorTool = Tool.make("bot_mirror", {
   description:
     "Shows a message from another app in a bot's conversation. A bridge calls it for each message, edit and deletion; the outside ids keep repeats out.",
@@ -242,6 +270,17 @@ const BotMirrorTool = Tool.make("bot_mirror", {
 /** For the owner's command line, which bridges use. No thread is offered it. */
 export const BotMirrorToolkit = Toolkit.make(BotMirrorTool);
 
+/**
+ * How an outside conversation reads here. `thread`: all of it is one reply thread, as it is there.
+ * `answers`: what the owner writes stays in the main conversation, and the bot's words go in the
+ * replies under it, as with a message written here. The only place that decides it: answers and
+ * reports follow the message they belong to, and mirroring a message again files it anew.
+ */
+const READS_AS: Record<NonNullable<MirrorInput["conversation"]>, "thread" | "answers"> = {
+  direct: "answers",
+  group: "thread",
+};
+
 // Two first messages of one outside thread at once would each start a reply thread.
 const mirroring = Semaphore.makeUnsafe(1);
 
@@ -250,6 +289,7 @@ type Outside = {
   readonly outsideMessage: string;
   readonly replyTo: MessageId | null;
   readonly mirrored: number | null;
+  readonly type: "user_message" | "assistant_message";
 };
 
 const readOutside = Effect.fnUntraced(function* (input: MirrorInput) {
@@ -259,7 +299,8 @@ const readOutside = Effect.fnUntraced(function* (input: MirrorInput) {
       json_extract(payload_json, '$.messageId') AS "messageId",
       json_extract(payload_json, '$.chat.source.message') AS "outsideMessage",
       json_extract(payload_json, '$.chat.replyTo') AS "replyTo",
-      json_extract(payload_json, '$.chat.mirrored') AS "mirrored"
+      json_extract(payload_json, '$.chat.mirrored') AS "mirrored",
+      type
     FROM orchestration_v2_projection_turn_items
     WHERE thread_id = ${input.threadId}
       AND type IN ('user_message', 'assistant_message')
@@ -286,11 +327,12 @@ const mirror = Effect.fn("BotChat.mirror")(function* (input: MirrorInput) {
   }
   const { text } = input;
   if (text === undefined || text.trim() === "") return yield* refuse("`text` is empty.");
-  if (input.label === undefined) return yield* refuse("`label` says where the message is from.");
+  if (input.app === undefined) return yield* refuse("`app` names the app the message is from.");
   if (input.author === "person" && input.authorName === undefined)
     return yield* refuse("A person's message needs `authorName`.");
   const source = {
-    label: input.label,
+    app: input.app,
+    ...(input.place === undefined ? {} : { place: input.place }),
     bridge: input.bridge,
     thread: input.outsideThread,
     message: input.outsideMessage,
@@ -300,9 +342,15 @@ const mirror = Effect.fn("BotChat.mirror")(function* (input: MirrorInput) {
   const id = MessageId.make(
     `message:mirror:${[input.bridge, input.outsideThread, input.outsideMessage].map(encodeURIComponent).join(":")}`,
   );
-  const top = outside.find(({ replyTo }) => replyTo === null)?.messageId;
-  const inThread = (messageId: MessageId) =>
-    top === undefined || top === messageId ? {} : { replyTo: top };
+  const inThread = (messageId: MessageId) => {
+    const under =
+      READS_AS[input.conversation ?? "group"] === "thread"
+        ? outside.find(({ replyTo }) => replyTo === null)?.messageId
+        : input.author === "bot"
+          ? outside.findLast(({ type }) => type === "user_message")?.messageId
+          : undefined;
+    return under === undefined || under === messageId ? {} : { replyTo: under };
+  };
 
   if (input.existingMessageId !== undefined) {
     const messageId = input.existingMessageId;
@@ -314,6 +362,11 @@ const mirror = Effect.fn("BotChat.mirror")(function* (input: MirrorInput) {
       shown: text,
       ...inThread(messageId),
     });
+    // What the bot answered back then belongs under it too.
+    const { messages } = yield* threads
+      .getThreadRecords(threadId, ["messages"], { messageIds: [messageId] })
+      .pipe(Effect.mapError(unavailable));
+    if (messages[0]?.runId) yield* placeUnsent(threads, threadId, messages[0].runId);
     return {
       messageId,
       outcome: storedEvents.length === 0 ? ("unchanged" as const) : ("changed" as const),

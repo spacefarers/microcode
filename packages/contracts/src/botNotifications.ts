@@ -167,6 +167,8 @@ export const BotQuestion = Schema.Struct({
   messageId: MessageId,
   /** One plain line of it, cut to fit a list. */
   text: Schema.String,
+  /** The reply thread it stands in, by the message at its top. */
+  replyTo: Schema.optional(MessageId),
   /** When it was asked before, oldest first, once a reminder had the bot ask again. */
   asked: Schema.optional(Schema.mutable(Schema.Array(IsoDateTime))),
   /** When the bot was reminded of it, oldest first. */

@@ -1,3 +1,4 @@
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import type { ThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
 import {
@@ -15,6 +16,7 @@ import type {
   ThreadNotificationKind,
   ThreadNotificationObservation,
 } from "../components/ThreadNotificationCoordinator.logic";
+import { useRightPanelStore } from "../rightPanelStore";
 import { serverEnvironment } from "../state/server";
 
 type ObservedThread = ThreadNotificationObservation & {
@@ -72,3 +74,14 @@ export const botQuestionTitle = (state: ObservedThread): string | Msg | null =>
   asksQuestion(state) && state.thread.group
     ? msg`${{ bot: state.thread.group.name }} has a question`
     : null;
+
+/** Opens the reply thread a bot's question stands in, for an alert that leads to it. */
+export function openAlertedReplies(state: ObservedThread): void {
+  if (!asksQuestion(state)) return;
+  const askedAt = openBotQuestion(state.thread);
+  const replyTo = state.thread.group?.questions?.find(({ at }) => at === askedAt)?.replyTo;
+  if (replyTo !== undefined)
+    useRightPanelStore
+      .getState()
+      .openReplies(scopeThreadRef(state.thread.environmentId, state.thread.id), replyTo);
+}

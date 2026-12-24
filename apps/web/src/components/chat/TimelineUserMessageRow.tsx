@@ -28,7 +28,7 @@ import { serverEnvironment } from "../../state/server";
 import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
 import { composerFileLinksToPlainText } from "@t3tools/shared/composerInlineTokens";
 import { memo, use, useState, type ReactNode } from "react";
-import { BotMessageActions, BotMessageFooter } from "../../fork/BotChat"; // microcode
+import { BotMessageActions, BotMessageFooter, BotSourceMark } from "../../fork/BotChat"; // microcode
 import { animateSentMessage } from "./sendFlight"; // microcode
 import {
   createMessageAttachmentPreviewProjector,
@@ -1227,6 +1227,7 @@ function UserTimelineRow({
             onToggle={() => setExpanded((value) => !value)}
           />
         ) : null}
+        <BotSourceMark message={row.message} /> {/* microcode */}
         {/* Find reads the DOM, so a folded message stays mounted but hidden while find is open. */}
         {!folded || expanded || ctx.findActive ? (
           <div className={cn(folded && FOLDED_BODY_CLIP_CLASS_NAME)}>

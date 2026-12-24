@@ -1,12 +1,13 @@
 import {
   CommandId,
+  type MessageId,
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2Run,
   type OrchestrationV2TurnItem,
   type ThreadId,
 } from "@t3tools/contracts";
-import { botChat, chatOf, isWrittenToBot, unsentAnswers } from "@t3tools/shared/fork/botChat";
+import { botChat, isWrittenToBot, unsentAnswers } from "@t3tools/shared/fork/botChat";
 import { isBotConversation, isQuietText } from "@t3tools/shared/fork/botHighlight";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -14,37 +15,13 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 
 import type { ProjectionStoreV2Shape } from "../orchestration-v2/ProjectionStore.ts";
 import type { ThreadManagementServiceShape } from "../orchestration-v2/ThreadManagementService.ts";
-import { reactAsBot, recordChat } from "./botChatTools.ts";
+import { itemsOfRun } from "./botChatPlaces.ts";
+import { placeUnsent, reactAsBot } from "./botChatTools.ts";
 
 type Projections = Pick<ProjectionStoreV2Shape, "getThreadRecords" | "getThreadShell">;
 
 const SEEN = "👀";
 const RUNS_KEPT = 1_000;
-
-/** A finished turn's items in order, whatever filled it. */
-const runItems = Effect.fn("BotChat.runItems")(function* (
-  projections: Projections,
-  threadId: ThreadId,
-  runId: OrchestrationV2Run["id"],
-) {
-  const { turnItems } = yield* projections.getThreadRecords(threadId, ["turnItems"], {
-    turnItemRunIds: [runId],
-  });
-  return turnItems.toSorted((a, b) => a.ordinal - b.ordinal);
-});
-
-/** The reply thread a run belongs to because the message that began it does. */
-const startedIn = Effect.fnUntraced(function* (
-  projections: Projections,
-  threadId: ThreadId,
-  runId: OrchestrationV2Run["id"],
-) {
-  const { messages } = yield* projections.getThreadRecords(threadId, ["messages"], {
-    messageRoles: ["user"],
-    messageRunIds: [runId],
-  });
-  return messages[0]?.chat?.replyTo;
-});
 
 /** The text a finished turn left unsent that the person reads all the same. */
 export const unsentMessages = Effect.fn("BotChat.unsentMessages")(function* (
@@ -55,7 +32,7 @@ export const unsentMessages = Effect.fn("BotChat.unsentMessages")(function* (
   ReadonlyArray<OrchestrationV2ConversationMessage>,
   Effect.Error<ReturnType<Projections["getThreadRecords"]>>
 > {
-  const items = yield* runItems(projections, threadId, runId);
+  const items = yield* itemsOfRun(projections, threadId, runId);
   const shown = unsentAnswers(items, true);
   const ids = items.flatMap((item) =>
     item.type === "assistant_message" && shown.has(item.id) ? [item.messageId] : [],
@@ -83,6 +60,11 @@ export const answerOf = (messages: ReadonlyArray<OrchestrationV2ConversationMess
 export const makeFollowBotChat = Effect.fnUntraced(function* (
   projections: Projections,
   threads: ThreadManagementServiceShape,
+  /** Hears where the unsent words of a turn went, since a question may be among them. */
+  onPlaced: (
+    threadId: ThreadId,
+    placed: ReadonlyMap<MessageId, MessageId | undefined>,
+  ) => Effect.Effect<void>,
 ) {
   const random = yield* SecureRandom.SecureRandom;
   const began = new Set<string>();
@@ -111,13 +93,8 @@ export const makeFollowBotChat = Effect.fnUntraced(function* (
   const onEnded = Effect.fnUntraced(function* (threadId: ThreadId, run: OrchestrationV2Run) {
     const shell = yield* isBot(threadId);
     if (shell === null) return;
-    const items = yield* runItems(projections, threadId, run.id);
-    const unsent = unsentAnswers(items, true);
-    const replyTo = yield* startedIn(projections, threadId, run.id);
-    if (replyTo !== undefined && !items.some(isWrittenToBot))
-      for (const item of items)
-        if (item.type === "assistant_message" && unsent.has(item.id) && chatOf(item) === undefined)
-          yield* recordChat(threads, threadId, item.messageId, { type: "place", replyTo });
+    const { items, placed } = yield* placeUnsent(threads, threadId, run.id);
+    yield* onPlaced(threadId, placed);
     const { main, replies } = botChat(
       items.map((item) => ({ item })),
       () => true,

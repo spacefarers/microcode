@@ -68,14 +68,15 @@ export const isWrittenToBot = (item: Item): boolean =>
   item.chat?.mirrored !== true &&
   !/^\s*\/compact\b/i.test(item.text);
 
-/** The reply thread that a run's own words belong to: the one everything written to it is in. */
-export function runReplyTo(items: readonly Item[]): MessageId | undefined {
-  const written = items.filter(isWrittenToBot);
-  const asked =
-    written.length > 0 ? written : items.filter((item) => item.type === "user_message").slice(0, 1);
-  const first = asked[0] === undefined ? undefined : chatOf(asked[0])?.replyTo;
-  return asked.every((item) => chatOf(item)?.replyTo === first) ? first : undefined;
-}
+/** Written to the bot, and in front of it: one still waiting to be read changes nothing yet. */
+export const isReadByBot = (item: Item): boolean =>
+  isWrittenToBot(item) && item.status !== "pending" && item.status !== "cancelled";
+
+/** The message whose reply thread an answer to this one goes in. */
+export const threadUnder = (item: Item): MessageId | undefined => {
+  if (item.type !== "user_message" && item.type !== "assistant_message") return undefined;
+  return item.chat?.replyTo ?? item.chat?.copyOf ?? item.messageId;
+};
 
 const isWork = (item: Item): boolean => {
   switch (item.type) {
@@ -134,19 +135,14 @@ function isNews(part: readonly Item[], lastSent: number, at: number): boolean {
 }
 
 /**
- * Text a bot wrote without sending it, that the person must read all the same, with the reply
- * thread it belongs to. An answer is never lost when a bot forgets the tool, has not switched to
+ * Text a bot wrote without sending it, that the person must read all the same. An answer is never lost when a bot forgets the tool, has not switched to
  * it yet or has no tools at all: such a turn shows what a folded turn has always shown.
  */
-export function unsentAnswers(
-  items: readonly Item[],
-  ended: boolean,
-): ReadonlyMap<string, MessageId | undefined> {
-  const shown = new Map<string, MessageId | undefined>();
+export function unsentAnswers(items: readonly Item[], ended: boolean): ReadonlySet<string> {
+  const shown = new Set<string>();
   const sent = items.filter(isSent) as readonly AssistantItem[];
   const wroteIt = (body: string) =>
     sent.some((message) => squash(message.text).includes(squash(body)));
-  const replyTo = runReplyTo(items);
   const starts = items.flatMap((item, index) => (isWrittenToBot(item) ? [index] : []));
   if (starts[0] !== 0) starts.unshift(0);
   const entries = items.map(foldEntry);
@@ -172,7 +168,7 @@ export function unsentAnswers(
         (highlight !== null &&
           (sent.length === 0 || (highlight.body !== item.text && !wroteIt(highlight.body))))
       )
-        shown.set(item.id, index < starts.length - 1 ? chatOf(items[start]!)?.replyTo : replyTo);
+        shown.add(item.id);
     }
   }
   return shown;
@@ -204,7 +200,7 @@ function isForPerson(item: Item): boolean {
 
 const settled = new WeakMap<
   Item,
-  { readonly items: readonly Item[]; readonly shown: ReadonlyMap<string, MessageId | undefined> }
+  { readonly items: readonly Item[]; readonly shown: ReadonlySet<string> }
 >();
 
 /** The same answer for a finished turn that did not change, since a view asks at every update. */
@@ -243,10 +239,10 @@ export function botChat<R extends Row>(
     if (run) run.push(item);
     else runs.set(item.runId, [item]);
   }
-  const unsent = new Map<string, MessageId | undefined>();
+  const unsent = new Set<string>();
   for (const [runId, items] of runs)
-    for (const [id, replyTo] of unsentOfRun(items, isEnded(runId as NonNullable<Item["runId"]>)))
-      unsent.set(id, replyTo);
+    for (const id of unsentOfRun(items, isEnded(runId as NonNullable<Item["runId"]>)))
+      unsent.add(id);
   const roots = new Set(
     rows.flatMap(({ item }) =>
       (item.type === "user_message" || item.type === "assistant_message") &&
@@ -266,9 +262,8 @@ export function botChat<R extends Row>(
       if (item.chat?.copyOf !== undefined) continue;
       root = item.chat?.replyTo;
     } else if (item.type === "assistant_message") {
-      if (isSent(item) || item.runId === null) root = item.chat?.replyTo;
-      else if (unsent.has(item.id)) root = item.chat?.replyTo ?? unsent.get(item.id);
-      else continue;
+      if (!isSent(item) && item.runId !== null && !unsent.has(item.id)) continue;
+      root = item.chat?.replyTo;
     } else if (!isForPerson(item)) continue;
     if (root === undefined) {
       main.push(row);

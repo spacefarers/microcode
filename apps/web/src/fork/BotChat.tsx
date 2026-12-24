@@ -10,27 +10,19 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import {
-  botChat,
-  type BotChat,
-  chatOf,
-  headedThread,
-  QUICK_REACTIONS,
-} from "@t3tools/shared/fork/botChat";
-import { isBotConversation, plainLine } from "@t3tools/shared/fork/botHighlight";
+import { botChat, type BotChat, headedThread, QUICK_REACTIONS } from "@t3tools/shared/fork/botChat";
+import { isBotConversation } from "@t3tools/shared/fork/botHighlight";
 import * as DateTime from "effect/DateTime";
 import { part, plural, T, useGT, useMessages } from "gt-react";
-import { MessageSquareReplyIcon, SmilePlusIcon } from "lucide-react";
+import { MessageSquareReplyIcon, MessagesSquareIcon, SmilePlusIcon } from "lucide-react";
 import { createContext, type ReactNode, use } from "react";
 import { create } from "zustand";
-import { createJSONStorage, persist } from "zustand/middleware";
 
 import { Button, InlineButton } from "../components/ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../components/ui/popover";
 import { SharedTooltipTrigger } from "../components/ui/shared-tooltip";
 import { stackedThreadToast, toastManager } from "../components/ui/toast";
 import { queuedRunEditDraftId } from "../composerDraftStore";
-import { resolveStorage } from "../lib/storage";
 import { cn } from "../lib/utils";
 import { useRightPanelStore } from "../rightPanelStore";
 import {
@@ -238,7 +230,8 @@ export function BotMessageFooter(props: { message: ChatMessage; end?: boolean })
   const { message } = props;
   const replies = chat?.root === null ? chat.replies.get(headedThread(message)) : undefined;
   const { source, reactions = [], deletedAt } = message.chat ?? {};
-  if (chat === null || (!source && !replies && reactions.length === 0 && !deletedAt)) return null;
+  const place = source?.place ?? (source?.url === undefined ? undefined : source.app);
+  if (chat === null || (!place && !replies && reactions.length === 0 && !deletedAt)) return null;
   return (
     <div
       className={cn(
@@ -247,20 +240,18 @@ export function BotMessageFooter(props: { message: ChatMessage; end?: boolean })
       )}
     >
       {deletedAt ? <T>Deleted</T> : null}
-      {source ? (
-        source.url ? (
-          <a
-            href={source.url}
-            target="_blank"
-            rel="noreferrer"
-            className="truncate rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-          >
-            {source.label}
-          </a>
-        ) : (
-          <span className="truncate">{source.label}</span>
-        )
-      ) : null}
+      {place === undefined ? null : source?.url ? (
+        <a
+          href={source.url}
+          target="_blank"
+          rel="noreferrer"
+          className="truncate rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          {place}
+        </a>
+      ) : (
+        <span className="truncate">{place}</span>
+      )}
       {reactions.length > 0 ? <Reactions chat={chat} message={message} /> : null}
       {replies && replies.length > 0 ? (
         <RepliesLink chat={chat} message={message} replies={replies} />
@@ -334,103 +325,25 @@ export function useBotReplyDraft(ref: ScopedThreadRef) {
   return root === null ? null : queuedRunEditDraftId(ref, `reply:${root}`);
 }
 
-const useRepliesRead = create<{ readonly since: number; readonly at: Record<string, number> }>()(
-  persist(() => ({ since: Date.now(), at: {} as Record<string, number> }), {
-    name: "microcode:bot-replies-read:v1",
-    storage: createJSONStorage(() =>
-      resolveStorage(typeof window === "undefined" ? undefined : window.localStorage),
-    ),
-  }),
-);
-const READ_KEPT = 200;
-
-const timeOf = ({ item }: Rows[number]) => DateTime.toEpochMillis(item.startedAt ?? item.updatedAt);
-
-const readKey = (ref: ScopedThreadRef, root: string) => `${scopedThreadKey(ref)}#${root}`;
-
-/** The person has this reply thread open. */
-export function markRepliesRead(ref: ScopedThreadRef, root: MessageId, at: number) {
-  const key = readKey(ref, root);
-  if ((useRepliesRead.getState().at[key] ?? 0) >= at) return;
-  useRepliesRead.setState((state) => ({
-    ...state,
-    at: Object.fromEntries(
-      Object.entries({ ...state.at, [key]: at })
-        .sort(([, a], [, b]) => b - a)
-        .slice(0, READ_KEPT),
-    ),
-  }));
-}
-
-type UnreadThread = { readonly root: MessageId; readonly count: number; readonly text: string };
-
 /** What stands below a bot's conversation, or null for any other view. */
 export function useBotChatFooter(ref: ScopedThreadRef | null) {
   const { rows, chat } = useBotChatRows(ref, useTimelineVisibleTurnItems(ref));
-  const read = useRepliesRead();
   if (chat === null) return null;
   const last = rows.findLast(({ item }) => "messageId" in item)?.item;
-  const unread: UnreadThread[] = [];
-  for (const [root, replies] of chat.root === null ? chat.replies : []) {
-    const own = replies.findLast(({ item }) => item.type === "user_message");
-    const since = Math.max(
-      read.since,
-      read.at[readKey(chat.threadRef, root)] ?? 0,
-      own === undefined ? 0 : timeOf(own),
-    );
-    const fresh = replies.filter(
-      (row) => row.item.type === "assistant_message" && timeOf(row) > since,
-    );
-    const top = rows.find(
-      ({ item }) =>
-        "messageId" in item && (item.messageId === root || chatOf(item)?.replyTo === root),
-    )?.item;
-    if (fresh.length === 0 || (top?.type !== "user_message" && top?.type !== "assistant_message"))
-      continue;
-    unread.push({
-      root: root as MessageId,
-      count: fresh.length,
-      text: plainLine(top.chat?.shown ?? top.text, 80),
-    });
-  }
   return {
-    threadRef: chat.threadRef,
     isReply: chat.root !== null,
     lastMessageId: last !== undefined && "messageId" in last ? last.messageId : undefined,
-    lastAt: rows.length === 0 ? 0 : timeOf(rows.at(-1)!),
-    unread,
   };
 }
 
-/** Replies the person has not opened. Their messages may be far up, so the end names them. */
-export function UnreadReplies(props: {
-  threadRef: ScopedThreadRef;
-  unread: readonly UnreadThread[];
-}) {
-  const gt = useGT();
-  if (props.unread.length === 0) return null;
+/** Names the app a message came from, as the mark on an agent's message names the agent. */
+export function BotSourceMark({ message }: { message: Pick<ChatMessage, "chat"> | null }) {
+  const app = message?.chat?.source?.app;
+  if (app === undefined) return null;
   return (
-    <ul
-      aria-label={gt`New replies`}
-      className="mx-auto flex w-full max-w-(--chat-content-max-width) flex-col gap-1.5 px-1 pb-2 text-xs"
-    >
-      {props.unread.map(({ root, count, text }) => (
-        <li key={root} className="flex items-baseline gap-1.5">
-          <MessageSquareReplyIcon
-            aria-hidden
-            className="mt-0.5 size-3.5 shrink-0 self-start text-primary"
-          />
-          <InlineButton onClick={() => openReplies(props.threadRef, root)}>
-            {gt`${plural(
-              { count },
-              { one: part`${{ count }} new reply`, other: part`${{ count }} new replies` },
-            )}`}
-          </InlineButton>
-          <span className="line-clamp-1 min-w-0 text-muted-foreground wrap-anywhere" dir="auto">
-            {text}
-          </span>
-        </li>
-      ))}
-    </ul>
+    <div className="mb-1 flex items-center gap-1.5 text-sm text-muted-foreground">
+      <MessagesSquareIcon className="size-4 shrink-0 stroke-2" />
+      <span className="truncate">{app}</span>
+    </div>
   );
 }

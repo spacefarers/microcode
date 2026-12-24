@@ -3,6 +3,7 @@ import {
   MessageId,
   type OrchestrationV2Run,
   type OrchestrationV2ThreadShell,
+  type RunId,
   type RuntimeRequestId,
   type ThreadId,
 } from "@t3tools/contracts";
@@ -12,6 +13,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as SqlClient from "effect/sql/SqlClient";
 import type * as SqlError from "effect/sql/SqlError";
 
@@ -24,9 +26,10 @@ import * as ThreadManagementService from "../orchestration-v2/ThreadManagementSe
 import { forkParked } from "../serverActivation.ts";
 import { answerOf, makeFollowBotChat } from "./botChatEvents.ts";
 import * as BotChatMode from "./botChatMode.ts";
+import { workPlace } from "./botChatPlaces.ts";
 import { recordBotNotes } from "./botNotes.ts";
 import { reportRecipients } from "./botThreadMoves.ts";
-import { QUESTION_REMINDER_PREFIX, startQuestions } from "./botQuestions.ts";
+import { placeQuestions, QUESTION_REMINDER_PREFIX, startQuestions } from "./botQuestions.ts";
 import { settleSecretCard } from "./botSecretCards.ts";
 import { threadWakeId } from "./threadWakes.ts";
 
@@ -289,18 +292,6 @@ const makeReports = Effect.gen(function* () {
     return `\n\nYour other open threads, newest first. Send follow-ups in an area to its thread:\n${lines.join("\n")}`;
   });
 
-  /** The reply thread the bot was asked for this work in, so its answer goes back there. */
-  const askedIn = Effect.fnUntraced(function* (bot: ThreadId, about: ThreadId) {
-    const runId = yield* askingRun(bot, about);
-    if (runId === undefined) return undefined;
-    const { messages } = yield* projections.getThreadRecords(bot, ["messages"], {
-      messageRoles: ["user"],
-      messageRunIds: [runId as OrchestrationV2Run["id"]],
-    });
-    const [first, ...others] = messages.map(({ chat }) => chat?.replyTo);
-    return others.every((replyTo) => replyTo === first) ? first : undefined;
-  });
-
   const tell = Effect.fnUntraced(function* (
     bot: ThreadId,
     about: ThreadId,
@@ -309,7 +300,9 @@ const makeReports = Effect.gen(function* () {
     outcome: "completed" | "failed" | "cancelled" | "updated",
     summary: string,
   ) {
-    const replyTo = yield* askedIn(bot, about);
+    const asked = yield* askingRun(bot, about);
+    const replyTo =
+      asked === undefined ? undefined : yield* workPlace(projections, bot, asked as RunId, about);
     // Ids name what happened, so telling a bot twice changes nothing.
     yield* engine.dispatch({
       ...(replyTo === undefined ? {} : { chat: { replyTo } }),
@@ -498,7 +491,11 @@ export const startReports = Effect.gen(function* () {
       Effect.catchCause((cause) => Effect.logWarning("Bot secret card stream failed", { cause })),
     ),
   );
-  const followBotChat = yield* makeFollowBotChat(projections, threads);
+  const followBotChat = yield* makeFollowBotChat(
+    projections,
+    threads,
+    placeQuestions(threads, yield* SecureRandom.SecureRandom),
+  );
   yield* forkParked(
     Stream.runForEach(engine.streamDomainEvents, (event) => {
       const followed = followBotChat(event);

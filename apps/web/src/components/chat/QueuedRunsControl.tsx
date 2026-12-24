@@ -1,3 +1,4 @@
+import { BotSourceMark } from "../../fork/BotChat"; // microcode
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import {
@@ -708,7 +709,13 @@ function QueuedMessage(props: {
               </span>
             ) : null}
             {/* In full, like a sent turn: a queued message is read before it is sent. */}
-            {props.previewText ? <QueuedMessageText text={props.previewText} /> : null}
+            <BotSourceMark message={props.message ?? null} /> {/* microcode */}
+            {props.previewText ? (
+              <QueuedMessageText
+                // microcode: without the header a bridge adds for the agent
+                text={props.message?.chat?.shown ?? props.previewText}
+              />
+            ) : null}
           </div>
         ) : null}
       </div>
