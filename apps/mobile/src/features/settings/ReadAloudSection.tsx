@@ -26,6 +26,7 @@ import {
   setCloudSpeechKey,
   speechModelDownloadErrorDetail,
 } from "@t3tools/client-runtime/voice-input";
+import { startForegroundTimeout } from "../../fork/foregroundInterval"; // microcode
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { saveMobilePreferences } from "../../state/preferences";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -180,8 +181,8 @@ export function ReadAloudSection() {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Poll the environment's download progress while it runs.
   useEffect(() => {
     if ((!downloading && !timingDownloading) || refreshing) return;
-    const timer = setTimeout(() => setCatalogVersion((value) => value + 1), 1_000);
-    return () => clearTimeout(timer);
+    // microcode: pause 1s download polling in background
+    return startForegroundTimeout(() => setCatalogVersion((value) => value + 1), 1_000);
   }, [downloading, timingDownloading, refreshing]);
   const selectedTarget = selectedModel ? { id: selectedModel.id, key: installKey } : undefined;
   const changeInstall = (action: "download" | "cancel" | "remove", target = selectedTarget) => {

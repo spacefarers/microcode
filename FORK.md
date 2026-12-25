@@ -454,6 +454,16 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/mobile/src/fork/BotChat.tsx`                                                                                                                         | A      | A bot's conversation as one flat chat: rows, its work, the app a message came from         |
 | `apps/mobile/src/fork/botActivity.ts`                                                                                                                      | A      | Which bots show the work behind their messages                                             |
 | `apps/mobile/src/features/keyboard/HardwareKeyboardCommandProvider.tsx`                                                                                    | M      | Open the existing primary bot from the new-chat shortcut                                   |
+| `apps/mobile/src/fork/foregroundInterval.ts`                                                                                                               | A      | AppState-aware foreground interval and timeout helpers for mobile polling and clocks       |
+| `apps/mobile/src/fork/foregroundTimers.ts`                                                                                                                 | A      | Pure AppState-aware timer scheduler backing foregroundInterval.ts and its unit tests       |
+| `apps/mobile/src/components/RelativeTime.tsx`                                                                                                              | M      | Pause per-row relative-time timers when backgrounded or off-screen                         |
+| `apps/mobile/src/features/connection/LinkedEnvironmentsSection.tsx`                                                                                        | M      | Pause 60s peer-link clock while backgrounded and catch up on resume                        |
+| `apps/mobile/src/features/pull-requests/guide/useReviewGuide.ts`                                                                                           | M      | Pause 5s review-guide polling while backgrounded and catch up on resume                    |
+| `apps/mobile/src/features/pull-requests/usePullRequestLiveChecks.ts`                                                                                       | M      | Pause PR check polling while backgrounded and catch up on resume                           |
+| `apps/mobile/src/features/settings/ReadAloudSection.tsx`                                                                                                   | M      | Pause 1s read-aloud model download polling while backgrounded                              |
+| `apps/mobile/src/features/settings/SettingsScheduledTasksRouteScreen.tsx`                                                                                  | M      | Pause 60s scheduled-tasks clock while backgrounded and catch up on resume                  |
+| `apps/mobile/src/features/settings/VoiceModelSection.tsx`                                                                                                  | M      | Pause 1s speech-model download polling when unfocused or backgrounded                      |
+| `apps/mobile/src/features/threads/use-visible-second-clock.ts`                                                                                             | M      | Pause 10Hz/1Hz elapsed clocks in hidden tabs and occluded primary columns                  |
 
 ### Server
 
@@ -794,6 +804,12 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/mobile-nitro/src/features/keyboard/HardwareKeyboardCommandProvider.tsx` | M      | Open the existing primary bot from the new-chat shortcut                   |
 | `apps/mobile-nitro/src/features/thread/ThreadScreen.tsx`                      | M      | Keep bot conversations in the native chat and work in the flat thread list |
 | `apps/mobile-nitro/src/state/threads.ts`                                      | M      | Track environments whose top-level bot is hidden from the UI               |
+| `apps/mobile-nitro/src/fork/foregroundInterval.ts`                            | A      | Nitro trial: AppState-aware foreground interval helper                     |
+| `apps/mobile-nitro/src/fork/foregroundTimers.ts`                              | A      | Nitro trial: pure foreground interval scheduler backing foregroundInterval |
+| `apps/mobile-nitro/src/features/pull-requests/PullRequestScreen.tsx`          | M      | Nitro trial: pause PR check polling while backgrounded                     |
+| `apps/mobile-nitro/src/features/pull-requests/guide/useReviewGuide.ts`        | M      | Nitro trial: pause 5s review-guide polling while backgrounded              |
+| `apps/mobile-nitro/src/features/settings/ScheduledTasksScreen.tsx`            | M      | Nitro trial: pause 60s scheduled-tasks clock while backgrounded            |
+| `apps/mobile-nitro/src/features/settings/VoiceScreens.tsx`                    | M      | Nitro trial: pause 1s speech-model download polling while backgrounded     |
 
 ### Build-time rebrand and checks
 

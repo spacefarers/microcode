@@ -5,6 +5,7 @@ import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime"
 import { AsyncResult } from "effect/reactivity";
 import { useMessages, msg } from "gt-react-native";
 import { useRef, useState } from "react";
+import { startForegroundInterval } from "../../../fork/foregroundInterval"; // microcode
 import { usePullRequestConnected } from "../usePullRequestConnected";
 import { appAtomRegistry } from "../../../state/atom-registry";
 import { composerPullRequests } from "../../../state/pull-requests";
@@ -44,12 +45,16 @@ export function useReviewGuide(params: PullRequestParams, visible = true) {
     if (!guideAtom || !visible) return;
     refresh();
     if (!running) return;
-    const timer = setInterval(() => {
-      // Refreshing interrupts an in-flight read, so a read slower than the interval would never land.
-      if (appAtomRegistry.get(guideAtom).waiting) return;
-      refresh();
-    }, 5_000);
-    return () => clearInterval(timer);
+    // microcode: pause polling while backgrounded and catch up on resume
+    return startForegroundInterval(
+      () => {
+        // Refreshing interrupts an in-flight read, so a read slower than the interval would never land.
+        if (appAtomRegistry.get(guideAtom).waiting) return;
+        refresh();
+      },
+      5_000,
+      { refreshOnResume: true },
+    );
   });
   const write = async () => {
     if (!enabled || !canWrite || running || pending.current) return;

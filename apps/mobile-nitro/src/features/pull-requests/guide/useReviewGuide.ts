@@ -5,6 +5,7 @@ import type { PullRequestReviewGuideResult } from "@t3tools/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { msg } from "gt-i18n";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { startForegroundInterval } from "../../../fork/foregroundInterval.ts"; // microcode
 
 import type { MessageResolver } from "../../../i18n/messages.ts";
 import { commandError, formatQueryError, pullRequests } from "../../../state/forge.ts";
@@ -52,12 +53,16 @@ export function useReviewGuide(params: PullRequestParams, visible = true) {
     if (!enabled || !visible) return;
     appAtomRegistry.refresh(guideAtom);
     if (!running) return;
-    const timer = setInterval(() => {
-      // Refreshing interrupts an in-flight read, so a read slower than the interval would never land.
-      if (appAtomRegistry.get(guideAtom).waiting) return;
-      appAtomRegistry.refresh(guideAtom);
-    }, POLL_MS);
-    return () => clearInterval(timer);
+    // microcode: pause polling while backgrounded and catch up on resume
+    return startForegroundInterval(
+      () => {
+        // Refreshing interrupts an in-flight read, so a read slower than the interval would never land.
+        if (appAtomRegistry.get(guideAtom).waiting) return;
+        appAtomRegistry.refresh(guideAtom);
+      },
+      POLL_MS,
+      { refreshOnResume: true },
+    );
   }, [enabled, visible, running, guideAtom]);
 
   const write = useCallback(async () => {

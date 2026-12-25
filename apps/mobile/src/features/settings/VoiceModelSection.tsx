@@ -1,7 +1,7 @@
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { useMessages, T, useGT, useLocale, Var } from "gt-react-native";
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
-import { useNavigation } from "@react-navigation/native";
+import { useIsFocused, useNavigation } from "@react-navigation/native"; // microcode
 import {
   cancelEnvironmentSpeechModelDownload,
   installEnvironmentSpeechModel,
@@ -28,6 +28,7 @@ import { ListRow } from "../../components/ui/ListRow";
 import { ListRowLayout } from "../../components/ui/ListRowLayout";
 import { Progress } from "../../components/ui/Progress";
 import { formatBytes } from "@t3tools/shared/formatBytes";
+import { startForegroundInterval } from "../../fork/foregroundInterval"; // microcode
 import { useEnvironmentScope } from "../../state/session";
 import {
   runSpeech,
@@ -57,12 +58,13 @@ export function useVoiceModels(environmentId: EnvironmentId, label: string) {
   const models = AsyncResult.getOrElse(modelsResult, () => null)?.models ?? [];
   const downloading = requested !== null || models.some(isDownloading);
 
+  const focused = useIsFocused(); // microcode
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- polls the environment's download progress while one runs
   useEffect(() => {
-    if (!downloading) return;
-    const timer = setInterval(refreshModels, 1_000);
-    return () => clearInterval(timer);
-  }, [downloading, refreshModels]);
+    if (!downloading || !focused) return;
+    // microcode: pause 1s download polling when unfocused or backgrounded
+    return startForegroundInterval(refreshModels, 1_000, { refreshOnResume: true });
+  }, [downloading, focused, refreshModels]);
 
   const run = async (title: string, work: () => Promise<unknown>, downloadId?: string) => {
     if (downloadId) setRequested(downloadId);

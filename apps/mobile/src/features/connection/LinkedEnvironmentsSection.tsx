@@ -9,6 +9,7 @@ import { useCallback, useContext, useState } from "react";
 import { AppState, View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
+import { startForegroundInterval } from "../../fork/foregroundInterval"; // microcode
 import { useEnvironmentServerConfig } from "../../state/entities";
 import { peerLinkEnvironment } from "../../state/peerLinks";
 import { useEnvironmentQuery } from "../../state/query";
@@ -50,14 +51,8 @@ export function LinkedEnvironmentsSection(props: {
       if (!hasLinks) return;
       const updateNow = () => setNowMs(Date.now());
       updateNow();
-      const timer = setInterval(updateNow, 60_000);
-      const subscription = AppState.addEventListener("change", (state) => {
-        if (state === "active") updateNow();
-      });
-      return () => {
-        clearInterval(timer);
-        subscription.remove();
-      };
+      // microcode: pause 60s clock in background and refresh on resume
+      return startForegroundInterval(updateNow, 60_000, { refreshOnResume: true });
     }, [hasLinks]),
   );
   if (!supported || links.error || !links.data || links.data.links.length === 0) return null;

@@ -24,6 +24,7 @@ const { Children, mocks } = vi.hoisted(() => ({
   },
 }));
 vi.mock("react-native", () => ({
+  AppState: { currentState: "active", addEventListener: () => ({ remove: () => {} }) },
   Platform: { OS: "ios" },
   View: Children,
   TextInput: () => null,

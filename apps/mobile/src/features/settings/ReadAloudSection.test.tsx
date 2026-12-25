@@ -42,6 +42,7 @@ vi.mock("../../state/session", () => ({
   usePreparedConnection: () => Option.some(mocks.connection),
 }));
 vi.mock("react-native", () => ({
+  AppState: { currentState: "active", addEventListener: () => ({ remove: () => {} }) },
   View: (props: { children?: ReactNode }) => <div>{props.children}</div>,
   ScrollView: (props: { children?: ReactNode }) => <div>{props.children}</div>,
   TextInput: ({

@@ -14,6 +14,7 @@ import {
 import { AsyncResult, Atom } from "effect/reactivity";
 import * as Dialog from "../../components/ui/Dialog";
 import { useThreadWake } from "../../fork/useThreadWake"; // microcode
+import { startForegroundInterval } from "../../fork/foregroundInterval"; // microcode
 import {
   BotChatContext,
   contentOfChat,
@@ -816,8 +817,10 @@ function ThreadDetailBody(
   useFocusEffect(
     useCallback(() => {
       setLifecycleNow(new Date().toISOString());
-      const timer = setInterval(() => setLifecycleNow(new Date().toISOString()), 60_000);
-      return () => clearInterval(timer);
+      // microcode: pause 60s lifecycle clock in background and catch up on resume
+      return startForegroundInterval(() => setLifecycleNow(new Date().toISOString()), 60_000, {
+        refreshOnResume: true,
+      });
     }, []),
   );
   const configLoaded = props.serverConfig !== null;

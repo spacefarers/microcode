@@ -52,7 +52,8 @@ import type { MessageResolver } from "../../i18n/messages";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useFocusEffect, useNavigation, usePreventRemove } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { AppState, Platform, Pressable, TextInput as RNTextInput, View } from "react-native";
+import { Platform, Pressable, TextInput as RNTextInput, View } from "react-native";
+import { startForegroundInterval } from "../../fork/foregroundInterval"; // microcode
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "../../components/ui/Button";
@@ -448,14 +449,8 @@ export function SettingsScheduledTasksRouteScreen() {
   useFocusEffect(() => {
     const updateNow = () => setNow(Date.now());
     updateNow();
-    const timer = setInterval(updateNow, 60_000);
-    const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "active") updateNow();
-    });
-    return () => {
-      clearInterval(timer);
-      subscription.remove();
-    };
+    // microcode: pause 60s clock in background and refresh on resume
+    return startForegroundInterval(updateNow, 60_000, { refreshOnResume: true });
   });
   const { availableTargets, selectedTargets, selectedProjectKey, projectGroups } =
     useSettingsEnvironmentFilter();

@@ -1,9 +1,13 @@
 import { useIsFocused } from "@react-navigation/native";
 import { durationClock, secondTick } from "@t3tools/client-runtime/clock";
-import { useMemo, useSyncExternalStore } from "react";
+import { use, useMemo, useSyncExternalStore } from "react";
 
 import { useAppActive } from "../../lib/appState";
 import { usePaneRole } from "../../components/ui/Pane";
+import {
+  NativePrimaryColumnContext,
+  NativeWorkspaceTabActivityContext,
+} from "../../native/v5-workspace-context"; // microcode
 
 const subscribeNever = () => () => undefined;
 
@@ -34,8 +38,12 @@ function useVisibleClock(
   const focused = useIsFocused();
   // The sidebar's route stays unfocused under the page beside it.
   const inSidebar = usePaneRole() === "sidebar";
+  const primaryColumn = use(NativePrimaryColumnContext); // microcode
+  const tabActive = use(NativeWorkspaceTabActivityContext)?.active ?? true; // microcode
   const appActive = useAppActive();
-  const ticking = enabled && (focused || inSidebar) && appActive;
+  // microcode: match ThreadActivityRing so hidden tabs and occluded columns pause the 10Hz/1Hz clock
+  const visible = tabActive && (primaryColumn ? primaryColumn.presented : focused || inSidebar);
+  const ticking = enabled && visible && appActive;
   const readSnapshot = () => {
     const nowMs = clock.getSnapshot();
     return select ? select(nowMs) : nowMs;
