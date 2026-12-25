@@ -121,11 +121,13 @@ import { withoutParentSpan } from "../serverActivation.ts";
 import {
   BOT_STAMP_COMMAND,
   isBotGroup,
+  isPrimaryBot,
+  launchedByBot,
   sameBotStamps,
   withBotStampsOf,
 } from "@t3tools/shared/fork/threadBots"; // microcode
 import { botChatEvents, planBotChat, withDispatchedChat } from "../fork/botChatRecord.ts"; // microcode
-import { isTeammate } from "@t3tools/shared/fork/teammate"; // microcode
+import { defaultOwner } from "../fork/botDirectory.ts"; // microcode
 import { fileUnderBot } from "../fork/botThreadMoves.ts"; // microcode
 import { recordThreadOpen } from "@t3tools/shared/paletteSearch";
 import { isSlashCommand } from "@t3tools/shared/composerTrigger";
@@ -4806,32 +4808,40 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
 
     const now = yield* DateTime.now;
     const emitEvent = emit(events, command);
-    // microcode: only a fresh conversation may take the role. Two devices can submit drafts
-    // together, so check inside the same transaction as thread creation.
+    // microcode: concurrent bot drafts and agent retries must not create a second main.
     if (isBotGroup(command.group) && !command.group.launched) {
       const group = command.group;
-      const teammate = isTeammate(group);
       const { threads } = yield* projectionStore
-        .getShellSnapshot(teammate ? {} : { groupId: group.id })
+        .getShellSnapshot({ botMainsOnly: true })
         .pipe(mapDispatchError(command));
       if (
         threads.some(
-          (thread) => isTeammate(thread.group) || (teammate && thread.group?.id === group.id),
+          ({ group: other }) =>
+            other?.id === group.id ||
+            other?.name.normalize("NFKC").toLowerCase() ===
+              group.name.normalize("NFKC").toLowerCase(),
         )
       )
         return yield* new OrchestratorDispatchError({
           commandId: command.commandId,
           commandType: command.type,
-          cause: "A teammate or a conversation with this name already exists.",
+          cause: "A bot with this name already exists. Open its conversation instead.",
         });
     }
-    // Clients hide groups while the setting is off. A thread one still asks to group starts ungrouped.
+    // microcode: assign ownership before the first run, even for direct creates.
+    const owner =
+      !isBotGroup(command.group) && !command.linkOrigin
+        ? yield* defaultOwner(projectionStore, command.initialMessage?.senderThreadId).pipe(
+            mapDispatchError(command),
+          )
+        : undefined;
     const group =
-      command.group !== undefined &&
+      owner ??
+      (command.group !== undefined &&
       (isBotGroup(command.group) || // microcode
         (yield* serverSettings.getSettings.pipe(Effect.orDie)).threadGroupsEnabled)
         ? withBotStampsOf(command.group, null) // microcode: a copied group is not asking anything
-        : undefined;
+        : undefined);
     const thread: OrchestrationV2AppThread = {
       createdBy: command.createdBy,
       creationSource: command.creationSource,
@@ -5923,6 +5933,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     if (
       command.type === "thread.group.set" &&
       command.group !== null &&
+      command.group.bot !== true && // microcode: bot ownership never snoozes a thread
       command.group.id !== thread.group?.id &&
       thread.archivedAt === null &&
       thread.pinnedAt == null &&
@@ -7304,16 +7315,29 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     // A fork the user sees as its own thread stays with its source's group, and an ungrouped
     // source joins a new one with it. A side chat does not, nor does a fork of a thread that is
     // deleted or listed under another, whose group may be stale. The source's lock is held here.
+    const owner =
+      command.sideChat !== true &&
+      !sourceProjection.thread.linkOrigin &&
+      (sourceDeleted || !isBotGroup(sourceProjection.thread.group))
+        ? yield* defaultOwner(projectionStore).pipe(mapDispatchError(command))
+        : undefined;
     const groupsFork =
+      !owner &&
       command.sideChat !== true &&
       !sourceDeleted &&
       canShareGroup(sourceProjection.thread) &&
-      !isBotGroup(sourceProjection.thread.group) && // microcode: a fork of a bot's thread is the user's
+      !isBotGroup(sourceProjection.thread.group) && // microcode: inherit the originating bot below
       (yield* serverSettings.getSettings.pipe(Effect.orDie)).threadGroupsEnabled;
     const sourceGroup = sourceProjection.thread.group ?? undefined;
     const madeGroup =
       groupsFork && sourceGroup === undefined ? newGroupFor(sourceProjection.thread) : undefined;
-    const group = groupsFork ? (sourceGroup ?? madeGroup) : undefined;
+    const group =
+      owner ??
+      (!command.sideChat && !sourceDeleted && isBotGroup(sourceGroup)
+        ? launchedByBot(sourceGroup)
+        : groupsFork
+          ? (sourceGroup ?? madeGroup)
+          : undefined); // microcode: keep the originating bot
     const { targetThread, transfer } = yield* threadForkService
       .plan({
         sourceProjection,
@@ -18898,10 +18922,23 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         break;
       case "thread.group.set": {
         // microcode: one rule files a thread under a bot, from every client and tool
+        const current = yield* projectionStore
+          .getThreadShell(command.threadId)
+          .pipe(mapDispatchError(command));
+        const fallback =
+          current && !current.linkOrigin && !isBotGroup(command.group)
+            ? yield* defaultOwner(projectionStore).pipe(mapDispatchError(command))
+            : undefined;
+        if (fallback && isPrimaryBot(current?.group))
+          return yield* new OrchestratorDispatchError({
+            commandId: command.commandId,
+            commandType: command.type,
+            cause: "The main bot must keep its conversation.",
+          });
         const filed = yield* fileUnderBot(
           projectionStore,
           command.threadId,
-          command.group,
+          fallback ?? command.group,
           command.commandId.startsWith(BOT_STAMP_COMMAND),
         ).pipe(mapDispatchError(command));
         if (filed !== undefined && "refused" in filed)
@@ -18911,7 +18948,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             cause: filed.refused,
           });
         yield* dispatchThreadMutation(
-          filed === undefined ? command : { ...command, group: filed.group },
+          fallback
+            ? { ...command, group: fallback }
+            : filed === undefined
+              ? command
+              : { ...command, group: filed.group },
           events,
           effects,
         );

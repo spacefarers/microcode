@@ -31,25 +31,19 @@ import { useHandleNewThread } from "../hooks/useHandleNewThread";
 import { buildThreadRouteParams } from "../threadRoutes";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { randomUUID } from "../lib/utils";
-import { useTeammateView } from "./teammateMode";
 import { readThreadShells } from "../state/entities";
 
 type Thread = EnvironmentThreadShell;
 
 /** A bot's thread to edit, or null to name a new bot. */
-const useOpen = create<{ open: { thread: Thread | null; key: string; teammate?: boolean } | null }>(
-  () => ({
-    open: null,
-  }),
-);
+const useOpen = create<{ open: { thread: Thread | null; key: string } | null }>(() => ({
+  open: null,
+}));
 
 export const openBotInstructions = (thread: Thread) =>
   useOpen.setState({ open: { thread, key: randomUUID() } });
 
 /** Asks for a name and instructions, then opens the new bot's first message. */
-export const openNewTeammate = () =>
-  useOpen.setState({ open: { thread: null, teammate: true, key: randomUUID() } });
-
 export const openNewBot = () => useOpen.setState({ open: { thread: null, key: randomUUID() } });
 
 /** Whether the thread is a bot's own conversation, the one its instructions go to. */
@@ -70,7 +64,7 @@ export function BotInstructionsDialogHost() {
       {open.thread ? (
         <BotInstructionsDialog thread={open.thread} close={close} />
       ) : (
-        <NewBotDialog close={close} teammate={open.teammate === true} />
+        <NewBotDialog close={close} />
       )}
     </DialogWindow>
   );
@@ -140,22 +134,19 @@ function BotInstructionsDialog({ thread, close }: { thread: Thread; close: () =>
  * A new bot is a draft in the default project whose first message starts its main thread.
  * A name already taken opens that bot instead, since one name is one bot.
  */
-function NewBotDialog({ close, teammate }: { close: () => void; teammate: boolean }) {
+function NewBotDialog({ close }: { close: () => void }) {
   const gt = useGT();
   const router = useRouter();
   const { defaultProjectRef, handleNewThread } = useHandleNewThread();
   const [name, setName] = useState("");
   const [text, setText] = useState("");
-  const supported = useTeammateView(defaultProjectRef?.environmentId ?? null);
   const group = botGroup(name);
   const create = () => {
     if (!group) return;
-    const existing = listBots(readThreadShells()).find((bot) => bot.group.id === group.id);
-    if (teammate && !supported) return;
-    if (existing && teammate) {
-      toastManager.add({ type: "error", title: gt`Choose a name that another bot does not use.` });
-      return;
-    }
+    const existing = listBots(readThreadShells()).find(
+      (bot) =>
+        bot.group.id === group.id || bot.group.name.toLowerCase() === group.name.toLowerCase(),
+    );
     if (existing) {
       close();
       void router.navigate({
@@ -171,9 +162,7 @@ function NewBotDialog({ close, teammate }: { close: () => void; teammate: boolea
       return;
     }
     close();
-    void handleNewThread(defaultProjectRef, {
-      group: withBotInstructions(teammate ? { ...group, teammate: true } : group, text),
-    });
+    void handleNewThread(defaultProjectRef, { group: withBotInstructions(group, text) });
   };
   return (
     <Dialog open onOpenChange={(open) => !open && close()}>
@@ -186,19 +175,12 @@ function NewBotDialog({ close, teammate }: { close: () => void; teammate: boolea
           }}
         >
           <DialogHeader>
-            <DialogTitle>{teammate ? gt`New teammate` : gt`New bot`}</DialogTitle>
+            <DialogTitle>{gt`New bot`}</DialogTitle>
             <DialogDescription>
-              {teammate ? (
-                <T>
-                  Your first message starts a separate conversation. Your existing bots and their
-                  history stay as they are.
-                </T>
-              ) : (
-                <T>
-                  A bot is a conversation that hands work to threads of its own. They list under
-                  Bots, apart from yours. Its first message starts it.
-                </T>
-              )}
+              <T>
+                A bot is a conversation that hands work to threads of its own. They list under Bots,
+                apart from yours. Its first message starts it.
+              </T>
             </DialogDescription>
           </DialogHeader>
           <DialogPanel>
@@ -227,7 +209,7 @@ function NewBotDialog({ close, teammate }: { close: () => void; teammate: boolea
             <Button type="button" variant="outline" onClick={close}>
               <T>Cancel</T>
             </Button>
-            <Button type="submit" disabled={!group || (teammate && !supported)}>
+            <Button type="submit" disabled={!group}>
               {gt({ context: "verb, creates a bot" })`Create`}
             </Button>
           </DialogFooter>

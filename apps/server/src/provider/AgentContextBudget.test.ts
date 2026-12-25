@@ -356,12 +356,6 @@ it.layer(layerAdvertisedTools)("AgentContextBudget", (it) => {
           // microcode: and these, once they have switched to them
           ["bot_send", { "anthropic/alwaysLoad": true }],
           ["bot_edit", { "anthropic/alwaysLoad": true }],
-          // microcode: and the teammate's, offered to it and its threads alone
-          ["tell_user", { "anthropic/alwaysLoad": true }],
-          ["hand_off", { "anthropic/alwaysLoad": true }],
-          ["look_up", { "anthropic/alwaysLoad": true }],
-          ["organize", { "anthropic/alwaysLoad": true }],
-          ["update_notes", { "anthropic/alwaysLoad": true }],
         ]);
       }),
   );
@@ -386,9 +380,7 @@ it.layer(layerAdvertisedTools)("AgentContextBudget", (it) => {
                   enabledWhen !== McpInvocationContext.linkedCallersOnly &&
                   enabledWhen !== McpInvocationContext.botConversationsOnly && // microcode
                   enabledWhen !== McpInvocationContext.botChatOnly && // microcode
-                  enabledWhen !== McpInvocationContext.plainBotChatOnly && // microcode
-                  enabledWhen !== McpInvocationContext.teammateOnly && // microcode
-                  enabledWhen !== McpInvocationContext.teammatesThreadsOnly && // microcode
+                  enabledWhen !== McpInvocationContext.primaryBotOnly && // microcode
                   // microcode: only conversations from before keep these
                   enabledWhen !== McpInvocationContext.onlyWithScheduling &&
                   enabledWhen !== McpInvocationContext.onlyWithSchedulingOrOutside

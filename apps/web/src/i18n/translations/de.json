@@ -7128,7 +7128,6 @@
   "1dee05196915a0c0": "Mini-PC",
   "e72aa4c8d6e56a06": "Workstation",
   "02f954df6654aca8": "Neueste Änderungen werden gepullt...",
-  "d200c02e56cb9211": "Versionskontrollaktion wird gestartet...",
   "ee305820609daa52": [
     [
       "term",
@@ -7232,189 +7231,10 @@
   ],
   "6078e9c80c32167c": "Ref synchronisieren",
   "351b04db6c0f7bf3": "Pullen",
-  "8d21a36c50817d28": "In die Standard-Ref committen & pushen?",
-  "af57c02fba4796eb": [
-    "Diese Aktion committet und pusht Änderungen auf „",
-    ["branch"],
-    "“. Du kannst auf dieser Ref weitermachen oder eine Feature-Ref erstellen und dieselbe Aktion dort ausführen."
-  ],
-  "5f4980dd0a7a9aaf": "In die Standard-Ref pushen?",
-  "732da04597899d56": [
-    "Diese Aktion pusht lokale Commits auf „",
-    ["branch"],
-    "“. Du kannst auf dieser Ref weitermachen oder eine Feature-Ref erstellen und dieselbe Aktion dort ausführen."
-  ],
-  "50530ad975161ce8": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Committen, pushen & Änderungsanfrage von der Standard-Ref erstellen?",
-        "mr": "Committen, pushen & MR von der Standard-Ref erstellen?",
-        "other": "Committen, pushen & PR von der Standard-Ref erstellen?"
-      }
-    ]
-  ],
-  "a4f25ab910bc2f7d": [
-    [
-      "term",
-      "select",
-      {
-        "cr": [
-          "Diese Aktion committet, pusht und erstellt eine Änderungsanfrage auf „",
-          ["branch"],
-          "“. Du kannst auf dieser Ref weitermachen oder eine Feature-Ref erstellen und dieselbe Aktion dort ausführen."
-        ],
-        "mr": [
-          "Diese Aktion committet, pusht und erstellt einen Merge Request auf „",
-          ["branch"],
-          "“. Du kannst auf dieser Ref weitermachen oder eine Feature-Ref erstellen und dieselbe Aktion dort ausführen."
-        ],
-        "other": [
-          "Diese Aktion committet, pusht und erstellt einen Pull Request auf „",
-          ["branch"],
-          "“. Du kannst auf dieser Ref weitermachen oder eine Feature-Ref erstellen und dieselbe Aktion dort ausführen."
-        ]
-      }
-    ]
-  ],
-  "18592efd7024bc8e": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Committen, pushen & Änderungsanfrage erstellen",
-        "mr": "Committen, pushen & MR erstellen",
-        "other": "Committen, pushen & PR erstellen"
-      }
-    ]
-  ],
-  "65af7e4aff7b9ddf": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Pushen & Änderungsanfrage von der Standard-Ref erstellen?",
-        "mr": "Pushen & MR von der Standard-Ref erstellen?",
-        "other": "Pushen & PR von der Standard-Ref erstellen?"
-      }
-    ]
-  ],
-  "69977e7278a417ed": [
-    [
-      "term",
-      "select",
-      {
-        "cr": [
-          "Diese Aktion pusht lokale Commits und erstellt eine Änderungsanfrage auf „",
-          ["branch"],
-          "“. Du kannst auf dieser Ref weitermachen oder eine Feature-Ref erstellen und dieselbe Aktion dort ausführen."
-        ],
-        "mr": [
-          "Diese Aktion pusht lokale Commits und erstellt einen Merge Request auf „",
-          ["branch"],
-          "“. Du kannst auf dieser Ref weitermachen oder eine Feature-Ref erstellen und dieselbe Aktion dort ausführen."
-        ],
-        "other": [
-          "Diese Aktion pusht lokale Commits und erstellt einen Pull Request auf „",
-          ["branch"],
-          "“. Du kannst auf dieser Ref weitermachen oder eine Feature-Ref erstellen und dieselbe Aktion dort ausführen."
-        ]
-      }
-    ]
-  ],
-  "4baef1042216985d": [
-    "Es gibt keine Änderungen zum Committen, daher kann kein Feature-Branch benannt werden. Erstelle selbst einen Branch oder mach auf ",
-    ["branch"],
-    " weiter."
-  ],
-  "84dcdb4105742ccf": [
-    "Diese Aktion committet deine Änderungen nicht, daher kann kein Feature-Branch benannt werden. Erstelle selbst einen Branch oder mach auf ",
-    ["branch"],
-    " weiter."
-  ],
-  "78506b3d25672be9": "Anbieterstatus nicht verfügbar. Öffne Einstellungen -> Versionskontrolle & Issues und suche erneut.",
-  "3dba95e1ca31e303": [
-    ["provider"],
-    " ist nicht authentifiziert. Öffne Einstellungen -> Versionskontrolle & Issues für eine Einrichtungsanleitung."
-  ],
-  "3166aac59e03e6b1": "Änderungen committen",
-  "0d2abe793e7a4c71": "Prüfe und bestätige deinen Commit. Lass die Nachricht leer, um eine automatisch zu erzeugen.",
   "c1899370994a56c8": "Anbieter",
-  "5278f972c1aa05e9": "Repository",
-  "138b1600461284c3": "Zusammenfassung",
-  "7ac14f06dcc632f3": "Wähle, wo es gehostet werden soll, und nenne uns dann ein Repository zum Pushen.",
   "f1a92226021b1db2": "Privat",
-  "e0b62c22a23eb272": "Nur eingeladene Personen",
-  "02c77a172072fe25": "Öffentlich",
-  "a0dc27c18dc306af": "Alle im Web",
-  "3c61027aa279aa3a": "Repository veröffentlicht",
-  "ff0d4c73e81f7e0e": "Repository erstellt",
-  "f307cbaa3fb7f248": [["branch"], " ist jetzt auf ", ["provider"], " verfügbar."],
-  "61628abb64ba45de": [
-    "Das Remote „",
-    ["remote"],
-    "“ ist eingerichtet. Erstelle einen Commit und pushe ihn, um deinen Code zu teilen."
-  ],
-  "5a73088ccb8d2596": ["vs. ", ["ref"]],
   "9ca614fdc51fd59d": "Diese Verbindung kann die Versionskontrolle nicht ändern.",
-  "dd20b2bcee55a644": "Diese Aktion ist derzeit nicht verfügbar.",
-  "b9fa6a610a905851": "Aktion fehlgeschlagen",
-  "8036f22bc1ae4863": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Änderungsanfrage erstellt",
-        "mr": "MR erstellt",
-        "other": "PR erstellt"
-      }
-    ]
-  ],
-  "a5dfa0d399b56a1b": "Pull fehlgeschlagen",
-  "3e45feb875ee8e83": "Gepullt",
-  "629d11d746318d75": "Bereits auf dem neuesten Stand",
-  "c4349d7feb8bdf24": [["ref"], " von ", ["upstream"], " aktualisiert"],
-  "c8c340250b01324a": [["ref"], " vom Upstream aktualisiert"],
-  "bb7f9afc193947ad": [["ref"], " ist bereits synchronisiert."],
-  "a2387337845d97a8": "Editor kann nicht geöffnet werden.",
   "f82a455291991916": "Datei kann nicht geöffnet werden",
-  "6a79152ed8331ff2": "Git-Initialisierung fehlgeschlagen",
-  "e6283a02e2eee449": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Detached HEAD: Erstelle einen Branch und checke ihn aus, um Push- und Änderungsanfrage-Aktionen zu aktivieren.",
-        "mr": "Detached HEAD: Erstelle einen Branch und checke ihn aus, um Push- und Merge-Request-Aktionen zu aktivieren.",
-        "other": "Detached HEAD: Erstelle einen Branch und checke ihn aus, um Push- und Pull-Request-Aktionen zu aktivieren."
-      }
-    ]
-  ],
-  "dd0d376a9100cb49": ["Git-Aktionen für ", ["name"]],
-  "2baafdd458681dbe": "Git-Aktionen",
-  "ef55448144914e38": "Optionen für Git-Aktionen",
-  "8f4547d7366e4b98": "(Detached HEAD)",
-  "3e3cc42a6d8bb601": "Alle Dateien einbeziehen",
-  "0e45d94d1401d20c": ["(", ["selected"], " von ", ["total"], ")"],
-  "303ee22b55e168c0": [["path"], " einbeziehen"],
-  "89a3fea6475d9385": [["path"], " im Editor öffnen"],
-  "b8d3d9ed62bb71cf": "Leer lassen für automatische Erzeugung",
-  "63a7449d504a9ef5": "Aktion auf dem Standard-Branch ausführen?",
-  "2c9f15303f6643dd": "Anbieter",
-  "662ee5f0f9e31760": "Sichtbarkeit",
-  "18c4c0ec6803e392": "Erweitert",
-  "3c6d1caef66f3135": "Remote",
-  "3309a41a16389eaa": "Protokoll",
-  "52f7c129588fb5af": [
-    "Repository wird auf ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " veröffentlicht..."
-  ],
-  "1f1233e893f475ff": "Veröffentlichen fehlgeschlagen",
   "e0903285cf8e1655": [
     "Auf ",
     {
@@ -7423,29 +7243,8 @@
     },
     " öffnen"
   ],
-  "029dbda77aea8039": "Ergebnis der Veröffentlichung nicht verfügbar.",
-  "768644e21dec2838": "Fertig",
   "77b5f98f1f9a4ca7": "Weiter",
-  "5148c9a30e4a5260": "Wird veröffentlicht...",
-  "59bb4331e9a8536d": "Veröffentlichen",
-  "f22254f79a6d8ae3": "Repository veröffentlichen...",
-  "895e269833827873": "Hinter dem Upstream. Zuerst pullen/rebasen.",
-  "f1f3d81d2a97f0ed": "Wird initialisiert...",
-  "463a465f7da99e88": "Git initialisieren",
-  "f138b297bd462725": "Optionen für Git-Aktionen",
-  "2f138fe15b316411": "Summen werden geladen",
-  "52a49c91029053f0": "Ordner",
-  "49ab62abc64e7594": "Standard-Branch",
   "105f99a4e5b6c362": "Dateien",
-  "72c74536ea4cbbb4": "Fertig",
-  "b0d6a54da63aa886": "Bearbeiten",
-  "f780864e3218484a": "keine",
-  "df6dad594cd78417": "Ausgeschlossen",
-  "983426d3b3735ae3": "Commit-Nachricht (optional)",
-  "bc8c52fd255ea8d0": "Auf neuem Branch committen",
-  "0bafdf01b3799538": "Committen",
-  "2d786f6466f42ba1": "Abbrechen",
-  "809d74fd98dd8b0f": "Feature-Branch auschecken & fortfahren",
   "cfb1a85746fe42a4": "Stern wird vergeben…",
   "567b7f461cf778d0": "Danke für den Stern!",
   "db949852ac5b4c41": "Das hilft T3 Code wirklich beim Wachsen.",
@@ -7555,18 +7354,10 @@
   "e201f553d62bbf4f": [["name"], " loslösen"],
   "6f912b1f808787d4": [["name"], " anheften"],
   "6e30afb274560bad": [["action"], " (", ["shortcut"], ")"],
-  "f1dbe77128fab63a": [["name"], " konnte nicht importiert werden."],
   "4cd9e3c9e76dcc21": "Aktion konnte nicht importiert werden.",
-  "3988622e7c9694b3": "Importieren",
   "3245c3d5a462059a": [["name"], " bearbeiten"],
-  "4c40c9be772c27e6": "Projektskript hinzufügen",
   "f551cf1d56d50a62": "Aktion hinzufügen",
   "eff1bc5c16169972": "Projektskripte",
-  "f008cbebd1e81691": [["name"], " ausführen"],
-  "5c78d121fdf9e908": "Kopple diesen Client erneut mit der Berechtigung, Terminal-Befehle auszuführen.",
-  "cbb2708b99542877": "Skriptaktionen",
-  "6df768015a79947c": "Projektaktionen",
-  "6eca3de3fc47c4cc": "Projektaktion wählen",
   "09f14bc819313528": [
     "Aus ",
     {
@@ -7574,17 +7365,6 @@
       "v": "v"
     }
   ],
-  "ca25a5a511f44f1f": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ausführen"
-  ],
-  "93fa9502d3486944": "Projektaktionen",
-  "4951ced799fd3053": "Projektaktion hinzufügen…",
-  "58ed621df434a204": "Skriptaktionen",
-  "b61178c878fa19de": "Aktionen",
   "497de5948b2f22db": [["provider"], " aktualisiert: ", ["version"]],
   "85abacfc1b8d1398": [["provider"], " aktualisiert"],
   "2fd03f62620acaab": "Neue Sitzungen verwenden den aktualisierten Anbieter.",
@@ -8023,11 +7803,9 @@
   "5e26a7ec14a66804": ["Thread „", ["title"], "“ löschen?"],
   "58be89b53188dea6": "Dadurch wird der Gesprächsverlauf dieses Threads dauerhaft gelöscht.",
   "2713f967f437f01d": "Thread konnte nicht gelöscht werden",
-  "2a75a0477e58f02c": ["Projekte: ", ["projects"]],
-  "055d31a92a3431ab": [["projects"], " · ", ["environments"]],
+  "a91cc6e129cab524": "Threads",
   "985e9f1dac7c604e": "Projekte durchsuchen",
   "c5411f9b4e5753a8": "Projekte durchsuchen...",
-  "a39800db88f2d5c6": ["Projekteinstellungen für ", ["project"]],
   "67869bdb794465ef": "Suchergebnisse für Threads",
   "234faf7d865dd9e7": "Thread-Nachrichten konnten nicht durchsucht werden",
   "783b07af89f80cc1": "Keine Threads gefunden",
@@ -8048,7 +7826,6 @@
   "a23adc330fb9a3a3": "Weniger anzeigen",
   "1c8202dc72ed807c": "Angeheftet",
   "3b9253caa570fffe": "Aktiv",
-  "abfca5724188e907": "In Arbeit",
   "738ac7479292dfc6": "Zurückgestellt",
   "a26035c7579d6519": "Archiviert",
   "3fa8f2db539948b2": "Wird geladen",
@@ -8864,16 +8641,13 @@
   "5416f2a1863a0bed": "Wartet auf einen Thread, den er gestartet hat",
   "1b7c524fccf06537": "Braucht dich",
   "201ec95b9bcd4859": ["Anweisungen für ", ["bot"]],
-  "851aa2bdfc5b9a2a": "Choose a name that another bot does not use.",
   "fa8f95c395c173c3": "Füge ein Projekt hinzu, um einen Bot zu starten",
-  "50699eb65c67ae8a": "New teammate",
   "22bce906cfb793b2": "Neuer Bot",
   "70c4276eea57cad1": "Name des Bots",
   "8aa1ca5072f29b62": "Wofür dieser Bot da ist (optional)",
   "415b630709663c28": "Erstellen",
   "a06a7da4fe839526": ["Startet den Bot ", ["name"]],
   "0339c023f7de0f3d": "Wofür dieser Bot da ist. Er gibt Arbeit bereits an eigene Threads weiter.",
-  "df6f654a7382580d": "Your first message starts a separate conversation. Your existing bots and their history stay as they are.",
   "83f4d34150d8a687": "Ein Bot ist eine Unterhaltung, die Arbeit an eigene Threads abgibt. Sie stehen unter Bots, getrennt von deinen. Seine erste Nachricht startet ihn.",
   "3ee461156a513bbc": "Nur in der App",
   "eb4b4bdfec9dbb03": "Push",
@@ -9333,7 +9107,6 @@
   "a76e3ae104cb075e": "Zur Startseite",
   "32f0bf2767460473": "App neu laden",
   "636ff2633ab8e813": "Mitgeliefertes Frontend verwenden",
-  "5c943968db8b4f5e": "Turn off teammate view",
   "e1ee7933d7e81c9e": "Fehlerbericht",
   "dc51ec5b41e61ba0": "Start",
   "a1c2e064ead9e88d": "Neuer Thread konnte nicht gestartet werden",
@@ -9727,44 +9500,6 @@
   "bb5a5ea74c0d66a4": "Fast und Ultrafast sind mit dieser ChatGPT-Verbindung nicht verfügbar. Verwende ein vorhandenes Codex-CLI-Login für die Geschwindigkeitsoptionen, die dein Konto unterstützt.",
   "5c0eb4217bb673bd": "ChatGPT-Abo wird verwendet",
   "5ccdfad88d67abce": "Thread-Pfad",
-  "144f155a04f58a26": ["Ask about ", ["subject"], ", or anything"],
-  "75d77b9225dfd0bb": "New",
-  "222ac15eba4c277e": ["New · ", ["time"]],
-  "decf9151fa32e2c4": [["name"], " keeps this up to date · ", ["time"]],
-  "6dea35762836c9dd": ["· updated ", ["time"]],
-  "9e4534c5cc8aabf1": "Tracked",
-  "929100dc56c3217a": "Work",
-  "7fd11de818101e44": "thread ›",
-  "cee7be74e3ba950b": "Show earlier",
-  "8fcd292582224aea": [
-    [
-      "count",
-      "plural",
-      {
-        "one": "1 hour later",
-        "other": [["count"], " hours later"]
-      }
-    ]
-  ],
-  "92f41d134844e200": [
-    [
-      "count",
-      "plural",
-      {
-        "one": "1 day later",
-        "other": [["count"], " days later"]
-      }
-    ]
-  ],
-  "1ffabba268c5ccf5": "This is no longer here.",
-  "5f2764a9b7b57698": "What changed",
-  "341c159143286dbb": "Your asks",
-  "388834996bc33686": "Show a teammate and its projects on this device. Turn this off to see the same conversations under Bots. Work continues in either view.",
-  "3887a2e3c750051d": "Teammate view",
-  "28b62593726ad9a3": "Open a project to start a teammate.",
-  "234d9804224c87c5": "This server needs an update for teammate view.",
-  "68f0ed0d043d7ce7": "You need permission to start threads on this server.",
-  "e52120a89f2df761": "New teammate",
   "e250dd3ecc9f364a": ["Übergeordneten Thread öffnen: ", ["title"]],
   "8db02b98d4297404": ["Thread-Aktionen für ", ["title"]],
   "6776c8c65bce6d94": [
@@ -10478,9 +10213,6 @@
   ],
   "d951cb8c12ccd52e": "Öffnen in…",
   "88c91fd12cf0f7d7": "Editor wählen",
-  "cdda050d769e26c1": "Thread-Detailpanel umschalten",
-  "635f510f4af6bde9": ["Thread-Details umschalten (", ["shortcut"], ")"],
-  "5dbd0ec36daececc": "Thread-Details umschalten",
   "767a05d136c8f38e": ["Terminalbereich umschalten (", ["shortcut"], ")"],
   "9d058a18b3bf4322": "Terminalbereich umschalten",
   "69605e01d600b453": "Terminalbereich ist nicht verfügbar",
@@ -10778,14 +10510,8 @@
     }
   ],
   "6cfcdea92cfd773f": "Versionskontrolle",
-  "913eaa8bec3d6292": "Drücke Leertaste oder Eingabe, um einen Block aufzunehmen. Verschiebe ihn mit den Pfeiltasten, lege ihn mit Leertaste oder Eingabe ab und brich mit Escape ab.",
   "aef65e1ba59f67a4": [["item"], " aufgenommen."],
-  "ac28bbb4be426483": [["item"], " ist wieder an seinem Platz."],
-  "c35917685da189ed": [["item"], " ist über ", ["target"], "."],
   "bc4f9e0dbf9ed78b": [["item"], " zurückgelegt."],
-  "0e88ab9f5175886c": [["item"], " bei ", ["target"], " abgelegt."],
-  "01c4c228140e4c4d": [["name"], " verschieben"],
-  "3ed9c97f8d57c3ee": "Thread-Details",
   "43c5fbd02c6f330a": "Weniger anzeigen",
   "28d123ab4d64cf98": [
     {
@@ -10806,26 +10532,8 @@
     ]
   ],
   "0d10fae8b000d03a": ["Zugewiesene Personen: ", ["names"]],
-  "42f634397f3960aa": "In Thread-Details anzeigen",
   "e3738ef0423ddfe7": "Auf Standard zurücksetzen",
-  "6db1a671fe0d556c": "Rechnerauslastung",
-  "a249c54a2e2de3b4": "CPU",
   "15166c1be00d83be": "Nicht verfügbar",
-  "9086c514bf648d6b": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " CPU"],
-        "other": [["count"], " CPUs"]
-      }
-    ]
-  ],
-  "74e11fa4858279e7": "Arbeitsspeicher",
-  "1c528b5b00db717f": [["available"], " verfügbar"],
-  "2a38ecc77815d9a8": "Agents warten immer wieder, während das System Arbeitsspeicher freigibt.",
-  "b4d3e3d43fd03323": "Festplatte",
-  "8ab1235557b08956": "Wähle, was angezeigt wird",
   "f3e7ef7251a8e6f4": "Zum Eingabefeld hinzugefügt",
   "14f9582ca9470f21": "Die Aufgabe steht im Eingabefeld. Lies sie durch und sende sie dann.",
   "3ea879ebf405b05e": [
@@ -11012,41 +10720,9 @@
       }
     ]
   ],
-  "5f7f8574b44545a1": ["Threads, gestartet von ", ["bot"]],
-  "fd93d769259397ef": [
-    [
-      "count",
-      "plural",
-      {
-        "one": "1 Thread, den er gestartet hat",
-        "other": [["count"], " Threads, die er gestartet hat"]
-      }
-    ]
-  ],
   "a99248abe1c60a04": "Bots",
-  "4cfac1a091aae90a": "Alles erledigt",
-  "89ff0ce41685e2e8": ["Aufgaben einklappen, ", ["done"], " von ", ["total"], " erledigt"],
-  "fded5ecafb4a8e2c": ["Aufgaben ausklappen, ", ["done"], " von ", ["total"], " erledigt"],
-  "b00acc791a8e0a29": "Über dem Tempo",
-  "552e139c0166cffe": "Im Tempo",
-  "e9a32d3bc6c4b17d": "Unter dem Tempo",
-  "0424f7ef1bbd30f8": "Limits",
-  "4dd4656ecbf1e048": "Einrichten",
-  "f70dcd91536eb023": "Kontextfenster",
-  "000eb0d8ff801e9b": "Kontext",
   "0f31682a17c49180": [["used"], " % genutzt"],
-  "dd447f5d45485234": [["usedTokens"], " Tokens genutzt"],
-  "a082cfba804653ff": ["Kontext: ", ["used"], " % genutzt"],
-  "c881c77ced4aa81e": ["Kontext: ", ["usedTokens"], " Tokens genutzt"],
-  "e284d76bb8a2f715": [["used"], " von ", ["max"], " Tokens"],
   "95937b8d260b6a03": [["timeLeft"], " % des Zeitfensters übrig"],
-  "faee49a94a7f52f7": ["Wird in ", ["duration"], " zurückgesetzt · ", ["time"]],
-  "97e259062514b692": [["left"], " % übrig"],
-  "b2623d5adf5b4887": [["label"], ": ", ["left"], " % übrig"],
-  "8e3bdf76bd97ef90": "Angemeldete Konten",
-  "f6729ad1815600e9": ["+", ["percent"], " % in ", ["duration"], " · ", ["time"]],
-  "cc79e9adf707d227": ["Von ", ["sources"]],
-  "bdcef6cf8a531442": [["label"], ": ", ["left"], " % übrig über ", ["accounts"], " Konten"],
   "fb9a968239b0bfc2": [["label"], ": ", ["value"]],
   "3484ce88f43275a5": "Die Zwischenablage-API ist beim Kopieren der Admin-Anfrage nicht verfügbar.",
   "2009fe299751c846": "Die Admin-Anfrage konnte nicht in die Zwischenablage kopiert werden.",
@@ -11175,18 +10851,7 @@
   ],
   "3237699bd13dd4bb": "Subagent stoppen",
   "075398ac562d74b0": "Agentensitzung trennen",
-  "dc702d4d869058ac": [["name"], " konnte nicht hinzugefügt werden"],
-  "e1aa7836151aae97": ["Repository ", ["name"]],
-  "7972b771c0723991": "Kein Git-Repository",
-  "8731715f1dd2fde8": "Detached HEAD",
-  "b4f7b1026cc9d789": "Repositorys werden geladen...",
-  "649cf2b56d20bc6c": "Repositorys erscheinen hier, sobald dieser Thread sie ändert.",
-  "712008dc3d24f18f": "Dieser Thread hat noch keine Repository-Worktrees.",
   "97979066245a093e": [["count"], " weitere anzeigen"],
-  "04abeda4a56d909d": "Weitere Repositorys...",
-  "320889a026aa8c2a": ["Worktree von ", ["name"], " wird hinzugefügt..."],
-  "e89974d6fdbe5552": "Aus diesem Thread entfernen",
-  "562eeedc0de805fe": "Keine weiteren Repositorys",
   "261dc1d79b08bab9": ["Port ", ["port"], " konnte nicht weitergeleitet werden"],
   "b59db11faa0ed7ac": "Vorschau kann nicht geöffnet werden",
   "db2ab9179ba7afa9": "Server konnte nicht gestoppt werden",
@@ -11675,14 +11340,6 @@
   "782f53e41d8cb118": "Vollzugriff",
   "6420d1b544e25bc0": "Befehle und Änderungen ohne Nachfrage erlauben.",
   "f3e628efe079a3fc": [["organization"], " beschränkt Threads auf ", ["mode"], "."],
-  "d7cb45af5c78b157": "Lokaler Checkout oder Worktree",
-  "4a5b2fa42b4f00e5": "Branch und Pull Request",
-  "aa3c0b142e86e0b7": "Änderungen",
-  "89b47ad6c14843e3": "Server",
-  "bc3eb65b3b8e1dd9": "Abstammung",
-  "ae019410a77801db": "Aufgaben des Agenten",
-  "8adb8d5bf0dd8021": "Rechnerauslastung",
-  "65ffeb57c792abf4": "Herkunft und Nebenchats",
   "be81ceabbb653b72": ["Bearbeitet ", ["label"]],
   "0f8f5455c3cd666f": [["label"], " erstellt"],
   "e33b2780c2056117": [["label"], " bearbeitet"],
@@ -11965,12 +11622,7 @@
   "1000b45bd0874a08": "Versuche es erneut, um das Repository zu übernehmen.",
   "64a465553433ba09": "Projekt entfernen",
   "403ea72058c9e917": "Wiederholen",
-  "0b4734029bbd1829": "Das Skript wurde gelöscht, aber sein Tastenkürzel konnte nicht entfernt werden, weil sich die Berechtigung geändert hat.",
-  "547d15c444d601ac": "Das Skript wurde gespeichert, aber diese Verbindung kann keine Tastenkürzel mehr ändern.",
   "a58c31c2faf929f3": "Skript nicht gefunden.",
-  "ba23dd67ab86b83e": ["Aktion „", ["name"], "“ gelöscht"],
-  "a2a2f8a1295648e2": "Unbekannt",
-  "5fb57d41f6b19fc6": "Aktion konnte nicht gelöscht werden",
   "05b14f6bb2f60a86": "Für diesen Pull Request ist kein aktives Projekt verfügbar.",
   "cdb30c93e57d9abc": "Der Entwurf hat sich während der Vorbereitung dieser Nachricht geändert. Prüfe ihn und speichere erneut.",
   "dd96264098d16c6e": "Die bearbeitete Nachricht in der Warteschlange konnte nicht gespeichert werden.",
@@ -18805,8 +18457,8 @@
   "e466d65f3252de93": [["provider"], " konnte nicht aktualisiert werden"],
   "f3d22b20bb1626fd": "Der Update-Befehl des Anbieters konnte nicht gestartet werden.",
   "bf8dc75bfb03ff52": "Anbieterinstanz konnte nicht aktualisiert werden",
-  "16cd2351d95d9dbc": "Diese Einstellung gibt es in der T3 Code-Version dieser Umgebung nicht mehr.",
   "1e152e52e1854268": "Diese Umgebung unterstützt diese Einstellung nicht. Aktualisiere T3 Code dort.",
+  "16cd2351d95d9dbc": "Diese Einstellung gibt es in der T3 Code-Version dieser Umgebung nicht mehr.",
   "169deb753849aaea": ["Die Anbieterinstanz ", ["provider"], " entfernen?"],
   "c7cbf68c5346e288": "Anbieterinstanz konnte nicht gelöscht werden",
   "e2b388715f77b641": "Anbieter gelöscht, aber verwaltete Dateien sind noch vorhanden",
@@ -19273,9 +18925,6 @@
   "a5435caf703630bf": "Das rebased und mergt sofort und umgeht die Branch-Regeln, sodass erforderliche Checks und Reviews übersprungen werden.",
   "f1f71f519a5e3bee": "Das führt sofort einen Fast-Forward durch und umgeht die Branch-Regeln, sodass erforderliche Checks und Reviews übersprungen werden.",
   "ee14f73415247fcc": "Ohne Erfüllung der Anforderungen mergen?",
-  "3ff5aa25f0eecd46": [["bot"], " asks: ", ["subject"]],
-  "e5a59dffef14d3d8": [["bot"], ": ", ["subject"]],
-  "afe8ad87210f4af0": "Open",
   "c5da1f708037dc57": "Der Wecktermin konnte nicht geändert werden",
   "58e13ddce38fce98": [
     [
@@ -21274,9 +20923,6 @@
   "ca8b75a7d7d7ce7e": "Design duplizieren",
   "f2043e87a10cb831": "Design bearbeiten",
   "595bdeefcdc9bf31": "Design-Datei exportieren",
-  "fa7d4ad3c25e571f": "Wähle, was die Thread-Details-Karte zeigt. Auf der Karte öffnet ein Rechtsklick diese Liste, und du kannst ein Element ziehen, um es zu verschieben.",
-  "924e03e2b25540c1": "Thread-Details auf Standard zurücksetzen",
-  "6376ba05eace0f70": ["Thread-Details: ", ["enabled"], " von ", ["total"], " an"],
   "101fae6e491fcc9e": "Wird an den Prompt für neue und neu generierte Thread-Titel angehängt.",
   "c8d5543577ecec87": "Anweisungen für Thread-Titel auf Standard zurücksetzen",
   "4a1a459e284d0d3e": "Titel auf wenige Wörter beschränken. Mit dem Hauptthema beginnen.",
@@ -21787,8 +21433,6 @@
   "621bd3cfb98d4ac9": "rot grün blau orange hinzufügungen löschungen änderungen anzahl palette farbenblind",
   "a85e5014889a9732": "breit volle breite spalte layout nachrichten eingabefeld monitor",
   "43641551d79f7e37": "breit volle breite inline seite rendern diagramm dashboard artefakt zentriert",
-  "817c75fd131771b6": "anpassen anzeigen ausblenden panel karte umgebung editor skripte branch pull request git änderungen server automatisierungen herkunft nutzung limits 5 stunden wöchentlich kontingent tokens kontextfenster",
-  "58d8c539f6f16a4c": "bots sidebar projects classic threads",
   "b5c67211f1634ede": "anpassen layout seitenleiste thread zeile karte branch worktree umgebung rechner projekt pull request issues terminals agenten ausblenden verschieben",
   "a9c3ac6e1ee4a822": "reasoning aufwand denken balken grafik wort bezeichnung stufe eingabefeld",
   "d588ba32a73e7116": "latex tex katex gleichungen formeln markdown",
@@ -22160,14 +21804,6 @@
   "f2c2d92538d121a6": "Fehlgeschlagen",
   "615d2fdc0a93bb24": "Aufgeweckt",
   "3289313a9cc92802": "Fertig",
-  "925c4de8244de77f": "Projects",
-  "9e339a57d6a893b5": "Your threads",
-  "3a16e63273d7d383": "Projects",
-  "7352ec585c726006": "Needs you",
-  "b613cf9a232bfef3": "New",
-  "0e50cafd6cefb0a1": "Done",
-  "a1728a90c74c5a65": "Quiet",
-  "3486fad16c6cebf5": "Asked you something",
   "e7216984f39779e8": "In Bot umwandeln",
   "915c92ecde05b381": "Ausstehend",
   "231c9f85d96ddef0": ["Issue ", ["key"], ": ", ["title"], ", ", ["state"]],
@@ -22891,7 +22527,6 @@
       }
     ]
   ],
-  "6595ad358d877e28": "Umgebungen filtern",
   "05df841368f3c7ec": "Einige Umgebungen konnten keine Nutzung melden",
   "d66fb5526257009b": "Wird gescannt…",
   "9e0cde6ba449c59f": "Bereit",
@@ -23774,30 +23409,6 @@
     ],
     " konnte nicht geladen werden"
   ],
-  "6e3c8364346c2462": ["Speicherplatz fast voll · ", ["free"], " frei"],
-  "dc7dde9e5aa8c55e": "Agents schlagen fehl, sobald die Festplatte voll ist. Schaffe freien Speicherplatz oder entferne ungenutzte Worktrees.",
-  "58a95270c996a4c9": ["Wenig Speicherplatz · ", ["free"], " frei"],
-  "db135655b9ec1f23": [["percent"], "% belegt · 1 Festplatte · ", ["name"]],
-  "378baf0052fef265": [
-    ["free"],
-    " frei auf ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " Festplatte"],
-        "other": [["count"], " Festplatten"]
-      }
-    ]
-  ],
-  "0ac46648469c172c": [["used"], " / ", ["total"], " belegt (", ["percent"], "%)"],
-  "dad537d19fd2b20d": [["free"], " frei von ", ["total"]],
-  "5e392fe6184a9cfd": [["percent"], "% belegt"],
-  "41301931ddd142c7": [["used"], " von ", ["total"], " belegt, ", ["free"], " frei"],
-  "1e8399e4f616e26d": "Datenträger-I/O",
-  "e8b1eff0331c7115": "Hohe Wartezeit",
-  "4c87b38125336ea7": "Erhöhte Wartezeit",
-  "8c4d63afc3ec27fc": "Wenig Speicherplatz",
   "efe351f7ec99eea8": "Diese Antwort konnte nicht vorgelesen werden.",
   "15dd6ee655517763": "Wiedergabe konnte nicht fortgesetzt werden.",
   "f6b33f6c6ccc404d": "Auswahlaktionen",
@@ -24009,7 +23620,6 @@
   ],
   "1ce8ed8a85af072d": [["used"], " % verbraucht · ", ["timeLeft"], " % des Zeitfensters übrig"],
   "aaece382549a115a": [["name"], ": ", ["used"], " % verbraucht"],
-  "ca834f7ebabb9f37": [["label"], ": ", ["used"], " % verbraucht über ", ["accounts"], " Konten"],
   "39b83a62239554fc": "Richtung der Nutzungslimit-Balken auf Standard zurücksetzen",
   "1d28859f957f9a4b": "Verbraucht",
   "4817dcff4ca87b3a": [["elapsed"], " % sollten jetzt verbraucht sein"],
@@ -24122,9 +23732,6 @@
   "00965e5fc25107db": ["Unterbrechen (", ["shortcut"], ")"],
   "d01cbbcbbb3545c6": "Nach oben",
   "020d18c320e5dd3f": "Nach unten",
-  "f706aecb14cff5d5": ["Eingabe: ", ["tokens"], ", ", ["cached"], " im Cache"],
-  "4dfea773d58f15a8": ["Eingabe: ", ["tokens"]],
-  "a9de1f058a7e1f55": ["Ausgabe: ", ["tokens"]],
   "eaf3beb8101eccd9": "Nichts ausgewählt",
   "6a1d62b29c4562f0": "Labs-Funktionen sind nicht stabil",
   "d35a2f7b216acf35": "Alles in Labs ist noch in Arbeit. Die Funktionen hier können sich mit jedem Update ändern, kaputtgehen oder verschwinden, und manche wirken sich auf deine Threads und Rechner aus.",
@@ -24316,11 +23923,11 @@
   "c626556267b04869": "Das Diktat wurde nicht gesendet. Sichere oder entferne die Schlüssel im ursprünglichen Entwurf und sende ihn erneut.",
   "215ec8bfe5df602c": "Die Skill-Anweisungen werden noch in diese Nachricht eingefügt.",
   "3f03e263cdc77407": "Sende erneut, sobald sie im Entwurf erscheinen.",
-  "1774ab1bf4f8947d": "Gemeinsame Panelbreite",
-  "0a29678f5952bd2d": "rechts Seite Panel Diff Änderungen Browser Größe anpassen alle jeder Threads",
   "b782e83d7a9d58a7": "In jedem Thread dieselbe Breite für das rechte Panel verwenden. Wenn deaktiviert, behält jeder Thread seine eigene Breite.",
   "73002d07c97d5cdf": "Gemeinsame Panelbreite auf Standard zurücksetzen",
   "7617d40445b3d64c": "In jedem Thread dieselbe Breite für das rechte Panel verwenden",
+  "1774ab1bf4f8947d": "Gemeinsame Panelbreite",
+  "0a29678f5952bd2d": "rechts Seite Panel Diff Änderungen Browser Größe anpassen alle jeder Threads",
   "ecc1823f3b7b99dc": [["label"], " Konto für ", ["owner"], " auf ", ["host"]],
   "371d90deafc56de4": [["label"], " Konto für ", ["repository"], " auf ", ["host"]],
   "54603e12d94d2b7d": [["label"], " Konto · ", ["environment"]],

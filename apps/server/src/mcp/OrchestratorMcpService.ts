@@ -139,7 +139,8 @@ import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import { threadWakeId } from "../fork/threadWakes.ts"; // microcode
-import { wakePlace } from "../fork/botChatPlaces.ts"; // microcode
+import { isBotGroup, isPrimaryBot, launchedByBot } from "@t3tools/shared/fork/threadBots"; // microcode
+import { answerPlace, wakePlace } from "../fork/botChatPlaces.ts"; // microcode
 import { endWaitOnSteer } from "../fork/steerMoves.ts"; // microcode
 import * as ServerSettings from "../serverSettings.ts";
 import {
@@ -3917,9 +3918,11 @@ const make = Effect.gen(function* () {
                       text: request.prompt,
                       attachments: [],
                     };
+              const owner = yield* SpawnGroup.botLaunching(threadManagement, scope.thread.threadId);
               const created = yield* threadManagement
                 .dispatch({
                   type: "thread.create",
+                  ...(owner && !parent.thread.linkOrigin ? { group: launchedByBot(owner) } : {}), // microcode
                   createdBy: "agent",
                   creationSource: "mcp",
                   commandId,
@@ -4317,7 +4320,29 @@ const make = Effect.gen(function* () {
       yield* assertTargetWithinLimits(limits, target.thread, scope.client);
       yield* assertSendableThread(target.thread, parent?.thread.id);
 
-      const mode = input.mode ?? "auto";
+      // microcode: an inter-bot request owns a turn and has one automatic return path.
+      const source = parent?.thread.group;
+      const destination = target.thread.group;
+      if (isBotGroup(source) && isPrimaryBot(destination) && parent?.thread.id !== target.thread.id)
+        return yield* failure(
+          "invalid_request",
+          "Your result goes back automatically. Do not send another message to the main bot.",
+        );
+      const relay = isPrimaryBot(source) && isBotGroup(destination) && !destination.launched;
+      if (relay && (target.thread.settledOverride === "settled" || target.thread.linkOrigin))
+        return yield* failure(
+          "invalid_request",
+          "Choose an active local bot from the current directory.",
+        );
+      const callerRun =
+        relay && parent ? ThreadManagementService.latestActiveRun(parent) : undefined;
+      const relayReplyTo =
+        callerRun && parent
+          ? yield* answerPlace(threadManagement, parent.thread.id, callerRun.id).pipe(
+              Effect.mapError(threadManagementFailure),
+            )
+          : undefined;
+      const mode = relay ? "queue" : (input.mode ?? "auto");
       const key = yield* requestKey(input.clientRequestId);
       const messageId = stableOperationMessageId({
         scope,
@@ -4339,6 +4364,9 @@ const make = Effect.gen(function* () {
             ? { linkedSender: scope.client.senderThread }
             : {}),
           messageId,
+          ...(relay
+            ? { chat: { relay: true as const, ...(relayReplyTo ? { relayReplyTo } : {}) } }
+            : {}), // microcode
           text: input.message,
           attachments: [],
           mode,

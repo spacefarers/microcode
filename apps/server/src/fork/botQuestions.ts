@@ -10,7 +10,6 @@ import {
   type ThreadGroup,
   type ThreadId,
 } from "@t3tools/contracts";
-import { withoutChoices } from "@t3tools/shared/fork/botChat";
 import { asksQuestion, isBotConversation, questionLine } from "@t3tools/shared/fork/botHighlight";
 import {
   BOT_STAMP_COMMAND,
@@ -281,10 +280,7 @@ export const startQuestions = Effect.fnUntraced(function* <E>(
             {
               at,
               messageId: message.id,
-              // Its choices end the text, and are not what it asks.
-              text: group.teammate
-                ? withoutChoices(message.text, message.chat?.choices)
-                : message.text,
+              text: message.text,
               ...(message.chat?.replyTo === undefined ? {} : { replyTo: message.chat.replyTo }),
             },
             reminder,
@@ -298,6 +294,7 @@ export const startQuestions = Effect.fnUntraced(function* <E>(
     (message.creationSource === "provider" || message.chat?.sent === true) &&
     !message.streaming &&
     message.chat?.deletedAt === undefined &&
+    message.chat?.relay !== true &&
     asksQuestion(message.text);
   /** A message filed, described, edited or taken back later: it asked, if at all, when it came. */
   const isRewrite = ({ chat }: OrchestrationV2ConversationMessage) =>
@@ -466,13 +463,7 @@ export const startQuestions = Effect.fnUntraced(function* <E>(
         if (!(yield* isBotMain(thread))) return;
         yield* catchUp(thread, now);
         // A busy bot is already working, and a message would bring back one the person archived.
-        // The sidebar shows a teammate's questions until they are answered, so nothing asks again.
-        if (
-          minutes === null ||
-          thread.group?.teammate === true ||
-          thread.activeRunId !== null ||
-          thread.settledOverride === "settled"
-        )
+        if (minutes === null || thread.activeRunId !== null || thread.settledOverride === "settled")
           return;
         yield* remind(thread, minutes, now);
       }).pipe(

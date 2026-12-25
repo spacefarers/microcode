@@ -1,5 +1,5 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import { isBotThread } from "@t3tools/shared/fork/threadBots";
+import { isBotChat } from "@t3tools/shared/fork/threadBots";
 import { Atom } from "effect/reactivity";
 
 type Threads = ReadonlyArray<EnvironmentThreadShell>;
@@ -8,7 +8,7 @@ type Threads = ReadonlyArray<EnvironmentThreadShell>;
 export const threadsOutsideBotsAtom = (threads: Atom.Atom<Threads>) =>
   Atom.make((get): Threads => {
     const all = get(threads);
-    return all.some(isBotThread) ? all.filter((thread) => !isBotThread(thread)) : all;
+    return all.some(isBotChat) ? all.filter((thread) => !isBotChat(thread)) : all;
   }).pipe(
     Atom.withEquality<Threads>(
       (a, b) => a.length === b.length && a.every((thread, index) => thread === b[index]),

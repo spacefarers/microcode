@@ -210,7 +210,7 @@ function setup(failedBaseRef: string | null) {
       collapsedFileKeysByScopeKey: {},
       knownFileKeysByScopeKey: {},
     });
-    useRightPanelStore.setState({ byThreadKey: {}, threadPanelVisibilityByThreadKey: {} });
+    useRightPanelStore.setState({ byThreadKey: {} });
     useComposerDraftStore.setState({
       draftsByThreadKey: {},
       draftThreadsByThreadKey: {},

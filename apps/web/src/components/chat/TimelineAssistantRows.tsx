@@ -35,20 +35,12 @@ import { TimelineRowCtx, TimelineRowActivityCtx, type TimelineRow } from "./time
 import { MESSAGE_HEADING_LEVEL, MessageAuthorHeading } from "./TimelineRowParts";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { BotMessageFooter, useInBotChat } from "../../fork/BotChat"; // microcode
-import {
-  NewAnswerMark,
-  TeammateChoices,
-  TeammateFooter,
-  useInTeammateChat,
-  useTeammateText,
-} from "../../fork/Teammate"; // microcode
 import { BotHighlightLabel, botHighlightClass, useBotHighlight } from "../../fork/BotHighlight"; // microcode
 
 export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" }> }) {
   const ctx = use(TimelineRowCtx);
   const gt = useGT();
   const inBotChat = useInBotChat(); // microcode
-  const inTeammateChat = useInTeammateChat(); // microcode
   // The timeline holds a streaming message's row while only its text grows.
   const liveText = useAssistantMessageText(
     row.message.streaming ? ctx.threadRef : null,
@@ -63,16 +55,13 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
     emptyResponse && !row.suppressEmptyResponse ? gt`(empty response)` : text,
     row.message, // microcode
   );
-  const messageText = useTeammateText(row.message, text) ?? shown.text; // microcode
+  const messageText = shown.text; // microcode
 
   return (
     <>
-      <div
-        className={cn("relative min-w-0 px-1 py-0.5", !inTeammateChat && botHighlightClass(shown))}
-      >
-        <NewAnswerMark message={row.message} /> {/* microcode */}
+      <div className={cn("relative min-w-0 px-1 py-0.5", botHighlightClass(shown))}>
         <MessageAuthorHeading>T3 Code</MessageAuthorHeading>
-        {inTeammateChat ? null : <BotHighlightLabel shown={shown} /> /* microcode */}
+        <BotHighlightLabel shown={shown} /> {/* microcode */}
         <div
           data-thread-find-text="true"
           ref={readAloudHighlightRoot(readAloudId)}
@@ -131,23 +120,7 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
             />
           </AssistantCitationSource>
         </div>
-        <TeammateChoices message={row.message} /> {/* microcode */}
-        {inTeammateChat ? ( // microcode: one line says it all, and its actions show on hover
-          <TeammateFooter message={row.message}>
-            {row.showAssistantMeta ? (
-              <AssistantMessageMeta
-                className="ms-1 -my-1"
-                projectedItem={row.projectedItem}
-                message={row.message}
-                showCopyButton={row.showAssistantCopyButton}
-                copyStreaming={row.assistantCopyStreaming}
-                hideTime
-              />
-            ) : null}
-          </TeammateFooter>
-        ) : (
-          <BotMessageFooter message={row.message} />
-        )}
+        <BotMessageFooter message={row.message} /> {/* microcode */}
         {!row.showAssistantMeta &&
         !row.assistantMetaBelow &&
         row.projectedItem?.item.status === "interrupted" ? (
@@ -155,7 +128,7 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
             <AssistantStatusBadge status="interrupted" />
           </div>
         ) : null}
-        {row.showAssistantMeta && !inTeammateChat /* microcode */ ? (
+        {row.showAssistantMeta ? (
           <AssistantMessageMeta
             className={cn("mt-1.5", inBotChat && "-mb-3")} // microcode
             projectedItem={row.projectedItem}
@@ -301,7 +274,6 @@ function AssistantMessageMeta({
   showCopyButton,
   copyStreaming,
   alwaysVisible = false,
-  hideTime = false, // microcode
 }: {
   className?: string;
   projectedItem?: Extract<TimelineRow, { kind: "message" }>["projectedItem"];
@@ -309,7 +281,6 @@ function AssistantMessageMeta({
   showCopyButton: boolean;
   copyStreaming: boolean;
   alwaysVisible?: boolean;
-  hideTime?: boolean; // microcode
 }) {
   const ctx = use(TimelineRowCtx);
   const m = useMessages();
@@ -341,7 +312,7 @@ function AssistantMessageMeta({
       {!copyStreaming && message.text?.trim() && (
         <ReadAloudButton id={`${ctx.routeThreadKey}:${message.id}`} text={message.text} />
       )}
-      {!message.streaming && !hideTime /* microcode */ && (
+      {!message.streaming && (
         <SharedTooltipTrigger
           render={<p className="text-muted-foreground text-xs tabular-nums" />}
           label={formatChatTimestampTooltip(message.updatedAt, ctx.timestampFormat, m)}

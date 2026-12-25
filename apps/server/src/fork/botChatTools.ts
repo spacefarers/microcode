@@ -55,7 +55,7 @@ const BotSendTool = Tool.make("bot_send", {
   .annotate(Tool.Meta, { "anthropic/alwaysLoad": true })
   .annotate(Tool.Destructive, false)
   .annotate(Tool.OpenWorld, false)
-  .annotate(McpSchema.EnabledWhen, McpInvocationContext.plainBotChatOnly);
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.botChatOnly);
 
 const BotEditTool = Tool.make("bot_edit", {
   description:
@@ -76,17 +76,17 @@ const BotEditTool = Tool.make("bot_edit", {
 /** Offered to a bot that has switched to them, so no other thread's tool list changes. */
 export const BotChatToolkit = Toolkit.make(BotSendTool, BotEditTool);
 
-export const refuse = (message: string) =>
+const refuse = (message: string) =>
   new OrchestratorMcpFailure({ code: "invalid_request", message });
 
 /** The thread service as the reads of `botChatRecord.ts`. */
-export const readsOf = ({ getThreadRecords, getTurnItem }: Threads) => ({
+const readsOf = ({ getThreadRecords, getTurnItem }: Threads) => ({
   getThreadRecords,
   getTurnItem: (input: Parameters<Threads["getTurnItem"]>[0]) =>
     getTurnItem(input).pipe(Effect.map((found) => found?.item)),
 });
 
-export const recordChat = Effect.fnUntraced(function* (
+const recordChat = Effect.fnUntraced(function* (
   threads: Threads,
   threadId: ThreadId,
   messageId: MessageId,
@@ -113,11 +113,7 @@ const inBotChat = Effect.fnUntraced(function* () {
 });
 
 /** The message a call names, or a refusal the bot can act on. */
-export const named = Effect.fnUntraced(function* (
-  threads: Threads,
-  threadId: ThreadId,
-  handle: string,
-) {
+const named = Effect.fnUntraced(function* (threads: Threads, threadId: ThreadId, handle: string) {
   const messageId = yield* resolveHandle(threads, threadId, handle).pipe(
     Effect.mapError(unavailable),
   );
@@ -158,6 +154,10 @@ const send = Effect.fn("BotChat.send")(function* (input: BotSendInput, activeRun
   const last = inOrder.findLast((item) => item.type === "assistant_message" && item.chat?.sent);
   if (last?.type === "assistant_message" && last.text === text && last.chat?.replyTo === replyTo)
     return { messageId: handleOf(last.messageId) };
+  const relay =
+    replyTo !== undefined &&
+    (yield* chatItem(readsOf(threads), threadId, replyTo).pipe(Effect.mapError(unavailable)))?.chat
+      ?.relay === true;
   const random = yield* SecureRandom.SecureRandom;
   const messageId = MessageId.make(`${BOT_MESSAGE_PREFIX}${yield* random.uuidV4()}`);
   yield* recordChat(threads, threadId, messageId, {
@@ -166,6 +166,7 @@ const send = Effect.fn("BotChat.send")(function* (input: BotSendInput, activeRun
     text,
     chat: {
       sent: true,
+      ...(relay ? { relay: true as const, read: true as const } : {}),
       ...(replyTo === undefined ? {} : { replyTo }),
       ...(input.choices === undefined || input.choices.length === 0
         ? {}
@@ -222,7 +223,12 @@ export const placeUnsent = Effect.fn("BotChat.placeUnsent")(function* (
       yield* recordChat(threads, threadId, item.messageId, {
         type: "place",
         replyTo,
-        ...(hadPlace?.(item.messageId, item.chat?.replyTo) === false ? { read: true } : {}),
+        ...(items.some(
+          (entry) =>
+            entry.type === "user_message" && entry.chat?.relay && entry.messageId === replyTo,
+        ) || hadPlace?.(item.messageId, item.chat?.replyTo) === false
+          ? { read: true }
+          : {}),
       });
     placed.set(item.messageId, replyTo);
   }

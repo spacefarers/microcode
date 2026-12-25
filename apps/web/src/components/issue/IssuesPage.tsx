@@ -1,3 +1,4 @@
+// microcode: Use the shared chat layout without a workspace panel
 import { useAtom, useAtomValue } from "@effect/atom-react";
 import {
   applyIssueContinuations,
@@ -776,14 +777,9 @@ export function IssuesPage() {
             >
               <PanelLayoutControls
                 showTerminalControl={false}
-                showThreadPanelControl={false}
                 terminalAvailable={false}
                 terminalOpen={false}
                 terminalShortcutLabel={null}
-                threadPanelOpen={false}
-                threadPanelPresentation="inline"
-                threadPanelShortcutLabel={null}
-                onToggleThreadPanel={() => undefined}
                 rightPanelAvailable={panelSurface !== null}
                 rightPanelOpen={rightPanelState.isOpen}
                 rightPanelShortcutLabel={shortcutLabelForCommand(keybindings, "rightPanel.toggle")}

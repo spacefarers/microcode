@@ -54,8 +54,6 @@ export class BotChatMode extends Context.Service<
     /** Called as a turn starts, before its process does. */
     readonly atTurnStart: (
       thread: Pick<OrchestrationV2AppThread, "id" | "providerInstanceId">,
-      /** It has no other way to speak, as the teammate has none. */
-      always?: boolean,
     ) => Effect.Effect<boolean>;
   }
 >()("t3/fork/botChatMode") {}
@@ -100,9 +98,9 @@ const make = Effect.gen(function* () {
   return BotChatMode.of({
     isOn: (threadId) => switched.has(threadId),
     atTurnStart: Effect.fn("BotChatMode.atTurnStart")(
-      function* ({ id }, always = false) {
+      function* ({ id }) {
         if (switched.has(id)) return true;
-        if (!always && !(yield* isFree(id))) return false;
+        if (!(yield* isFree(id))) return false;
         // Saved first: a bot that switched and forgot would lose its cache again after a restart.
         yield* saving.withPermits(1)(
           encodeSwitched([...switched, id]).pipe(

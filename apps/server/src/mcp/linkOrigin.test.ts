@@ -57,7 +57,8 @@ import * as DocumentText from "../provider/DocumentText.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as McpHttpServer from "./McpHttpServer.ts";
 import * as McpInvocationContext from "./McpInvocationContext.ts";
-import { botGroup } from "@t3tools/shared/fork/threadBots"; // microcode
+import { botDirectory } from "../fork/botDirectory.ts"; // microcode
+import { botGroup, PRIMARY_BOT_NAME } from "@t3tools/shared/fork/threadBots"; // microcode
 import * as SpawnGroup from "./spawnGroup.ts";
 import { reportRecipients } from "../fork/botThreadMoves.ts"; // microcode
 
@@ -144,6 +145,7 @@ const makeTestLayer = () => {
               interactionMode: input.interactionMode,
               branch: null,
               worktreePath: null,
+              ...(input.group === undefined ? {} : { group: input.group }),
               ...(input.linkOrigin === undefined ? {} : { linkOrigin: input.linkOrigin }),
               ...(input.delegatedFrom === undefined ? {} : { delegatedFrom: input.delegatedFrom }),
               createdBy: input.createdBy,
@@ -461,55 +463,6 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
       // Reads are not fenced.
       const read = yield* call(laptop, "t3_thread_read", { threadId: users });
       assert.equal(read.isError, false);
-    }),
-  );
-
-  // microcode: a pre-teammate client sends back the group without its new field.
-  it.effect("keeps one teammate through old clients' edits and competing drafts", () =>
-    Effect.gen(function* () {
-      const engine = yield* Orchestrator.OrchestratorV2;
-      const create = (id: string, group: ThreadGroup) =>
-        engine.dispatch({
-          type: "thread.create",
-          commandId: CommandId.make(`create:${id}`),
-          threadId: ThreadId.make(id),
-          projectId,
-          title: group.name,
-          modelSelection: { instanceId, model: "gpt-5" },
-          runtimeMode: "full-access",
-          interactionMode: "default",
-          branch: null,
-          worktreePath: null,
-          createdBy: "user",
-          creationSource: "web",
-          group,
-        });
-      const bot = botGroup("Operations")!;
-      const teammate = { ...botGroup("Assistant")!, teammate: true as const };
-      yield* create("original", bot);
-      yield* Effect.flip(create("collision", { ...bot, teammate: true }));
-      const competing = yield* Effect.forEach(
-        ["first", "second"],
-        (id) => create(id, { ...teammate, id }).pipe(Effect.result),
-        { concurrency: "unbounded" },
-      );
-      assert.equal(competing.filter((r) => r._tag === "Success").length, 1);
-      const { threads } = yield* engine.getShellSnapshot();
-      const main = threads.find(({ group }) => group?.teammate)!;
-      const edit = (threadId: ThreadId, group: ThreadGroup | null, id: string) =>
-        engine.dispatch({
-          type: "thread.group.set",
-          commandId: CommandId.make(id),
-          threadId,
-          group,
-        });
-      const old = { ...botGroup("Renamed")!, id: main.group!.id };
-      yield* edit(main.id, old, "legacy:rename");
-      yield* Effect.flip(edit(main.id, null, "legacy:ungroup"));
-      yield* Effect.flip(edit(ThreadId.make("original"), { ...bot, teammate: true }, "convert"));
-      yield* Effect.flip(create("old-draft", old));
-      assert.deepEqual((yield* engine.getThreadShell(main.id))?.group, { ...old, teammate: true });
-      assert.deepEqual((yield* engine.getThreadShell(ThreadId.make("original")))?.group, bot);
     }),
   );
 
@@ -865,6 +818,75 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
       // Off again: the threads keep their group, and no result shows it.
       assert.isFalse("group" in (yield* listed(agent(false))));
       assert.deepEqual(yield* groupOf(parent), shared);
+      yield* setGroup(parent, null);
+      // microcode: a primary bot can hand work to another bot without launching a second copy.
+      const primary = botGroup(PRIMARY_BOT_NAME)!;
+      yield* setGroup(parent, primary);
+      const scope = { ...agent(false), botConversation: true, primaryBot: true };
+      assert.isTrue((yield* offered(scope)).some((tool) => tool.name === "bot_create"));
+      assert.isFalse((yield* offered(agent(false))).some((tool) => tool.name === "bot_create"));
+      const create = {
+        name: "Builds",
+        instructions: "Own the build pipeline.",
+        projectId,
+        clientRequestId: "builds",
+      };
+      const made = yield* call(scope, "bot_create", create);
+      assert.equal(made.isError, false, JSON.stringify(made.content));
+      const { threadId: builds } = made.structuredContent as { threadId: ThreadId };
+      assert.equal((yield* groupOf(builds))?.instructions, create.instructions);
+      assert.deepEqual(
+        (yield* call(scope, "bot_create", create)).structuredContent,
+        made.structuredContent,
+      );
+      assert.isTrue(
+        (yield* call(scope, "bot_create", { ...create, clientRequestId: "another" })).isError,
+      );
+      assert.include(yield* botDirectory(projections, parent), create.instructions);
+      yield* setGroup(builds, { ...botGroup("Builds")!, instructions: "Release reviews" });
+      const updated = yield* botDirectory(projections, parent);
+      assert.include(updated, "Release reviews");
+      assert.notInclude(updated, create.instructions);
+      assert.equal(yield* botDirectory(projections, builds), "");
+      const send = {
+        threadId: builds,
+        message: "Review the build.",
+        clientRequestId: "one-request",
+      };
+      const result = yield* call(scope, "t3_thread_send", send);
+      assert.equal(result.isError, false, JSON.stringify(result.content));
+      yield* call(scope, "t3_thread_send", send);
+      const handoff = (yield* projections.getThreadRecords(builds, ["messages"])).messages;
+      assert.equal(handoff.length, 1);
+      assert.equal(handoff[0]?.chat?.relay, true);
+      assert.equal(handoff[0]?.senderThreadId, parent);
+      assert.equal(handoff[0]?.chat?.relayReplyTo, "message:groups-parent");
+      const second = yield* call(scope, "t3_thread_send", {
+        ...send,
+        message: "Check the release notes.",
+        clientRequestId: "second-request",
+      });
+      assert.isFalse(second.isError === true);
+      const requests = (yield* projections.getThreadRecords(builds, ["messages"])).messages;
+      assert.equal(requests.length, 2);
+      assert.equal(requests[1]?.chat?.relayReplyTo, "message:groups-parent");
+      const manual = yield* launch(claudeCode, "Manual");
+      assert.equal((yield* groupOf(manual))?.id, primary.id);
+      const other = { ...agent(false), thread: { ...scope.thread!, threadId: builds } };
+      assert.isTrue(
+        String(
+          yield* call(other, "bot_create", { ...create, clientRequestId: "other" }).pipe(
+            Effect.flip,
+          ),
+        ).includes("not found"),
+      );
+      assert.isTrue((yield* call(other, "t3_thread_send", { ...send, threadId: parent })).isError);
+      const work = yield* launch(other, "Test the build", { message: "Run it." });
+      assert.equal((yield* groupOf(work))?.id, botGroup("Builds")!.id);
+      yield* setGroup(work, null);
+      assert.equal((yield* groupOf(work))?.id, primary.id);
+      yield* setGroup(parent, null).pipe(Effect.flip);
+      assert.deepEqual(yield* groupOf(parent), primary);
     }),
   );
 

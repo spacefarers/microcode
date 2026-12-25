@@ -12,7 +12,6 @@ import {
   withPullRequestUrlHost,
   selectActiveRightPanel,
   selectActiveRightPanelSurface,
-  selectThreadPanelOpen,
   selectThreadRightPanelState,
   useRightPanelStore,
 } from "./rightPanelStore";
@@ -24,7 +23,6 @@ beforeEach(() => {
   useClosedViewStore.setState({ entries: [] });
   useRightPanelStore.setState({
     byThreadKey: {},
-    threadPanelVisibilityByThreadKey: {},
     terminalObservationsByThreadKey: {},
     userActionRevisionByThreadKey: {},
     closeRevisionByThreadKey: {},
@@ -365,24 +363,6 @@ describe("rightPanelStore", () => {
       false,
     );
     expect(activePanel()).toBeNull();
-  });
-
-  it("closes an open thread details popover when opening a thread tab while the panel is open", () => {
-    const store = useRightPanelStore.getState();
-    const popoverOpen = () =>
-      selectThreadPanelOpen(
-        useRightPanelStore.getState().threadPanelVisibilityByThreadKey,
-        refA,
-        "popover",
-      );
-    store.open(refA, "subagents");
-    store.setThreadPanelOpen(refA, "popover", true);
-    expect(popoverOpen()).toBe(true);
-    store.openThread(refA, ThreadId.make("child-1"));
-    expect(popoverOpen()).toBe(false);
-    expect(selectActiveRightPanelSurface(useRightPanelStore.getState().byThreadKey, refA)?.id).toBe(
-      "thread:child-1",
-    );
   });
 
   it("keeps saved linked threads it can show and drops surfaces it cannot", () => {

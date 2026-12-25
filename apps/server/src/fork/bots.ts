@@ -1,5 +1,6 @@
 import {
   CommandId,
+  isListedThreadLineage,
   MessageId,
   type OrchestrationV2Run,
   type OrchestrationV2ThreadShell,
@@ -7,15 +8,13 @@ import {
   type RuntimeRequestId,
   type ThreadId,
 } from "@t3tools/contracts";
-import { isSilent } from "@t3tools/shared/fork/botChat";
-import { asksQuestion, isBotConversation } from "@t3tools/shared/fork/botHighlight";
-import { isTeammatesThread } from "@t3tools/shared/fork/teammate";
-import { botMain, isBotGroup } from "@t3tools/shared/fork/threadBots";
+import { BOT_MESSAGE_PREFIX } from "@t3tools/shared/fork/botChat";
+import { isBotConversation } from "@t3tools/shared/fork/botHighlight";
+import { botMain, isBotGroup, isPrimaryBot } from "@t3tools/shared/fork/threadBots";
 import { formatThreadLink } from "@t3tools/shared/threadLinks";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -30,13 +29,13 @@ import * as ThreadManagementService from "../orchestration-v2/ThreadManagementSe
 import { forkParked } from "../serverActivation.ts";
 import { answerOfRun, makeFollowBotChat } from "./botChatEvents.ts";
 import * as BotChatMode from "./botChatMode.ts";
-import { workPlace } from "./botChatPlaces.ts";
+import { itemsOfRun, workPlace } from "./botChatPlaces.ts";
+import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
 import { recordBotNotes } from "./botNotes.ts";
+import { defaultOwner } from "./botDirectory.ts";
 import { reportRecipients } from "./botThreadMoves.ts";
 import { placeQuestions, QUESTION_REMINDER_PREFIX, startQuestions } from "./botQuestions.ts";
 import { settleSecretCard } from "./botSecretCards.ts";
-import { SubjectStore } from "./subjects.ts";
-import { passOn } from "./teammateAnswers.ts";
 import { followsUnsettledWake, threadWakeId, wakesAgain } from "./threadWakes.ts";
 
 const ENDED: ReadonlySet<OrchestrationV2Run["status"]> = new Set([
@@ -102,14 +101,14 @@ export const layerRuntimePolicy = Layer.effect(
         );
         if (!main) return policy;
         const { name, instructions } = group;
-        const chat = yield* mode.atTurnStart(input.thread, group.teammate === true);
+        const chat = yield* mode.atTurnStart(input.thread);
         return {
           ...policy,
           bot: {
             name,
+            ...(isPrimaryBot(group) && !input.thread.linkOrigin ? { primary: true as const } : {}),
             ...(instructions ? { instructions } : {}),
             ...(chat ? { chat: true as const } : {}),
-            ...(group.teammate === true ? { teammate: true as const } : {}),
           },
         };
       }),
@@ -153,7 +152,6 @@ const reportText = (
 /** Wakes a bot with the result when a thread it launched or messaged finishes. */
 const makeReports = Effect.gen(function* () {
   const engine = yield* Orchestrator.OrchestratorV2;
-  const store = yield* Effect.serviceOption(SubjectStore);
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   const sql = yield* SqlClient.SqlClient;
   const environmentId = yield* ServerEnvironment.ServerEnvironment.pipe(
@@ -202,7 +200,13 @@ const makeReports = Effect.gen(function* () {
     run: OrchestrationV2Run,
     depth = 0,
   ): Effect.fn.Return<
-    { direct: boolean; bots: ThreadId[]; compaction: boolean; requestedAt: DateTime.Utc },
+    {
+      direct: boolean;
+      bots: ThreadId[];
+      compaction: boolean;
+      requestedAt: DateTime.Utc;
+      relay?: { sender: ThreadId; replyTo: MessageId | undefined } | undefined;
+    },
     ReadError
   > {
     const none = {
@@ -238,6 +242,10 @@ const makeReports = Effect.gen(function* () {
             message.linkedSender !== undefined ||
             message.scheduledTaskId !== undefined),
       );
+      const request = requests.find((message) => message.chat?.relay && message.senderThreadId);
+      const relay = request?.senderThreadId
+        ? { sender: request.senderThreadId, replyTo: request.chat?.relayReplyTo }
+        : undefined;
       const senders: ThreadId[] = [];
       for (const { senderThreadId: id } of requests)
         if (id !== undefined && id !== threadId) senders.push(id);
@@ -251,6 +259,7 @@ const makeReports = Effect.gen(function* () {
           reportsAbout.length > 0 ||
           messages.some((message) => message.id.startsWith(QUESTION_REMINDER_PREFIX)),
         senders,
+        relay,
       };
     });
     let asked = yield* askersOf(run.id);
@@ -278,7 +287,7 @@ const makeReports = Effect.gen(function* () {
       if (asker !== null && asker.archivedAt === null && (yield* isBotMain(projections, asker)))
         bots.push(id);
     }
-    return { direct, bots, compaction: false, requestedAt };
+    return { direct, bots, compaction: false, requestedAt, relay: asked.relay };
   });
 
   /** The bot's other open threads, so it can send follow-ups to the one that knows the area. */
@@ -309,10 +318,12 @@ const makeReports = Effect.gen(function* () {
     text: string,
     outcome: "completed" | "failed" | "cancelled" | "updated",
     summary: string,
+    topic?: MessageId,
   ) {
-    const asked = yield* askingRun(bot, about);
+    const asked = topic === undefined ? yield* askingRun(bot, about) : undefined;
     const replyTo =
-      asked === undefined ? undefined : yield* workPlace(projections, bot, asked as RunId, about);
+      topic ??
+      (asked === undefined ? undefined : yield* workPlace(projections, bot, asked as RunId, about));
     // Ids name what happened, so telling a bot twice changes nothing.
     yield* engine.dispatch({
       ...(replyTo === undefined ? {} : { chat: { replyTo } }),
@@ -379,9 +390,19 @@ const makeReports = Effect.gen(function* () {
     function* (threadId: ThreadId, run: OrchestrationV2Run) {
       // A delegated task reports to its parent by itself.
       if (!ENDED.has(run.status) || run.delegatedTaskId !== undefined) return;
-      const { direct, bots: asked, requestedAt } = yield* askingBots(threadId, run);
+      const { direct, bots: asked, requestedAt, relay } = yield* askingBots(threadId, run);
       const thread = yield* projections.getThreadShell(threadId);
       if (thread === null) return;
+      // .34 could have already posted the worker's answer in the owner's chat.
+      // A restart must not also wake the owner to report that same answer.
+      if (thread.group?.teammate && thread.group.launched) {
+        for (const bot of asked) {
+          const { messages } = yield* projections.getThreadRecords(bot, ["messages"], {
+            messageIds: [MessageId.make(`${BOT_MESSAGE_PREFIX}answer:${run.id}`)],
+          });
+          if (messages.some(({ chat }) => chat?.from === threadId)) return;
+        }
+      }
       const { bots, handedOver } = yield* reportRecipients(
         projections,
         thread,
@@ -400,15 +421,22 @@ const makeReports = Effect.gen(function* () {
         paused = "background";
       }
       if (yield* wakesAgain(sql, threadId)) paused ??= "asleep";
-      const isTeammates = isTeammatesThread(thread.group);
       // The bot heard about this work when the request's own run paused; the run that ends it reports.
-      // A question of the teammate's thread is for the user, who has not heard it.
-      if (
-        paused !== null &&
-        !direct &&
-        !(isTeammates && asksQuestion(yield* answerOfRun(projections, threadId, run.id)))
-      )
-        return;
+      if (paused !== null && (!direct || relay)) return;
+      // A bot's acknowledgement is not the answer. Its worker will wake it with the result.
+      if (relay && run.status === "completed") {
+        const items = yield* itemsOfRun(projections, threadId, run.id);
+        if (
+          items.some(
+            (item) =>
+              item.type === "thread_created" ||
+              (item.type === "dynamic_tool" &&
+                item.status === "completed" &&
+                /^t3_thread_(?:launch|send)$/.test(resolveT3McpToolId(item.toolName) ?? "")),
+          )
+        )
+          return;
+      }
       const { messages } = yield* projections.getThreadRecords(threadId, ["messages"], {
         messageRoles: ["assistant"],
         messageRunIds: [run.id],
@@ -436,21 +464,7 @@ const makeReports = Effect.gen(function* () {
                   .join("\n\n")
             ).slice(-RESULT_MAX_CHARS);
       // A later run that said nothing, such as a wake that found nothing new, has nothing to report.
-      if (!direct && (answer === "" || (isTeammates && isSilent(answer)))) return;
-      if (
-        Option.isSome(store) &&
-        (yield* passOn(
-          { projections, store: store.value, dispatch: engine.dispatch },
-          thread,
-          run,
-          {
-            text: paused === null ? answer : last,
-            goesOn: paused !== null,
-            completed: outcome === "completed",
-          },
-        ))
-      )
-        return;
+      if (!direct && answer === "") return;
       if (paused === null && isBotGroup(thread.group))
         yield* recordBotNotes(thread.group, answer, thread.title).pipe(
           Effect.catchCause((cause) => Effect.logWarning("Could not save a bot's notes", cause)),
@@ -480,6 +494,7 @@ const makeReports = Effect.gen(function* () {
               ? outcome
               : "cancelled",
           `${thread.title}: ${paused === null ? outcome : "still working"}`,
+          relay?.sender === bot ? relay.replyTo : undefined,
         );
     },
     (effect, threadId) =>
@@ -498,7 +513,7 @@ const makeReports = Effect.gen(function* () {
       });
       const run = runs.at(-1);
       if (run === undefined || run.delegatedTaskId !== undefined) return;
-      const { bots: asked, requestedAt } = yield* askingBots(threadId, run);
+      const { bots: asked, requestedAt, relay } = yield* askingBots(threadId, run);
       const thread = yield* projections.getThreadShell(threadId);
       if (thread === null) return;
       const { bots, handedOver } = yield* reportRecipients(
@@ -522,6 +537,7 @@ const makeReports = Effect.gen(function* () {
               : `${link} is stuck until the user approves something there. You cannot approve it: tell the user, with the link.`),
           "updated",
           `${thread.title}: needs an answer`,
+          relay?.sender === bot ? relay.replyTo : undefined,
         );
     },
     (effect, threadId) =>
@@ -536,13 +552,21 @@ const makeReports = Effect.gen(function* () {
     const since = DateTime.toEpochMillis(yield* DateTime.now) - MISSED_REPORT_HOURS * 3_600_000;
     const { threads } = yield* projections.getShellSnapshot({ location: "active" });
     for (const thread of threads) {
-      if (!isBotGroup(thread.group) || thread.group.launched !== true) continue;
+      if (!isBotGroup(thread.group) || (!thread.group.launched && isPrimaryBot(thread.group)))
+        continue;
       const { runs } = yield* projections.getThreadRecords(thread.id, ["runs"], {
         latestRunLimit: 1,
       });
       const run = runs.at(-1);
-      if (run?.completedAt && DateTime.toEpochMillis(run.completedAt) >= since)
+      if (run?.completedAt && DateTime.toEpochMillis(run.completedAt) >= since) {
+        if (!thread.group.launched) {
+          const { messages } = yield* projections.getThreadRecords(thread.id, ["messages"], {
+            messageIds: [run.userMessageId],
+          });
+          if (!messages.some(({ chat }) => chat?.relay)) continue;
+        }
         yield* report(thread.id, run);
+      }
     }
   }).pipe(
     Effect.catchCause((cause) =>
@@ -551,6 +575,44 @@ const makeReports = Effect.gen(function* () {
   );
 
   return { report, reportQuestion, reportMissed };
+});
+
+// File the old, unowned work once, without a handover stamp or a new message.
+const fileExisting = Effect.fn("Bots.fileExisting")(function* (
+  store: ProjectionStore.ProjectionStoreV2Shape,
+  threads: ThreadManagementService.ThreadManagementService["Service"],
+) {
+  const primary = yield* defaultOwner(store);
+  if (!primary) return;
+  const sql = yield* SqlClient.SqlClient;
+  const { threads: existing } = yield* store.getShellSnapshot({ location: "active" });
+  for (const thread of existing) {
+    if (isBotGroup(thread.group) || thread.linkOrigin || !isListedThreadLineage(thread.lineage))
+      continue;
+    // A later follow-up from a bot is not the launch. Check only the first message.
+    const sender =
+      thread.lineage.parentThreadId ??
+      (yield* sql<{ sender: ThreadId | null }>`
+      SELECT json_extract(payload_json, '$.senderThreadId') AS sender
+      FROM orchestration_v2_projection_messages
+      WHERE thread_id = ${thread.id} AND role = 'user'
+      ORDER BY created_at ASC LIMIT 1
+    `)[0]?.sender;
+    const group = sender ? ((yield* defaultOwner(store, sender)) ?? primary) : primary;
+    yield* threads
+      .dispatch({
+        type: "thread.group.set",
+        commandId: CommandId.make(`bot-owner:${thread.id}:${group.id}`),
+        threadId: thread.id,
+        group,
+        expectedGroup: thread.group ?? null,
+      })
+      .pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning("Could not file existing thread", { cause }),
+        ),
+      );
+  }
 });
 
 export const startReports = Effect.gen(function* () {
@@ -589,6 +651,11 @@ export const startReports = Effect.gen(function* () {
       const followed = follow(event);
       return followed === null ? Effect.void : Effect.forkChild(followed);
     }).pipe(Effect.catchCause((cause) => Effect.logWarning("Bot chat stream failed", { cause }))),
+  );
+  yield* forkParked(
+    fileExisting(projections, threads).pipe(
+      Effect.catchCause((cause) => Effect.logWarning("Could not file existing threads", { cause })),
+    ),
   );
   yield* forkParked(reportMissed);
   yield* forkParked(catchUp);

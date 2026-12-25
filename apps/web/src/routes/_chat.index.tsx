@@ -1,14 +1,9 @@
-import { useAtomValue } from "@effect/atom-react"; // microcode
-import { shownTeammatesAtom } from "../fork/SidebarTeammate"; // microcode
 import { workspaceAreaProps } from "../lib/workspaceFocus";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { deadlineAfter } from "@t3tools/client-runtime/clock";
-import {
-  scopedThreadKey,
-  scopeThreadRef,
-  scopeProjectRef,
-} from "@t3tools/client-runtime/environment";
-import { createFileRoute, Navigate, useRouter } from "@tanstack/react-router"; // microcode: Navigate
+import { scopeProjectRef } from "@t3tools/client-runtime/environment";
+import { listBots, isPrimaryBot } from "@t3tools/shared/fork/threadBots"; // microcode
+import { createFileRoute, Navigate, useRouter } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
@@ -49,15 +44,22 @@ function ChatIndexRouteView() {
   return <IndexLanding />;
 }
 
-// microcode: with a teammate the app opens on its conversation, not on a new thread
+// microcode: keep the ordinary draft landing for environments without a main bot.
 function IndexLanding() {
-  const shown = useAtomValue(shownTeammatesAtom);
-  const teammate = useVisibleThreadShells().find(({ environmentId, id }) =>
-    shown.has(scopedThreadKey(scopeThreadRef(environmentId, id))),
+  const threads = useVisibleThreadShells();
+  const connected = useConnectedEnvironmentIds();
+  const bot = listBots(threads).find(
+    ({ group, main, archived }) =>
+      !archived && isPrimaryBot(group) && connected.includes(main.environmentId),
   );
-  if (teammate === undefined) return <IndexDraftLanding />;
-  const params = { environmentId: teammate.environmentId, threadId: teammate.id };
-  return <Navigate to="/$environmentId/$threadId" params={params} replace />;
+  if (!bot) return <IndexDraftLanding />;
+  return (
+    <Navigate
+      to="/$environmentId/$threadId"
+      params={{ environmentId: bot.main.environmentId, threadId: bot.main.id }}
+      replace
+    />
+  );
 }
 
 function IndexDraftLanding() {

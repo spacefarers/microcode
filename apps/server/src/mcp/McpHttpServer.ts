@@ -106,8 +106,6 @@ import * as BotChatMode from "../fork/botChatMode.ts"; // microcode
 import * as BotChatTools from "../fork/botChatTools.ts"; // microcode
 import * as CloseQuestion from "../fork/closeQuestion.ts"; // microcode
 import * as PageUser from "../fork/pageUser.ts"; // microcode
-import * as TeammateTools from "../fork/teammateTools.ts"; // microcode
-import { TEAMMATE_TOOLS } from "../fork/codexBotContext.ts"; // microcode
 import * as RetireAutomations from "../fork/retireAutomations.ts"; // microcode
 import { OrchestratorToolkit } from "./toolkits/orchestrator/tools.ts";
 import * as PreviewHandlers from "./toolkits/preview/handlers.ts";
@@ -138,8 +136,8 @@ import { HtmlPreviewTool, HtmlPreviewToolkit, HtmlRenderToolkit } from "./toolki
 import { MCP_HTTP_PATH } from "../httpCors.ts";
 import { requestUrl } from "../requestUrl.ts";
 import { routineSpan } from "@t3tools/shared/observability";
+import { isPrimaryBot } from "@t3tools/shared/fork/threadBots"; // microcode
 import { isBotConversation } from "@t3tools/shared/fork/botHighlight"; // microcode
-import { isTeammate, isTeammatesThread } from "@t3tools/shared/fork/teammate"; // microcode
 
 const mcpResourceMetadataUrl = (request: HttpServerRequest.HttpServerRequest) =>
   requestUrl(request).pipe(
@@ -386,17 +384,13 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
   // microcode: one indexed read
   const lookupBotConversation = (threadId: ThreadId | undefined) =>
     threadId === undefined || Option.isNone(projections)
-      ? Effect.succeed({ isBot: false, teammate: undefined })
+      ? Effect.succeed({ botConversation: false, primaryBot: false })
       : projections.value.getThreadShell(threadId).pipe(
           Effect.map((thread) => ({
-            isBot: isBotConversation(thread?.group),
-            teammate: isTeammate(thread?.group)
-              ? ("own" as const)
-              : isTeammatesThread(thread?.group)
-                ? ("thread" as const)
-                : undefined,
+            botConversation: isBotConversation(thread?.group),
+            primaryBot: isPrimaryBot(thread?.group) && !thread?.linkOrigin,
           })),
-          Effect.orElseSucceed(() => ({ isBot: false, teammate: undefined })),
+          Effect.orElseSucceed(() => ({ botConversation: false, primaryBot: false })),
         );
   const keepsScheduling = yield* RetireAutomations.makeKeepsScheduling; // microcode
   const lookupScope = yield* Effect.scope;
@@ -503,10 +497,7 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
     const forge =
       limited.thread === undefined ? undefined : yield* lookupForge(limited.thread.threadId);
     const toolExposure = parseMcpToolExposureMode(request.headers[MCP_TOOL_EXPOSURE_HEADER]);
-    // microcode
-    const { isBot: botConversation, teammate } = yield* lookupBotConversation(
-      limited.thread?.threadId,
-    );
+    const { botConversation, primaryBot } = yield* lookupBotConversation(limited.thread?.threadId); // microcode
     return {
       ...limited,
       questionCursor:
@@ -519,8 +510,8 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
       // microcode: a bot's conversation sorts threads under it with Thread groups off too
       threadGroups: threadGroups || botConversation,
       botConversation, // microcode
+      primaryBot, // microcode
       botChat: botConversation && isBotChatOn(limited.thread?.threadId), // microcode
-      teammate, // microcode
       // microcode
       keepsScheduling:
         limited.thread !== undefined && (yield* keepsScheduling(limited.thread.threadId)),
@@ -1166,6 +1157,7 @@ const registerHtmlPreview = Effect.fn("McpHttpServer.registerHtmlPreview")(funct
 const HANDOFF_TOOLS: ReadonlySet<string> = new Set([
   "delegate_task",
   "create_threads",
+  "bot_create", // microcode
   "t3_thread_launch",
   "t3_thread_send",
   "t3_thread_send_attachments",
@@ -1686,8 +1678,6 @@ export const layerCloseQuestionToolkit = servedToolkitRegistration(
 const layerBotChatToolkit = Layer.mergeAll(
   servedToolkitRegistration(BotChatTools.BotChatToolkit, BotChatTools.layer),
   servedToolkitRegistration(BotChatTools.BotMirrorToolkit, BotChatTools.layerMirror),
-  servedToolkitRegistration(TeammateTools.TeammateToolkit, TeammateTools.layer),
-  servedToolkitRegistration(TeammateTools.TeammatesThreadToolkit, TeammateTools.layerThreads),
 );
 
 const layerWorktreeToolkitRegistration = servedToolkitRegistration(
@@ -2019,9 +2009,7 @@ const layerDeferredListing = McpServer.visibility(
       if (
         providerSessionId !== undefined &&
         headers[MCP_DIRECT_TOOLS_HEADER]?.trim() === "1" &&
-        !CODEX_DIRECT_ONLY_T3_TOOL_SET.has(target) &&
-        // microcode: the teammate sees the tools it talks with
-        !(Option.getOrUndefined(scope)?.teammate === "own" && TEAMMATE_TOOLS.includes(target))
+        !CODEX_DIRECT_ONLY_T3_TOOL_SET.has(target)
       ) {
         return false;
       }

@@ -158,7 +158,6 @@ import * as CheckpointStore from "./checkpointing/CheckpointStore.ts";
 import * as NativeChildWorkQuery from "./orchestration-v2/NativeChildWorkQuery.ts";
 import * as ServerConfig from "./config.ts";
 import * as BotNotifications from "./fork/botNotifications.ts"; // microcode
-import * as TeammateView from "./fork/teammateView.ts"; // microcode
 import * as EnvironmentTheme from "./environmentTheme.ts";
 import * as HomeWidgets from "./homeWidgets.ts";
 import * as Keybindings from "./keybindings.ts";
@@ -3404,7 +3403,6 @@ const layerWsRpc = (
         const reviewGuides = yield* PullRequestReviewGuideService.PullRequestReviewGuideService;
         const pullRequestSync = yield* PullRequestSyncReactor.PullRequestSyncReactor;
         const botNotifications = yield* BotNotifications.BotNotifications; // microcode
-        const teammate = yield* TeammateView.TeammateView; // microcode
         const deviceService = yield* DeviceService.DeviceService;
         const orchestrationEngine = yield* Orchestrator.OrchestratorV2;
         const random = yield* SecureRandom.SecureRandom;
@@ -4510,9 +4508,6 @@ const layerWsRpc = (
             botNotifications.acknowledge(threadId, at),
           [WS_METHODS.botsDismissQuestions]: ({ threadId, questions }) =>
             botNotifications.dismissQuestions(threadId, questions),
-          [WS_METHODS.teammateProjects]: ({ threadId }) => teammate.projects(threadId), // microcode
-          [WS_METHODS.teammatePage]: (input) => teammate.page(input), // microcode
-          [WS_METHODS.teammateSeen]: (input) => teammate.seen(input), // microcode
           [WS_METHODS.pullRequestsUpdateComment]: (input) =>
             withPullRequestViewer(input, pullRequests.updateComment(input)),
           [WS_METHODS.pullRequestsSubmitReview]: (input) =>

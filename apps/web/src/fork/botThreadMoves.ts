@@ -38,16 +38,6 @@ export const botRefusalMessage = (reason: BotMoveRefusal, m: MessageResolver) =>
     ? m(msg("A bot's own conversation can't join another bot"))
     : m(msg("That bot runs on another machine"));
 
-let shownRow: HTMLElement | null = null;
-
-/** Highlights the bot row a drag is over, the way the sidebar shows a project folder target. */
-export function showBotDropRow(row: HTMLElement | null) {
-  if (shownRow === row) return;
-  shownRow?.removeAttribute("data-thread-move-over");
-  row?.setAttribute("data-thread-move-over", "");
-  shownRow = row;
-}
-
 /** What dropping threads here would do: its target row, the moves, or why it can't. */
 export type BotDrop = {
   readonly row: HTMLElement | null;

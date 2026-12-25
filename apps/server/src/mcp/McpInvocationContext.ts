@@ -177,10 +177,9 @@ export interface McpInvocationScope {
   readonly threadGroups?: boolean;
   /** microcode: true for a bot's own conversation; `/mcp` reads it per request. Unset is false. */
   readonly botConversation?: boolean;
+  readonly primaryBot?: boolean; // microcode
   /** microcode: true once that bot speaks through `bot_send`; `/mcp` reads it per request. */
   readonly botChat?: boolean;
-  /** microcode: the caller is the teammate, or a thread it gave work to (see `teammate.ts`). */
-  readonly teammate?: "own" | "thread" | undefined;
   /**
    * microcode: false once a thread's conversation goes on without the scheduling tools, and for
    * every caller without a thread; `/mcp` reads it per request. Unset keeps them.
@@ -292,32 +291,18 @@ export const botConversationsOnly = (): boolean => {
   return scope?.botConversation === true;
 };
 
+/** microcode: only the main bot offers bot creation. The handler checks the live caller too. */
+export const primaryBotOnly = (): boolean => {
+  const fiber = Fiber.getCurrent();
+  const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
+  return scope?.primaryBot === true;
+};
+
 /** microcode: `McpSchema.EnabledWhen` for the tools a bot talks with, once it switched to them. */
 export const botChatOnly = (): boolean => {
   const fiber = Fiber.getCurrent();
   const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
   return scope?.botChat === true;
-};
-
-/** microcode: `McpSchema.EnabledWhen` for what every bot but the teammate talks with. */
-export const plainBotChatOnly = (): boolean => {
-  const fiber = Fiber.getCurrent();
-  const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
-  return scope?.botChat === true && scope.teammate !== "own";
-};
-
-/** microcode: `McpSchema.EnabledWhen` for the teammate's own tools. */
-export const teammateOnly = (): boolean => {
-  const fiber = Fiber.getCurrent();
-  const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
-  return scope?.teammate === "own";
-};
-
-/** microcode: `McpSchema.EnabledWhen` for what the teammate's threads keep its notes with. */
-export const teammatesThreadsOnly = (): boolean => {
-  const fiber = Fiber.getCurrent();
-  const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
-  return scope?.teammate === "thread";
 };
 
 /** microcode: `McpSchema.EnabledWhen` for tools that only older conversations still list. */

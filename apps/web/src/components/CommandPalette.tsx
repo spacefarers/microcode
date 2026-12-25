@@ -112,6 +112,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { type DraftId, useComposerDraftStore } from "../composerDraftStore";
 import { isDesktopLocalConnectionTarget } from "../connection/desktopLocal";
 import { useDesktopLocalBootstraps } from "../connection/useDesktopLocalBootstraps";
+import { openPrimaryBot, primaryBot } from "../fork/openPrimaryBot"; // microcode
 import { useHandleNewThread } from "../hooks/useHandleNewThread";
 import { useActiveCopyReferenceTarget } from "../hooks/useActiveCopyReferenceTarget";
 import { configuredHostedAppUrl } from "../hostedPairing";
@@ -1600,6 +1601,20 @@ function OpenCommandPaletteDialog(props: {
 
   const actionItems: Array<CommandPaletteActionItem | CommandPaletteSubmenuItem> = [];
 
+  const primary = primaryBot(); // microcode
+  if (primary) {
+    actionItems.push({
+      kind: "action",
+      value: "action:primary-bot",
+      title: primary.group!.name,
+      searchTerms: ["new thread", "chat"],
+      icon: <SquarePenIcon className={ITEM_ICON_CLASS} />,
+      shortcutCommand: "chat.new",
+      run: async () => {
+        openPrimaryBot(router);
+      },
+    });
+  }
   if (projects.length > 0) {
     const activeProjectTitle =
       projectPickerEntries.find((entry) => entry.isPreferred)?.group.displayName ??
@@ -3238,6 +3253,12 @@ function OpenCommandPaletteDialog(props: {
       (command === "chat.new" ||
         command === "chat.newLocal" ||
         command === "chat.newWithoutProject");
+    if (isNewThread && command === "chat.new" && openPrimaryBot(router)) {
+      event.preventDefault();
+      event.stopPropagation();
+      setOpen(false);
+      return;
+    }
     const matchingItem =
       isJump || isNewThread
         ? displayedGroups

@@ -8,7 +8,6 @@ import {
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 
-import { isTeammate } from "@t3tools/shared/fork/teammate";
 import { isBotConversation } from "@t3tools/shared/fork/botHighlight";
 import {
   botMain,
@@ -68,25 +67,9 @@ export const fileUnderBot = Effect.fn("Bots.fileUnderBot")(function* <E>(
   const thread = yield* shells.getThreadShell(threadId);
   if (thread === null) return undefined;
   const current = yield* DateTime.now;
-  // Older clients write back a group without the role. Keep it on the same conversation and
-  // its workers, including during renames, and never repurpose an existing bot.
-  if (thread.group?.teammate) {
-    if (group?.id !== thread.group.id || !isBotGroup(group))
-      return { refused: "A teammate and its work must stay together." } as const;
-    group = {
-      ...group,
-      teammate: true,
-      ...(thread.group.launched ? { launched: true } : {}),
-    };
-    if (isTeammate(thread.group) && group.launched)
-      return { refused: "The teammate cannot become a worker." } as const;
-  } else if (group?.teammate && group.launched !== true) {
-    return { refused: "Start a new conversation for a teammate." } as const;
-  }
   if (thread.group?.id === group?.id) {
     const before = thread.group;
-    if (stamps) return group?.teammate ? { group, moved: () => {} } : undefined;
-    if (!group || !before || !(isBotGroup(before) || isBotGroup(group))) return undefined;
+    if (stamps || !group || !before || !(isBotGroup(before) || isBotGroup(group))) return undefined;
     const kept = withBotStampsOf(group, before);
     // What it asked as a regular group was never a bot's question.
     const returns = isBotGroup(group) && !isBotGroup(before) && kept.questions !== undefined;
@@ -115,10 +98,8 @@ export const fileUnderBot = Effect.fn("Bots.fileUnderBot")(function* <E>(
       refused: `That thread is the bot "${thread.group!.name}"'s own conversation, so it cannot join another bot.`,
     } as const;
   const main = botMain(byAge(members));
-  if (main?.group?.teammate && group.launched !== true)
-    return { refused: "A teammate files its own threads." } as const;
   // A bot's launch joins a new thread as already launched; only a move is stamped.
-  const launch = thread.group == null && group.launched === true;
+  const launch = !isBotGroup(thread.group) && group.launched === true;
   const joined = main?.group ? launchedByBot(main.group) : group;
   return {
     group: main?.group && !launch ? { ...joined, adoptedAt: DateTime.formatIso(current) } : joined,

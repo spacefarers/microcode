@@ -59,7 +59,6 @@ import * as ResourceCleanupService from "./ResourceCleanupService.ts";
 import * as RuntimePolicy from "./RuntimePolicy.ts";
 import * as BotChatMode from "../fork/botChatMode.ts"; // microcode
 import * as Bots from "../fork/bots.ts"; // microcode
-import * as Subjects from "../fork/subjects.ts"; // microcode
 import * as RetireAutomations from "../fork/retireAutomations.ts"; // microcode
 import * as RuntimeRequestService from "./RuntimeRequestService.ts";
 import * as ThreadManagementService from "./ThreadManagementService.ts";
@@ -438,7 +437,6 @@ const layerLeaves = Layer.mergeAll(
   ProviderContinuationRequests.layer,
   layerRuntimePolicyProvided,
   BotChatMode.layer, // microcode
-  Subjects.layer, // microcode
   ProjectionStore.layer,
   CommandOutputHub.layer.pipe(Layer.provide(Layer.merge(layerEventSink, ProjectionStore.layer))),
   TextGeneration.layer.pipe(Layer.provide(ProviderInstallationGate.layer)),

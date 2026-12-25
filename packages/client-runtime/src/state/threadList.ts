@@ -1,3 +1,4 @@
+import { isBotThread } from "@t3tools/shared/fork/threadBots"; // microcode
 import { ProjectId, type EnvironmentId, type ThreadId } from "@t3tools/contracts";
 import { foldSearchQuery, rankSearchItems, scoreThreadSearch } from "@t3tools/shared/paletteSearch";
 
@@ -232,6 +233,11 @@ export function partitionThreadList<T extends PartitionableThread>(
     const isSnoozed = effectiveSnoozed(thread, { now: input.now });
     const isSettled = thread.settledOverride === "settled" && queuedThreadKeys?.has(key) !== true;
     const isPinned = thread.pinnedAt != null;
+    // microcode: a working thread stays visible even when it is pinned or snoozed.
+    if (workingShelfEnabled && isBotThread(thread) && checkWorking(thread)) {
+      working.push(thread);
+      continue;
+    }
     const section = resolveThreadListSection({
       snoozed: isSnoozed,
       settled: isSettled,

@@ -135,7 +135,7 @@ const MODELS = {
   "gpt-6-luna": "GPT-6 Luna",
 } as const;
 type Model = keyof typeof MODELS;
-type EvalBot = { readonly name: string; readonly instructions?: string }; // microcode
+type EvalBot = { readonly name: string; readonly instructions?: string; readonly primary?: true }; // microcode
 /** GPT models replay a Codex capture through CLIProxyAPI, the rest a Claude Code capture. */
 const isCodex = (model: Model): model is Extract<Model, `gpt-${string}`> =>
   model.startsWith("gpt-");
@@ -347,7 +347,11 @@ const McpToolUseWorld = Schema.StructWithRest(
     agentFeedback: Schema.optional(Contracts.AgentFeedbackMode),
     /** microcode: the thread is this bot's main thread, so T3 adds the bot instructions. */
     bot: Schema.optional(
-      Schema.Struct({ name: Schema.String, instructions: Schema.optionalKey(Schema.String) }),
+      Schema.Struct({
+        name: Schema.String,
+        instructions: Schema.optionalKey(Schema.String),
+        primary: Schema.optionalKey(Schema.Literal(true)),
+      }),
     ),
     /** Every capture reaches T3 with adb screencap's warning ahead of the PNG: T3 reports 0×0. */
     deviceInvalidCapture: Schema.optional(Schema.Boolean),
@@ -629,6 +633,7 @@ const defaultAgentFeedback = Contracts.DEFAULT_SERVER_SETTINGS.agentFeedback.mod
 const hiddenWhileFeedbackOff = enabledWhen(McpInvocationContext.hiddenWhileFeedbackOff);
 // T3 lists PR and CI tools only to a thread whose project is on a forge it reads.
 const hiddenWithoutForge = enabledWhen(McpInvocationContext.hiddenWithoutForge);
+const primaryBotOnly = enabledWhen(McpInvocationContext.primaryBotOnly); // microcode
 const botConversationsOnly = enabledWhen(McpInvocationContext.botConversationsOnly); // microcode
 // microcode: new conversations are not offered the scheduling tools; agents wake themselves
 const retiredTools = new Set([
@@ -664,6 +669,7 @@ const visibleT3Tools = (options: {
       ((options.agentFeedback ?? defaultAgentFeedback) !== "off" ||
         !hiddenWhileFeedbackOff.has(tool.name)) &&
       (options.forge !== false || !hiddenWithoutForge.has(tool.name)) &&
+      (options.bot?.primary || !primaryBotOnly.has(tool.name)) && // microcode
       (options.bot !== undefined || !botConversationsOnly.has(tool.name)) && // microcode
       !retiredTools.has(tool.name) && // microcode
       !(options.subagent === true && hiddenFromSubagents.has(tool.name)),
@@ -1551,6 +1557,10 @@ export const t3Default = (
     };
   };
   switch (name) {
+    case "bot_create": {
+      const { threadId } = newThread({ title: input.name }, "");
+      return { threadId };
+    }
     case "t3_thread_launch":
       return newThread(input, input.message);
     case "create_threads":

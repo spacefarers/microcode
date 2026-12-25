@@ -300,6 +300,12 @@ export const make = Effect.gen(function* () {
       {
         label: m(msg({ context: "menu bar title" })`File`),
         submenu: [
+          // microcode: the renderer owns the destination and composer focus.
+          {
+            label: m(msg("New thread")),
+            accelerator: "CmdOrCtrl+N",
+            click: () => runMenuEffect("new-thread", dispatchMenuAction("new-thread")),
+          },
           ...(environment.platform === "darwin"
             ? []
             : [

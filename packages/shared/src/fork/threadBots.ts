@@ -16,6 +16,13 @@ export const isBotGroup = (group: ThreadGroup | null | undefined): group is Thre
 
 export const isBotThread = (thread: Grouped) => isBotGroup(thread.group);
 
+/** The name is a UI convention. Its conversation, even after a rename, keeps its own id. */
+export const PRIMARY_BOT_NAME = "Mini Michael";
+export const isPrimaryBot = (group: ThreadGroup | null | undefined) =>
+  isBotGroup(group) &&
+  !group.launched &&
+  group.name.normalize("NFKC").trim().toLowerCase() === PRIMARY_BOT_NAME.toLowerCase();
+
 /** The bot with `text` as its instructions, or with none when it is blank. */
 export function withBotInstructions(
   { instructions: _, ...bot }: ThreadGroup,
@@ -24,6 +31,17 @@ export function withBotInstructions(
   const instructions = text.trim().slice(0, BOT_INSTRUCTIONS_MAX_LENGTH).trim();
   return instructions === "" ? bot : { ...bot, instructions };
 }
+
+/** The list shows a bot's own conversation once, apart from its work. */
+export const isBotChat = (thread: Grouped) => isBotThread(thread) && !thread.group?.launched;
+export const botThreadTitle = (thread: Grouped & { readonly title: string }) =>
+  !isBotGroup(thread.group)
+    ? thread.title
+    : isBotChat(thread)
+      ? isPrimaryBot(thread.group)
+        ? PRIMARY_BOT_NAME
+        : thread.group.name
+      : `${thread.group.name} · ${thread.title}`;
 
 /** The bot named `name`, or null when the name is blank. One name is one bot, on every surface. */
 export function botGroup(name: string, icon?: ThreadGroup["icon"]): ThreadGroup | null {
@@ -75,7 +93,6 @@ export const launchedByBot = ({
 /** What a bot's group holds beyond a plain group's. */
 export const botDetails = ({
   bot,
-  teammate,
   instructions,
   launched,
   askedAt,
@@ -85,7 +102,6 @@ export const botDetails = ({
   page,
 }: ThreadGroup) => ({
   ...(bot ? { bot } : {}),
-  ...(teammate ? { teammate } : {}),
   ...(instructions ? { instructions } : {}),
   ...(launched ? { launched } : {}),
   ...(askedAt ? { askedAt } : {}),
@@ -193,7 +209,7 @@ type OrderedMain = {
 
 /** Which run of the list a bot moves within: pinned or not, while archived bots stay put. */
 export const botTier = (bot: ListedBot<OrderedMain>) =>
-  bot.archived ? null : bot.main.pinnedAt ? "pinned" : "active";
+  bot.archived || isPrimaryBot(bot.group) ? null : bot.main.pinnedAt ? "pinned" : "active";
 
 /**
  * Pinned bots first, then the rest; archived bots last. Within each, bots the person placed keep
@@ -205,6 +221,7 @@ const botOrder = <T extends OrderedMain>(a: ListedBot<T>, b: ListedBot<T>) => {
   const keyB = b.archived ? null : (b.main.activeOrderKey ?? null);
   return (
     Number(a.archived) - Number(b.archived) ||
+    Number(isPrimaryBot(b.group)) - Number(isPrimaryBot(a.group)) ||
     Number(!a.main.pinnedAt) - Number(!b.main.pinnedAt) ||
     Number(keyA === null) - Number(keyB === null) ||
     (keyA !== null && keyB !== null && keyA !== keyB ? (keyA < keyB ? -1 : 1) : 0) ||
@@ -226,9 +243,10 @@ export function listBots<
   const members = new Map<string, T[]>();
   for (const thread of threads) {
     if (!isBotGroup(thread.group) || thread.archivedAt !== null) continue;
-    const known = members.get(thread.group.id);
+    const key = `${"environmentId" in thread ? thread.environmentId : ""}:${thread.group.id}`;
+    const known = members.get(key);
     if (known) known.push(thread);
-    else members.set(thread.group.id, [thread]);
+    else members.set(key, [thread]);
   }
   return [...members.values()]
     .map((unordered) => {
@@ -283,7 +301,7 @@ export function botMenu(
       ...(finished > 0 ? ["archive-finished" as const] : []),
       bot.archived ? "unarchive" : "archive",
     ],
-    bot.group.teammate ? ["delete"] : ["to-group", "delete"],
+    ["to-group", "delete"],
   ];
 }
 

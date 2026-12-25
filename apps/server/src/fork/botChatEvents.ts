@@ -54,7 +54,9 @@ export const answerOfRun = Effect.fn("BotChat.answerOfRun")(function* <E>(
   const unsent = unsentAnswers(items, true);
   return items
     .flatMap((item) =>
-      item.type === "assistant_message" && (item.chat?.sent === true || unsent.has(item.id))
+      item.type === "assistant_message" &&
+      item.chat?.from === undefined &&
+      (item.chat?.sent === true || unsent.has(item.id))
         ? [item.text.trim()]
         : [],
     )
@@ -94,7 +96,8 @@ export const makeFollowBotChat = Effect.fnUntraced(function* (
     const shell = yield* isBot(threadId);
     if (shell === null) return;
     const { items, placed } = yield* placeUnsent(threads, threadId, run.id);
-    yield* onPlaced(threadId, run.id, placed, isCatchUp);
+    if (!items.some((item) => item.type === "user_message" && item.chat?.relay))
+      yield* onPlaced(threadId, run.id, placed, isCatchUp);
     const { main, replies } = botChat(
       items.map((item) => ({ item })),
       () => true,

@@ -12,9 +12,6 @@ import * as PullRequestWatchReactor from "./orchestration-v2/PullRequestWatchRea
 import * as AgentAlerts from "./fork/agentAlerts.ts"; // microcode
 import * as BotChatMode from "./fork/botChatMode.ts"; // microcode
 import * as BotNotifications from "./fork/botNotifications.ts"; // microcode
-import * as Subjects from "./fork/subjects.ts"; // microcode
-import * as ThreadFiler from "./fork/threadFiler.ts"; // microcode
-import * as TeammateView from "./fork/teammateView.ts"; // microcode
 import * as Bots from "./fork/bots.ts"; // microcode
 import * as DelegatedTaskQuestionReactor from "./orchestration-v2/DelegatedTaskQuestionReactor.ts";
 import * as MilestoneHub from "./milestones/MilestoneHub.ts";
@@ -852,16 +849,8 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   Layer.effectDiscard(Bots.startReports).pipe(
     Layer.provide(ProjectionStoreV2.layer),
     Layer.provide(BotChatMode.layer),
-    Layer.provide(Subjects.layer),
   ),
   // microcode
-  Layer.effectDiscard(ThreadFiler.start).pipe(
-    Layer.provide(ProjectionStoreV2.layer),
-    Layer.provide(ProjectStore.layer),
-    Layer.provide(Subjects.layer),
-  ),
-  // microcode
-  TeammateView.layer.pipe(Layer.provide(ProjectionStoreV2.layer), Layer.provide(Subjects.layer)),
   BotNotifications.layer.pipe(
     Layer.provide(ProjectionStoreV2.layer),
     Layer.provide(layerScheduledTaskWebhookOrigin),
@@ -1068,7 +1057,6 @@ const layerMakeRoutes = Layer.mergeAll(
     Layer.provide(McpOAuth.layerMcpClientAuthenticator),
     Layer.provide(ProjectionStoreV2.layer),
     Layer.provide(BotChatMode.layer), // microcode
-    Layer.provide(Subjects.layer), // microcode
   ),
   // Follows delegated tasks running in linked environments, including after a restart.
   Layer.effectDiscard(

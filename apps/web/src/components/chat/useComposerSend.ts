@@ -7,7 +7,6 @@ import {
   isForkComposerCommand,
   parseSideChatCommand,
 } from "@t3tools/shared/composerTrigger";
-import { useTypedIn } from "../../fork/teammateState"; // microcode
 import { readWorktreeBaseBranch } from "../../worktreeRepositoryChoiceStore";
 import { armFreshSession, disarmFreshSession, readFreshSessionArm } from "./freshSessionArms";
 import {
@@ -457,8 +456,6 @@ export function useComposerSend(input: ComposerSendInput) {
     setThreadError,
   });
   const { sendInFlight: sendInFlightRef } = draftSendState(routeThreadKey);
-  // microcode: the page of a teammate a message is written on
-  const typedIn = useTypedIn(activeThread ? scopeThreadRef(environmentId, activeThread.id) : null);
   const composerSendGenerationRef = useRef(0);
   const environmentUnavailableSendToastSlotRef = useRef(0);
   // A send awaits uploads before it declines, so it reads the approvals pending by then.
@@ -1068,16 +1065,6 @@ export function useComposerSend(input: ComposerSendInput) {
       return;
     }
     const threadIdForSend = activeThread.id;
-    // microcode: a saved teammate draft may outlive the server that supported it.
-    if (
-      isLocalDraftThread &&
-      draftThread?.group?.teammate === true &&
-      readEnvironmentPresentation(environmentId)?.serverConfig?.environment.capabilities
-        .teammate !== true
-    ) {
-      setThreadError(threadIdForSend, m(msg("This server needs an update for teammate view.")));
-      return;
-    }
     const sendSnapshot = snapshotComposerSend({
       prompt: promptForSend,
       images: composerImages,
@@ -1580,7 +1567,6 @@ export function useComposerSend(input: ComposerSendInput) {
         : phase === "running" && dispatchMode === "steer"
           ? { inputIntent: "steer" as const }
           : {}),
-      ...typedIn, // microcode
     };
     // After leaving the thread during an upload, its previews were already released and the
     // message is never shown, so tracking them would keep them alive past the thread.
@@ -1763,7 +1749,6 @@ export function useComposerSend(input: ComposerSendInput) {
           interactionMode: DEFAULT_INTERACTION_MODE,
           dispatchMode: turnDispatchMode,
           ...(freshArm === undefined ? {} : { freshContext: true }),
-          ...typedIn, // microcode
           ...(bootstrap ? { bootstrap } : {}),
           createdAt: messageCreatedAt,
         },

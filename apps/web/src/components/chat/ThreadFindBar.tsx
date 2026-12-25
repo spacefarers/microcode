@@ -1,3 +1,4 @@
+// microcode: Size the find bar independently of the removed workspace panel
 import {
   useEffect,
   useImperativeHandle,
@@ -16,7 +17,6 @@ import {
   nextThreadFindAnnouncement,
   type ThreadFindAnnouncement,
 } from "./threadFind";
-import { THREAD_DETAILS_CARD_GAP } from "./threadDetailsCardLayout";
 
 interface ThreadFindBarProps {
   readonly open: boolean;
@@ -36,8 +36,6 @@ interface ThreadFindBarProps {
   readonly onStep: (delta: 1 | -1) => void;
   readonly onClose: () => void;
 }
-
-export const THREAD_FIND_BAR_RESERVED_HEIGHT = 36 + THREAD_DETAILS_CARD_GAP;
 
 export function ThreadFindBar(props: ThreadFindBarProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -87,7 +85,7 @@ export function ThreadFindBar(props: ThreadFindBarProps) {
   return (
     <div
       data-thread-find-bar
-      className="absolute top-3 right-3 z-40 w-[min(var(--thread-details-panel-width),calc(100%-1.5rem))] transition-opacity duration-150 ease-out starting:opacity-0 motion-reduce:transition-none"
+      className="absolute top-3 right-3 z-40 w-[min(var(--thread-find-width),calc(100%-1.5rem))] transition-opacity duration-150 ease-out starting:opacity-0 motion-reduce:transition-none"
     >
       <InputGroup
         variant="popover"

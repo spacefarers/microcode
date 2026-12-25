@@ -454,9 +454,7 @@ const THREAD_ONLY = new Set<unknown>([
   McpInvocationContext.hiddenWithoutBackgroundWait,
   McpInvocationContext.botConversationsOnly, // microcode
   McpInvocationContext.botChatOnly, // microcode
-  McpInvocationContext.plainBotChatOnly, // microcode
-  McpInvocationContext.teammateOnly, // microcode
-  McpInvocationContext.teammatesThreadsOnly, // microcode
+  McpInvocationContext.primaryBotOnly, // microcode
 ]);
 
 /**

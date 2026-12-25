@@ -6919,7 +6919,6 @@
   "1dee05196915a0c0": "Mini PC",
   "e72aa4c8d6e56a06": "Workstation",
   "02f954df6654aca8": "Pulling latest changes...",
-  "d200c02e56cb9211": "Starting source control action...",
   "ee305820609daa52": [
     "Create ",
     [
@@ -7038,181 +7037,10 @@
   ],
   "6078e9c80c32167c": "Sync ref",
   "351b04db6c0f7bf3": "Pull",
-  "8d21a36c50817d28": "Commit & push to default ref?",
-  "af57c02fba4796eb": [
-    "This action will commit and push changes on \"",
-    ["branch"],
-    "\". You can continue on this ref or create a feature ref and run the same action there."
-  ],
-  "5f4980dd0a7a9aaf": "Push to default ref?",
-  "732da04597899d56": [
-    "This action will push local commits on \"",
-    ["branch"],
-    "\". You can continue on this ref or create a feature ref and run the same action there."
-  ],
-  "50530ad975161ce8": [
-    "Commit, push & create ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "MR",
-        "other": "PR"
-      }
-    ],
-    " from default ref?"
-  ],
-  "a4f25ab910bc2f7d": [
-    "This action will commit, push, and create a ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " on \"",
-    ["branch"],
-    "\". You can continue on this ref or create a feature ref and run the same action there."
-  ],
-  "18592efd7024bc8e": [
-    "Commit, push & create ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "MR",
-        "other": "PR"
-      }
-    ]
-  ],
-  "65af7e4aff7b9ddf": [
-    "Push & create ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "MR",
-        "other": "PR"
-      }
-    ],
-    " from default ref?"
-  ],
-  "69977e7278a417ed": [
-    "This action will push local commits and create a ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " on \"",
-    ["branch"],
-    "\". You can continue on this ref or create a feature ref and run the same action there."
-  ],
-  "4baef1042216985d": [
-    "There are no changes to commit, so a feature branch can't be named. Create a branch yourself or continue on ",
-    ["branch"],
-    "."
-  ],
-  "84dcdb4105742ccf": [
-    "This action doesn't commit your changes, so a feature branch can't be named. Create a branch yourself or continue on ",
-    ["branch"],
-    "."
-  ],
-  "78506b3d25672be9": "Provider status unavailable. Open Settings -> Source control & issues and rescan.",
-  "3dba95e1ca31e303": [
-    ["provider"],
-    " is not authenticated. Open Settings -> Source control & issues for setup guidance."
-  ],
-  "3166aac59e03e6b1": "Commit changes",
-  "0d2abe793e7a4c71": "Review and confirm your commit. Leave the message blank to auto-generate one.",
   "c1899370994a56c8": "Provider",
-  "5278f972c1aa05e9": "Repository",
-  "138b1600461284c3": "Summary",
-  "7ac14f06dcc632f3": "Pick where to host it, then point us at a repo to push to.",
   "f1a92226021b1db2": "Private",
-  "e0b62c22a23eb272": "Only invited people",
-  "02c77a172072fe25": "Public",
-  "a0dc27c18dc306af": "Anyone on the web",
-  "3c61027aa279aa3a": "Repository published",
-  "ff0d4c73e81f7e0e": "Repository created",
-  "f307cbaa3fb7f248": [["branch"], " is now live on ", ["provider"], "."],
-  "61628abb64ba45de": [
-    "Remote \"",
-    ["remote"],
-    "\" is set up. Make a commit and push it to share your code."
-  ],
-  "5a73088ccb8d2596": ["vs ", ["ref"]],
   "9ca614fdc51fd59d": "This connection cannot change source control.",
-  "dd20b2bcee55a644": "This action is currently unavailable.",
-  "b9fa6a610a905851": "Action failed",
-  "8036f22bc1ae4863": [
-    "Created ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "MR",
-        "other": "PR"
-      }
-    ]
-  ],
-  "a5dfa0d399b56a1b": "Pull failed",
-  "3e45feb875ee8e83": "Pulled",
-  "629d11d746318d75": "Already up to date",
-  "c4349d7feb8bdf24": ["Updated ", ["ref"], " from ", ["upstream"]],
-  "c8c340250b01324a": ["Updated ", ["ref"], " from upstream"],
-  "bb7f9afc193947ad": [["ref"], " is already synchronized."],
-  "a2387337845d97a8": "Editor opening is unavailable.",
   "f82a455291991916": "Unable to open file",
-  "6a79152ed8331ff2": "Git initialization failed",
-  "e6283a02e2eee449": [
-    "Detached HEAD: create and check out a branch to enable push and ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " actions."
-  ],
-  "dd0d376a9100cb49": ["Git actions for ", ["name"]],
-  "2baafdd458681dbe": "Git actions",
-  "ef55448144914e38": "Git action options",
-  "8f4547d7366e4b98": "(detached HEAD)",
-  "3e3cc42a6d8bb601": "Include all files",
-  "0e45d94d1401d20c": ["(", ["selected"], " of ", ["total"], ")"],
-  "303ee22b55e168c0": ["Include ", ["path"]],
-  "89a3fea6475d9385": ["Open ", ["path"], " in editor"],
-  "b8d3d9ed62bb71cf": "Leave empty to auto-generate",
-  "63a7449d504a9ef5": "Run action on default branch?",
-  "2c9f15303f6643dd": "Provider",
-  "662ee5f0f9e31760": "Visibility",
-  "18c4c0ec6803e392": "Advanced",
-  "3c6d1caef66f3135": "Remote",
-  "3309a41a16389eaa": "Protocol",
-  "52f7c129588fb5af": [
-    "Publishing repository to ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "..."
-  ],
-  "1f1233e893f475ff": "Publish failed",
   "e0903285cf8e1655": [
     "Open on ",
     {
@@ -7220,29 +7048,8 @@
       "v": "v"
     }
   ],
-  "029dbda77aea8039": "Publish result unavailable.",
-  "768644e21dec2838": "Done",
   "77b5f98f1f9a4ca7": "Next",
-  "5148c9a30e4a5260": "Publishing...",
-  "59bb4331e9a8536d": "Publish",
-  "f22254f79a6d8ae3": "Publish repository...",
-  "895e269833827873": "Behind upstream. Pull/rebase first.",
-  "f1f3d81d2a97f0ed": "Initializing...",
-  "463a465f7da99e88": "Initialize Git",
-  "f138b297bd462725": "Git action options",
-  "2f138fe15b316411": "Loading totals",
-  "52a49c91029053f0": "Folder",
-  "49ab62abc64e7594": "Default branch",
   "105f99a4e5b6c362": "Files",
-  "72c74536ea4cbbb4": "Done",
-  "b0d6a54da63aa886": "Edit",
-  "f780864e3218484a": "none",
-  "df6dad594cd78417": "Excluded",
-  "983426d3b3735ae3": "Commit message (optional)",
-  "bc8c52fd255ea8d0": "Commit on new branch",
-  "0bafdf01b3799538": "Commit",
-  "2d786f6466f42ba1": "Abort",
-  "809d74fd98dd8b0f": "Check out feature branch & continue",
   "cfb1a85746fe42a4": "Starring…",
   "567b7f461cf778d0": "Thanks for the star!",
   "db949852ac5b4c41": "It really helps T3 Code grow.",
@@ -7356,18 +7163,10 @@
   "e201f553d62bbf4f": ["Unpin ", ["name"]],
   "6f912b1f808787d4": ["Pin ", ["name"]],
   "6e30afb274560bad": [["action"], " (", ["shortcut"], ")"],
-  "f1dbe77128fab63a": ["Failed to import ", ["name"], "."],
   "4cd9e3c9e76dcc21": "Failed to import action.",
-  "3988622e7c9694b3": "Import",
   "3245c3d5a462059a": ["Edit ", ["name"]],
-  "4c40c9be772c27e6": "Add project script",
   "f551cf1d56d50a62": "Add action",
   "eff1bc5c16169972": "Project scripts",
-  "f008cbebd1e81691": ["Run ", ["name"]],
-  "5c78d121fdf9e908": "Pair this client again with permission to run terminal commands.",
-  "cbb2708b99542877": "Script actions",
-  "6df768015a79947c": "Project actions",
-  "6eca3de3fc47c4cc": "Choose project action",
   "09f14bc819313528": [
     "From ",
     {
@@ -7375,17 +7174,6 @@
       "v": "v"
     }
   ],
-  "ca25a5a511f44f1f": [
-    "Run ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "93fa9502d3486944": "Project actions",
-  "4951ced799fd3053": "Add project action…",
-  "58ed621df434a204": "Script actions",
-  "b61178c878fa19de": "Actions",
   "497de5948b2f22db": [["provider"], " updated: ", ["version"]],
   "85abacfc1b8d1398": [["provider"], " updated"],
   "2fd03f62620acaab": "New sessions will use the updated provider.",
@@ -7824,11 +7612,9 @@
   "5e26a7ec14a66804": ["Delete thread \"", ["title"], "\"?"],
   "58be89b53188dea6": "This permanently clears conversation history for this thread.",
   "2713f967f437f01d": "Failed to delete thread",
-  "2a75a0477e58f02c": ["Projects: ", ["projects"]],
-  "055d31a92a3431ab": [["projects"], " · ", ["environments"]],
+  "a91cc6e129cab524": "Threads",
   "985e9f1dac7c604e": "Search projects",
   "c5411f9b4e5753a8": "Search projects...",
-  "a39800db88f2d5c6": ["Project settings for ", ["project"]],
   "67869bdb794465ef": "Thread search results",
   "234faf7d865dd9e7": "Couldn't search thread messages",
   "783b07af89f80cc1": "No threads found",
@@ -7849,7 +7635,6 @@
   "a23adc330fb9a3a3": "Show less",
   "1c8202dc72ed807c": "Pinned",
   "3b9253caa570fffe": "Active",
-  "abfca5724188e907": "Working",
   "738ac7479292dfc6": "Snoozed",
   "a26035c7579d6519": "Archived",
   "3fa8f2db539948b2": "Loading",
@@ -8651,16 +8436,13 @@
   "5416f2a1863a0bed": "Waiting for a thread it started",
   "1b7c524fccf06537": "Needs you",
   "201ec95b9bcd4859": ["Instructions for ", ["bot"]],
-  "851aa2bdfc5b9a2a": "Choose a name that another bot does not use.",
   "fa8f95c395c173c3": "Add a project to start a bot in",
-  "50699eb65c67ae8a": "New teammate",
   "22bce906cfb793b2": "New bot",
   "70c4276eea57cad1": "Bot name",
   "8aa1ca5072f29b62": "What this bot is for (optional)",
   "415b630709663c28": "Create",
   "a06a7da4fe839526": ["Starts the bot ", ["name"]],
   "0339c023f7de0f3d": "What this bot is for. It already hands work to its own threads.",
-  "df6f654a7382580d": "Your first message starts a separate conversation. Your existing bots and their history stay as they are.",
   "83f4d34150d8a687": "A bot is a conversation that hands work to threads of its own. They list under Bots, apart from yours. Its first message starts it.",
   "3ee461156a513bbc": "In the app only",
   "eb4b4bdfec9dbb03": "Push",
@@ -9105,7 +8887,6 @@
   "a76e3ae104cb075e": "Go home",
   "32f0bf2767460473": "Reload app",
   "636ff2633ab8e813": "Use bundled frontend",
-  "5c943968db8b4f5e": "Turn off teammate view",
   "e1ee7933d7e81c9e": "Error report",
   "dc51ec5b41e61ba0": "Home",
   "a1c2e064ead9e88d": "Couldn’t start a new thread",
@@ -9500,44 +9281,6 @@
   "bb5a5ea74c0d66a4": "Fast and Ultrafast are unavailable with this ChatGPT connection. Use an existing Codex CLI login for speed options your account supports.",
   "5c0eb4217bb673bd": "Using ChatGPT plan",
   "5ccdfad88d67abce": "Thread breadcrumb",
-  "144f155a04f58a26": ["Ask about ", ["subject"], ", or anything"],
-  "75d77b9225dfd0bb": "New",
-  "222ac15eba4c277e": ["New · ", ["time"]],
-  "decf9151fa32e2c4": [["name"], " keeps this up to date · ", ["time"]],
-  "6dea35762836c9dd": ["· updated ", ["time"]],
-  "9e4534c5cc8aabf1": "Tracked",
-  "929100dc56c3217a": "Work",
-  "7fd11de818101e44": "thread ›",
-  "cee7be74e3ba950b": "Show earlier",
-  "8fcd292582224aea": [
-    [
-      "count",
-      "plural",
-      {
-        "one": "1 hour later",
-        "other": [["count"], " hours later"]
-      }
-    ]
-  ],
-  "92f41d134844e200": [
-    [
-      "count",
-      "plural",
-      {
-        "one": "1 day later",
-        "other": [["count"], " days later"]
-      }
-    ]
-  ],
-  "1ffabba268c5ccf5": "This is no longer here.",
-  "5f2764a9b7b57698": "What changed",
-  "341c159143286dbb": "Your asks",
-  "388834996bc33686": "Show a teammate and its projects on this device. Turn this off to see the same conversations under Bots. Work continues in either view.",
-  "3887a2e3c750051d": "Teammate view",
-  "28b62593726ad9a3": "Open a project to start a teammate.",
-  "234d9804224c87c5": "This server needs an update for teammate view.",
-  "68f0ed0d043d7ce7": "You need permission to start threads on this server.",
-  "e52120a89f2df761": "New teammate",
   "e250dd3ecc9f364a": ["Open parent thread: ", ["title"]],
   "8db02b98d4297404": ["Thread actions for ", ["title"]],
   "6776c8c65bce6d94": [
@@ -10233,9 +9976,6 @@
   ],
   "d951cb8c12ccd52e": "Open in…",
   "88c91fd12cf0f7d7": "Choose editor",
-  "cdda050d769e26c1": "Toggle thread details panel",
-  "635f510f4af6bde9": ["Toggle thread details (", ["shortcut"], ")"],
-  "5dbd0ec36daececc": "Toggle thread details",
   "767a05d136c8f38e": ["Toggle terminal drawer (", ["shortcut"], ")"],
   "9d058a18b3bf4322": "Toggle terminal drawer",
   "69605e01d600b453": "Terminal drawer is unavailable",
@@ -10515,14 +10255,8 @@
     }
   ],
   "6cfcdea92cfd773f": "Version Control",
-  "913eaa8bec3d6292": "To pick up a block, press Space or Enter. Use the arrow keys to move it, Space or Enter to drop it, and Escape to cancel.",
   "aef65e1ba59f67a4": ["Picked up ", ["item"], "."],
-  "ac28bbb4be426483": [["item"], " is back in its place."],
-  "c35917685da189ed": [["item"], " is over ", ["target"], "."],
   "bc4f9e0dbf9ed78b": ["Put ", ["item"], " back."],
-  "0e88ab9f5175886c": ["Dropped ", ["item"], " at ", ["target"], "."],
-  "01c4c228140e4c4d": ["Move ", ["name"]],
-  "3ed9c97f8d57c3ee": "Thread details",
   "43c5fbd02c6f330a": "Show less",
   "28d123ab4d64cf98": [
     "Show ",
@@ -10544,26 +10278,8 @@
     ]
   ],
   "0d10fae8b000d03a": ["Assignees: ", ["names"]],
-  "42f634397f3960aa": "Show in thread details",
   "e3738ef0423ddfe7": "Reset to default",
-  "6db1a671fe0d556c": "Machine load",
-  "a249c54a2e2de3b4": "CPU",
   "15166c1be00d83be": "Unavailable",
-  "9086c514bf648d6b": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " CPU"],
-        "other": [["count"], " CPUs"]
-      }
-    ]
-  ],
-  "74e11fa4858279e7": "Memory",
-  "1c528b5b00db717f": [["available"], " available"],
-  "2a38ecc77815d9a8": "Agents keep waiting while the system frees up memory.",
-  "b4d3e3d43fd03323": "Disk",
-  "8ab1235557b08956": "Choose what to show",
   "f3e7ef7251a8e6f4": "Added to the composer",
   "14f9582ca9470f21": "The task is in the composer. Read it over, then send.",
   "3ea879ebf405b05e": [
@@ -10726,41 +10442,9 @@
       }
     ]
   ],
-  "5f7f8574b44545a1": ["Threads started by ", ["bot"]],
-  "fd93d769259397ef": [
-    [
-      "count",
-      "plural",
-      {
-        "one": "1 thread it started",
-        "other": [["count"], " threads it started"]
-      }
-    ]
-  ],
   "a99248abe1c60a04": "Bots",
-  "4cfac1a091aae90a": "All done",
-  "89ff0ce41685e2e8": ["Collapse tasks, ", ["done"], " of ", ["total"], " completed"],
-  "fded5ecafb4a8e2c": ["Expand tasks, ", ["done"], " of ", ["total"], " completed"],
-  "b00acc791a8e0a29": "Ahead of pace",
-  "552e139c0166cffe": "On pace",
-  "e9a32d3bc6c4b17d": "Under pace",
-  "0424f7ef1bbd30f8": "Limits",
-  "4dd4656ecbf1e048": "Set up",
-  "f70dcd91536eb023": "Context window",
-  "000eb0d8ff801e9b": "Context",
   "0f31682a17c49180": [["used"], "% used"],
-  "dd447f5d45485234": [["usedTokens"], " tokens used"],
-  "a082cfba804653ff": ["Context: ", ["used"], "% used"],
-  "c881c77ced4aa81e": ["Context: ", ["usedTokens"], " tokens used"],
-  "e284d76bb8a2f715": [["used"], " of ", ["max"], " tokens"],
   "95937b8d260b6a03": [["timeLeft"], "% of the window left"],
-  "faee49a94a7f52f7": ["Resets in ", ["duration"], " · ", ["time"]],
-  "97e259062514b692": [["left"], "% left"],
-  "b2623d5adf5b4887": [["label"], ": ", ["left"], "% left"],
-  "8e3bdf76bd97ef90": "Signed-in accounts",
-  "f6729ad1815600e9": ["+", ["percent"], "% in ", ["duration"], " · ", ["time"]],
-  "cc79e9adf707d227": ["From ", ["sources"]],
-  "bdcef6cf8a531442": [["label"], ": ", ["left"], "% left across ", ["accounts"], " accounts"],
   "fb9a968239b0bfc2": [["label"], ": ", ["value"]],
   "3484ce88f43275a5": "Clipboard API is unavailable while copying admin request.",
   "2009fe299751c846": "Failed to copy admin request to the clipboard.",
@@ -10885,18 +10569,7 @@
   ],
   "3237699bd13dd4bb": "Stop subagent",
   "075398ac562d74b0": "Disconnect agent session",
-  "dc702d4d869058ac": ["Could not add ", ["name"]],
-  "e1aa7836151aae97": ["Repository ", ["name"]],
-  "7972b771c0723991": "Not a Git repository",
-  "8731715f1dd2fde8": "Detached HEAD",
-  "b4f7b1026cc9d789": "Loading repositories...",
-  "649cf2b56d20bc6c": "Repositories appear here once this thread changes them.",
-  "712008dc3d24f18f": "This thread has no repository worktrees yet.",
   "97979066245a093e": ["Show ", ["count"], " more"],
-  "04abeda4a56d909d": "Other repositories...",
-  "320889a026aa8c2a": ["Adding a worktree of ", ["name"], "..."],
-  "e89974d6fdbe5552": "Remove from this thread",
-  "562eeedc0de805fe": "No other repositories",
   "261dc1d79b08bab9": ["Could not forward port ", ["port"]],
   "b59db11faa0ed7ac": "Unable to open preview",
   "db2ab9179ba7afa9": "Could not stop server",
@@ -11385,14 +11058,6 @@
   "782f53e41d8cb118": "Full access",
   "6420d1b544e25bc0": "Allow commands and edits without prompts.",
   "f3e628efe079a3fc": [["organization"], " limits threads to ", ["mode"], "."],
-  "d7cb45af5c78b157": "Local checkout or worktree",
-  "4a5b2fa42b4f00e5": "Branch and pull request",
-  "aa3c0b142e86e0b7": "Changes",
-  "89b47ad6c14843e3": "Servers",
-  "bc3eb65b3b8e1dd9": "Lineage",
-  "ae019410a77801db": "Agent tasks",
-  "8adb8d5bf0dd8021": "Machine load",
-  "65ffeb57c792abf4": "Lineage and side chats",
   "be81ceabbb653b72": ["Editing ", ["label"]],
   "0f8f5455c3cd666f": ["Created ", ["label"]],
   "e33b2780c2056117": ["Edited ", ["label"]],
@@ -11660,12 +11325,7 @@
   "1000b45bd0874a08": "Retry to bring in the repository.",
   "64a465553433ba09": "Remove project",
   "403ea72058c9e917": "Retry",
-  "0b4734029bbd1829": "The script was deleted, but its keyboard shortcut could not be removed because permission changed.",
-  "547d15c444d601ac": "The script was saved, but this connection can no longer change keyboard shortcuts.",
   "a58c31c2faf929f3": "Script not found.",
-  "ba23dd67ab86b83e": ["Deleted action \"", ["name"], "\""],
-  "a2a2f8a1295648e2": "Unknown",
-  "5fb57d41f6b19fc6": "Could not delete action",
   "05b14f6bb2f60a86": "No active project is available for this pull request.",
   "cdb30c93e57d9abc": "Draft changed while preparing this message. Review it and save again.",
   "dd96264098d16c6e": "Could not save the edited queued message.",
@@ -18992,9 +18652,6 @@
   "a5435caf703630bf": "This rebases and merges now, bypassing branch rules, so required checks and reviews are skipped.",
   "f1f71f519a5e3bee": "This fast-forwards now, bypassing branch rules, so required checks and reviews are skipped.",
   "ee14f73415247fcc": "Merge without waiting for requirements?",
-  "3ff5aa25f0eecd46": [["bot"], " asks: ", ["subject"]],
-  "e5a59dffef14d3d8": [["bot"], ": ", ["subject"]],
-  "afe8ad87210f4af0": "Open",
   "c5da1f708037dc57": "Could not update the wake",
   "58e13ddce38fce98": [
     [
@@ -20966,9 +20623,6 @@
   "ca8b75a7d7d7ce7e": "Duplicate theme",
   "f2043e87a10cb831": "Edit theme",
   "595bdeefcdc9bf31": "Export theme file",
-  "fa7d4ad3c25e571f": "Choose what the thread details card shows. On the card, right-click for this list or drag an item to move it.",
-  "924e03e2b25540c1": "Reset thread details to default",
-  "6376ba05eace0f70": ["Thread details: ", ["enabled"], " of ", ["total"], " on"],
   "101fae6e491fcc9e": "Appended to the prompt for new and regenerated thread titles.",
   "c8d5543577ecec87": "Reset thread title instructions to default",
   "4a1a459e284d0d3e": "Keep titles to a few words. Lead with the main subject.",
@@ -21458,8 +21112,6 @@
   "621bd3cfb98d4ac9": "red green blue orange additions deletions changes counts palette colorblind",
   "a85e5014889a9732": "wide full width column layout messages composer monitor",
   "43641551d79f7e37": "wide full width inline page render chart dashboard artifact centered",
-  "817c75fd131771b6": "customize show hide panel card environment editor scripts branch pull request git changes servers automations lineage usage limits 5 hour weekly quota tokens context window",
-  "58d8c539f6f16a4c": "bots sidebar projects classic threads",
   "b5c67211f1634ede": "customize layout sidebar thread row card line branch worktree environment machine project pull request issues terminals agents hide move",
   "a9c3ac6e1ee4a822": "reasoning effort thinking bars graph word label level composer",
   "d588ba32a73e7116": "latex tex katex equations formulas markdown",
@@ -21816,14 +21468,6 @@
   "f2c2d92538d121a6": "Failed",
   "615d2fdc0a93bb24": "Woke",
   "3289313a9cc92802": "Done",
-  "925c4de8244de77f": "Projects",
-  "9e339a57d6a893b5": "Your threads",
-  "3a16e63273d7d383": "Projects",
-  "7352ec585c726006": "Needs you",
-  "b613cf9a232bfef3": "New",
-  "0e50cafd6cefb0a1": "Done",
-  "a1728a90c74c5a65": "Quiet",
-  "3486fad16c6cebf5": "Asked you something",
   "e7216984f39779e8": "Turn into bot",
   "915c92ecde05b381": "Pending",
   "231c9f85d96ddef0": ["Issue ", ["key"], ": ", ["title"], ", ", ["state"]],
@@ -22535,7 +22179,6 @@
       }
     ]
   ],
-  "6595ad358d877e28": "Filter environments",
   "05df841368f3c7ec": "Some environments could not report usage",
   "d66fb5526257009b": "Scanning…",
   "9e0cde6ba449c59f": "Ready",
@@ -23410,30 +23053,6 @@
     ],
     " activity"
   ],
-  "6e3c8364346c2462": ["Almost out of disk space · ", ["free"], " free"],
-  "dc7dde9e5aa8c55e": "Agents fail once the disk is full. Free space or remove unused worktrees.",
-  "58a95270c996a4c9": ["Running low on disk space · ", ["free"], " free"],
-  "db135655b9ec1f23": [["percent"], "% used · 1 disk · ", ["name"]],
-  "378baf0052fef265": [
-    ["free"],
-    " free across ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " disk"],
-        "other": [["count"], " disks"]
-      }
-    ]
-  ],
-  "0ac46648469c172c": [["used"], " / ", ["total"], " used (", ["percent"], "%)"],
-  "dad537d19fd2b20d": [["free"], " free of ", ["total"]],
-  "5e392fe6184a9cfd": [["percent"], "% used"],
-  "41301931ddd142c7": [["used"], " of ", ["total"], " used, ", ["free"], " free"],
-  "1e8399e4f616e26d": "Disk I/O",
-  "e8b1eff0331c7115": "High wait time",
-  "4c87b38125336ea7": "Elevated wait time",
-  "8c4d63afc3ec27fc": "Running low on disk space",
   "efe351f7ec99eea8": "Could not read this response.",
   "15dd6ee655517763": "Could not resume speech.",
   "f6b33f6c6ccc404d": "Selection actions",
@@ -23642,7 +23261,6 @@
   "10751469b037b920": [["label"], ": ", ["used"], "% used, ", ["timeLeft"], "% of the window left"],
   "1ce8ed8a85af072d": [["used"], "% used · ", ["timeLeft"], "% of the window left"],
   "aaece382549a115a": [["name"], ": ", ["used"], "% used"],
-  "ca834f7ebabb9f37": [["label"], ": ", ["used"], "% used across ", ["accounts"], " accounts"],
   "39b83a62239554fc": "Reset usage limit bar direction to default",
   "1d28859f957f9a4b": "Used",
   "4817dcff4ca87b3a": [["elapsed"], "% used by now"],
@@ -23756,9 +23374,6 @@
   "00965e5fc25107db": ["Interrupt (", ["shortcut"], ")"],
   "d01cbbcbbb3545c6": "Move up",
   "020d18c320e5dd3f": "Move down",
-  "f706aecb14cff5d5": ["Input: ", ["tokens"], ", ", ["cached"], " cached"],
-  "4dfea773d58f15a8": ["Input: ", ["tokens"]],
-  "a9de1f058a7e1f55": ["Output: ", ["tokens"]],
   "eaf3beb8101eccd9": "None selected",
   "6a1d62b29c4562f0": "Labs features are not stable",
   "d35a2f7b216acf35": "Everything in Labs is still being built. Features here can change, break, or go away in any update, and some act on your threads and machines.",

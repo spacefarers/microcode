@@ -1,3 +1,5 @@
+import { steadyBotThreadShellsAtom } from "../../state/threads"; // microcode
+import { isBotChat } from "@t3tools/shared/fork/threadBots"; // microcode
 import { HomeBots } from "../../fork/HomeBots"; // microcode
 import { WorkingSectionEnd } from "../../fork/ThreadActivityRing"; // microcode
 import {
@@ -124,7 +126,6 @@ import {
   homeProjectIconFallbacksByKey,
   findHomeProjectScope,
   type HomeProjectSortOrder,
-  sortHomeProjectScopes,
 } from "./homeThreadList";
 import { createSwipeRowActivation } from "./swipe-row-activation";
 import { SwipeableScrollGateProvider, useSwipeableScrollGate } from "./thread-swipe-actions";
@@ -425,7 +426,7 @@ export function HomeScreen(props: HomeScreenProps) {
     return map;
   })();
 
-  const projectScopeKey = props.selectedProjectKey;
+  const projectScopeKey = null; // microcode: all work in one list
   // An archived project's filter reads as all projects, matching the filter menu.
   const scopedProjectGroup = findHomeProjectScope(
     pickableProjectGroups(projectScopes),
@@ -485,9 +486,7 @@ export function HomeScreen(props: HomeScreenProps) {
     loaded: shelfPreferencesLoaded,
     settledShelfExpanded,
     snoozedShelfExpanded,
-    workingShelfEnabled,
-    workingShelfExpanded,
-    boringSidebarEnabled,
+
     collapsedProjectFolderKeys,
     toggledGroupKeys,
     toggleThreadGroup,
@@ -496,6 +495,9 @@ export function HomeScreen(props: HomeScreenProps) {
     toggleWorkingShelf,
     toggleProjectFolder,
   } = useThreadListShelfPreferences();
+  const workingShelfEnabled = true; // microcode
+  const workingShelfExpanded = true;
+  const boringSidebarEnabled = false;
   const [readListedThreadGroups] = useState(createListedThreadGroupsCache);
   const listedThreadGroups = readListedThreadGroups(props.threads);
   const {
@@ -609,8 +611,10 @@ export function HomeScreen(props: HomeScreenProps) {
     actions: props.bulkActions,
     onBeforeEnterSelection: () => openSwipeableRef.current?.close(),
   });
+  const hasBots = useAtomValue(steadyBotThreadShellsAtom, (rows) => rows.some(isBotChat)); // microcode
   const homeListItems = insertThreadListShelfSpacer(threadListItems);
   const hasAnyThreads =
+    hasBots ||
     props.threads.some((thread) => thread.archivedAt === null) ||
     props.pendingTasks.length > 0 ||
     threadListLayout.settledCount > 0 ||
@@ -1016,19 +1020,9 @@ export function HomeScreen(props: HomeScreenProps) {
         <ThreadListFilters
           gutter={sidebarSurface ? 8 : 0}
           environments={props.environments}
-          projects={pickableProjectGroups(
-            sortHomeProjectScopes({
-              scopes: projectScopes,
-              threads: props.threads,
-              pendingTasks: [],
-              projectSortOrder: "updated_at",
-            }),
-          ).map((scope) => ({
-            key: scope.key,
-            label: scope.title,
-          }))}
+          projects={[]}
           selectedEnvironmentId={props.selectedEnvironmentId}
-          selectedProjectKey={props.selectedProjectKey}
+          selectedProjectKey={null}
           onEnvironmentChange={props.onEnvironmentChange}
           onProjectChange={props.onProjectChange}
           selectionActive={selectionMode}

@@ -7804,7 +7804,6 @@
   "1dee05196915a0c0": "Mini PC",
   "e72aa4c8d6e56a06": "Stacja robocza",
   "02f954df6654aca8": "Pobieranie najnowszych zmian...",
-  "d200c02e56cb9211": "Rozpoczynanie działania kontroli wersji...",
   "ee305820609daa52": [
     "Utwórz ",
     [
@@ -7923,181 +7922,10 @@
   ],
   "6078e9c80c32167c": "Synchronizuj ref",
   "351b04db6c0f7bf3": "Pull",
-  "8d21a36c50817d28": "Commit i push na domyślny ref?",
-  "af57c02fba4796eb": [
-    "To działanie zcommituje i wypchnie zmiany na \\\"",
-    ["branch"],
-    "\\\". Możesz kontynuować na tym refie lub utworzyć ref funkcjonalności i wykonać to samo działanie tam."
-  ],
-  "5f4980dd0a7a9aaf": "Push na domyślny ref?",
-  "732da04597899d56": [
-    "To działanie wypchnie lokalne commity na \\\"",
-    ["branch"],
-    "\\\". Możesz kontynuować na tym refie lub utworzyć ref funkcjonalności i wykonać to samo działanie tam."
-  ],
-  "50530ad975161ce8": [
-    "Commit, push i utworzenie ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "zgłoszenia zmian",
-        "mr": "MR",
-        "other": "PR"
-      }
-    ],
-    " z domyślnego refa?"
-  ],
-  "a4f25ab910bc2f7d": [
-    "To działanie zcommituje, wypchnie i utworzy ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "zgłoszenie zmian",
-        "mr": "merge requesta",
-        "other": "pull requesta"
-      }
-    ],
-    " na \\\"",
-    ["branch"],
-    "\\\". Możesz kontynuować na tym refie lub utworzyć ref funkcjonalności i wykonać to samo działanie tam."
-  ],
-  "18592efd7024bc8e": [
-    "Commit, push i utwórz ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "zgłoszenie zmian",
-        "mr": "MR",
-        "other": "PR"
-      }
-    ]
-  ],
-  "65af7e4aff7b9ddf": [
-    "Push i utworzenie ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "zgłoszenia zmian",
-        "mr": "MR",
-        "other": "PR"
-      }
-    ],
-    " z domyślnego refa?"
-  ],
-  "69977e7278a417ed": [
-    "To działanie wypchnie lokalne commity i utworzy ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "zgłoszenie zmian",
-        "mr": "merge requesta",
-        "other": "pull requesta"
-      }
-    ],
-    " na \\\"",
-    ["branch"],
-    "\\\". Możesz kontynuować na tym refie lub utworzyć ref funkcjonalności i wykonać to samo działanie tam."
-  ],
-  "4baef1042216985d": [
-    "Nie ma zmian do zcommitowania, więc nie można nazwać gałęzi funkcjonalności. Utwórz gałąź samodzielnie lub kontynuuj na ",
-    ["branch"],
-    "."
-  ],
-  "84dcdb4105742ccf": [
-    "To działanie nie zcommituje Twoich zmian, więc nie można nazwać gałęzi funkcjonalności. Utwórz gałąź samodzielnie lub kontynuuj na ",
-    ["branch"],
-    "."
-  ],
-  "78506b3d25672be9": "Status dostawcy niedostępny. Otwórz Ustawienia -> Kontrola wersji i zgłoszenia i przeskanuj ponownie.",
-  "3dba95e1ca31e303": [
-    ["provider"],
-    " nie jest uwierzytelniony. Otwórz Ustawienia -> Kontrola wersji i zgłoszenia, aby uzyskać wskazówki konfiguracji."
-  ],
-  "3166aac59e03e6b1": "Zcommituj zmiany",
-  "0d2abe793e7a4c71": "Przejrzyj i potwierdź swój commit. Zostaw komunikat pusty, aby wygenerować go automatycznie.",
   "c1899370994a56c8": "Dostawca",
-  "5278f972c1aa05e9": "Repozytorium",
-  "138b1600461284c3": "Podsumowanie",
-  "7ac14f06dcc632f3": "Wybierz, gdzie to hostować, a potem wskaż nam repozytorium do pushowania.",
   "f1a92226021b1db2": "Prywatne",
-  "e0b62c22a23eb272": "Tylko zaproszone osoby",
-  "02c77a172072fe25": "Publiczne",
-  "a0dc27c18dc306af": "Każdy w internecie",
-  "3c61027aa279aa3a": "Repozytorium opublikowane",
-  "ff0d4c73e81f7e0e": "Repozytorium utworzone",
-  "f307cbaa3fb7f248": [["branch"], " jest teraz dostępna na ", ["provider"], "."],
-  "61628abb64ba45de": [
-    "Remote \\\"",
-    ["remote"],
-    "\\\" jest skonfigurowane. Zrób commit i wypchnij go, aby udostępnić swój kod."
-  ],
-  "5a73088ccb8d2596": ["vs ", ["ref"]],
   "9ca614fdc51fd59d": "To połączenie nie może zmieniać kontroli wersji.",
-  "dd20b2bcee55a644": "To działanie jest obecnie niedostępne.",
-  "b9fa6a610a905851": "Działanie nie powiodło się",
-  "8036f22bc1ae4863": [
-    "Utworzono ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "zgłoszenie zmian",
-        "mr": "MR",
-        "other": "PR"
-      }
-    ]
-  ],
-  "a5dfa0d399b56a1b": "Pull nie powiódł się",
-  "3e45feb875ee8e83": "Pobrano",
-  "629d11d746318d75": "Już aktualne",
-  "c4349d7feb8bdf24": ["Zaktualizowano ", ["ref"], " z ", ["upstream"]],
-  "c8c340250b01324a": ["Zaktualizowano ", ["ref"], " z upstreamu"],
-  "bb7f9afc193947ad": [["ref"], " jest już zsynchronizowany."],
-  "a2387337845d97a8": "Otwieranie w edytorze jest niedostępne.",
   "f82a455291991916": "Nie udało się otworzyć pliku",
-  "6a79152ed8331ff2": "Inicjalizacja gita nie powiodła się",
-  "e6283a02e2eee449": [
-    "Odłączony HEAD: utwórz i checkoutnij gałąź, aby włączyć działania push i ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "zgłoszenie zmian",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    "."
-  ],
-  "dd0d376a9100cb49": ["Działania git dla ", ["name"]],
-  "2baafdd458681dbe": "Działania git",
-  "ef55448144914e38": "Opcje działań git",
-  "8f4547d7366e4b98": "(odłączony HEAD)",
-  "3e3cc42a6d8bb601": "Uwzględnij wszystkie pliki",
-  "0e45d94d1401d20c": ["(", ["selected"], " z ", ["total"], ")"],
-  "303ee22b55e168c0": ["Uwzględnij ", ["path"]],
-  "89a3fea6475d9385": ["Otwórz ", ["path"], " w edytorze"],
-  "b8d3d9ed62bb71cf": "Zostaw puste, aby wygenerować automatycznie",
-  "63a7449d504a9ef5": "Wykonać działanie na domyślnej gałęzi?",
-  "2c9f15303f6643dd": "Dostawca",
-  "662ee5f0f9e31760": "Widoczność",
-  "18c4c0ec6803e392": "Zaawansowane",
-  "3c6d1caef66f3135": "Remote",
-  "3309a41a16389eaa": "Protokół",
-  "52f7c129588fb5af": [
-    "Publikowanie repozytorium na ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "..."
-  ],
-  "1f1233e893f475ff": "Publikacja nie powiodła się",
   "e0903285cf8e1655": [
     "Otwórz na ",
     {
@@ -8105,29 +7933,8 @@
       "v": "v"
     }
   ],
-  "029dbda77aea8039": "Wynik publikacji niedostępny.",
-  "768644e21dec2838": "Gotowe",
   "77b5f98f1f9a4ca7": "Dalej",
-  "5148c9a30e4a5260": "Publikowanie...",
-  "59bb4331e9a8536d": "Opublikuj",
-  "f22254f79a6d8ae3": "Opublikuj repozytorium...",
-  "895e269833827873": "Za upstreamem. Najpierw pull/rebase.",
-  "f1f3d81d2a97f0ed": "Inicjalizowanie...",
-  "463a465f7da99e88": "Zainicjalizuj git",
-  "f138b297bd462725": "Opcje działań git",
-  "2f138fe15b316411": "Wczytywanie sum",
-  "52a49c91029053f0": "Folder",
-  "49ab62abc64e7594": "Domyślna gałąź",
   "105f99a4e5b6c362": "Pliki",
-  "72c74536ea4cbbb4": "Gotowe",
-  "b0d6a54da63aa886": "Edytuj",
-  "f780864e3218484a": "brak",
-  "df6dad594cd78417": "Wykluczone",
-  "983426d3b3735ae3": "Komunikat commita (opcjonalnie)",
-  "bc8c52fd255ea8d0": "Commit na nowej gałęzi",
-  "0bafdf01b3799538": "Commit",
-  "2d786f6466f42ba1": "Przerwij",
-  "809d74fd98dd8b0f": "Checkoutnij gałąź funkcjonalności i kontynuuj",
   "cfb1a85746fe42a4": "Dodawanie gwiazdki…",
   "567b7f461cf778d0": "Dzięki za gwiazdkę!",
   "db949852ac5b4c41": "To naprawdę pomaga T3 Code rosnąć.",
@@ -8249,18 +8056,10 @@
   "e201f553d62bbf4f": ["Odepnij ", ["name"]],
   "6f912b1f808787d4": ["Przypnij ", ["name"]],
   "6e30afb274560bad": [["action"], " (", ["shortcut"], ")"],
-  "f1dbe77128fab63a": ["Nie udało się zaimportować ", ["name"], "."],
   "4cd9e3c9e76dcc21": "Nie udało się zaimportować działania.",
-  "3988622e7c9694b3": "Importuj",
   "3245c3d5a462059a": ["Edytuj ", ["name"]],
-  "4c40c9be772c27e6": "Dodaj skrypt projektu",
   "f551cf1d56d50a62": "Dodaj działanie",
   "eff1bc5c16169972": "Skrypty projektu",
-  "f008cbebd1e81691": ["Uruchom ", ["name"]],
-  "5c78d121fdf9e908": "Sparuj tego klienta ponownie z uprawnieniem do uruchamiania poleceń terminala.",
-  "cbb2708b99542877": "Działania skryptu",
-  "6df768015a79947c": "Działania projektu",
-  "6eca3de3fc47c4cc": "Wybierz działanie projektu",
   "09f14bc819313528": [
     "Od ",
     {
@@ -8268,17 +8067,6 @@
       "v": "v"
     }
   ],
-  "ca25a5a511f44f1f": [
-    "Uruchom ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "93fa9502d3486944": "Działania projektu",
-  "4951ced799fd3053": "Dodaj działanie projektu…",
-  "58ed621df434a204": "Działania skryptu",
-  "b61178c878fa19de": "Działania",
   "497de5948b2f22db": [["provider"], " zaktualizowany: ", ["version"]],
   "85abacfc1b8d1398": [["provider"], " zaktualizowany"],
   "2fd03f62620acaab": "Nowe sesje będą używać zaktualizowanego dostawcy.",
@@ -8735,11 +8523,9 @@
   "5e26a7ec14a66804": ["Usunąć wątek \\\"", ["title"], "\\\"?"],
   "58be89b53188dea6": "To trwale czyści historię konwersacji tego wątku.",
   "2713f967f437f01d": "Nie udało się usunąć wątku",
-  "2a75a0477e58f02c": ["Projekty: ", ["projects"]],
-  "055d31a92a3431ab": [["projects"], " · ", ["environments"]],
+  "a91cc6e129cab524": "Wątki",
   "985e9f1dac7c604e": "Szukaj projektów",
   "c5411f9b4e5753a8": "Szukaj projektów...",
-  "a39800db88f2d5c6": ["Ustawienia projektu dla ", ["project"]],
   "67869bdb794465ef": "Wyniki wyszukiwania wątków",
   "234faf7d865dd9e7": "Nie udało się przeszukać wiadomości wątków",
   "783b07af89f80cc1": "Nie znaleziono wątków",
@@ -8762,7 +8548,6 @@
   "a23adc330fb9a3a3": "Pokaż mniej",
   "1c8202dc72ed807c": "Przypięte",
   "3b9253caa570fffe": "Aktywne",
-  "abfca5724188e907": "Pracujące",
   "738ac7479292dfc6": "Uśpione",
   "a26035c7579d6519": "Zarchiwizowane",
   "3fa8f2db539948b2": "Wczytywanie",
@@ -9743,16 +9528,13 @@
   "5416f2a1863a0bed": "Czeka na wątek, który uruchomił",
   "1b7c524fccf06537": "Czeka na ciebie",
   "201ec95b9bcd4859": ["Instrukcje dla: ", ["bot"]],
-  "851aa2bdfc5b9a2a": "Choose a name that another bot does not use.",
   "fa8f95c395c173c3": "Dodaj projekt, w którym uruchomisz bota",
-  "50699eb65c67ae8a": "New teammate",
   "22bce906cfb793b2": "Nowy bot",
   "70c4276eea57cad1": "Nazwa bota",
   "8aa1ca5072f29b62": "Do czego służy ten bot (opcjonalnie)",
   "415b630709663c28": "Utwórz",
   "a06a7da4fe839526": ["Uruchamia bota ", ["name"]],
   "0339c023f7de0f3d": "Do czego służy ten bot. Pracę przekazuje już własnym wątkom.",
-  "df6f654a7382580d": "Your first message starts a separate conversation. Your existing bots and their history stay as they are.",
   "83f4d34150d8a687": "Bot to rozmowa, która przekazuje pracę własnym wątkom. Widać je w sekcji Boty, oddzielnie od Twoich. Pierwsza wiadomość go uruchamia.",
   "3ee461156a513bbc": "Tylko w aplikacji",
   "eb4b4bdfec9dbb03": "Push",
@@ -10236,7 +10018,6 @@
   "a76e3ae104cb075e": "Wróć na stronę główną",
   "32f0bf2767460473": "Odśwież aplikację",
   "636ff2633ab8e813": "Użyj wbudowanego frontendu",
-  "5c943968db8b4f5e": "Turn off teammate view",
   "e1ee7933d7e81c9e": "Raport o błędach",
   "dc51ec5b41e61ba0": "Strona główna",
   "a1c2e064ead9e88d": "Nie udało się rozpocząć nowego wątku",
@@ -10638,44 +10419,6 @@
   "bb5a5ea74c0d66a4": "Opcje Fast i Ultrafast są niedostępne przy tym połączeniu ChatGPT. Użyj istniejącego loginu Codex CLI, aby korzystać z opcji prędkości obsługiwanych przez Twoje konto.",
   "5c0eb4217bb673bd": "Użycie planu ChatGPT",
   "5ccdfad88d67abce": "Ścieżka nawigacyjna wątku",
-  "144f155a04f58a26": ["Ask about ", ["subject"], ", or anything"],
-  "75d77b9225dfd0bb": "New",
-  "222ac15eba4c277e": ["New · ", ["time"]],
-  "decf9151fa32e2c4": [["name"], " keeps this up to date · ", ["time"]],
-  "6dea35762836c9dd": ["· updated ", ["time"]],
-  "9e4534c5cc8aabf1": "Tracked",
-  "929100dc56c3217a": "Work",
-  "7fd11de818101e44": "thread ›",
-  "cee7be74e3ba950b": "Show earlier",
-  "8fcd292582224aea": [
-    [
-      "count",
-      "plural",
-      {
-        "one": "1 hour later",
-        "other": [["count"], " hours later"]
-      }
-    ]
-  ],
-  "92f41d134844e200": [
-    [
-      "count",
-      "plural",
-      {
-        "one": "1 day later",
-        "other": [["count"], " days later"]
-      }
-    ]
-  ],
-  "1ffabba268c5ccf5": "This is no longer here.",
-  "5f2764a9b7b57698": "What changed",
-  "341c159143286dbb": "Your asks",
-  "388834996bc33686": "Show a teammate and its projects on this device. Turn this off to see the same conversations under Bots. Work continues in either view.",
-  "3887a2e3c750051d": "Teammate view",
-  "28b62593726ad9a3": "Open a project to start a teammate.",
-  "234d9804224c87c5": "This server needs an update for teammate view.",
-  "68f0ed0d043d7ce7": "You need permission to start threads on this server.",
-  "e52120a89f2df761": "New teammate",
   "e250dd3ecc9f364a": ["Otwórz nadrzędny wątek: ", ["title"]],
   "8db02b98d4297404": ["Działania wątku dla ", ["title"]],
   "6776c8c65bce6d94": [
@@ -11407,9 +11150,6 @@
   ],
   "d951cb8c12ccd52e": "Otwórz w…",
   "88c91fd12cf0f7d7": "Wybierz edytor",
-  "cdda050d769e26c1": "Przełącz panel szczegółów wątku",
-  "635f510f4af6bde9": ["Przełącz szczegóły wątku (", ["shortcut"], ")"],
-  "5dbd0ec36daececc": "Przełącz szczegóły wątku",
   "767a05d136c8f38e": ["Przełącz panel terminala (", ["shortcut"], ")"],
   "9d058a18b3bf4322": "Przełącz panel terminala",
   "69605e01d600b453": "Panel terminala jest niedostępny",
@@ -11699,14 +11439,8 @@
     }
   ],
   "6cfcdea92cfd773f": "Kontrola wersji",
-  "913eaa8bec3d6292": "Aby podnieść blok, naciśnij Spację lub Enter. Przesuwaj go strzałkami, upuść Spacją lub Enterem, a anuluj Escape.",
   "aef65e1ba59f67a4": ["Podniesiono: ", ["item"], "."],
-  "ac28bbb4be426483": [["item"], " wrócił na swoje miejsce."],
-  "c35917685da189ed": [["item"], " jest nad ", ["target"], "."],
   "bc4f9e0dbf9ed78b": ["Odłożono z powrotem: ", ["item"], "."],
-  "0e88ab9f5175886c": ["Upuszczono ", ["item"], " na ", ["target"], "."],
-  "01c4c228140e4c4d": ["Przenieś: ", ["name"]],
-  "3ed9c97f8d57c3ee": "Szczegóły wątku",
   "43c5fbd02c6f330a": "Pokaż mniej",
   "28d123ab4d64cf98": [
     "Pokaż ",
@@ -11730,28 +11464,8 @@
     ]
   ],
   "0d10fae8b000d03a": ["Przypisani: ", ["names"]],
-  "42f634397f3960aa": "Pokaż w szczegółach wątku",
   "e3738ef0423ddfe7": "Przywróć domyślne",
-  "6db1a671fe0d556c": "Obciążenie maszyny",
-  "a249c54a2e2de3b4": "CPU",
   "15166c1be00d83be": "Niedostępne",
-  "9086c514bf648d6b": [
-    [
-      "count",
-      "plural",
-      {
-        "few": [["count"], " procesory"],
-        "many": [["count"], " procesorów"],
-        "one": [["count"], " procesor"],
-        "other": [["count"], " procesora"]
-      }
-    ]
-  ],
-  "74e11fa4858279e7": "Pamięć",
-  "1c528b5b00db717f": ["Dostępne: ", ["available"]],
-  "2a38ecc77815d9a8": "Agenci ciągle czekają, aż system zwolni pamięć.",
-  "b4d3e3d43fd03323": "Dysk",
-  "8ab1235557b08956": "Wybierz, co pokazywać",
   "f3e7ef7251a8e6f4": "Dodano do kompozytora",
   "14f9582ca9470f21": "Zadanie jest w kompozytorze. Przejrzyj je i wyślij.",
   "3ea879ebf405b05e": [
@@ -11918,43 +11632,9 @@
       }
     ]
   ],
-  "5f7f8574b44545a1": ["Wątki uruchomione przez ", ["bot"]],
-  "fd93d769259397ef": [
-    [
-      "count",
-      "plural",
-      {
-        "one": "1 wątek, który uruchomił",
-        "other": [["count"], " wątków, które uruchomił"],
-        "few": [["count"], " wątki, które uruchomił"],
-        "many": [["count"], " wątków, które uruchomił"]
-      }
-    ]
-  ],
   "a99248abe1c60a04": "Boty",
-  "4cfac1a091aae90a": "Wszystko gotowe",
-  "89ff0ce41685e2e8": ["Zwiń zadania, ukończono ", ["done"], " z ", ["total"]],
-  "fded5ecafb4a8e2c": ["Rozwiń zadania, ukończono ", ["done"], " z ", ["total"]],
-  "b00acc791a8e0a29": "Powyżej tempa",
-  "552e139c0166cffe": "W tempie",
-  "e9a32d3bc6c4b17d": "Poniżej tempa",
-  "0424f7ef1bbd30f8": "Limity",
-  "4dd4656ecbf1e048": "Skonfiguruj",
-  "f70dcd91536eb023": "Okno kontekstu",
-  "000eb0d8ff801e9b": "Kontekst",
   "0f31682a17c49180": [["used"], "% w użyciu"],
-  "dd447f5d45485234": [["usedTokens"], " tokenów w użyciu"],
-  "a082cfba804653ff": ["Kontekst: ", ["used"], "% w użyciu"],
-  "c881c77ced4aa81e": ["Kontekst: ", ["usedTokens"], " tokenów w użyciu"],
-  "e284d76bb8a2f715": [["used"], " z ", ["max"], " tokenów"],
   "95937b8d260b6a03": ["pozostało ", ["timeLeft"], "% okna"],
-  "faee49a94a7f52f7": ["Reset za ", ["duration"], " · ", ["time"]],
-  "97e259062514b692": ["pozostało ", ["left"], "%"],
-  "b2623d5adf5b4887": [["label"], ": pozostało ", ["left"], "%"],
-  "8e3bdf76bd97ef90": "Zalogowane konta",
-  "f6729ad1815600e9": ["+", ["percent"], "% w ", ["duration"], " · ", ["time"]],
-  "cc79e9adf707d227": ["Źródła: ", ["sources"]],
-  "bdcef6cf8a531442": [["label"], ": pozostało ", ["left"], "% na ", ["accounts"], " kontach"],
   "fb9a968239b0bfc2": [["label"], ": ", ["value"]],
   "3484ce88f43275a5": "Clipboard API jest niedostępne podczas kopiowania żądania do administratora.",
   "2009fe299751c846": "Nie udało się skopiować żądania dla administratora do schowka.",
@@ -12085,18 +11765,7 @@
   ],
   "3237699bd13dd4bb": "Zatrzymaj subagenta",
   "075398ac562d74b0": "Rozłącz sesję agenta",
-  "dc702d4d869058ac": ["Nie udało się dodać ", ["name"]],
-  "e1aa7836151aae97": ["Repozytorium ", ["name"]],
-  "7972b771c0723991": "To nie jest repozytorium Git",
-  "8731715f1dd2fde8": "Odłączony HEAD",
-  "b4f7b1026cc9d789": "Wczytywanie repozytoriów...",
-  "649cf2b56d20bc6c": "Repozytoria pojawią się tutaj, gdy ten wątek je zmieni.",
-  "712008dc3d24f18f": "Ten wątek nie ma jeszcze worktree repozytoriów.",
   "97979066245a093e": ["Pokaż ", ["count"], " więcej"],
-  "04abeda4a56d909d": "Inne repozytoria...",
-  "320889a026aa8c2a": ["Dodawanie worktree repozytorium ", ["name"], "..."],
-  "e89974d6fdbe5552": "Usuń z tego wątku",
-  "562eeedc0de805fe": "Brak innych repozytoriów",
   "261dc1d79b08bab9": ["Nie udało się przekierować portu ", ["port"]],
   "b59db11faa0ed7ac": "Nie można otworzyć podglądu",
   "db2ab9179ba7afa9": "Nie udało się zatrzymać serwera",
@@ -12609,14 +12278,6 @@
   "782f53e41d8cb118": "Pełny dostęp",
   "6420d1b544e25bc0": "Zezwalaj na polecenia i edycje bez pytań.",
   "f3e628efe079a3fc": [["organization"], " ogranicza wątki do trybu ", ["mode"], "."],
-  "d7cb45af5c78b157": "Lokalny checkout lub worktree",
-  "4a5b2fa42b4f00e5": "Gałąź i pull request",
-  "aa3c0b142e86e0b7": "Zmiany",
-  "89b47ad6c14843e3": "Serwery",
-  "bc3eb65b3b8e1dd9": "Pochodzenie",
-  "ae019410a77801db": "Zadania agenta",
-  "8adb8d5bf0dd8021": "Obciążenie maszyny",
-  "65ffeb57c792abf4": "Pochodzenie i czaty poboczne",
   "be81ceabbb653b72": ["Edytowanie ", ["label"]],
   "0f8f5455c3cd666f": ["Utworzono ", ["label"]],
   "e33b2780c2056117": ["Edytowano ", ["label"]],
@@ -12933,12 +12594,7 @@
   "1000b45bd0874a08": "Ponów, aby sprowadzić repozytorium.",
   "64a465553433ba09": "Usuń projekt",
   "403ea72058c9e917": "Ponów",
-  "0b4734029bbd1829": "Skrypt został usunięty, ale nie udało się usunąć jego skrótu klawiszowego, bo zmieniły się uprawnienia.",
-  "547d15c444d601ac": "Skrypt został zapisany, ale to połączenie nie może już zmieniać skrótów klawiszowych.",
   "a58c31c2faf929f3": "Nie znaleziono skryptu.",
-  "ba23dd67ab86b83e": ["Usunięta akcja \\\"", ["name"], "\\\""],
-  "a2a2f8a1295648e2": "Nieznane",
-  "5fb57d41f6b19fc6": "Nie udało się usunąć akcji",
   "05b14f6bb2f60a86": "Brak aktywnego projektu dla tego pull requestu.",
   "cdb30c93e57d9abc": "Wersja robocza zmieniła się podczas przygotowywania tej wiadomości. Przejrzyj ją i zapisz ponownie.",
   "dd96264098d16c6e": "Nie udało się zapisać zredagowanej wiadomości w kolejce.",
@@ -20207,8 +19863,8 @@
   "e466d65f3252de93": ["Nie udało się zaktualizować ", ["provider"]],
   "f3d22b20bb1626fd": "Nie udało się uruchomić polecenia aktualizacji dostawcy.",
   "bf8dc75bfb03ff52": "Nie udało się zaktualizować instancji dostawcy",
-  "16cd2351d95d9dbc": "To ustawienie nie istnieje już w wersji T3 Code działającej w tym środowisku.",
   "1e152e52e1854268": "To środowisko nie obsługuje tego ustawienia. Zaktualizuj na nim T3 Code.",
+  "16cd2351d95d9dbc": "To ustawienie nie istnieje już w wersji T3 Code działającej w tym środowisku.",
   "169deb753849aaea": ["Usunąć instancję dostawcy ", ["provider"], "?"],
   "c7cbf68c5346e288": "Nie udało się usunąć instancji dostawcy",
   "e2b388715f77b641": "Dostawca usunięty, ale zarządzane pliki pozostały",
@@ -20710,9 +20366,6 @@
   "a5435caf703630bf": "To wykonuje rebase i scala teraz, omijając reguły gałęzi, więc wymagane testy i recenzje zostaną pominięte.",
   "f1f71f519a5e3bee": "To przewija gałąź teraz, omijając reguły gałęzi, więc wymagane testy i recenzje zostaną pominięte.",
   "ee14f73415247fcc": "Scalić bez czekania na spełnienie wymagań?",
-  "3ff5aa25f0eecd46": [["bot"], " asks: ", ["subject"]],
-  "e5a59dffef14d3d8": [["bot"], ": ", ["subject"]],
-  "afe8ad87210f4af0": "Open",
   "c5da1f708037dc57": "Nie udało się zmienić wybudzenia",
   "58e13ddce38fce98": [
     [
@@ -22766,9 +22419,6 @@
   "ca8b75a7d7d7ce7e": "Duplikuj motyw",
   "f2043e87a10cb831": "Edytuj motyw",
   "595bdeefcdc9bf31": "Eksportuj plik motywu",
-  "fa7d4ad3c25e571f": "Wybierz, co pokazuje karta szczegółów wątku. Na karcie kliknij prawym przyciskiem, aby otworzyć tę listę, albo przeciągnij element, aby go przenieść.",
-  "924e03e2b25540c1": "Zresetuj szczegóły wątku do domyślnych",
-  "6376ba05eace0f70": ["Szczegóły wątku: włączone ", ["enabled"], " z ", ["total"]],
   "101fae6e491fcc9e": "Dołączane do promptu przy nowych i ponownie generowanych tytułach wątków.",
   "c8d5543577ecec87": "Zresetuj instrukcje tytułów wątków do domyślnych",
   "4a1a459e284d0d3e": "Ograniczaj tytuły do kilku słów. Zaczynaj od głównego tematu.",
@@ -23287,8 +22937,6 @@
   "621bd3cfb98d4ac9": "czerwony zielony niebieski pomarańczowy dodania usunięcia zmiany liczby paleta daltonizm",
   "a85e5014889a9732": "szeroki pełna szerokość kolumnowy układ wiadomości composer monitor",
   "43641551d79f7e37": "szeroko pełna szerokość w linii strona renderowanie wykres kokpit artefakt wyśrodkowany",
-  "817c75fd131771b6": "dostosuj pokaż ukryj panel karta środowisko edytor skrypty gałąź pull request zmiany gita serwery automatyzacje pochodzenie limity użycia 5 godzin tygodniowy limit tokeny okno kontekstowe",
-  "58d8c539f6f16a4c": "bots sidebar projects classic threads",
   "b5c67211f1634ede": "dostosuj układ pasek boczny wątek wiersz karta linia gałąź worktree środowisko maszyna projekt pull request zgłoszenia terminale agenci ukryj przenieś",
   "a9c3ac6e1ee4a822": "wnioskowanie wysiłek myślenie słupki wykres słowo etykieta poziom composer",
   "d588ba32a73e7116": "latex tex katex równania wzory markdown",
@@ -23718,14 +23366,6 @@
   "f2c2d92538d121a6": "Niepowodzenie",
   "615d2fdc0a93bb24": "Obudzony",
   "3289313a9cc92802": "Gotowe",
-  "925c4de8244de77f": "Projects",
-  "9e339a57d6a893b5": "Your threads",
-  "3a16e63273d7d383": "Projects",
-  "7352ec585c726006": "Needs you",
-  "b613cf9a232bfef3": "New",
-  "0e50cafd6cefb0a1": "Done",
-  "a1728a90c74c5a65": "Quiet",
-  "3486fad16c6cebf5": "Asked you something",
   "e7216984f39779e8": "Zmień w bota",
   "915c92ecde05b381": "Oczekujące",
   "231c9f85d96ddef0": ["Zgłoszenie ", ["key"], ": ", ["title"], ", ", ["state"]],
@@ -24513,7 +24153,6 @@
       }
     ]
   ],
-  "6595ad358d877e28": "Filtruj środowiska",
   "05df841368f3c7ec": "Niektóre środowiska nie mogły raportować użycia",
   "d66fb5526257009b": "Skanowanie…",
   "9e0cde6ba449c59f": "Gotowe",
@@ -25410,32 +25049,6 @@
       }
     ]
   ],
-  "6e3c8364346c2462": ["Prawie brak miejsca na dysku · ", ["free"], " wolne"],
-  "dc7dde9e5aa8c55e": "Gdy dysk się zapełni, agenci przestaną działać. Zwolnij miejsce lub usuń nieużywane worktree.",
-  "58a95270c996a4c9": ["Mało miejsca na dysku · ", ["free"], " wolne"],
-  "db135655b9ec1f23": ["Zajęto ", ["percent"], "% · 1 dysk · ", ["name"]],
-  "378baf0052fef265": [
-    ["free"],
-    " wolne na ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " dysku"],
-        "few": [["count"], " dyskach"],
-        "many": [["count"], " dyskach"],
-        "other": [["count"], " dysku"]
-      }
-    ]
-  ],
-  "0ac46648469c172c": ["Zajęto ", ["used"], " / ", ["total"], " (", ["percent"], "%)"],
-  "dad537d19fd2b20d": [["free"], " wolne z ", ["total"]],
-  "5e392fe6184a9cfd": ["Zajęto ", ["percent"], "%"],
-  "41301931ddd142c7": ["Zajęto ", ["used"], " z ", ["total"], ", ", ["free"], " wolne"],
-  "1e8399e4f616e26d": "Operacje dysku",
-  "e8b1eff0331c7115": "Długi czas oczekiwania",
-  "4c87b38125336ea7": "Wydłużony czas oczekiwania",
-  "8c4d63afc3ec27fc": "Mało miejsca na dysku",
   "efe351f7ec99eea8": "Nie udało się odczytać tej odpowiedzi.",
   "15dd6ee655517763": "Nie udało się wznowić mowy.",
   "f6b33f6c6ccc404d": "Działania na zaznaczeniu",
@@ -25647,7 +25260,6 @@
   ],
   "1ce8ed8a85af072d": ["Wykorzystano ", ["used"], "% · okna zostało ", ["timeLeft"], "%"],
   "aaece382549a115a": [["name"], ": wykorzystano ", ["used"], "%"],
-  "ca834f7ebabb9f37": [["label"], ": wykorzystano ", ["used"], "% na ", ["accounts"], " kontach"],
   "39b83a62239554fc": "Zresetuj kierunek pasków limitów użycia do domyślnego",
   "1d28859f957f9a4b": "Wykorzystano",
   "4817dcff4ca87b3a": ["Do tej pory wykorzystano ", ["elapsed"], "%"],
@@ -25760,9 +25372,6 @@
   "00965e5fc25107db": ["Przerwij (", ["shortcut"], ")"],
   "d01cbbcbbb3545c6": "Przenieś wyżej",
   "020d18c320e5dd3f": "Przenieś niżej",
-  "f706aecb14cff5d5": ["Wejście: ", ["tokens"], ", ", ["cached"], " z pamięci podręcznej"],
-  "4dfea773d58f15a8": ["Wejście: ", ["tokens"]],
-  "a9de1f058a7e1f55": ["Wyjście: ", ["tokens"]],
   "eaf3beb8101eccd9": "Nic nie wybrano",
   "6a1d62b29c4562f0": "Funkcje Labs nie są stabilne",
   "d35a2f7b216acf35": "Wszystko w Labs jest wciąż w budowie. Te funkcje mogą się zmienić, przestać działać lub zniknąć w dowolnej aktualizacji, a niektóre działają na Twoich wątkach i maszynach.",
@@ -25978,11 +25587,11 @@
   "c626556267b04869": "Nie wysłano podyktowanej wiadomości. Zabezpiecz lub usuń klucze w pierwotnej wersji roboczej i wyślij ponownie.",
   "215ec8bfe5df602c": "Nadal trwa wstawianie instrukcji umiejętności do tej wiadomości.",
   "3f03e263cdc77407": "Wyślij ponownie, gdy pojawią się w wersji roboczej.",
-  "1774ab1bf4f8947d": "Wspólna szerokość panelu",
-  "0a29678f5952bd2d": "prawy boczny panel diff zmiany przeglądarka zmiana rozmiaru rozmiar każdy wszystkie wątki",
   "b782e83d7a9d58a7": "Używaj jednej szerokości prawego panelu w każdym wątku. Po wyłączeniu każdy wątek zachowuje własną szerokość.",
   "73002d07c97d5cdf": "Przywróć domyślną wspólną szerokość panelu",
   "7617d40445b3d64c": "Używaj tej samej szerokości prawego panelu w każdym wątku",
+  "1774ab1bf4f8947d": "Wspólna szerokość panelu",
+  "0a29678f5952bd2d": "prawy boczny panel diff zmiany przeglądarka zmiana rozmiaru rozmiar każdy wszystkie wątki",
   "ecc1823f3b7b99dc": ["Konto ", ["label"], " dla ", ["owner"], " na ", ["host"]],
   "371d90deafc56de4": ["Konto ", ["label"], " dla ", ["repository"], " na ", ["host"]],
   "54603e12d94d2b7d": ["Konto ", ["label"], " · ", ["environment"]],

@@ -51,12 +51,16 @@ export const BotChatFields = Schema.Struct({
   read: Schema.optional(Schema.Literal(true)),
   /** Taken back where it was written. The row stays, so its replies keep their place. */
   deletedAt: Schema.optional(IsoDateTime),
-  /** The project or tracked thing of a teammate this is about (see `teammate.ts`). */
+  /** Legacy .34 chat metadata. Keep it through edits and event replay. */
   about: Schema.optional(Schema.String),
   /** The one on screen while the person wrote it. Its answers show there, whatever they are about. */
   typedIn: Schema.optional(Schema.String),
-  /** The thread that wrote it. The teammate passed it on as it was. */
+  /** The original author of a forwarded .34 answer. */
   from: Schema.optional(ThreadId),
+  /** A request from another bot, answered there through the normal report path. */
+  relay: Schema.optional(Schema.Literal(true)),
+  /** The requester's topic at dispatch time, even if another request reaches this bot first. */
+  relayReplyTo: Schema.optional(MessageId),
 });
 export type BotChatFields = typeof BotChatFields.Type;
 

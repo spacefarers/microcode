@@ -1,3 +1,5 @@
+import { flatBotChat } from "@t3tools/shared/fork/botChat"; // microcode
+import { isBotConversation } from "@t3tools/shared/fork/botHighlight"; // microcode
 import { resolveThreadRequest } from "@t3tools/client-runtime/state/thread-status";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import {
@@ -1513,9 +1515,16 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
   const embedWidth = useTimelineEmbedWidth();
   const navigation = useNavigation<StackNavigationProp<DetailRoutes>>();
 
-  const items = useAtomValue(
+  const allItems = useAtomValue(
     environmentThreadDetails.isolatedTimelineVisibleTurnItemsAtom(threadRef),
   );
+  const items = useMemo(() => {
+    if (!isBotConversation(projection?.thread.group)) return allItems;
+    const running = new Set(
+      projection?.runs.filter((run) => run.completedAt === null).map((run) => run.id),
+    );
+    return flatBotChat(allItems, (id) => !running.has(id));
+  }, [allItems, projection?.runs, projection?.thread.group]); // microcode
   const windowsHost =
     useAtomValue(serverEnvironment.configValueAtom(environmentId))?.environment.platform.os ===
     "windows";

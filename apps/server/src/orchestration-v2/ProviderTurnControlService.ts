@@ -21,7 +21,7 @@ import * as Stream from "effect/Stream";
 
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as BotChatMode from "../fork/botChatMode.ts"; // microcode
-import { makeChatNote } from "../fork/teammateNote.ts"; // microcode
+import { withChatNote } from "../fork/botChatNote.ts"; // microcode
 import { withOpenQuestions } from "../fork/openQuestionsNote.ts"; // microcode
 import { isAutomaticSteer } from "../fork/steerMoves.ts"; // microcode
 import * as McpAppModelContext from "../mcpApps/McpAppModelContext.ts";
@@ -121,7 +121,6 @@ export const layer: Layer.Layer<
     const eventSink = yield* EventSink.EventSinkV2;
     const projections = yield* ProjectionStore.ProjectionStoreV2;
     const isBotChatOn = yield* BotChatMode.readIsOn; // microcode
-    const withChatNote = yield* makeChatNote; // microcode
     const sessions = yield* ProviderSessionManager.ProviderSessionManagerV2;
     const mcpAppModelContext = yield* McpAppModelContext.McpAppModelContext;
 

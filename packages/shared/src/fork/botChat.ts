@@ -46,25 +46,15 @@ export function sentText(input: {
     input.kind === undefined || input.kind === "message" || labeled
       ? ""
       : `${LABELS[input.kind]}: `;
-  return `${label}${text}${listed(input.choices)}`;
-}
-
-/** A question's answers as its text ends with them, for apps that show them no other way. */
-const listed = (choices: readonly string[] = []) =>
-  choices.length === 0
-    ? ""
-    : `\n\n${choices.map((choice, index) => `${index + 1}. ${choice}`).join("\n")}`;
-
-export function withoutChoices(text: string, choices: readonly string[] | undefined): string {
-  const end = listed(choices);
-  return end !== "" && text.endsWith(end) ? text.slice(0, -end.length) : text;
+  const choices = (input.choices ?? []).map((choice, index) => `${index + 1}. ${choice}`);
+  return `${label}${text}${choices.length === 0 ? "" : `\n\n${choices.join("\n")}`}`;
 }
 
 export const chatOf = (item: Item): BotChatFields | undefined =>
   item.type === "user_message" || item.type === "assistant_message" ? item.chat : undefined;
 
 /** A message somebody wrote to the bot, unlike a report, a wake or a copy it never received. */
-export const isWrittenToBot = (item: Item): boolean =>
+const isWrittenToBot = (item: Item): boolean =>
   item.type === "user_message" &&
   item.creationSource !== "server" &&
   item.scheduledTaskId === undefined &&
@@ -91,7 +81,7 @@ export const isKeptFromAgent = (item: Item): boolean => {
 const isSent = (item: Item) =>
   item.type === "assistant_message" && (item.chat?.sent === true || item.chat?.mirrored === true);
 
-export const isSilent = (text: string) => text.trim() === "" || isQuietText(text);
+const isSilent = (text: string) => text.trim() === "" || isQuietText(text);
 
 function foldEntry(item: Item): TurnFoldReplyEntry | null {
   if (item.type === "user_message")
@@ -227,8 +217,7 @@ export type BotChat<R extends Row> = {
   readonly replies: ReadonlyMap<string, readonly R[]>;
 };
 
-export const writtenAt = ({ item }: Row) =>
-  DateTime.toEpochMillis(item.startedAt ?? item.updatedAt);
+const writtenAt = ({ item }: Row) => DateTime.toEpochMillis(item.startedAt ?? item.updatedAt);
 
 /**
  * A bot's timeline as a conversation: what was said, without the work behind it. `isEnded` tells

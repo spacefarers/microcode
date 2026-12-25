@@ -5,12 +5,17 @@ import type {
 } from "@t3tools/contracts";
 import { chatOf, isReadByBot, threadUnder, unsentAnswers } from "@t3tools/shared/fork/botChat";
 import { isBotConversation, plainLine } from "@t3tools/shared/fork/botHighlight";
+import { isPrimaryBot } from "@t3tools/shared/fork/threadBots";
+import { botDirectory } from "./botDirectory.ts";
 import * as Effect from "effect/Effect";
 
 import type { ProjectionStoreV2Shape } from "../orchestration-v2/ProjectionStore.ts";
 import { chatItem, handleOf } from "./botChatRecord.ts";
 
-type Store = Pick<ProjectionStoreV2Shape, "getThreadRecords" | "getTurnItem" | "getTurnItemTail">;
+type Store = Pick<
+  ProjectionStoreV2Shape,
+  "getThreadRecords" | "getTurnItem" | "getTurnItemTail" | "getShellSnapshot"
+>;
 
 /** How far back a message may be that a note speaks of. */
 const RUNS_READ = 30;
@@ -89,11 +94,21 @@ export const withChatNote = Effect.fn("BotChat.withNote")(
     if (
       thread === null ||
       !isBotConversation(thread.group) ||
+      message.text.trimStart().startsWith("/")
+    )
+      return text;
+    // The roster belongs to the turn, not to the provider's cached instructions or saved history.
+    const current = isPrimaryBot(thread.group)
+      ? yield* botDirectory(store, thread.id).pipe(Effect.orElseSucceed(() => ""))
+      : "";
+    if (current) text = `${text}\n\n${current}`;
+    if (message.chat?.relay)
+      text +=
+        "\n\nThis is work from another bot. Your result returns automatically. Give one short result, or a question if needed. Do not send a separate message to the requesting bot.";
+    if (
       message.creationSource === "server" ||
       message.scheduledTaskId !== undefined ||
-      (text === "" && message.attachments.length === 0) ||
-      // A command's text goes to the provider as it is.
-      message.text.trimStart().startsWith("/")
+      (text === "" && message.attachments.length === 0)
     )
       return text;
     const { runs } = yield* store.getThreadRecords(thread.id, ["runs"], {

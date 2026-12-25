@@ -10,8 +10,6 @@ import {
   timelineHasEphemeralPreviewUrls,
 } from "../ChatView.logic";
 import { BotChatProvider, botChatViewKey, useBotChatRows } from "../../fork/BotChat"; // microcode
-import { TeammateListHeader, TeammateProvider } from "../../fork/Teammate"; // microcode
-import { useMarkSeen, useTeammateTimeline } from "../../fork/teammateState"; // microcode
 import { MessagesTimeline } from "./MessagesTimeline";
 
 /**
@@ -39,26 +37,17 @@ export function ThreadTimeline({
   detailLoading: boolean;
 }) {
   // microcode: a bot's conversation shows what was said
-  const allTurnItems = useTimelineVisibleTurnItems(threadDetailRef);
-  const { rows, chat } = useBotChatRows(
+  const { rows: visibleTurnItems, chat } = useBotChatRows(
     threadDetailRef,
-    allTurnItems,
+    useTimelineVisibleTurnItems(threadDetailRef),
     entriesInput.optimisticMessages,
   );
-  const teammate = useTeammateTimeline(
-    threadDetailRef,
-    allTurnItems,
-    entriesInput.optimisticMessages,
-  );
-  useMarkSeen(teammate, timelineProps.liveFollowEnabled !== false, threadDetailRef, rows);
-  const visibleTurnItems = teammate?.rows ?? rows;
-  const activeThreadKey = teammate?.viewKey ?? botChatViewKey(threadKey, chat);
+  const activeThreadKey = botChatViewKey(threadKey, chat);
   const remembered = peekRememberedThreadTimeline<ReadonlyArray<TimelineEntry>>(activeThreadKey);
   const serverEntries = useIncrementalTimelineEntries(
     activeThreadKey,
     {
       ...entriesInput,
-      ...(teammate === null ? {} : { optimisticMessages: teammate.sending }), // microcode
       visibleTurnItems,
     },
     remembered,
@@ -78,33 +67,22 @@ export function ThreadTimeline({
     rememberReadyThreadTimeline({ threadKey: activeThreadKey, entries });
   }, [activeThreadKey, detailLoading, entries]);
   return (
-    // microcode: the teammate's own lines say what goes on
-    <BotChatProvider chat={chat && teammate ? { ...chat, work: new Map() } : chat}>
-      <TeammateProvider timeline={teammate} answer={timelineProps.onSendAppMessage}>
-        <MessagesTimeline
-          {...timelineProps}
-          // microcode: no working line but a mark, and a list position of its own
-          {...(chat === null
-            ? {}
-            : {
-                isWorking: false,
-                conversation: true,
-                // Rewinding counts turns, and some have no message here.
-                supportsConversationRollback: false,
-                displayThreadKey: activeThreadKey ?? timelineProps.routeThreadKey,
-                ...(teammate === null
-                  ? {}
-                  : {
-                      hideEmptyPlaceholder: true,
-                      // It loads by ask, however far back an answer's ask goes.
-                      historyControls: undefined,
-                      header: <TeammateListHeader timeline={teammate} />,
-                    }),
-              })}
-          syncing={syncing}
-          timelineEntries={displayedEntries}
-        />
-      </TeammateProvider>
+    <BotChatProvider chat={chat}>
+      <MessagesTimeline
+        {...timelineProps}
+        // microcode: no working line but a mark, and a list position of its own
+        {...(chat === null
+          ? {}
+          : {
+              isWorking: false,
+              conversation: true,
+              // Rewinding counts turns, and some have no message here.
+              supportsConversationRollback: false,
+              displayThreadKey: activeThreadKey ?? timelineProps.routeThreadKey,
+            })}
+        syncing={syncing}
+        timelineEntries={displayedEntries}
+      />
     </BotChatProvider>
   );
 }

@@ -1445,6 +1445,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       )}
       dir={textDirection(thread.title)}
     >
+      {thread.group?.bot && thread.group.launched ? (
+        <span className="text-xs font-normal text-sidebar-muted-foreground">
+          {thread.group.name} ·{" "}
+        </span>
+      ) : null}
       {thread.title}
       {isRegeneratingTitle ? (
         <ActivityShimmerOverlay className="truncate">{thread.title}</ActivityShimmerOverlay>

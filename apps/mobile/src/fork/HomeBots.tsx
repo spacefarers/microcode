@@ -1,9 +1,15 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { type BotMarkState, resolveBotMark } from "@t3tools/client-runtime/state/bot-mark";
-import { isBotThread, listBots } from "@t3tools/shared/fork/threadBots";
+import {
+  isBotThread,
+  listBots,
+  isPrimaryBot,
+  PRIMARY_BOT_NAME,
+  type ListedBot,
+} from "@t3tools/shared/fork/threadBots";
 import { msg, useGT } from "gt-react-native";
-import { Fragment, useState } from "react";
+import { Fragment } from "react";
 import { Pressable, type PressableProps, View } from "react-native";
 
 import { AppText as Text } from "../components/ui/AppText";
@@ -92,68 +98,47 @@ function BotThreadRow(props: {
 /** Automations' threads, apart from the person's own. */
 export function HomeBots(props: { onOpen: (thread: Thread) => void }) {
   const gt = useGT();
-  const bots = listBots(useAtomValue(steadyBotThreadShellsAtom).filter(isBotThread));
-  const [expanded, setExpanded] = useState<string | null>(null);
+  const bots = listBots(useAtomValue(steadyBotThreadShellsAtom).filter(isBotThread)).filter(
+    ({ group }) => !group.launched,
+  );
   const botMenu = useBotMenu();
   if (bots.length === 0) return null;
+  const primary = bots.find((bot) => !bot.archived && isPrimaryBot(bot.group));
+  const others = bots.filter((bot) => bot !== primary);
+  const renderBot = (bot: ListedBot<Thread>) => {
+    const { group, main, others } = bot;
+    return (
+      <Fragment key={group.id}>
+        <View className="flex-row items-center">
+          <Menu
+            accessibilityLabel={group.name}
+            actions={botMenu.menu(bot, bots)}
+            style={{ minWidth: 0, flex: 1 }}
+            onPressAction={({ nativeEvent }) => botMenu.run(bot, nativeEvent.event, bots)}
+            shouldOpenOnLongPress
+          >
+            <BotThreadRow
+              thread={main}
+              family={[main, ...others]}
+              title={isPrimaryBot(group) ? PRIMARY_BOT_NAME : group.name}
+              dimmed={bot.archived}
+              onPress={() => props.onOpen(main)}
+            />
+          </Menu>
+        </View>
+      </Fragment>
+    );
+  };
   return (
-    <View className="px-5 pb-3">
-      <ListSection
-        title={gt({ context: "list section: automations with their own threads" })`Bots`}
-      >
-        {bots.map((bot) => {
-          const { group, main, others } = bot;
-          return (
-            <Fragment key={group.id}>
-              <View className="flex-row items-center">
-                <Menu
-                  accessibilityLabel={group.name}
-                  actions={botMenu.menu(bot, bots)}
-                  style={{ minWidth: 0, flex: 1 }}
-                  onPressAction={({ nativeEvent }) => botMenu.run(bot, nativeEvent.event, bots)}
-                  shouldOpenOnLongPress
-                >
-                  <BotThreadRow
-                    thread={main}
-                    family={expanded === group.id ? [main] : [main, ...others]}
-                    title={group.name}
-                    dimmed={bot.archived}
-                    onPress={() => props.onOpen(main)}
-                  />
-                </Menu>
-                {others.length > 0 ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityState={{ expanded: expanded === group.id }}
-                    accessibilityLabel={gt`Threads started by ${{ bot: group.name }}`}
-                    className="min-h-11 flex-row items-center gap-1 px-4"
-                    onPress={() => setExpanded(expanded === group.id ? null : group.id)}
-                  >
-                    <Text className="text-foreground-muted">{others.length}</Text>
-                    <SymbolView
-                      name={expanded === group.id ? "chevron.down" : "chevron.right"}
-                      size={11}
-                      tintColorClassName="accent-icon-muted"
-                      type="monochrome"
-                    />
-                  </Pressable>
-                ) : null}
-              </View>
-              {expanded === group.id
-                ? others.map((thread) => (
-                    <BotThreadRow
-                      key={thread.id}
-                      thread={thread}
-                      title={thread.title}
-                      nested
-                      onPress={() => props.onOpen(thread)}
-                    />
-                  ))
-                : null}
-            </Fragment>
-          );
-        })}
-      </ListSection>
+    <View className="gap-3 px-5 pb-3">
+      {primary ? <ListSection>{renderBot(primary)}</ListSection> : null}
+      {others.length ? (
+        <ListSection
+          title={gt({ context: "list section: automations with their own threads" })`Bots`}
+        >
+          {others.map(renderBot)}
+        </ListSection>
+      ) : null}
     </View>
   );
 }

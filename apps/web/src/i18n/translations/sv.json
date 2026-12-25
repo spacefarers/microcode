@@ -6992,7 +6992,6 @@
   "1dee05196915a0c0": "Mini-PC",
   "e72aa4c8d6e56a06": "Arbetsstation",
   "02f954df6654aca8": "Pullar de senaste ändringarna...",
-  "d200c02e56cb9211": "Startar versionshanteringsåtgärd...",
   "ee305820609daa52": [
     "Skapa ",
     [
@@ -7111,181 +7110,10 @@
   ],
   "6078e9c80c32167c": "Synka ref",
   "351b04db6c0f7bf3": "Pulla",
-  "8d21a36c50817d28": "Committa och pusha till standard-ref?",
-  "af57c02fba4796eb": [
-    "Den här åtgärden committar och pushar ändringar på ”",
-    ["branch"],
-    "”. Du kan fortsätta på den här ref:en eller skapa en funktions-ref och köra samma åtgärd där."
-  ],
-  "5f4980dd0a7a9aaf": "Pusha till standard-ref?",
-  "732da04597899d56": [
-    "Den här åtgärden pushar lokala commits på ”",
-    ["branch"],
-    "”. Du kan fortsätta på den här ref:en eller skapa en funktions-ref och köra samma åtgärd där."
-  ],
-  "50530ad975161ce8": [
-    "Committa, pusha och skapa ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "MR",
-        "other": "PR"
-      }
-    ],
-    " från standardref?"
-  ],
-  "a4f25ab910bc2f7d": [
-    "Den här åtgärden committar, pushar och skapar en ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " på ”",
-    ["branch"],
-    "”. Du kan fortsätta på den här refen eller skapa en funktionsref och köra samma åtgärd där."
-  ],
-  "18592efd7024bc8e": [
-    "Committa, pusha och skapa ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "MR",
-        "other": "PR"
-      }
-    ]
-  ],
-  "65af7e4aff7b9ddf": [
-    "Pusha och skapa ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "MR",
-        "other": "PR"
-      }
-    ],
-    " från standardref?"
-  ],
-  "69977e7278a417ed": [
-    "Den här åtgärden pushar lokala commits och skapar en ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " på ”",
-    ["branch"],
-    "”. Du kan fortsätta på den här refen eller skapa en funktionsref och köra samma åtgärd där."
-  ],
-  "4baef1042216985d": [
-    "Det finns inga ändringar att committa, så det går inte att namnge en funktionsgren. Skapa en gren själv eller fortsätt på ",
-    ["branch"],
-    "."
-  ],
-  "84dcdb4105742ccf": [
-    "Den här åtgärden committar inte dina ändringar, så det går inte att namnge en funktionsgren. Skapa en gren själv eller fortsätt på ",
-    ["branch"],
-    "."
-  ],
-  "78506b3d25672be9": "Leverantörsstatus är inte tillgänglig. Öppna Inställningar -> Versionshantering och ärenden och sök igen.",
-  "3dba95e1ca31e303": [
-    ["provider"],
-    " är inte autentiserad. Öppna Inställningar -> Versionshantering och ärenden för hjälp med konfigurationen."
-  ],
-  "3166aac59e03e6b1": "Committa ändringar",
-  "0d2abe793e7a4c71": "Granska och bekräfta din commit. Lämna meddelandet tomt för att generera ett automatiskt.",
   "c1899370994a56c8": "Leverantör",
-  "5278f972c1aa05e9": "Repo",
-  "138b1600461284c3": "Sammanfattning",
-  "7ac14f06dcc632f3": "Välj var det ska ligga och peka oss sedan mot ett repo att pusha till.",
   "f1a92226021b1db2": "Privat",
-  "e0b62c22a23eb272": "Bara inbjudna personer",
-  "02c77a172072fe25": "Offentligt",
-  "a0dc27c18dc306af": "Alla på webben",
-  "3c61027aa279aa3a": "Repot publicerades",
-  "ff0d4c73e81f7e0e": "Repot skapades",
-  "f307cbaa3fb7f248": [["branch"], " är nu publicerad på ", ["provider"], "."],
-  "61628abb64ba45de": [
-    "Remoten ”",
-    ["remote"],
-    "” är konfigurerad. Gör en commit och pusha den för att dela din kod."
-  ],
-  "5a73088ccb8d2596": ["mot ", ["ref"]],
   "9ca614fdc51fd59d": "Den här anslutningen kan inte ändra versionshantering.",
-  "dd20b2bcee55a644": "Den här åtgärden är inte tillgänglig just nu.",
-  "b9fa6a610a905851": "Åtgärden misslyckades",
-  "8036f22bc1ae4863": [
-    "Skapade ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "MR",
-        "other": "PR"
-      }
-    ]
-  ],
-  "a5dfa0d399b56a1b": "Pull misslyckades",
-  "3e45feb875ee8e83": "Pullat",
-  "629d11d746318d75": "Redan uppdaterad",
-  "c4349d7feb8bdf24": ["Uppdaterade ", ["ref"], " från ", ["upstream"]],
-  "c8c340250b01324a": ["Uppdaterade ", ["ref"], " från upstream"],
-  "bb7f9afc193947ad": [["ref"], " är redan synkroniserad."],
-  "a2387337845d97a8": "Det går inte att öppna redigeraren.",
   "f82a455291991916": "Det gick inte att öppna filen",
-  "6a79152ed8331ff2": "Git-initieringen misslyckades",
-  "e6283a02e2eee449": [
-    "Frånkopplat HEAD: skapa och checka ut en gren för att aktivera push och åtgärder för ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    "."
-  ],
-  "dd0d376a9100cb49": ["Git-åtgärder för ", ["name"]],
-  "2baafdd458681dbe": "Git-åtgärder",
-  "ef55448144914e38": "Alternativ för Git-åtgärder",
-  "8f4547d7366e4b98": "(frånkopplat HEAD)",
-  "3e3cc42a6d8bb601": "Ta med alla filer",
-  "0e45d94d1401d20c": ["(", ["selected"], " av ", ["total"], ")"],
-  "303ee22b55e168c0": ["Ta med ", ["path"]],
-  "89a3fea6475d9385": ["Öppna ", ["path"], " i redigeraren"],
-  "b8d3d9ed62bb71cf": "Lämna tomt för att generera automatiskt",
-  "63a7449d504a9ef5": "Köra åtgärden på standardgrenen?",
-  "2c9f15303f6643dd": "Leverantör",
-  "662ee5f0f9e31760": "Synlighet",
-  "18c4c0ec6803e392": "Avancerat",
-  "3c6d1caef66f3135": "Remote",
-  "3309a41a16389eaa": "Protokoll",
-  "52f7c129588fb5af": [
-    "Publicerar repot till ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "..."
-  ],
-  "1f1233e893f475ff": "Publiceringen misslyckades",
   "e0903285cf8e1655": [
     "Öppna på ",
     {
@@ -7293,29 +7121,8 @@
       "v": "v"
     }
   ],
-  "029dbda77aea8039": "Publiceringsresultatet är inte tillgängligt.",
-  "768644e21dec2838": "Klar",
   "77b5f98f1f9a4ca7": "Nästa",
-  "5148c9a30e4a5260": "Publicerar...",
-  "59bb4331e9a8536d": "Publicera",
-  "f22254f79a6d8ae3": "Publicera repo...",
-  "895e269833827873": "Ligger efter upstream. Pulla/rebasa först.",
-  "f1f3d81d2a97f0ed": "Initierar...",
-  "463a465f7da99e88": "Initiera Git",
-  "f138b297bd462725": "Alternativ för Git-åtgärder",
-  "2f138fe15b316411": "Läser in summor",
-  "52a49c91029053f0": "Mapp",
-  "49ab62abc64e7594": "Standardgren",
   "105f99a4e5b6c362": "Filer",
-  "72c74536ea4cbbb4": "Klar",
-  "b0d6a54da63aa886": "Redigera",
-  "f780864e3218484a": "inga",
-  "df6dad594cd78417": "Exkluderade",
-  "983426d3b3735ae3": "Commit-meddelande (valfritt)",
-  "bc8c52fd255ea8d0": "Committa på ny gren",
-  "0bafdf01b3799538": "Committa",
-  "2d786f6466f42ba1": "Avbryt",
-  "809d74fd98dd8b0f": "Checka ut funktionsgren och fortsätt",
   "cfb1a85746fe42a4": "Stjärnmärker…",
   "567b7f461cf778d0": "Tack för stjärnan!",
   "db949852ac5b4c41": "Det hjälper verkligen T3 Code att växa.",
@@ -7427,18 +7234,10 @@
   "e201f553d62bbf4f": ["Lossa ", ["name"]],
   "6f912b1f808787d4": ["Fäst ", ["name"]],
   "6e30afb274560bad": [["action"], " (", ["shortcut"], ")"],
-  "f1dbe77128fab63a": ["Det gick inte att importera ", ["name"], "."],
   "4cd9e3c9e76dcc21": "Det gick inte att importera åtgärden.",
-  "3988622e7c9694b3": "Importera",
   "3245c3d5a462059a": ["Redigera ", ["name"]],
-  "4c40c9be772c27e6": "Lägg till projektskript",
   "f551cf1d56d50a62": "Lägg till åtgärd",
   "eff1bc5c16169972": "Projektskript",
-  "f008cbebd1e81691": ["Kör ", ["name"]],
-  "5c78d121fdf9e908": "Parkoppla den här klienten igen med behörighet att köra terminalkommandon.",
-  "cbb2708b99542877": "Skriptåtgärder",
-  "6df768015a79947c": "Projektåtgärder",
-  "6eca3de3fc47c4cc": "Välj projektåtgärd",
   "09f14bc819313528": [
     "Från ",
     {
@@ -7446,17 +7245,6 @@
       "v": "v"
     }
   ],
-  "ca25a5a511f44f1f": [
-    "Kör ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "93fa9502d3486944": "Projektåtgärder",
-  "4951ced799fd3053": "Lägg till projektåtgärd…",
-  "58ed621df434a204": "Skriptåtgärder",
-  "b61178c878fa19de": "Åtgärder",
   "497de5948b2f22db": [["provider"], " uppdaterad: ", ["version"]],
   "85abacfc1b8d1398": [["provider"], " uppdaterad"],
   "2fd03f62620acaab": "Nya sessioner använder den uppdaterade leverantören.",
@@ -7899,11 +7687,9 @@
   "5e26a7ec14a66804": ["Ta bort tråden ”", ["title"], "”?"],
   "58be89b53188dea6": "Det här rensar konversationshistoriken för den här tråden permanent.",
   "2713f967f437f01d": "Det gick inte att ta bort tråden",
-  "2a75a0477e58f02c": ["Projekt: ", ["projects"]],
-  "055d31a92a3431ab": [["projects"], " · ", ["environments"]],
+  "a91cc6e129cab524": "Trådar",
   "985e9f1dac7c604e": "Sök projekt",
   "c5411f9b4e5753a8": "Sök projekt...",
-  "a39800db88f2d5c6": ["Projektinställningar för ", ["project"]],
   "67869bdb794465ef": "Sökresultat för trådar",
   "234faf7d865dd9e7": "Kunde inte söka i trådmeddelanden",
   "783b07af89f80cc1": "Inga trådar hittades",
@@ -7924,7 +7710,6 @@
   "a23adc330fb9a3a3": "Visa mindre",
   "1c8202dc72ed807c": "Fästa",
   "3b9253caa570fffe": "Aktiva",
-  "abfca5724188e907": "Arbetar",
   "738ac7479292dfc6": "Snoozade",
   "a26035c7579d6519": "Arkiverade",
   "3fa8f2db539948b2": "Läser in",
@@ -8748,16 +8533,13 @@
   "5416f2a1863a0bed": "Väntar på en tråd den startade",
   "1b7c524fccf06537": "Behöver dig",
   "201ec95b9bcd4859": ["Instruktioner för ", ["bot"]],
-  "851aa2bdfc5b9a2a": "Choose a name that another bot does not use.",
   "fa8f95c395c173c3": "Lägg till ett projekt att starta en bot i",
-  "50699eb65c67ae8a": "New teammate",
   "22bce906cfb793b2": "Ny bot",
   "70c4276eea57cad1": "Botens namn",
   "8aa1ca5072f29b62": "Vad boten är till för (valfritt)",
   "415b630709663c28": "Skapa",
   "a06a7da4fe839526": ["Startar boten ", ["name"]],
   "0339c023f7de0f3d": "Vad boten är till för. Den lämnar redan över arbete till egna trådar.",
-  "df6f654a7382580d": "Your first message starts a separate conversation. Your existing bots and their history stay as they are.",
   "83f4d34150d8a687": "En bot är en konversation som lämnar arbete till egna trådar. De listas under Botar, skilda från dina. Dess första meddelande startar den.",
   "3ee461156a513bbc": "Bara i appen",
   "eb4b4bdfec9dbb03": "Push",
@@ -9202,7 +8984,6 @@
   "a76e3ae104cb075e": "Gå till startsidan",
   "32f0bf2767460473": "Läs in appen igen",
   "636ff2633ab8e813": "Använd det medföljande gränssnittet",
-  "5c943968db8b4f5e": "Turn off teammate view",
   "e1ee7933d7e81c9e": "Felrapport",
   "dc51ec5b41e61ba0": "Hem",
   "a1c2e064ead9e88d": "Kunde inte starta en ny tråd",
@@ -9596,44 +9377,6 @@
   "bb5a5ea74c0d66a4": "Snabb och Ultrasnabb är inte tillgängliga med den här ChatGPT-anslutningen. Använd en befintlig Codex CLI-inloggning för de hastighetsalternativ ditt konto stöder.",
   "5c0eb4217bb673bd": "Använder ChatGPT-abonnemang",
   "5ccdfad88d67abce": "Trådens sökväg",
-  "144f155a04f58a26": ["Ask about ", ["subject"], ", or anything"],
-  "75d77b9225dfd0bb": "New",
-  "222ac15eba4c277e": ["New · ", ["time"]],
-  "decf9151fa32e2c4": [["name"], " keeps this up to date · ", ["time"]],
-  "6dea35762836c9dd": ["· updated ", ["time"]],
-  "9e4534c5cc8aabf1": "Tracked",
-  "929100dc56c3217a": "Work",
-  "7fd11de818101e44": "thread ›",
-  "cee7be74e3ba950b": "Show earlier",
-  "8fcd292582224aea": [
-    [
-      "count",
-      "plural",
-      {
-        "one": "1 hour later",
-        "other": [["count"], " hours later"]
-      }
-    ]
-  ],
-  "92f41d134844e200": [
-    [
-      "count",
-      "plural",
-      {
-        "one": "1 day later",
-        "other": [["count"], " days later"]
-      }
-    ]
-  ],
-  "1ffabba268c5ccf5": "This is no longer here.",
-  "5f2764a9b7b57698": "What changed",
-  "341c159143286dbb": "Your asks",
-  "388834996bc33686": "Show a teammate and its projects on this device. Turn this off to see the same conversations under Bots. Work continues in either view.",
-  "3887a2e3c750051d": "Teammate view",
-  "28b62593726ad9a3": "Open a project to start a teammate.",
-  "234d9804224c87c5": "This server needs an update for teammate view.",
-  "68f0ed0d043d7ce7": "You need permission to start threads on this server.",
-  "e52120a89f2df761": "New teammate",
   "e250dd3ecc9f364a": ["Öppna överordnad tråd: ", ["title"]],
   "8db02b98d4297404": ["Trådåtgärder för ", ["title"]],
   "6776c8c65bce6d94": [
@@ -10344,9 +10087,6 @@
   ],
   "d951cb8c12ccd52e": "Öppna i…",
   "88c91fd12cf0f7d7": "Välj redigerare",
-  "cdda050d769e26c1": "Växla panelen med tråddetaljer",
-  "635f510f4af6bde9": ["Växla tråddetaljer (", ["shortcut"], ")"],
-  "5dbd0ec36daececc": "Växla tråddetaljer",
   "767a05d136c8f38e": ["Växla terminallådan (", ["shortcut"], ")"],
   "9d058a18b3bf4322": "Växla terminallådan",
   "69605e01d600b453": "Terminallådan är inte tillgänglig",
@@ -10634,14 +10374,8 @@
     }
   ],
   "6cfcdea92cfd773f": "Versionshantering",
-  "913eaa8bec3d6292": "Tryck på blanksteg eller Retur för att plocka upp ett block. Flytta det med piltangenterna, släpp det med blanksteg eller Retur och avbryt med Escape.",
   "aef65e1ba59f67a4": [["item"], " har plockats upp."],
-  "ac28bbb4be426483": [["item"], " är tillbaka på sin plats."],
-  "c35917685da189ed": [["item"], " är över ", ["target"], "."],
   "bc4f9e0dbf9ed78b": [["item"], " har lagts tillbaka."],
-  "0e88ab9f5175886c": [["item"], " släpptes vid ", ["target"], "."],
-  "01c4c228140e4c4d": ["Flytta ", ["name"]],
-  "3ed9c97f8d57c3ee": "Tråddetaljer",
   "43c5fbd02c6f330a": "Visa mindre",
   "28d123ab4d64cf98": [
     "Visa ",
@@ -10663,26 +10397,8 @@
     ]
   ],
   "0d10fae8b000d03a": ["Tilldelade: ", ["names"]],
-  "42f634397f3960aa": "Visa i tråddetaljer",
   "e3738ef0423ddfe7": "Återställ till standard",
-  "6db1a671fe0d556c": "Datorns belastning",
-  "a249c54a2e2de3b4": "Processor",
   "15166c1be00d83be": "Inte tillgänglig",
-  "9086c514bf648d6b": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " processor"],
-        "other": [["count"], " processorer"]
-      }
-    ]
-  ],
-  "74e11fa4858279e7": "Minne",
-  "1c528b5b00db717f": [["available"], " tillgängligt"],
-  "2a38ecc77815d9a8": "Agenterna väntar hela tiden medan systemet frigör minne.",
-  "b4d3e3d43fd03323": "Disk",
-  "8ab1235557b08956": "Välj vad som ska visas",
   "f3e7ef7251a8e6f4": "Tillagd i inmatningsfältet",
   "14f9582ca9470f21": "Uppgiften finns i inmatningsfältet. Läs igenom den och skicka sedan.",
   "3ea879ebf405b05e": [
@@ -10845,41 +10561,9 @@
       }
     ]
   ],
-  "5f7f8574b44545a1": ["Trådar startade av ", ["bot"]],
-  "fd93d769259397ef": [
-    [
-      "count",
-      "plural",
-      {
-        "one": "1 tråd som den startade",
-        "other": [["count"], " trådar som den startade"]
-      }
-    ]
-  ],
   "a99248abe1c60a04": "Botar",
-  "4cfac1a091aae90a": "Allt klart",
-  "89ff0ce41685e2e8": ["Fäll ihop uppgifter, ", ["done"], " av ", ["total"], " slutförda"],
-  "fded5ecafb4a8e2c": ["Fäll ut uppgifter, ", ["done"], " av ", ["total"], " slutförda"],
-  "b00acc791a8e0a29": "Före takten",
-  "552e139c0166cffe": "I takt",
-  "e9a32d3bc6c4b17d": "Under takten",
-  "0424f7ef1bbd30f8": "Gränser",
-  "4dd4656ecbf1e048": "Konfigurera",
-  "f70dcd91536eb023": "Kontextfönster",
-  "000eb0d8ff801e9b": "Kontext",
   "0f31682a17c49180": [["used"], " % använt"],
-  "dd447f5d45485234": [["usedTokens"], " token använda"],
-  "a082cfba804653ff": ["Kontext: ", ["used"], " % använt"],
-  "c881c77ced4aa81e": ["Kontext: ", ["usedTokens"], " token använda"],
-  "e284d76bb8a2f715": [["used"], " av ", ["max"], " token"],
   "95937b8d260b6a03": [["timeLeft"], " % av fönstret kvar"],
-  "faee49a94a7f52f7": ["Återställs om ", ["duration"], " · ", ["time"]],
-  "97e259062514b692": [["left"], " % kvar"],
-  "b2623d5adf5b4887": [["label"], ": ", ["left"], " % kvar"],
-  "8e3bdf76bd97ef90": "Inloggade konton",
-  "f6729ad1815600e9": ["+", ["percent"], " % om ", ["duration"], " · ", ["time"]],
-  "cc79e9adf707d227": ["Från ", ["sources"]],
-  "bdcef6cf8a531442": [["label"], ": ", ["left"], " % kvar över ", ["accounts"], " konton"],
   "fb9a968239b0bfc2": [["label"], ": ", ["value"]],
   "3484ce88f43275a5": "Urklipps-API:t är inte tillgängligt vid kopiering av administratörsbegäran.",
   "2009fe299751c846": "Kunde inte kopiera administratörsbegäran till urklipp.",
@@ -11008,18 +10692,7 @@
   ],
   "3237699bd13dd4bb": "Stoppa subagent",
   "075398ac562d74b0": "Koppla från agentsession",
-  "dc702d4d869058ac": ["Det gick inte att lägga till ", ["name"]],
-  "e1aa7836151aae97": ["Repo ", ["name"]],
-  "7972b771c0723991": "Inte ett Git-repo",
-  "8731715f1dd2fde8": "Frånkopplat HEAD",
-  "b4f7b1026cc9d789": "Läser in repon...",
-  "649cf2b56d20bc6c": "Repon visas här när den här tråden ändrar dem.",
-  "712008dc3d24f18f": "Den här tråden har inga repo-worktrees än.",
   "97979066245a093e": ["Visa ", ["count"], " till"],
-  "04abeda4a56d909d": "Andra repon...",
-  "320889a026aa8c2a": ["Lägger till en worktree av ", ["name"], "..."],
-  "e89974d6fdbe5552": "Ta bort från den här tråden",
-  "562eeedc0de805fe": "Inga andra repon",
   "261dc1d79b08bab9": ["Kunde inte vidarebefordra port ", ["port"]],
   "b59db11faa0ed7ac": "Det gick inte att öppna förhandsvisningen",
   "db2ab9179ba7afa9": "Kunde inte stoppa servern",
@@ -11508,14 +11181,6 @@
   "782f53e41d8cb118": "Full åtkomst",
   "6420d1b544e25bc0": "Tillåt kommandon och ändringar utan att fråga.",
   "f3e628efe079a3fc": [["organization"], " begränsar trådar till ", ["mode"], "."],
-  "d7cb45af5c78b157": "Lokal utcheckning eller worktree",
-  "4a5b2fa42b4f00e5": "Gren och pull request",
-  "aa3c0b142e86e0b7": "Ändringar",
-  "89b47ad6c14843e3": "Servrar",
-  "bc3eb65b3b8e1dd9": "Härkomst",
-  "ae019410a77801db": "Agentuppgifter",
-  "8adb8d5bf0dd8021": "Datorns belastning",
-  "65ffeb57c792abf4": "Härkomst och sidochattar",
   "be81ceabbb653b72": ["Redigerar ", ["label"]],
   "0f8f5455c3cd666f": ["Skapade ", ["label"]],
   "e33b2780c2056117": ["Redigerade ", ["label"]],
@@ -11795,12 +11460,7 @@
   "1000b45bd0874a08": "Försök igen för att hämta in repot.",
   "64a465553433ba09": "Ta bort projekt",
   "403ea72058c9e917": "Försök igen",
-  "0b4734029bbd1829": "Skriptet togs bort, men dess kortkommando kunde inte tas bort eftersom behörigheten ändrades.",
-  "547d15c444d601ac": "Skriptet sparades, men den här anslutningen kan inte längre ändra kortkommandon.",
   "a58c31c2faf929f3": "Skriptet hittades inte.",
-  "ba23dd67ab86b83e": ["Tog bort åtgärden ”", ["name"], "”"],
-  "a2a2f8a1295648e2": "Okänd",
-  "5fb57d41f6b19fc6": "Kunde inte ta bort åtgärden",
   "05b14f6bb2f60a86": "Inget aktivt projekt är tillgängligt för den här pull requesten.",
   "cdb30c93e57d9abc": "Utkastet ändrades medan meddelandet förbereddes. Granska det och spara igen.",
   "dd96264098d16c6e": "Kunde inte spara det redigerade köade meddelandet.",
@@ -18621,8 +18281,8 @@
   "e466d65f3252de93": ["Kunde inte uppdatera ", ["provider"]],
   "f3d22b20bb1626fd": "Leverantörens uppdateringskommando kunde inte startas.",
   "bf8dc75bfb03ff52": "Kunde inte uppdatera leverantörsinstansen",
-  "16cd2351d95d9dbc": "Den här inställningen finns inte längre i den T3 Code-version som den här miljön kör.",
   "1e152e52e1854268": "Miljön stöder inte den här inställningen. Uppdatera T3 Code där.",
+  "16cd2351d95d9dbc": "Den här inställningen finns inte längre i den T3 Code-version som den här miljön kör.",
   "169deb753849aaea": ["Ta bort leverantörsinstansen ", ["provider"], "?"],
   "c7cbf68c5346e288": "Kunde inte ta bort leverantörsinstansen",
   "e2b388715f77b641": "Leverantören togs bort, men hanterade filer finns kvar",
@@ -19101,9 +18761,6 @@
   "a5435caf703630bf": "Det här rebasar och slår ihop nu och kringgår grenreglerna, så obligatoriska kontroller och granskningar hoppas över.",
   "f1f71f519a5e3bee": "Det här snabbspolar framåt nu och kringgår grenreglerna, så obligatoriska kontroller och granskningar hoppas över.",
   "ee14f73415247fcc": "Slå ihop utan att vänta på att kraven uppfylls?",
-  "3ff5aa25f0eecd46": [["bot"], " asks: ", ["subject"]],
-  "e5a59dffef14d3d8": [["bot"], ": ", ["subject"]],
-  "afe8ad87210f4af0": "Open",
   "c5da1f708037dc57": "Det gick inte att ändra väckningen",
   "58e13ddce38fce98": [
     [
@@ -21099,9 +20756,6 @@
   "ca8b75a7d7d7ce7e": "Duplicera tema",
   "f2043e87a10cb831": "Redigera tema",
   "595bdeefcdc9bf31": "Exportera temafil",
-  "fa7d4ad3c25e571f": "Välj vad kortet med tråddetaljer visar. På kortet högerklickar du för den här listan eller drar ett objekt för att flytta det.",
-  "924e03e2b25540c1": "Återställ tråddetaljer till standard",
-  "6376ba05eace0f70": ["Tråddetaljer: ", ["enabled"], " av ", ["total"], " på"],
   "101fae6e491fcc9e": "Läggs till i prompten för nya och omgenererade trådtitlar.",
   "c8d5543577ecec87": "Återställ instruktioner för trådtitlar till standard",
   "4a1a459e284d0d3e": "Håll titlarna till några ord. Börja med huvudämnet.",
@@ -21603,8 +21257,6 @@
   "621bd3cfb98d4ac9": "röd grön blå orange tillägg borttagningar ändringar antal palett färgblind",
   "a85e5014889a9732": "bred full bredd kolumn layout meddelanden inmatningsfält skärm",
   "43641551d79f7e37": "bred full bredd inbäddad sida rendera diagram instrumentpanel artefakt centrerad",
-  "817c75fd131771b6": "anpassa visa dölj panel kort miljö redigerare skript gren pull request git ändringar servrar automatiseringar härkomst användning gränser 5 timmar vecka kvot token kontextfönster",
-  "58d8c539f6f16a4c": "bots sidebar projects classic threads",
   "b5c67211f1634ede": "anpassa layout sidofält tråd rad kort gren worktree miljö dator projekt pull request ärenden terminaler agenter dölj flytta",
   "a9c3ac6e1ee4a822": "resonemang ansträngning tänkande staplar diagram ord etikett nivå inmatningsfält",
   "d588ba32a73e7116": "latex tex katex ekvationer formler markdown",
@@ -21967,14 +21619,6 @@
   "f2c2d92538d121a6": "Misslyckades",
   "615d2fdc0a93bb24": "Väckt",
   "3289313a9cc92802": "Klar",
-  "925c4de8244de77f": "Projects",
-  "9e339a57d6a893b5": "Your threads",
-  "3a16e63273d7d383": "Projects",
-  "7352ec585c726006": "Needs you",
-  "b613cf9a232bfef3": "New",
-  "0e50cafd6cefb0a1": "Done",
-  "a1728a90c74c5a65": "Quiet",
-  "3486fad16c6cebf5": "Asked you something",
   "e7216984f39779e8": "Gör till bot",
   "915c92ecde05b381": "Väntar",
   "231c9f85d96ddef0": ["Ärende ", ["key"], ": ", ["title"], ", ", ["state"]],
@@ -22662,7 +22306,6 @@
       }
     ]
   ],
-  "6595ad358d877e28": "Filtrera miljöer",
   "05df841368f3c7ec": "Vissa miljöer kunde inte rapportera användning",
   "d66fb5526257009b": "Genomsöker…",
   "9e0cde6ba449c59f": "Klar",
@@ -23543,30 +23186,6 @@
       }
     ]
   ],
-  "6e3c8364346c2462": ["Nästan slut på diskutrymme · ", ["free"], " ledigt"],
-  "dc7dde9e5aa8c55e": "Agenterna misslyckas när disken är full. Frigör utrymme eller ta bort oanvända worktrees.",
-  "58a95270c996a4c9": ["Ont om diskutrymme · ", ["free"], " ledigt"],
-  "db135655b9ec1f23": [["percent"], "% använt · 1 disk · ", ["name"]],
-  "378baf0052fef265": [
-    ["free"],
-    " ledigt på ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " disk"],
-        "other": [["count"], " diskar"]
-      }
-    ]
-  ],
-  "0ac46648469c172c": [["used"], " / ", ["total"], " använt (", ["percent"], "%)"],
-  "dad537d19fd2b20d": [["free"], " ledigt av ", ["total"]],
-  "5e392fe6184a9cfd": [["percent"], "% använt"],
-  "41301931ddd142c7": [["used"], " av ", ["total"], " använt, ", ["free"], " ledigt"],
-  "1e8399e4f616e26d": "Disk-I/O",
-  "e8b1eff0331c7115": "Lång väntetid",
-  "4c87b38125336ea7": "Förhöjd väntetid",
-  "8c4d63afc3ec27fc": "Ont om diskutrymme",
   "efe351f7ec99eea8": "Det gick inte att läsa upp det här svaret.",
   "15dd6ee655517763": "Det gick inte att återuppta uppläsningen.",
   "f6b33f6c6ccc404d": "Åtgärder för markering",
@@ -23778,7 +23397,6 @@
   ],
   "1ce8ed8a85af072d": [["used"], " % använt · ", ["timeLeft"], " % av fönstret kvar"],
   "aaece382549a115a": [["name"], ": ", ["used"], " % använt"],
-  "ca834f7ebabb9f37": [["label"], ": ", ["used"], " % använt över ", ["accounts"], " konton"],
   "39b83a62239554fc": "Återställ riktning för användningsgränsstaplar till standard",
   "1d28859f957f9a4b": "Använt",
   "4817dcff4ca87b3a": [["elapsed"], " % använt vid det här laget"],
@@ -23892,9 +23510,6 @@
   "00965e5fc25107db": ["Avbryt (", ["shortcut"], ")"],
   "d01cbbcbbb3545c6": "Flytta upp",
   "020d18c320e5dd3f": "Flytta ned",
-  "f706aecb14cff5d5": ["Indata: ", ["tokens"], ", ", ["cached"], " cachade"],
-  "4dfea773d58f15a8": ["Indata: ", ["tokens"]],
-  "a9de1f058a7e1f55": ["Utdata: ", ["tokens"]],
   "eaf3beb8101eccd9": "Inget valt",
   "6a1d62b29c4562f0": "Labs-funktioner är inte stabila",
   "d35a2f7b216acf35": "Allt i Labs är fortfarande under utveckling. Funktionerna här kan ändras, sluta fungera eller försvinna i vilken uppdatering som helst, och vissa påverkar dina trådar och datorer.",
@@ -24086,11 +23701,11 @@
   "c626556267b04869": "Dikteringen skickades inte. Spara nycklarna säkert eller ta bort dem från det ursprungliga utkastet och skicka igen.",
   "215ec8bfe5df602c": "Infogar fortfarande färdighetens instruktioner i det här meddelandet.",
   "3f03e263cdc77407": "Skicka igen när de visas i utkastet.",
-  "1774ab1bf4f8947d": "Delad panelbredd",
-  "0a29678f5952bd2d": "höger sida panel diff ändringar webbläsare ändra storlek storlek varje alla trådar",
   "b782e83d7a9d58a7": "Använd samma bredd för högerpanelen i varje tråd. När avstängt behåller varje tråd sin egen bredd.",
   "73002d07c97d5cdf": "Återställ delad panelbredd till standard",
   "7617d40445b3d64c": "Använd samma bredd för högerpanelen i varje tråd",
+  "1774ab1bf4f8947d": "Delad panelbredd",
+  "0a29678f5952bd2d": "höger sida panel diff ändringar webbläsare ändra storlek storlek varje alla trådar",
   "ecc1823f3b7b99dc": [["label"], "-konto för ", ["owner"], " på ", ["host"]],
   "371d90deafc56de4": [["label"], "-konto för ", ["repository"], " på ", ["host"]],
   "54603e12d94d2b7d": [["label"], "-konto · ", ["environment"]],

@@ -1,3 +1,6 @@
+import { isPrimaryBot } from "@t3tools/shared/fork/threadBots"; // microcode
+import { appAtomRegistry } from "../../state/atom-registry";
+import { steadyBotThreadShellsAtom } from "../../state/threads";
 import { StackActions, useNavigation } from "@react-navigation/native";
 import { msg, useMessages } from "gt-react-native";
 import { Platform } from "react-native";
@@ -163,7 +166,23 @@ export function HardwareKeyboardCommandProvider({
       }
 
       if (command === "newTask") {
-        navigation.dispatch(selectWorkspaceDetail({ name: "Thread", params: { draft: {} } }));
+        const bot = appAtomRegistry
+          .get(steadyBotThreadShellsAtom)
+          .find(
+            (thread) =>
+              isPrimaryBot(thread.group) &&
+              !thread.linkOrigin &&
+              !thread.archivedAt &&
+              thread.settledOverride !== "settled",
+          );
+        navigation.dispatch(
+          selectWorkspaceDetail({
+            name: "Thread",
+            params: bot
+              ? { environmentId: String(bot.environmentId), threadId: String(bot.id) }
+              : { draft: {} },
+          }),
+        );
         return;
       }
       if (command === "back") {

@@ -591,7 +591,7 @@ export const ThreadGroup = Schema.Struct({
   icon: Schema.optional(ProjectIconOverride),
   /** microcode: a bot's threads list under Bots, whether or not Thread groups is on. */
   bot: Schema.optional(Schema.Literal(true)),
-  /** microcode: the one bot that keeps the sidebar's projects (see `teammate.ts`). */
+  /** microcode: Legacy field for reading .34 thread events. It no longer selects a UI or runtime. */
   teammate: Schema.optional(Schema.Literal(true)),
   /** microcode: what this bot is for, on its main thread only. */
   instructions: Schema.optional(

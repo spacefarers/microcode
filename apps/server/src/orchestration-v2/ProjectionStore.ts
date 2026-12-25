@@ -717,6 +717,7 @@ export interface ShellSnapshotOptions {
   readonly worktreePath?: string;
   readonly threadIds?: ReadonlyArray<ThreadId>;
   readonly groupId?: string;
+  readonly botMainsOnly?: boolean; // microcode: the current bot directory
 }
 
 /** What a shell subscriber's trims read from an active thread, without building its shell. */
@@ -12252,6 +12253,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         worktreePath,
         threadIds,
         groupId,
+        botMainsOnly, // microcode
         listedOnly = false,
         awarenessOnly = false,
       }: ShellSnapshotOptions & {
@@ -12470,6 +12472,13 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                   END = lower(rtrim(replace(trim(${worktreePath}), '\\', '/'), '/'))`
             }${threadIds === undefined ? sql`` : sql` AND t.thread_id IN (SELECT value FROM json_each(${encodeIdList(threadIds)}))`}${
               groupId === undefined ? sql`` : sql` AND ${indexedField("$.group.id")} = ${groupId}`
+            }${
+              // microcode
+              botMainsOnly
+                ? sql` AND ${indexedField("$.group.bot")} = 1 AND ${indexedField("$.group.launched")} IS NOT 1
+                  AND ${indexedField("$.lineage.relationshipToParent")} IS NOT 'subagent'
+                  AND ${indexedField("$.lineage.sideChat")} IS NOT 1`
+                : sql``
             }
             ORDER BY t.updated_at ASC, t.thread_id ASC
           `;

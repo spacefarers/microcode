@@ -29,7 +29,6 @@ import { replaceComposerContextReferences } from "@t3tools/shared/composerContex
 import { composerFileLinksToPlainText } from "@t3tools/shared/composerInlineTokens";
 import { memo, use, useState, type ReactNode } from "react";
 import { BotMessageFooter, BotSourceMark, useInBotChat } from "../../fork/BotChat"; // microcode
-import { TeammateFooter, useInTeammateChat } from "../../fork/Teammate"; // microcode
 import { animateSentMessage } from "./sendFlight"; // microcode
 import {
   createMessageAttachmentPreviewProjector,
@@ -1069,7 +1068,6 @@ function UserTimelineRow({
   // bubble, so both keep the actions on their own line.
   const floatActions = row.groupedWithNext === true && !coarsePointer;
   const inBotChat = useInBotChat(); // microcode
-  const inTeammateChat = useInTeammateChat(); // microcode
   const messageActions = (
     <div
       className={cn(
@@ -1133,7 +1131,6 @@ function UserTimelineRow({
           note ? "max-w-full shrink-0" : "w-full max-w-[80%] pe-1",
           floatActions && "@min-[37rem]:hidden",
           inBotChat && "-mb-5", // microcode: the hidden actions leave no gap above the answer
-          inTeammateChat && "-mb-8", // microcode
           ACTIONS_REVEAL_CLASS_NAME,
         )}
       >
@@ -1386,7 +1383,6 @@ function UserTimelineRow({
         ) : null}
       </div>
       <BotMessageFooter message={row.message} end /> {/* microcode */}
-      <TeammateFooter message={row.message} end /> {/* microcode */}
       <UserMessageProjectedStatus row={row} />
       {note ? (
         <div className="flex w-full max-w-[80%] min-w-0 flex-wrap-reverse items-center justify-end gap-x-2 pe-1">

@@ -56,8 +56,9 @@ import * as McpToolAccess from "../../McpToolAccess.ts";
 import * as OrchestrationMcp from "../../OrchestratorMcpService.ts";
 import { firstLineTitle } from "../../firstLineTitle.ts";
 import * as PeerForwarding from "../../../peer/PeerForwarding.ts";
+import { launchedByBot } from "@t3tools/shared/fork/threadBots"; // microcode
+import { createBot } from "../../../fork/botCreate.ts"; // microcode
 import { isBotMain } from "../../../fork/bots.ts"; // microcode
-import { isTeammate } from "@t3tools/shared/fork/teammate"; // microcode
 import { botNotesBrief } from "../../../fork/botNotes.ts"; // microcode
 import * as SpawnGroup from "../../spawnGroup.ts";
 import {
@@ -391,13 +392,6 @@ const launchesThread = McpToolAccess.startsThreads(
           message:
             "scratch:true picks its own project and folder; omit projectId and workspaceStrategy.",
         });
-      // microcode: work of the teammate that no project shows would run where nobody sees it
-      if (isTeammate(caller?.group))
-        return yield* new OrchestratorMcpFailure({
-          code: "invalid_request",
-          message:
-            "Start threads with `hand_off`: it files the work under its project, and takes a `model` and a `folder` too.",
-        });
       const projectId =
         input.scratch === true
           ? (yield* ManagedProjectFolders.ManagedProjectFolders.pipe(
@@ -667,6 +661,7 @@ const launchesThread = McpToolAccess.startsThreads(
         // A worker gets its caller's tools as they are now; later changes stay with the caller.
         ...(caller?.toolOverrides === undefined ? {} : { toolOverrides: caller.toolOverrides }),
         workspaceStrategy: strategy ?? { type: "root" },
+        ...(bot && !linkOrigin ? { group: launchedByBot(bot) } : {}), // microcode
         // A blank message is no message: clients that fill every optional field send "".
         ...(!input.message?.trim() && attachments.length === 0
           ? {}
@@ -753,6 +748,7 @@ const launchesThread = McpToolAccess.startsThreads(
 );
 
 export const layer = McpToolAccess.toLayer(ProjectToolkit, {
+  bot_create: createBot, // microcode
   t3_thread_launch: McpToolAccess.afterForwarding(
     launchesThread,
     (input, environmentId, launched) =>

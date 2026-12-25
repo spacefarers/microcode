@@ -659,7 +659,7 @@ export function layoutThreadGroupSection(input: {
   for (const thread of threads) {
     const key = `${thread.environmentId}:${thread.id}`;
     const group = thread.group;
-    if (!group) {
+    if (!group || !outlines.has(thread)) {
       shown.push(thread);
       continue;
     }

@@ -28,16 +28,3 @@ export function codexBotContext(bot: ProviderAdapterRuntimePolicy["bot"]) {
     ]),
   );
 }
-
-/**
- * What the teammate talks and works with. Behind Codex's tool search it now and then answers in
- * plain text instead, so it lists them directly.
- */
-export const TEAMMATE_TOOLS: readonly string[] = [
-  "tell_user",
-  "hand_off",
-  "look_up",
-  "organize",
-  "bot_edit",
-  "close_question",
-];

@@ -73,7 +73,6 @@ export * from "./threadWake.ts"; // microcode
 export * from "./pullRequestCheckActions.ts"; // microcode
 export * from "./botChat.ts"; // microcode
 export * from "./botNotifications.ts"; // microcode
-export * from "./teammate.ts"; // microcode
 export * from "./homeWidget.ts";
 export * from "./milestones.ts";
 export * from "./workflow.ts";

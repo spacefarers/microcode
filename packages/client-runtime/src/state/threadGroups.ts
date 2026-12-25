@@ -23,7 +23,7 @@ export function threadGroupIcons(threads: readonly Listed[]) {
 export function threadGroups<T extends Grouped>(threads: readonly T[]) {
   const groups = new Map<string, T[]>();
   for (const thread of threads) {
-    if (!thread.group) continue;
+    if (!thread.group || isBotThread(thread)) continue; // microcode: bot ownership is not a collapsible group
     const members = groups.get(thread.group.id);
     if (members) members.push(thread);
     else groups.set(thread.group.id, [thread]);
@@ -41,10 +41,12 @@ export function adjacentGroupMembers<T extends Grouped>(
   const groups = threadGroups(threads);
   if (groups.size === 0) return threads;
   if (groupsFirst)
-    return [...groups.values()].flat().concat(threads.filter((thread) => !thread.group));
+    return [...groups.values()]
+      .flat()
+      .concat(threads.filter((thread) => !thread.group || isBotThread(thread)));
   const result: T[] = [];
   for (const thread of threads) {
-    if (!thread.group) result.push(thread);
+    if (!thread.group || isBotThread(thread)) result.push(thread);
     else {
       const members = groups.get(thread.group.id);
       if (members) result.push(...members);
@@ -58,11 +60,15 @@ export function adjacentGroupMembers<T extends Grouped>(
 // those decisions stay per thread.
 export function placePinnedGroups<T extends Grouped>(pinned: T[], active: T[]) {
   const pinnedGroups = new Set<string>();
-  for (const thread of pinned) if (thread.group) pinnedGroups.add(thread.group.id);
+  for (const thread of pinned)
+    if (thread.group && !isBotThread(thread)) pinnedGroups.add(thread.group.id);
   if (pinnedGroups.size === 0) return;
   const stay: T[] = [];
   for (const thread of active.splice(0)) {
-    (thread.group && pinnedGroups.has(thread.group.id) ? pinned : stay).push(thread);
+    (thread.group && !isBotThread(thread) && pinnedGroups.has(thread.group.id)
+      ? pinned
+      : stay
+    ).push(thread);
   }
   active.push(...stay);
 }

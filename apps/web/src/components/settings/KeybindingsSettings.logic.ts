@@ -349,6 +349,7 @@ export function buildKeybindingRows(
   }
   const rowsById = new Map<string, KeybindingRow>();
   for (const [index, binding] of keybindings.entries()) {
+    if (binding.command === "threadPanel.toggle") continue; // microcode
     const defaultBinding = defaultBindingForBinding(binding, keybindings);
     const key = shortcutToKeybindingInput(binding.shortcut);
     const when = whenAstToExpression(binding.whenAst);
@@ -373,7 +374,7 @@ export function buildKeybindingRows(
   // List commands with no shortcut so search finds them and they can be assigned in place.
   const boundCommands = new Set(keybindings.map((binding) => binding.command));
   for (const command of STATIC_KEYBINDING_COMMANDS) {
-    if (boundCommands.has(command)) continue;
+    if (command === "threadPanel.toggle" || boundCommands.has(command)) continue; // microcode
     const id = keybindingRowId(command, "", "");
     rowsById.set(id, {
       id,
@@ -545,6 +546,7 @@ export function buildKeybindingCommandOptions(
   for (const binding of keybindings) {
     commands.add(binding.command);
   }
+  commands.delete("threadPanel.toggle"); // microcode
   const labels = new Map<KeybindingCommand, string>();
   const label = (command: KeybindingCommand) => {
     const cached = labels.get(command);
@@ -581,7 +583,7 @@ const COMMAND_LABELS: Partial<Record<KeybindingCommand, string>> = {
   "terminal.next": msg("Terminal: Next"),
   "rightPanel.toggle": msg("Right Panel: Toggle"),
   "rightPanel.new": msg("Right Panel: New"),
-  "threadPanel.toggle": msg("Thread Panel: Toggle"),
+  "threadPanel.toggle": msg("Thread Panel: Toggle"), // legacy binding
   "rightPanel.toggleMaximized": msg("Right Panel: Toggle Maximized"),
   "rightPanel.close": msg("Right Panel: Close"),
   "pullRequest.copyNumber": msg("Pull Request: Copy Number"),

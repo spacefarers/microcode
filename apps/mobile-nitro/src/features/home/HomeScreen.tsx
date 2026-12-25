@@ -1,3 +1,4 @@
+import { isBotChat, listBots, botThreadTitle } from "@t3tools/shared/fork/threadBots"; // microcode
 import { useAtomValue } from "@effect/atom-react";
 import type {
   EnvironmentProject,
@@ -15,7 +16,6 @@ import {
   threadListLayoutTime,
   type ProjectFolderDot,
   type ThreadListGroupHeading,
-  type ThreadListProjectFolders,
   type ThreadListThreadRow,
 } from "@t3tools/client-runtime/state/thread-list";
 import { toggleThreadGroupCollapse } from "@t3tools/client-runtime/state/thread-groups";
@@ -48,13 +48,11 @@ import {
   workspaceConnectionStatusPresentation,
 } from "@t3tools/client-runtime/state/workspace";
 import {
-  buildBoringProjectFolderScopes,
   buildHomeProjectScopes,
   homeProjectIconFallbacksByKey,
   resolveHomeProjectFilterScope,
   resolveProjectFolderNewThreadProject,
   sortHomeProjectScopes,
-  toProjectFolderGroups,
   type HomeProjectScope,
 } from "@t3tools/client-runtime/state/home-project-scopes";
 import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
@@ -628,7 +626,11 @@ function ChatsContent() {
     focused,
   );
   const launching = useAtomValueWhileVisible(launchingChatsAtom, focused);
-  const threads = useMemo(() => withLaunchingThreads(shells, launching), [shells, launching]);
+  const allThreads = useMemo(() => withLaunchingThreads(shells, launching), [shells, launching]);
+  const threads = useMemo(
+    () => (searching ? allThreads : allThreads.filter((thread) => !isBotChat(thread))),
+    [allThreads, searching],
+  );
   const activeDraftKey = useAtomValue(newChatDraftAtom, (draft) =>
     inSidebar && selectedSplitDetail?.name === "NewChat" && draft !== null
       ? `${draft.environmentId}:${draft.threadId}`
@@ -671,6 +673,20 @@ function ChatsContent() {
     )
       ? savedFilters.environmentId
       : "all";
+  // microcode: bot conversations lead the same native list, outside its work shelves.
+  const bots = useMemo(
+    () =>
+      searching
+        ? []
+        : listBots(
+            allThreads.filter(
+              (thread) =>
+                isBotChat(thread) &&
+                (environmentFilter === "all" || thread.environmentId === environmentFilter),
+            ),
+          ),
+    [allThreads, searching, environmentFilter],
+  );
   const projectGroupingMode = preferences.projectGroupingMode;
   const projectScopes = useMemo(
     () =>
@@ -697,7 +713,7 @@ function ChatsContent() {
     [projectScopes, threads],
   );
   const projectScope = resolveHomeProjectFilterScope(projectScopes, projects, {
-    selectedProjectKey: savedFilters.projectKey,
+    selectedProjectKey: null,
     projectGroupingMode,
   });
   const projectFilter = projectScope?.key ?? "all";
@@ -800,35 +816,12 @@ function ChatsContent() {
 
   const now = useThreadListNow(threads, focused);
   const layoutTime = threadListLayoutTime({ threads, now, searchQuery: query });
-  const workingShelfEnabled = preferences.workingShelfEnabled;
-  const boringSidebarEnabled = preferences.boringSidebarEnabled;
+  const workingShelfEnabled = true; // microcode
+  const boringSidebarEnabled = false; // microcode
   const activeReorderDisabled = workingShelfEnabled || boringSidebarEnabled;
-  const [showAllFolderKeys, setShowAllFolderKeys] = useState<ReadonlySet<string>>(() => new Set());
-  const { projectFolders, folderScopeByKey } = useMemo(() => {
-    if (!boringSidebarEnabled) {
-      return { projectFolders: null, folderScopeByKey: new Map<string, HomeProjectScope>() };
-    }
-    const scopes = buildBoringProjectFolderScopes({
-      projectScopes,
-      threads,
-      filterScope: projectScope,
-    });
-    return {
-      folderScopeByKey: new Map(scopes.map((scope) => [scope.key, scope] as const)),
-      projectFolders: {
-        groups: toProjectFolderGroups(scopes, projectScope !== null),
-        collapsedKeys: new Set(preferences.threadListCollapsedProjectFolders),
-        showAllKeys: showAllFolderKeys,
-      } satisfies ThreadListProjectFolders,
-    };
-  }, [
-    boringSidebarEnabled,
-    projectScopes,
-    threads,
-    projectScope,
-    preferences.threadListCollapsedProjectFolders,
-    showAllFolderKeys,
-  ]);
+  const [, setShowAllFolderKeys] = useState<ReadonlySet<string>>(() => new Set());
+  const projectFolders = null;
+  const folderScopeByKey = useMemo(() => new Map<string, HomeProjectScope>(), []);
   // A thread can stop working when the threads change, or when its exit grace expires.
   const inboxVersion = useSyncExternalStoreWhileVisible(
     threadListInboxReturns.subscribe,
@@ -876,7 +869,6 @@ function ChatsContent() {
     layoutTime,
   ]);
   const {
-    threadListWorkingShelfExpanded: workingShelfExpanded,
     threadListSnoozedShelfExpanded: snoozedShelfExpanded,
     threadListSettledShelfExpanded: settledShelfExpanded,
     threadListToggledGroups,
@@ -917,6 +909,7 @@ function ChatsContent() {
       ),
     [countUnloadedSettled, threads, olderSettledScopes],
   );
+  const workingShelfExpanded = true; // microcode
   const layout = useMemo(
     () =>
       buildThreadListItems({
@@ -987,8 +980,20 @@ function ChatsContent() {
   }, [allPendingTasks, environmentFilter, projectRefs, searchQuery]);
   const snoozeLabelNow = `${now.slice(0, 16)}:00.000Z`;
   const items = useMemo(
-    () =>
-      buildThreadListRowItems({
+    () => [
+      ...buildThreadListRowItems({
+        items: bots.map(({ main }) => ({
+          thread: { ...main, title: botThreadTitle(main) },
+          variant: "card" as const,
+          pinned: false,
+          snoozed: false,
+          wokeAt: null,
+          isLast: false,
+        })),
+        pendingTasks: [],
+        resolve: m,
+      }),
+      ...buildThreadListRowItems({
         items: layout.items,
         pendingTasks,
         projectFolders: layout.projectFolders,
@@ -1008,7 +1013,9 @@ function ChatsContent() {
         groupHeadings: layout.groupHeadings,
         resolve: m,
       }),
+    ],
     [
+      bots,
       layout,
       pendingTasks,
       workingShelfExpanded,

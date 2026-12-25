@@ -65,7 +65,6 @@ import { primaryRelayTracingAllowedAtom, primaryServerConfigAtom } from "./state
 import { environmentShell } from "./state/shell";
 import { startWorkspaceFocus } from "./lib/workspaceFocus";
 import { startBotPageAlerts } from "./fork/botPages"; // microcode
-import { startTeammateAlerts } from "./fork/teammateAlerts"; // microcode
 import { startComputerPresenceReports } from "./fork/computerPresenceReporter"; // microcode
 import { endVoiceWhenWindowCloses } from "./fork/endVoiceWhenWindowCloses"; // microcode
 import { startI18n, whenLocaleReady } from "./i18n/runtime";
@@ -303,7 +302,6 @@ export function startAppServices(): AppRouter {
   startKeybindingsUpdateToasts();
   startThreadNotifications(appAtomRegistry, router);
   startBotPageAlerts(appAtomRegistry); // microcode
-  startTeammateAlerts(appAtomRegistry, router); // microcode
   startComputerPresenceReports(appAtomRegistry); // microcode
   endVoiceWhenWindowCloses(); // microcode
   startHostEnvironmentLookup();

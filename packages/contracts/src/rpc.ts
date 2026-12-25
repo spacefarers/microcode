@@ -267,14 +267,6 @@ import {
   DismissBotQuestionsInput,
 } from "./botNotifications.ts"; // microcode
 import {
-  TeammateError,
-  TeammateInput,
-  TeammatePage,
-  TeammatePageInput,
-  TeammateProjects,
-  TeammateSeenInput,
-} from "./teammate.ts"; // microcode
-import {
   PullRequestActionInput,
   PullRequestActivity,
   PullRequestArtifacts,
@@ -723,9 +715,6 @@ export const WS_METHODS = {
   botsReportPresence: "bots.reportPresence", // microcode
   botsAcknowledgePage: "bots.acknowledgePage", // microcode
   botsDismissQuestions: "bots.dismissQuestions", // microcode
-  teammateProjects: "teammate.projects", // microcode
-  teammatePage: "teammate.page", // microcode
-  teammateSeen: "teammate.seen", // microcode
   serverGetUsageSummary: "server.getUsageSummary",
   serverRefreshUsageRates: "server.refreshUsageRates",
 
@@ -1421,25 +1410,6 @@ const WsBotsAcknowledgePageRpc = Rpc.make(WS_METHODS.botsAcknowledgePage, {
 const WsBotsDismissQuestionsRpc = Rpc.make(WS_METHODS.botsDismissQuestions, {
   payload: DismissBotQuestionsInput,
   error: Schema.Union([BotQuestionsError, EnvironmentAuthorizationError]),
-});
-
-const WsTeammateProjectsRpc = Rpc.make(WS_METHODS.teammateProjects, {
-  payload: TeammateInput,
-  success: TeammateProjects,
-  error: Schema.Union([TeammateError, EnvironmentAuthorizationError]),
-  stream: true,
-});
-
-const WsTeammatePageRpc = Rpc.make(WS_METHODS.teammatePage, {
-  payload: TeammatePageInput,
-  success: TeammatePage,
-  error: Schema.Union([TeammateError, EnvironmentAuthorizationError]),
-  stream: true,
-});
-
-const WsTeammateSeenRpc = Rpc.make(WS_METHODS.teammateSeen, {
-  payload: TeammateSeenInput,
-  error: Schema.Union([TeammateError, EnvironmentAuthorizationError]),
 });
 
 const PullRequestRpcError = Schema.Union([
@@ -2997,9 +2967,6 @@ export const WsRpcGroup = RpcGroup.make(
   WsBotsReportPresenceRpc, // microcode
   WsBotsAcknowledgePageRpc, // microcode
   WsBotsDismissQuestionsRpc, // microcode
-  WsTeammateProjectsRpc, // microcode
-  WsTeammatePageRpc, // microcode
-  WsTeammateSeenRpc, // microcode
   WsPullRequestsUpdateCommentRpc,
   WsPullRequestsSubmitReviewRpc,
   WsPullRequestsReplyToThreadRpc,

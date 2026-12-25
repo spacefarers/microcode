@@ -2602,6 +2602,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
               )}
               numberOfLines={1}
             >
+              {thread.group?.bot && thread.group.launched ? `${thread.group.name} · ` : null}
               {thread.title}
             </Text>
             {!inFolder && providerNameLabel ? (

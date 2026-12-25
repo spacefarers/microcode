@@ -36,7 +36,9 @@ import { startReports } from "./bots.ts";
 import { reminderPrompt, threadWakeId } from "./threadWakes.ts";
 
 const START = "2026-12-22T09:00:00.000Z";
+const primary = ThreadId.make("thread:main");
 const botId = ThreadId.make("thread:ops-bot");
+const builds = ThreadId.make("thread:builds");
 const workerId = ThreadId.make("thread:export");
 const projectId = ProjectId.make("project-ops");
 const modelSelection = {
@@ -107,7 +109,9 @@ it.effect("a bot gets the result although the agent forgot to say that it was do
       const createdAt = DateTime.makeUnsafe(START);
       yield* events.write({
         events: [
+          { id: primary, group: { id: "primary", name: "Mini Michael", bot: true as const } },
           { id: botId, group },
+          { id: builds, group: { id: "builds", name: "Builds", bot: true as const } },
           { id: workerId, group: { ...group, launched: true as const } },
         ].map((thread) => ({
           id: EventId.make(`seed:${thread.id}`),
@@ -128,6 +132,20 @@ it.effect("a bot gets the result although the agent forgot to say that it was do
           event.threadId === botId &&
           event.payload.creationSource === "server"
             ? Queue.offer(told, event.payload.text)
+            : Effect.void,
+        ),
+        Effect.forkScoped({ startImmediately: true }),
+      );
+      const returned = yield* Queue.unbounded<{ text: string; topic: string | undefined }>();
+      yield* engine.streamDomainEvents.pipe(
+        Stream.runForEach((event) =>
+          event.type === "message.updated" &&
+          event.threadId === primary &&
+          event.payload.creationSource === "server"
+            ? Queue.offer(returned, {
+                text: event.payload.text,
+                topic: event.payload.chat?.replyTo,
+              })
             : Effect.void,
         ),
         Effect.forkScoped({ startImmediately: true }),
@@ -194,6 +212,39 @@ it.effect("a bot gets the result although the agent forgot to say that it was do
       yield* turn(reminderPrompt("Export"), "", wake);
       expect(yield* Queue.take(told)).toMatch(/ended: completed\.[^]*RESULT 42$/);
       expect(yield* Queue.size(told)).toBe(0);
+      // A handoff returns through the same report stream, once, to the bot that asked.
+      response = "All five checks passed.";
+      const delivered = yield* Queue.unbounded<string>();
+      yield* engine.streamDomainEvents.pipe(
+        Stream.runForEach((event) =>
+          event.type === "run.updated" &&
+          event.threadId === builds &&
+          event.payload.status === "completed"
+            ? Queue.offer(delivered, event.payload.userMessageId)
+            : Effect.void,
+        ),
+        Effect.forkScoped({ startImmediately: true }),
+      );
+      yield* engine.dispatch({
+        type: "message.dispatch",
+        commandId: CommandId.make("relay:1"),
+        threadId: builds,
+        senderThreadId: primary,
+        messageId: MessageId.make("message:relay"),
+        text: "Check the build.",
+        attachments: [],
+        chat: { relay: true, relayReplyTo: MessageId.make("message:build-request") },
+        dispatchMode: { type: "queue_after_active" },
+        createdBy: "agent",
+        creationSource: "mcp",
+      });
+      yield* worker.drain();
+      expect(yield* Queue.take(delivered)).toBe("message:relay");
+      yield* worker.drain();
+      const result = yield* Queue.take(returned);
+      expect(result.text).toContain("All five checks passed.");
+      expect(result.topic).toBe("message:build-request");
+      expect(yield* Queue.size(returned)).toBe(0);
     }).pipe(
       Effect.provide(
         ServerEnvironment.layer.pipe(

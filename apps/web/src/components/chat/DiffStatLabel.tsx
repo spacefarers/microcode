@@ -1,3 +1,4 @@
+// microcode: Remove controls and data used only by the workspace panel
 import { useGT } from "gt-react";
 import { memo } from "react";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
@@ -23,18 +24,6 @@ function formatCompactDiffCount(value: number, decimal: Intl.NumberFormat): stri
   }
   const b = value / 1_000_000_000;
   return `${decimal.format(b < 10 ? Math.round(value / 100_000_000) / 10 : Math.round(b))}b`;
-}
-
-/**
- * Exact counts below 100,000, then the short form (123k, 2.3m). For rows that keep their totals
- * on one line beside a label, where a seven-digit count would run out of the row.
- */
-export function useDiffTotalFormat(): (count: number) => string {
-  const locale = useFormattingLocale();
-  const exact = new Intl.NumberFormat(locale);
-  const decimal = compactDiffFormat(locale);
-  return (count) =>
-    count < 100_000 ? exact.format(count) : formatCompactDiffCount(count, decimal);
 }
 
 export const DiffStatLabel = memo(function DiffStatLabel(props: {

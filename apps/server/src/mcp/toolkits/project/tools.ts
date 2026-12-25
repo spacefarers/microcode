@@ -1,3 +1,4 @@
+import { BotCreateTool } from "../../../fork/botCreate.ts"; // microcode
 import { McpAttachmentInput } from "../attachment/input.ts";
 import {
   clampedPositiveInt,
@@ -258,6 +259,7 @@ const ThreadImportTool = Tool.make("t3_thread_import", {
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.linkedCallersOnly);
 
 export const ProjectToolkit = Toolkit.make(
+  BotCreateTool, // microcode
   ThreadLaunchTool,
   ThreadImportTool,
   ProjectListTool,

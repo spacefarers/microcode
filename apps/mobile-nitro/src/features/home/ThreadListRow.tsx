@@ -1065,7 +1065,9 @@ function defaultThreadCard(
               card.fade || thread.titleRegeneration != null ? OPACITY_DIM_STYLE : OPACITY_FULL_STYLE
             }
           >
-            {thread.title}
+            {thread.group?.bot && thread.group.launched
+              ? `${thread.group.name} · ${thread.title}`
+              : thread.title}
           </Text>
         ) : (
           <View layout={FLEX_ONE_LAYOUT}>
