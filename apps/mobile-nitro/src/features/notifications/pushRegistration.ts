@@ -8,23 +8,16 @@ import type {
 } from "@t3tools/contracts/relay";
 import * as Effect from "effect/Effect";
 import { Atom } from "effect/reactivity";
-import { msg } from "gt-i18n";
 import { Platform } from "nitro-ui-core";
 
 import { loadDeviceId, loadOrCreateDeviceId } from "../../connection/backgroundActivity.ts";
 import { connectionAtomRuntime } from "../../connection/runtime.ts";
-import { m } from "../../i18n/messages.ts";
 import { onAppStateChange } from "../../platform/deviceSignals.ts";
 import { t3Platform } from "../../platform/native.ts";
 import { markStartupPhase } from "../../platform/startupTrace.ts";
 import { loadPreferences, readPreferences } from "../../state/preferences.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
-import { serverEnvironment } from "../../state/server.ts";
-import {
-  AGENT_ACTIVITY_WIDGET_STALE_AFTER_MS,
-  agentActivityText,
-  publishAgentActivityWidget,
-} from "../../widgets/agentActivityWidget.ts";
+import { publishAgentActivityWidget } from "../../widgets/agentActivityWidget.ts";
 
 export interface PushRegistrationState {
   readonly status: "unknown" | "pending" | "registered" | "failed";
@@ -45,7 +38,6 @@ export interface PushRegistrationSession {
 const PUSH_TOKEN_WAIT_MS = 15_000;
 const ACTIVITY_TOKEN_REREGISTER_INTERVAL_MS = 60_000;
 const INITIAL_RECONCILE_DELAY_MS = 600;
-const LIVE_ACTIVITY_RETRY_DELAY_MS = 15_000;
 
 const registerDevice = createRuntimeCommand(connectionAtomRuntime, {
   label: "nitro:push:register-device",
@@ -126,6 +118,8 @@ function readPushToken(): Promise<string | null> {
 }
 
 function isLiveActivitiesEnabled(): boolean {
+  // microcode: iOS Live Activities are removed; keep Android ongoing activity notifications.
+  if (Platform.OS === "ios") return false;
   return liveActivitiesOverride ?? readPreferences().liveActivitiesEnabled !== false;
 }
 
@@ -300,17 +294,9 @@ async function fetchAgentActivitySnapshot(
   return result._tag === "Success" ? result.value : null;
 }
 
-function scheduleLiveActivityRetry(): void {
-  if (liveActivityRetryTimer !== null || session === null) return;
-  liveActivityRetryTimer = setTimeout(() => {
-    liveActivityRetryTimer = null;
-    void reconcileAgentActivityAndLiveActivities().catch(() => undefined);
-  }, LIVE_ACTIVITY_RETRY_DELAY_MS);
-}
-
 /**
- * Reconciles active iOS Live Activities and repaints the Agent Activity Home Screen widget
- * (on both iOS and Android). Always deferred off the cold-start critical path.
+ * Repaints the Agent Activity Home Screen widget (on both iOS and Android) and clears stale
+ * Live Activity cards from older builds. Always deferred off the cold-start critical path.
  */
 async function reconcileAgentActivityAndLiveActivities(): Promise<void> {
   const current = session;
@@ -336,120 +322,23 @@ async function reconcileAgentActivityAndLiveActivities(): Promise<void> {
     return;
   }
 
-  const platform = t3Platform();
+  // microcode: iOS Live Activities are removed; refresh the home-screen widget and end any stale cards from older builds.
+  await refreshWidget();
   try {
-    platform.dismissEndedAgentLiveActivities();
+    await t3Platform().endAllAgentLiveActivities();
   } catch {}
-
-  let activeIds: string[] = [];
-  try {
-    activeIds = platform.getActiveAgentLiveActivityIds();
-  } catch {
-    activeIds = [];
-  }
-
-  const hadActivities = activeIds.length > 0;
-  if (!hadActivities) {
-    const snapshot = await refreshWidget();
-    if (!isCurrent()) return;
-    if (isLiveActivitiesEnabled() && snapshot?.aggregate && snapshot.aggregate.activeCount > 0) {
-      let currentIds: string[] = [];
-      try {
-        currentIds = platform.getActiveAgentLiveActivityIds();
-      } catch {}
-      if (currentIds.length > 0) {
-        activeIds = currentIds;
-      } else {
-        const { aggregate } = snapshot;
-        const props = {
-          text: agentActivityText(Math.max(aggregate.activeCount, aggregate.activities.length), m),
-          title: aggregate.title,
-          subtitle: aggregate.subtitle,
-          activeCount: aggregate.activeCount,
-          updatedAt: aggregate.updatedAt,
-          activities: aggregate.activities,
-        };
-        const startedId = await platform
-          .startAgentLiveActivity(
-            JSON.stringify(props),
-            Date.now() + AGENT_ACTIVITY_WIDGET_STALE_AFTER_MS,
-          )
-          .catch(() => undefined);
-        if (startedId) activeIds = [startedId];
-      }
-    }
-  }
-
-  let needsRetry = false;
-  for (const activityId of activeIds) {
-    const token = platform.getAgentLiveActivityPushToken(activityId);
-    if (!token) {
-      needsRetry = true;
-      continue;
-    }
-    const ok = await registerLiveActivityTokenWithRelay(token).catch(() => false);
-    if (!ok) needsRetry = true;
-  }
-  if (needsRetry && isCurrent()) scheduleLiveActivityRetry();
-
-  if (hadActivities && isCurrent()) {
-    await refreshWidget();
-  }
 }
 
 /**
  * Arms a Live Activity on iOS when the user starts local agent work, matching apps/mobile's
  * `armAgentAwarenessLiveActivityForLocalWork`. Never blocks send.
  */
-export function armLiveActivityForLocalWork(input: {
+export function armLiveActivityForLocalWork(_input: {
   readonly environmentId: EnvironmentId;
   readonly threadTitle: string;
   readonly projectTitle: string;
 }): void {
-  if (Platform.OS !== "ios" || session === null || !isLiveActivitiesEnabled()) return;
-  const config = appAtomRegistry.get(serverEnvironment.configValueAtom(input.environmentId));
-  if (config?.environment.capabilities.agentActivityPublishing === false) return;
-
-  void (async () => {
-    try {
-      const platform = t3Platform();
-      if (platform.getActiveAgentLiveActivityIds().length > 0) return;
-      const nowIso = new Date().toISOString();
-      const props = {
-        text: agentActivityText(1, m),
-        title: "T3 Code",
-        subtitle: m(msg("Agent work in progress")),
-        activeCount: 1,
-        updatedAt: nowIso,
-        activities: [
-          {
-            environmentId: "",
-            threadId: "",
-            projectTitle: input.projectTitle,
-            threadTitle: input.threadTitle,
-            modelTitle: "",
-            phase: "starting" as const,
-            status: m(msg({ context: "agent status" })`Connecting`),
-            updatedAt: nowIso,
-            deepLink: "/",
-          },
-        ],
-      };
-      const activityId = await platform.startAgentLiveActivity(
-        JSON.stringify(props),
-        Date.now() + AGENT_ACTIVITY_WIDGET_STALE_AFTER_MS,
-      );
-      if (!activityId) return;
-      const token = platform.getAgentLiveActivityPushToken(activityId);
-      if (token) {
-        await registerLiveActivityTokenWithRelay(token);
-      } else {
-        scheduleLiveActivityRetry();
-      }
-    } catch {
-      // Non-fatal if Live Activities are disabled or unsupported.
-    }
-  })();
+  // microcode: iOS Live Activities are removed.
 }
 
 /**

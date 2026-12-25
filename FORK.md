@@ -282,24 +282,25 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 
 ### Self-hosted relay
 
-| Path                                                      | Change | Reason                                                                             |
-| --------------------------------------------------------- | ------ | ---------------------------------------------------------------------------------- |
-| `infra/relay/{.gitignore,deploy/**,src/node/**}`          | A      | Runs the relay as a Node service on one VM (Postgres, Caddy) instead of Cloudflare |
-| `infra/relay/package.json`                                | M      | Node build and start scripts; undici                                               |
-| `packages/shared/src/fork/relayPlans.ts`                  | A      | The self-hosted relay offers no T3 Chat plans; clients drop that upgrade copy      |
-| `apps/web/src/components/clerk/T3ConnectAccountPages.tsx` | M      | Hides the T3 Chat account page                                                     |
-| `apps/web/src/components/cloud/TunnelUsage.tsx`           | M      | Tunnel limit alert names the relay operator, not paid plans                        |
-| `packages/client-runtime/src/relay/errorPresentation.ts`  | M      | Tunnel limit error drops the T3 Chat upgrade advice                                |
-| `infra/relay/src/agentActivity/ApnsClient.ts`             | M      | Extra APNs headers and priority 5 for bots' pushes                                 |
-| `infra/relay/src/agentActivity/ApnsDeliveries.ts`         | M      | Card alerts skip silenced threads; exports three helpers for bots' pushes          |
-| `infra/relay/src/agentActivity/FcmDeliveries.ts`          | M      | Android alerts skip silenced threads                                               |
-| `infra/relay/src/agentActivity/agentActivityAlerts.ts`    | M      | `alert: false` blocks an ordinary alert                                            |
-| `infra/relay/src/fork/botPushes.ts`                       | A      | Sends a bot's push straight to Apple, once per request and device                  |
-| `infra/relay/src/fork/silencedThreads.ts`                 | A      | Leaves threads published with `alert: false` out of card alerts                    |
-| `infra/relay/src/hooks/HookForwarder.ts`                  | M      | Never holds an answer from a notification for later                                |
-| `infra/relay/src/http/Api.ts`                             | M      | Exports two error helpers for bots' pushes                                         |
-| `infra/relay/src/runtime.ts`                              | M      | Serves the endpoint for bots' pushes                                               |
-| `infra/relay/stories/BotPush.story.ts`                    | A      | Stories for bots' pushes and silenced threads                                      |
+| Path                                                      | Change | Reason                                                                                                       |
+| --------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------ |
+| `infra/relay/{.gitignore,deploy/**,src/node/**}`          | A      | Runs the relay as a Node service on one VM (Postgres, Caddy) instead of Cloudflare                           |
+| `infra/relay/package.json`                                | M      | Node build and start scripts; undici                                                                         |
+| `packages/shared/src/fork/relayPlans.ts`                  | A      | The self-hosted relay offers no T3 Chat plans; clients drop that upgrade copy                                |
+| `apps/web/src/components/clerk/T3ConnectAccountPages.tsx` | M      | Hides the T3 Chat account page                                                                               |
+| `apps/web/src/components/cloud/TunnelUsage.tsx`           | M      | Tunnel limit alert names the relay operator, not paid plans                                                  |
+| `packages/client-runtime/src/relay/errorPresentation.ts`  | M      | Tunnel limit error drops the T3 Chat upgrade advice                                                          |
+| `infra/relay/src/agentActivity/ApnsClient.ts`             | M      | Extra APNs headers and priority 5 for bots' pushes                                                           |
+| `infra/relay/src/agentActivity/ApnsDeliveries.ts`         | M      | Card alerts skip silenced threads; exports three helpers for bots' pushes; disables iOS Live Activity pushes |
+| `infra/relay/src/agentActivity/AgentActivityPublisher.ts` | M      | Disable iOS Live Activity aggregates, replay, and idle-end cron while keeping alert pushes and Android       |
+| `infra/relay/src/agentActivity/FcmDeliveries.ts`          | M      | Android alerts skip silenced threads                                                                         |
+| `infra/relay/src/agentActivity/agentActivityAlerts.ts`    | M      | `alert: false` blocks an ordinary alert                                                                      |
+| `infra/relay/src/fork/botPushes.ts`                       | A      | Sends a bot's push straight to Apple, once per request and device                                            |
+| `infra/relay/src/fork/silencedThreads.ts`                 | A      | Leaves threads published with `alert: false` out of card alerts                                              |
+| `infra/relay/src/hooks/HookForwarder.ts`                  | M      | Never holds an answer from a notification for later                                                          |
+| `infra/relay/src/http/Api.ts`                             | M      | Exports two error helpers for bots' pushes                                                                   |
+| `infra/relay/src/runtime.ts`                              | M      | Serves the endpoint for bots' pushes                                                                         |
+| `infra/relay/stories/BotPush.story.ts`                    | A      | Stories for bots' pushes and silenced threads                                                                |
 
 ### User docs
 
@@ -464,6 +465,9 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/mobile/src/features/settings/SettingsScheduledTasksRouteScreen.tsx`                                                                                  | M      | Pause 60s scheduled-tasks clock while backgrounded and catch up on resume                  |
 | `apps/mobile/src/features/settings/VoiceModelSection.tsx`                                                                                                  | M      | Pause 1s speech-model download polling when unfocused or backgrounded                      |
 | `apps/mobile/src/features/threads/use-visible-second-clock.ts`                                                                                             | M      | Pause 10Hz/1Hz elapsed clocks in hidden tabs and occluded primary columns                  |
+| `apps/mobile/src/features/agent-awareness/agentLiveActivity.ios.ts`                                                                                        | M      | Remove iOS Live Activity startup and return empty stubs                                    |
+| `apps/mobile/src/features/agent-awareness/registrationPayload.ts`                                                                                          | M      | Always send `liveActivitiesEnabled: false` on iOS while keeping Android                    |
+| `apps/mobile/src/features/agent-awareness/remoteRegistration.ts`                                                                                           | M      | Remove iOS Live Activity arming/priming/registration while keeping AgentActivityWidget     |
 
 ### Server
 
@@ -543,6 +547,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | Path                                                             | Change | Reason                                                                                            |
 | ---------------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------- |
 | `apps/web/src/components/Sidebar.logic.ts`                       | M      | New thread reuses the current or last-used project instead of opening the picker                  |
+| `apps/web/src/components/clerk/MobileClientsUserProfilePage.tsx` | M      | Hide the Live Activities status badge on iOS devices while keeping push and Android               |
 | `apps/web/src/shortcuts/chatRouteCommands.ts`                    | M      | New thread reuses the current or last-used project instead of opening the picker                  |
 | `apps/web/src/components/ComposerPromptEditorTiptap.tsx`         | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands    |
 | `apps/web/src/components/chat/ChatComposer.tsx`                  | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands    |
@@ -810,6 +815,10 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/mobile-nitro/src/features/pull-requests/guide/useReviewGuide.ts`        | M      | Nitro trial: pause 5s review-guide polling while backgrounded              |
 | `apps/mobile-nitro/src/features/settings/ScheduledTasksScreen.tsx`            | M      | Nitro trial: pause 60s scheduled-tasks clock while backgrounded            |
 | `apps/mobile-nitro/src/features/settings/VoiceScreens.tsx`                    | M      | Nitro trial: pause 1s speech-model download polling while backgrounded     |
+| `apps/mobile-nitro/ios/ReactNitro/Info.plist`                                 | M      | Nitro trial: remove `NSSupportsLiveActivities*` keys                       |
+| `apps/mobile-nitro/ios/ReactNitroWidgets/ReactNitroWidgetsBundle.swift`       | M      | Nitro trial: unregister `AgentActivityLiveActivity`, keep widgets          |
+| `apps/mobile-nitro/src/features/notifications/pushRegistration.ts`            | M      | Nitro trial: disable iOS Live Activity arming/registration, keep widget    |
+| `apps/mobile-nitro/src/features/settings/NotificationsScreen.tsx`             | M      | Nitro trial: hide Live Activity controls on iOS, keep Android              |
 
 ### Build-time rebrand and checks
 

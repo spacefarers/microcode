@@ -165,8 +165,8 @@ const widgetsPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
     bundleIdentifier: `${iosBundleIdentifier}.widgets`,
     groupIdentifier: `group.${iosBundleIdentifier}`,
     enablePushNotifications: true,
-    // Frequent updates need the iOS entitlement to avoid early throttling.
-    frequentUpdates: true,
+    // microcode: Live Activities are removed; keep the plugin for SubscriptionUsage, AgentActivityWidget, and aps-environment.
+    frequentUpdates: false,
     enableAndroid: true,
     widgets: [
       {

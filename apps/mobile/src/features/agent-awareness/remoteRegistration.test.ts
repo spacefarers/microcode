@@ -801,7 +801,7 @@ describe("makeRelayDeviceRegistrationRequest", () => {
       ).pipe(Layer.merge(layerPersistenceTest));
     }
 
-    it.effect("registers an existing Live Activity before waiting on the widget read", () => {
+    it.effect("refreshes the home-screen widget without registering a Live Activity", () => {
       const order: Array<string> = [];
       const activity = {
         getId: () => "activity-1",
@@ -823,7 +823,7 @@ describe("makeRelayDeviceRegistrationRequest", () => {
       return Effect.gen(function* () {
         yield* refreshActiveLiveActivityRemoteRegistration();
 
-        expect(order).toEqual(["push-token", "widget-snapshot"]);
+        expect(order).toEqual(["widget-snapshot"]);
         expect(publishWidgetMock).toHaveBeenLastCalledWith({
           kind: "snapshot",
           aggregate,

@@ -34,10 +34,7 @@
 	<string>Allow T3 Code to use your microphone for voice input and video recording.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Allow T3 Code to save images and videos to your photo library.</string>
-	<key>NSSupportsLiveActivities</key>
-	<true/>
-	<key>NSSupportsLiveActivitiesFrequentUpdates</key>
-	<true/>
+	<!-- microcode: iOS Live Activities are removed -->
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

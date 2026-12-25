@@ -10,7 +10,6 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import { AppState, Platform } from "react-native";
-import { getMessages, msg } from "gt-react-native";
 import type { EnvironmentId } from "@t3tools/contracts";
 import {
   type RelayDeviceRegistrationRequest,
@@ -26,30 +25,16 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 
 import { runtime } from "../../lib/runtime";
-import { appAtomRegistry } from "../../state/atom-registry";
-import { environmentServerConfigsAtom } from "../../state/server";
 import { MobilePreferencesStore, type Preferences } from "../../persistence/mobile-preferences";
 import * as MobileStorage from "../../persistence/mobile-storage";
-import {
-  clearAgentAwarenessRegistrationRecord,
-  loadPreferences,
-} from "../../persistence/imperative";
+import { clearAgentAwarenessRegistrationRecord } from "../../persistence/imperative";
 import type { AgentActivityProps } from "../../widgets/AgentActivity";
-import {
-  agentActivityText,
-  type AgentActivityWidgetSource,
-} from "../../widgets/agentActivityWidgetTimeline";
+import { type AgentActivityWidgetSource } from "../../widgets/agentActivityWidgetTimeline";
 import { publishAgentActivityWidget } from "../../widgets/publishAgentActivityWidget";
-import {
-  dismissEndedAgentLiveActivities,
-  getAgentLiveActivities,
-  startAgentLiveActivity,
-} from "./agentLiveActivity";
+import { dismissEndedAgentLiveActivities, getAgentLiveActivities } from "./agentLiveActivity";
 import { resolveCloudPublicConfig } from "../cloud/publicConfig";
 import { supportsAgentAwarenessPush } from "./capabilities";
 import { makeRelayDeviceRegistrationRequest, resolveApsEnvironment } from "./registrationPayload";
-
-const REMOTE_ACTIVITY_REGISTRATION_RETRY_MS = 15_000;
 
 const AgentAwarenessOperation = Schema.Literals([
   "read-notification-permissions",
@@ -94,8 +79,6 @@ const activityPushTokenLocks = new Map<string, Semaphore.Semaphore>();
 // Each accepted registration replays the relay aggregate, repairing drifted or orphaned activities.
 const ACTIVITY_TOKEN_REREGISTER_INTERVAL_MS = 60_000;
 // Match the relay's STALE_AFTER_SECONDS so activities expire even if registration fails.
-const LIVE_ACTIVITY_STALE_AFTER_MS = 10 * 60_000;
-const liveActivityStaleDate = () => new Date(Date.now() + LIVE_ACTIVITY_STALE_AFTER_MS);
 const registeredActivityPushTokens = new Map<string, number>();
 // Refreshes can overlap (sign-in, foreground, retry); only the newest read may
 // repaint, so a slow older response never overwrites newer rows.
@@ -506,77 +489,12 @@ const unregisterDeviceWithRelay = Effect.fn("remoteRegistration.unregisterDevice
   },
 );
 
-function environmentPublishesAgentActivity(environmentId: EnvironmentId): boolean {
-  return (
-    appAtomRegistry.get(environmentServerConfigsAtom).get(environmentId)?.environment.capabilities
-      .agentActivityPublishing !== false
-  );
-}
-
-export function armAgentAwarenessLiveActivityForLocalWork(input: {
+export function armAgentAwarenessLiveActivityForLocalWork(_input: {
   readonly environmentId: EnvironmentId;
   readonly threadTitle: string;
   readonly projectTitle: string;
 }): void {
-  if (!canRegisterRemoteLiveActivities() || !relayTokenProvider) {
-    return;
-  }
-  if (!environmentPublishesAgentActivity(input.environmentId)) {
-    return;
-  }
-  void loadPreferences()
-    .catch(() => null)
-    .then((preferences) => {
-      if (preferences?.liveActivitiesEnabled === false) {
-        return;
-      }
-      void armAgentAwarenessLiveActivityForLocalWorkNow(input);
-    });
-}
-
-async function armAgentAwarenessLiveActivityForLocalWorkNow(input: {
-  readonly threadTitle: string;
-  readonly projectTitle: string;
-}): Promise<void> {
-  try {
-    const m = await getMessages();
-    if (getAgentLiveActivities().length > 0) {
-      return;
-    }
-    const nowIso = new Date(Date.now()).toISOString();
-    const activity = startAgentLiveActivity(
-      {
-        text: agentActivityText(1, m),
-        title: "T3 Code",
-        subtitle: m(msg("Agent work in progress")),
-        activeCount: 1,
-        updatedAt: nowIso,
-        activities: [
-          {
-            environmentId: "",
-            threadId: "",
-            projectTitle: input.projectTitle,
-            threadTitle: input.threadTitle,
-            modelTitle: "",
-            phase: "starting",
-            status: m(msg({ context: "agent status" })`Connecting`),
-            updatedAt: nowIso,
-            deepLink: "/",
-          },
-        ],
-      },
-      liveActivityStaleDate(),
-    );
-    if (!activity) {
-      return;
-    }
-    runRegistrationInBackground(
-      registerLiveActivityPushToken({ activity }).pipe(Effect.asVoid),
-      "live activity arming after local task start failed",
-    );
-  } catch (error) {
-    logRegistrationError("live activity arming failed", error);
-  }
+  // microcode: iOS Live Activities are removed.
 }
 
 const readAgentActivitySnapshot: () => Effect.Effect<
@@ -1050,20 +968,6 @@ const registerLiveActivityPushTokenValue = Effect.fn(
   return registered;
 });
 
-function scheduleActiveLiveActivityRegistrationRetry(): void {
-  if (activeLiveActivityRegistrationRetry || !relayTokenProvider) {
-    return;
-  }
-
-  activeLiveActivityRegistrationRetry = setTimeout(() => {
-    activeLiveActivityRegistrationRetry = null;
-    runRegistrationInBackground(
-      refreshActiveLiveActivityRemoteRegistration(),
-      "active live activity token retry failed",
-    );
-  }, REMOTE_ACTIVITY_REGISTRATION_RETRY_MS);
-}
-
 export const refreshActiveLiveActivityRemoteRegistration = Effect.fn(
   "remoteRegistration.refreshActiveLiveActivityRemoteRegistration",
 )(function* (): Effect.fn.Return<void, never, AgentAwarenessRegistrationServices> {
@@ -1098,128 +1002,7 @@ export const refreshActiveLiveActivityRemoteRegistration = Effect.fn(
     return { snapshot };
   });
 
+  // microcode: iOS Live Activities are removed; keep refreshing the home-screen AgentActivityWidget only.
+  yield* refreshWidget;
   dismissEndedLocalLiveActivities();
-  let activities = yield* Effect.try({
-    try: () => getAgentLiveActivities(),
-    catch: (cause) =>
-      new AgentAwarenessOperationError({
-        operation: "list-active-live-activities",
-        cause,
-      }),
-  }).pipe(
-    Effect.catch((error) =>
-      Effect.sync(() => {
-        logRegistrationError("active live activity lookup failed", error);
-        return [] as ReadonlyArray<LiveActivity<AgentActivityProps>>;
-      }),
-    ),
-  );
-
-  // The relay tracks exactly one card per device; if concurrent arming ever
-  // produced extras, end them so only one keeps receiving updates.
-  const hadActivities = activities.length > 0;
-  if (activities.length > 1) {
-    for (const extra of activities.slice(1)) {
-      extra.end("immediate").catch((error: unknown) => {
-        logRegistrationError("duplicate live activity cleanup failed", error);
-      });
-    }
-    activities = activities.slice(0, 1);
-  }
-
-  // Activities are only ever created here, in the foreground, where the
-  // update token can be observed and registered immediately — the relay never
-  // remote-starts one (background push-to-start wakes proved too unreliable
-  // to hand the token over).
-  if (!hadActivities) {
-    const widgetRead = yield* refreshWidget;
-    if (!widgetRead) {
-      return;
-    }
-    const { snapshot } = widgetRead;
-    const preferencesStore = yield* MobilePreferencesStore;
-    const preferences = yield* preferencesStore.load.pipe(
-      Effect.mapError(
-        (cause) =>
-          new AgentAwarenessOperationError({
-            operation: "load-live-activity-prime-preferences",
-            cause,
-          }),
-      ),
-      Effect.orElseSucceed(() => null),
-    );
-    const m = yield* Effect.promise(() => getMessages());
-    // A sign-out, account switch, or newer read during the preference read
-    // makes this snapshot stale; priming now could bring old rows back.
-    if (!isNewestRead()) {
-      return;
-    }
-    if (preferences?.liveActivitiesEnabled !== false) {
-      // The snapshot and preference reads yield; an arm-on-send may have
-      // created the card in the meantime. Re-check so two cards are never started.
-      const armedMeanwhile = yield* Effect.try({
-        try: () => getAgentLiveActivities(),
-        catch: () => [] as ReadonlyArray<LiveActivity<AgentActivityProps>>,
-      }).pipe(Effect.orElseSucceed(() => [] as ReadonlyArray<LiveActivity<AgentActivityProps>>));
-      if (armedMeanwhile.length > 0) {
-        activities = [...armedMeanwhile];
-      } else if (snapshot?.aggregate && snapshot.aggregate.activeCount > 0) {
-        const aggregate = snapshot.aggregate;
-        const primed = yield* Effect.try({
-          try: () =>
-            startAgentLiveActivity(
-              {
-                text: agentActivityText(
-                  Math.max(aggregate.activeCount, aggregate.activities.length),
-                  m,
-                ),
-                title: aggregate.title,
-                subtitle: aggregate.subtitle,
-                activeCount: aggregate.activeCount,
-                updatedAt: aggregate.updatedAt,
-                activities: aggregate.activities,
-              },
-              liveActivityStaleDate(),
-            ),
-          catch: (cause) =>
-            new AgentAwarenessOperationError({
-              operation: "prime-live-activity",
-              cause,
-            }),
-        }).pipe(
-          Effect.catch((error) =>
-            Effect.sync(() => {
-              logRegistrationError("live activity priming failed", error);
-              return null;
-            }),
-          ),
-        );
-        if (primed) {
-          activities = [primed];
-        }
-      }
-    }
-  }
-
-  const registrationResults = yield* Effect.forEach(activities, (activity) =>
-    registerLiveActivityPushToken({ activity }).pipe(
-      Effect.map((registered) => !registered),
-      Effect.catch((error) =>
-        Effect.sync(() => {
-          logRegistrationError("active live activity token registration failed", error);
-          return true;
-        }),
-      ),
-    ),
-  );
-
-  if (registrationResults.some(Boolean)) {
-    scheduleActiveLiveActivityRegistrationRetry();
-  }
-
-  // An existing card keeps its push token registered without waiting on the
-  // relay; the widget still repaints afterwards.
-  if (hadActivities) {
-    yield* refreshWidget;
-  }
 });

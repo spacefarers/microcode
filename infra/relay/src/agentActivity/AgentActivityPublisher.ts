@@ -1,20 +1,13 @@
-import {
-  makeAggregateState,
-  TERMINAL_AGENT_ACTIVITY_DISPLAY_TTL_MS,
-} from "./agentActivityAggregate.ts";
 import type {
   RelayAgentActivityState,
   RelayDeliveryResult,
   RelayPublishResponse,
 } from "@t3tools/contracts/relay";
-import * as Arr from "effect/Array";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
-
-import { isTerminalPhase } from "./agentActivityPayloads.ts";
 
 export { isExpiredAgentActivityState } from "./agentActivityPayloads.ts";
 import * as AgentActivityRows from "./AgentActivityRows.ts";
@@ -83,17 +76,8 @@ const make = Effect.gen(function* () {
     readonly nowMs: number;
   }) {
     const { targets } = input;
-    // Only iOS targets with a running Live Activity read the aggregate, and few users have one,
-    // so skip the per-user activity query otherwise.
-    const liveActivityAggregate =
-      input.deliveryUser.liveActivitiesEnabled &&
-      targets.some((target) => target.platform !== "android" && target.activity_push_token)
-        ? makeAggregateState({
-            activeStates: yield* rows.listForUser({ userId: input.deliveryUser.userId }),
-            terminalState: input.state && isTerminalPhase(input.state) ? input.state : null,
-            nowMs: input.nowMs,
-          })
-        : null;
+    // microcode: iOS Live Activities are removed; skip computing/sending Live Activity aggregates so ordinary alert pushes still fire.
+    const liveActivityAggregate = null;
     return yield* Effect.forEach(
       targets,
       Effect.fnUntraced(function* (target) {
@@ -119,13 +103,7 @@ const make = Effect.gen(function* () {
         "relay.mobile.device_id": input.deviceId,
         "relay.operation": "replayForLiveActivityRegistration",
       });
-      const { activeStates, targets } = yield* Effect.all(
-        {
-          activeStates: rows.listForUser({ userId: input.userId }),
-          targets: liveActivities.listTargets({ userId: input.userId }),
-        },
-        { concurrency: 2 },
-      );
+      const targets = yield* liveActivities.listTargets({ userId: input.userId });
       const target = targets.find((row) => row.device_id === input.deviceId) ?? null;
       if (target === null) {
         return null;
@@ -133,72 +111,14 @@ const make = Effect.gen(function* () {
       if (target.platform === "android") {
         return yield* fcmDeliveries.enqueue({ target, state: null, replay: true });
       }
-      const now = yield* DateTime.now;
-      const aggregate = makeAggregateState({
-        activeStates,
-        terminalState: null,
-        nowMs: now.epochMilliseconds,
-      });
-      return yield* apnsDeliveries.sendForTarget({
-        target,
-        aggregate,
-        nowMs: now.epochMilliseconds,
-        replay: true,
-      });
+      // microcode: iOS Live Activities are removed; do not replay APNs Live Activity updates.
+      return null;
     }),
     // An idle card receives no more publishes to clear its expired finished rows.
-    endIdleLiveActivities: Effect.gen(function* () {
-      const now = yield* DateTime.now;
-      const idleTargets = yield* liveActivities.listIdleArmedTargets({
-        deliveredBefore: DateTime.formatIso(
-          DateTime.subtract(now, { milliseconds: TERMINAL_AGENT_ACTIVITY_DISPLAY_TTL_MS }),
-        ),
-      });
-      yield* Effect.annotateCurrentSpan({ "relay.live_activities.idle_count": idleTargets.length });
-      yield* Effect.forEach(
-        Object.entries(Arr.groupBy(idleTargets, (target) => target.user_id)),
-        ([userId, candidates]) =>
-          Effect.gen(function* () {
-            const activeStates = yield* rows.listForUser({ userId });
-            const aggregate = makeAggregateState({
-              activeStates,
-              terminalState: null,
-              nowMs: now.epochMilliseconds,
-            });
-            if (aggregate !== null) return;
-            const targets = yield* liveActivities.listTargets({ userId });
-            const idleDeviceIds = new Set(candidates.map((target) => target.device_id));
-            yield* Effect.forEach(
-              targets.filter((target) => idleDeviceIds.has(target.device_id)),
-              (target) =>
-                apnsDeliveries
-                  .sendForTarget({
-                    target,
-                    aggregate: null,
-                    nowMs: now.epochMilliseconds,
-                    replay: true,
-                  })
-                  .pipe(
-                    Effect.catch((error) =>
-                      Effect.logWarning("Failed to end idle Live Activity", {
-                        deviceId: target.device_id,
-                        error,
-                      }),
-                    ),
-                  ),
-              { discard: true },
-            );
-          }).pipe(
-            Effect.catch((error) =>
-              Effect.logWarning("Failed to list idle Live Activity content or targets", {
-                userId,
-                error,
-              }),
-            ),
-          ),
-        { concurrency: 4, discard: true },
-      );
-    }).pipe(Effect.withSpan("relay.agent_activity_publisher.end_idle_live_activities")),
+    endIdleLiveActivities: Effect.void.pipe(
+      // microcode: iOS Live Activities are removed; cron no longer ends idle cards.
+      Effect.withSpan("relay.agent_activity_publisher.end_idle_live_activities"),
+    ),
     publish: Effect.fn("relay.agent_activity_publisher.publish")(function* (input) {
       yield* Effect.annotateCurrentSpan({
         "relay.environment_id": input.environmentId,

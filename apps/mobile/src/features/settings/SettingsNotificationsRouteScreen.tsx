@@ -624,32 +624,33 @@ function ConfiguredSettingsNotificationsRouteScreen() {
             value={notificationsOnlyWhenNeeded}
             onValueChange={(value) => void handleOnlyWhenNeededChange(value)}
           />
-          <SettingsSwitchRow
-            disabled={
-              !agentAwarenessPlatform.supported ||
-              !agentAwarenessPushAvailable ||
-              !isLoaded ||
-              liveActivityStatus === "checking" ||
-              liveActivityStatus === "linking"
-            }
-            icon="bolt.circle"
-            label={
-              Platform.OS === "android"
-                ? supportsAndroidLiveUpdateSettings()
+          {Platform.OS === "android" ? ( // microcode: iOS Live Activities are removed; keep Android ongoing notifications.
+            <SettingsSwitchRow
+              disabled={
+                !agentAwarenessPlatform.supported ||
+                !agentAwarenessPushAvailable ||
+                !isLoaded ||
+                liveActivityStatus === "checking" ||
+                liveActivityStatus === "linking"
+              }
+              icon="bolt.circle"
+              label={
+                supportsAndroidLiveUpdateSettings()
                   ? gt`Agent Live Updates`
                   : gt`Ongoing Agent Activity`
-                : gt`Live Activity Updates`
-            }
-            subtitle={agentAwarenessSubtitle}
-            value={
-              agentAwarenessPushAvailable &&
-              (liveActivityStatus === "enabled" || liveActivityStatus === "linking") &&
-              deviceRegistered
-            }
-            onValueChange={(enabled) => void handleLiveActivitiesChange(enabled)}
-          />
+              }
+              subtitle={agentAwarenessSubtitle}
+              value={
+                agentAwarenessPushAvailable &&
+                (liveActivityStatus === "enabled" || liveActivityStatus === "linking") &&
+                deviceRegistered
+              }
+              onValueChange={(enabled) => void handleLiveActivitiesChange(enabled)}
+            />
+          ) : null}
           {/* The switch reads off until this device registers, so it cannot turn a saved preference off. */}
-          {canClearLiveActivitiesPreference &&
+          {Platform.OS === "android" && // microcode: iOS Live Activities are removed.
+          canClearLiveActivitiesPreference &&
           (liveActivityStatus === "signed-out" ||
             (liveActivityStatus === "enabled" && !deviceRegistered)) ? (
             <SettingsRow

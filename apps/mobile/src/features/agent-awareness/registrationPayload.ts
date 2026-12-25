@@ -29,11 +29,13 @@ export function makeRelayDeviceRegistrationRequest(
   ),
 ): RelayDeviceRegistrationRequest {
   const pushAvailable = supportsAgentAwarenessPush();
+  // microcode: iOS Live Activities are removed; keep ongoing activity notifications on Android only.
   const liveActivitiesEnabled =
+    input.platform === "android" &&
     pushAvailable &&
     input.preferences.liveActivitiesEnabled !== false &&
-    (input.platform !== "android" ||
-      (input.notificationPermissionGranted && Boolean(input.pushToken)));
+    input.notificationPermissionGranted &&
+    Boolean(input.pushToken);
   return {
     deviceId: input.deviceId,
     label: input.label,

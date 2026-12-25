@@ -1,13 +1,16 @@
-import AgentActivity, { type AgentActivityProps } from "../../widgets/AgentActivity";
+import type { LiveActivity } from "expo-widgets";
+import type { AgentActivityProps } from "../../widgets/AgentActivity";
 
-export function dismissEndedAgentLiveActivities() {
-  AgentActivity.dismissEnded();
+// microcode: iOS Live Activities are removed.
+export function dismissEndedAgentLiveActivities(): void {}
+
+export function getAgentLiveActivities(): Array<LiveActivity<AgentActivityProps>> {
+  return [];
 }
 
-export function getAgentLiveActivities() {
-  return AgentActivity.getInstances();
-}
-
-export function startAgentLiveActivity(props: AgentActivityProps, staleDate?: Date) {
-  return AgentActivity.start(props, undefined, staleDate);
+export function startAgentLiveActivity(
+  _props: AgentActivityProps,
+  _staleDate?: Date,
+): LiveActivity<AgentActivityProps> | null {
+  return null;
 }

@@ -64,10 +64,12 @@ function MobileClientRow({ device }: { readonly device: RelayClientDeviceRecord 
           enabled={device.notifications.enabled}
           label={gt`Push notifications`}
         />
-        <MobileClientStatusBadge
-          enabled={device.liveActivities.enabled}
-          label={gt`Live Activities`}
-        />
+        {device.platform !== "ios" ? ( // microcode: iOS Live Activities are removed; keep Android ongoing notifications badge.
+          <MobileClientStatusBadge
+            enabled={device.liveActivities.enabled}
+            label={gt`Live Activities`}
+          />
+        ) : null}
       </div>
       <p className="mt-1.5 text-xs leading-4.5 text-muted-foreground/80">
         {mobileClientNotificationDetail(device, m)}

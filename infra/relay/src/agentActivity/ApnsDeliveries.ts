@@ -51,11 +51,8 @@ import {
   alertForAttentionTransition,
   alertForNewlyTerminal,
   alertForTerminalAggregate,
-  rowPhasesChanged,
   shouldAlertForActivity,
 } from "./agentActivityAlerts.ts";
-const MIN_LIVE_ACTIVITY_UPDATE_INTERVAL_MS = 15_000;
-const FRESHLY_ARMED_GRACE_MS = 2 * 60 * 1_000;
 const PERMANENT_APNS_TOKEN_REASONS = new Set([
   "BadDeviceToken",
   "DeviceTokenNotForTopic",
@@ -149,49 +146,6 @@ export function parsePreferences(value: string): RelayAgentAwarenessPreferences 
   return Option.getOrNull(decodeRelayAgentAwarenessPreferencesJson(value));
 }
 
-function aggregateNeedsAttention(aggregate: RelayAgentActivityAggregateState): boolean {
-  return aggregate.activities.some(
-    (row) => row.phase === "waiting_for_approval" || row.phase === "waiting_for_input",
-  );
-}
-
-function shouldUpdateLiveActivity(input: {
-  readonly previousAggregate: RelayAgentActivityAggregateState | null;
-  readonly nextAggregate: RelayAgentActivityAggregateState;
-  readonly lastDeliveryAt: string | null;
-  readonly nowMs: number;
-}): boolean {
-  if (!input.previousAggregate) {
-    return true;
-  }
-  if (JSON.stringify(input.previousAggregate) === JSON.stringify(input.nextAggregate)) {
-    return false;
-  }
-  if (input.previousAggregate.activeCount !== input.nextAggregate.activeCount) {
-    return true;
-  }
-  if (aggregateNeedsAttention(input.nextAggregate)) {
-    return true;
-  }
-  // Phase and row changes may be the last update until the next transition.
-  // Throttling them would leave the card showing a stale state indefinitely.
-  if (rowPhasesChanged(input.previousAggregate, input.nextAggregate)) {
-    return true;
-  }
-  const lastDeliveryAtMs =
-    input.lastDeliveryAt === null
-      ? null
-      : Option.match(DateTime.make(input.lastDeliveryAt), {
-          onNone: () => Number.NaN,
-          onSome: (dt) => dt.epochMilliseconds,
-        });
-  return (
-    lastDeliveryAtMs === null ||
-    Number.isNaN(lastDeliveryAtMs) ||
-    input.nowMs - lastDeliveryAtMs >= MIN_LIVE_ACTIVITY_UPDATE_INTERVAL_MS
-  );
-}
-
 // Aggregate rows may belong to unrelated threads; fallback pushes use the published state.
 function notificationForState(input: {
   readonly target: LiveActivities.TargetRow;
@@ -208,72 +162,14 @@ function notificationForState(input: {
 }
 
 // Suppressed Live Activity updates must not fall back to alert pushes or unchanged replays would ring.
-function chooseLiveActivityDelivery(input: {
+function chooseLiveActivityDelivery(_input: {
   readonly target: LiveActivities.TargetRow;
   readonly aggregate: RelayAgentActivityAggregateState | null;
   readonly nowMs: number;
   readonly replay?: boolean;
 }): ChosenLiveActivityDelivery | "suppressed" | null {
-  const preferences = parsePreferences(input.target.preferences_json);
-  if (preferences?.liveActivitiesEnabled === false) {
-    return input.target.activity_push_token
-      ? {
-          kind: "live_activity_end",
-          token: input.target.activity_push_token,
-          aggregate: null,
-          alert: null,
-        }
-      : null;
-  }
-  if (!input.target.activity_push_token) {
-    return null;
-  }
-  if (input.aggregate === null) {
-    // Registration replay can precede a new thread's first publish; preserve a freshly armed card until state arrives.
-    const armedAtMs = Option.match(
-      input.target.remote_started_at === null
-        ? Option.none()
-        : DateTime.make(input.target.remote_started_at),
-      { onNone: () => null, onSome: (dt) => dt.epochMilliseconds },
-    );
-    if (armedAtMs !== null && input.nowMs - armedAtMs < FRESHLY_ARMED_GRACE_MS) {
-      return null;
-    }
-    return {
-      kind: "live_activity_end",
-      token: input.target.activity_push_token,
-      aggregate: null,
-      alert: null,
-    };
-  }
-  const nextAggregate = input.aggregate;
-  const previousAggregate = parseAggregate(input.target.last_aggregate_json);
-  return shouldUpdateLiveActivity({
-    previousAggregate,
-    nextAggregate,
-    lastDeliveryAt: input.target.last_live_activity_delivery_at,
-    nowMs: input.nowMs,
-  })
-    ? {
-        kind: "live_activity_update",
-        token: input.target.activity_push_token,
-        aggregate: nextAggregate,
-        alert: input.replay
-          ? null
-          : (alertForAttentionTransition({
-              previousAggregate,
-              nextAggregate,
-              preferences,
-            }) ??
-            alertForNewlyTerminal({
-              previousAggregate,
-              nextAggregate,
-              preferences,
-              nowMs: input.nowMs,
-              includeUnobserved: true,
-            })),
-      }
-    : "suppressed";
+  // microcode: iOS Live Activities are removed; stale activity tokens must never block ordinary alert pushes.
+  return null;
 }
 
 function chooseDelivery(input: {
