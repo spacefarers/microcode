@@ -48,8 +48,9 @@ jobs:
         run: |
           node --input-type=module <<'JS'
           import { appendFile } from "node:fs/promises";
-          import { createAgentDeviceClient } from "agent-device";
+          import { createAgentDeviceClient, ensureDaemon } from "agent-device";
 
+          await ensureDaemon();
           const devices = await createAgentDeviceClient().devices.list({ platform: "ios" });
           const versionOrder = new Intl.Collator("en", { numeric: true });
           const [iPhone] = devices
