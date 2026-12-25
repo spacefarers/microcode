@@ -171,6 +171,9 @@ const RPC_AGGREGATES = {
   [WS_METHODS.botsReportPresence]: "server", // microcode
   [WS_METHODS.botsAcknowledgePage]: "server", // microcode
   [WS_METHODS.botsDismissQuestions]: "server", // microcode
+  [WS_METHODS.teammateProjects]: "server", // microcode
+  [WS_METHODS.teammatePage]: "server", // microcode
+  [WS_METHODS.teammateSeen]: "server", // microcode
   [WS_METHODS.pullRequestsUpdateComment]: "pull-requests",
   [WS_METHODS.pullRequestsSubmitReview]: "pull-requests",
   [WS_METHODS.pullRequestsReplyToThread]: "pull-requests",

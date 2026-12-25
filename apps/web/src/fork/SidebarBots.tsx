@@ -47,6 +47,7 @@ import * as Schema from "effect/Schema";
 
 import { openNewBot } from "./BotInstructionsDialog";
 import { useBotMenu } from "./botMenu";
+import { useSidebarTeammate } from "./SidebarTeammate";
 import { ThreadGroupIcon } from "../components/ProjectFavicon";
 import { canShareWithGuestAtom } from "../components/chat/guestShareAvailability";
 import { contextMenuSourceOf, openContextMenuFromKeyboard } from "../contextMenuSource";
@@ -81,14 +82,18 @@ const OPEN_KEY = "microcode:sidebar-bots-open:v1";
 const EXPANDED_KEY = "microcode:sidebar-bots-expanded:v1";
 const ExpandedBots = Schema.Array(Schema.String);
 
-/** The user's own threads. Search keeps every thread, so a bot's stay findable. */
+/**
+ * The user's own threads, without those that run under a project of the teammate meanwhile. Search
+ * keeps every thread, so a bot's stay findable.
+ */
 export function threadsOutsideBots(
   threads: ReadonlyArray<EnvironmentThreadShell>,
   searching: boolean,
+  filed: ReadonlySet<string>,
 ): ReadonlyArray<EnvironmentThreadShell> {
-  return searching || !threads.some(isBotThread)
+  return searching || (filed.size === 0 && !threads.some(isBotThread))
     ? threads
-    : threads.filter((thread) => !isBotThread(thread));
+    : threads.filter((thread) => !isBotThread(thread) && !filed.has(keyOf(thread)));
 }
 
 /** Makes the thread a bot named after it, or lists a bot's thread among the user's own again. */
@@ -111,6 +116,7 @@ export function useSidebarBots(shown: boolean, activeThreadRef: ScopedThreadRef 
   const m = useMessages();
   // Moves on their way show at once, so rows and Cmd+number agree before the server answers.
   const bots = shown ? listBots(applyPendingBotOrder(threads, pending)) : [];
+  const teammate = useSidebarTeammate(bots);
   const activeKey = activeThreadRef ? scopedThreadKey(activeThreadRef) : null;
   // Archived bots stay listed to unarchive, but give their shortcuts to the bots in use.
   const reachable = open ? bots.filter((bot) => !bot.archived) : [];
@@ -147,6 +153,7 @@ export function useSidebarBots(shown: boolean, activeThreadRef: ScopedThreadRef 
   return {
     shown,
     bots,
+    teammate,
     move,
     open,
     setOpen,
@@ -250,13 +257,9 @@ function BotThreadRow(props: {
   const menu = useThreadMenuHandlers(thread);
   const mark = useBotMark([thread], thread);
   // It stays in place; a ghost follows the pointer out of the bot or onto another one.
-  const draggable = useDraggable({ id: draggedThreadId(thread) });
+  const { isDragging, listeners, setNodeRef } = useDraggable({ id: draggedThreadId(thread) });
   return (
-    <li
-      ref={draggable.setNodeRef}
-      className={cn("list-none", draggable.isDragging && "opacity-60")}
-      {...draggable.listeners}
-    >
+    <li ref={setNodeRef} className={cn("list-none", isDragging && "opacity-60")} {...listeners}>
       <button
         type="button"
         aria-current={props.active ? "page" : undefined}
@@ -293,14 +296,17 @@ function BotRow(props: {
   const count = bot.others.length;
   const mark = useBotMark(listed, bot.main);
   // The whole item moves, so an expanded bot carries its threads; only its own row picks it up.
-  const sortable = useSortable({ id: bot.group.id, disabled: botTier(bot) === null });
+  const { isDragging, listeners, setNodeRef, transform, transition } = useSortable({
+    id: bot.group.id,
+    disabled: botTier(bot) === null,
+  });
   return (
     <li
-      ref={sortable.setNodeRef}
-      className={cn("list-none", sortable.isDragging && "relative z-10")}
+      ref={setNodeRef}
+      className={cn("list-none", isDragging && "relative z-10")}
       style={{
-        transform: CSS.Translate.toString(sortable.transform),
-        transition: sortable.transition,
+        transform: CSS.Translate.toString(transform),
+        transition,
       }}
     >
       {/* One surface for the whole row, so hover and selection span the count too. */}
@@ -309,11 +315,11 @@ function BotRow(props: {
           rowSurface(isActive(bot.main)),
           "group/bot flex h-8 items-center",
           bot.archived && "opacity-60",
-          sortable.isDragging && "bg-sidebar-row-active shadow-sm",
+          isDragging && "bg-sidebar-row-active shadow-sm",
           "data-thread-move-over:bg-sidebar-row-hover data-thread-move-over:ring-1 data-thread-move-over:ring-inset data-thread-move-over:ring-primary/70",
         )}
         {...botDropTargetProps(bot)}
-        {...sortable.listeners}
+        {...listeners}
       >
         <button
           type="button"
@@ -394,7 +400,8 @@ export function SidebarBots(props: {
 }) {
   const gt = useGT();
   const messages = useMessages();
-  const { shown, bots, open, setOpen, activeKey } = props.state;
+  const { shown, open, setOpen, activeKey } = props.state;
+  const bots = props.state.bots.filter((bot) => !props.state.teammate.teammates.includes(bot));
   const [expanded, setExpanded] = useLocalStorage(EXPANDED_KEY, [], ExpandedBots);
   const openBotMenu = useBotMenu();
   const moves = useBotThreadMoves();
@@ -440,6 +447,8 @@ export function SidebarBots(props: {
     }),
   );
   if (!shown) return null;
+  // The teammate lists by itself (SidebarTeammate.tsx), and with it alone there is no list of bots.
+  if (bots.length === 0 && props.state.bots.length > 0) return null;
   const tierById = new Map(bots.map((bot) => [bot.group.id, botTier(bot)]));
   // A bot moves among its own run: pinned bots stay first and archived ones last.
   const collision: CollisionDetection = (args) =>

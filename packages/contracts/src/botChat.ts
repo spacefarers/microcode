@@ -51,6 +51,12 @@ export const BotChatFields = Schema.Struct({
   read: Schema.optional(Schema.Literal(true)),
   /** Taken back where it was written. The row stays, so its replies keep their place. */
   deletedAt: Schema.optional(IsoDateTime),
+  /** The project or tracked thing of a teammate this is about (see `teammate.ts`). */
+  about: Schema.optional(Schema.String),
+  /** The one on screen while the person wrote it. Its answers show there, whatever they are about. */
+  typedIn: Schema.optional(Schema.String),
+  /** The thread that wrote it. The teammate passed it on as it was. */
+  from: Schema.optional(ThreadId),
 });
 export type BotChatFields = typeof BotChatFields.Type;
 
@@ -86,6 +92,8 @@ export const BotChatRecordCommand = Schema.Struct({
     }),
     Schema.Struct({ type: Schema.Literal("edit"), text: Schema.String }),
     Schema.Struct({ type: Schema.Literal("delete") }),
+    /** Says which project or tracked thing it is about. */
+    Schema.Struct({ type: Schema.Literal("file"), about: Schema.String }),
     /** Puts a message in the reply thread it belongs to, as `read` when it is old. */
     Schema.Struct({
       type: Schema.Literal("place"),

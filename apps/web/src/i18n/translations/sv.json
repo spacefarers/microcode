@@ -8748,13 +8748,16 @@
   "5416f2a1863a0bed": "Väntar på en tråd den startade",
   "1b7c524fccf06537": "Behöver dig",
   "201ec95b9bcd4859": ["Instruktioner för ", ["bot"]],
+  "851aa2bdfc5b9a2a": "Choose a name that another bot does not use.",
   "fa8f95c395c173c3": "Lägg till ett projekt att starta en bot i",
+  "50699eb65c67ae8a": "New teammate",
   "22bce906cfb793b2": "Ny bot",
   "70c4276eea57cad1": "Botens namn",
   "8aa1ca5072f29b62": "Vad boten är till för (valfritt)",
   "415b630709663c28": "Skapa",
   "a06a7da4fe839526": ["Startar boten ", ["name"]],
   "0339c023f7de0f3d": "Vad boten är till för. Den lämnar redan över arbete till egna trådar.",
+  "df6f654a7382580d": "Your first message starts a separate conversation. Your existing bots and their history stay as they are.",
   "83f4d34150d8a687": "En bot är en konversation som lämnar arbete till egna trådar. De listas under Botar, skilda från dina. Dess första meddelande startar den.",
   "3ee461156a513bbc": "Bara i appen",
   "eb4b4bdfec9dbb03": "Push",
@@ -9199,6 +9202,7 @@
   "a76e3ae104cb075e": "Gå till startsidan",
   "32f0bf2767460473": "Läs in appen igen",
   "636ff2633ab8e813": "Använd det medföljande gränssnittet",
+  "5c943968db8b4f5e": "Turn off teammate view",
   "e1ee7933d7e81c9e": "Felrapport",
   "dc51ec5b41e61ba0": "Hem",
   "a1c2e064ead9e88d": "Kunde inte starta en ny tråd",
@@ -9592,6 +9596,44 @@
   "bb5a5ea74c0d66a4": "Snabb och Ultrasnabb är inte tillgängliga med den här ChatGPT-anslutningen. Använd en befintlig Codex CLI-inloggning för de hastighetsalternativ ditt konto stöder.",
   "5c0eb4217bb673bd": "Använder ChatGPT-abonnemang",
   "5ccdfad88d67abce": "Trådens sökväg",
+  "144f155a04f58a26": ["Ask about ", ["subject"], ", or anything"],
+  "75d77b9225dfd0bb": "New",
+  "222ac15eba4c277e": ["New · ", ["time"]],
+  "decf9151fa32e2c4": [["name"], " keeps this up to date · ", ["time"]],
+  "6dea35762836c9dd": ["· updated ", ["time"]],
+  "9e4534c5cc8aabf1": "Tracked",
+  "929100dc56c3217a": "Work",
+  "7fd11de818101e44": "thread ›",
+  "cee7be74e3ba950b": "Show earlier",
+  "8fcd292582224aea": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 hour later",
+        "other": [["count"], " hours later"]
+      }
+    ]
+  ],
+  "92f41d134844e200": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 day later",
+        "other": [["count"], " days later"]
+      }
+    ]
+  ],
+  "1ffabba268c5ccf5": "This is no longer here.",
+  "5f2764a9b7b57698": "What changed",
+  "341c159143286dbb": "Your asks",
+  "388834996bc33686": "Show a teammate and its projects on this device. Turn this off to see the same conversations under Bots. Work continues in either view.",
+  "3887a2e3c750051d": "Teammate view",
+  "28b62593726ad9a3": "Open a project to start a teammate.",
+  "234d9804224c87c5": "This server needs an update for teammate view.",
+  "68f0ed0d043d7ce7": "You need permission to start threads on this server.",
+  "e52120a89f2df761": "New teammate",
   "e250dd3ecc9f364a": ["Öppna överordnad tråd: ", ["title"]],
   "8db02b98d4297404": ["Trådåtgärder för ", ["title"]],
   "6776c8c65bce6d94": [
@@ -19059,6 +19101,9 @@
   "a5435caf703630bf": "Det här rebasar och slår ihop nu och kringgår grenreglerna, så obligatoriska kontroller och granskningar hoppas över.",
   "f1f71f519a5e3bee": "Det här snabbspolar framåt nu och kringgår grenreglerna, så obligatoriska kontroller och granskningar hoppas över.",
   "ee14f73415247fcc": "Slå ihop utan att vänta på att kraven uppfylls?",
+  "3ff5aa25f0eecd46": [["bot"], " asks: ", ["subject"]],
+  "e5a59dffef14d3d8": [["bot"], ": ", ["subject"]],
+  "afe8ad87210f4af0": "Open",
   "c5da1f708037dc57": "Det gick inte att ändra väckningen",
   "58e13ddce38fce98": [
     [
@@ -21559,6 +21604,7 @@
   "a85e5014889a9732": "bred full bredd kolumn layout meddelanden inmatningsfält skärm",
   "43641551d79f7e37": "bred full bredd inbäddad sida rendera diagram instrumentpanel artefakt centrerad",
   "817c75fd131771b6": "anpassa visa dölj panel kort miljö redigerare skript gren pull request git ändringar servrar automatiseringar härkomst användning gränser 5 timmar vecka kvot token kontextfönster",
+  "58d8c539f6f16a4c": "bots sidebar projects classic threads",
   "b5c67211f1634ede": "anpassa layout sidofält tråd rad kort gren worktree miljö dator projekt pull request ärenden terminaler agenter dölj flytta",
   "a9c3ac6e1ee4a822": "resonemang ansträngning tänkande staplar diagram ord etikett nivå inmatningsfält",
   "d588ba32a73e7116": "latex tex katex ekvationer formler markdown",
@@ -21921,6 +21967,14 @@
   "f2c2d92538d121a6": "Misslyckades",
   "615d2fdc0a93bb24": "Väckt",
   "3289313a9cc92802": "Klar",
+  "925c4de8244de77f": "Projects",
+  "9e339a57d6a893b5": "Your threads",
+  "3a16e63273d7d383": "Projects",
+  "7352ec585c726006": "Needs you",
+  "b613cf9a232bfef3": "New",
+  "0e50cafd6cefb0a1": "Done",
+  "a1728a90c74c5a65": "Quiet",
+  "3486fad16c6cebf5": "Asked you something",
   "e7216984f39779e8": "Gör till bot",
   "915c92ecde05b381": "Väntar",
   "231c9f85d96ddef0": ["Ärende ", ["key"], ": ", ["title"], ", ", ["state"]],

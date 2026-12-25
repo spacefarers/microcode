@@ -45,7 +45,7 @@ import * as Semaphore from "effect/Semaphore";
 import * as Struct from "effect/Struct";
 import * as EffectAcpErrors from "effect-acp/errors";
 
-import { withChatNote } from "../fork/botChatNote.ts"; // microcode
+import { makeChatNote } from "../fork/teammateNote.ts"; // microcode
 import { withOpenQuestions } from "../fork/openQuestionsNote.ts"; // microcode
 import * as ServerConfig from "../config.ts";
 import {
@@ -496,6 +496,7 @@ export const layer: Layer.Layer<
     const providerRegistry = yield* Effect.serviceOption(ProviderRegistry.ProviderRegistry);
     const providerAuth = yield* ProviderAuthService.ProviderAuthService;
     const projectionStore = yield* ProjectionStore.ProjectionStoreV2;
+    const withChatNote = yield* makeChatNote; // microcode
     const providerSessions = yield* ProviderSessionManager.ProviderSessionManagerV2;
     const runExecution = yield* RunExecutionService.RunExecutionServiceV2;
     const runtimePolicy = yield* RuntimePolicy.RuntimePolicyV2;

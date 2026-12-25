@@ -259,6 +259,9 @@ export const planBotChat = Effect.fn("BotChat.plan")(function* <E, F>(
       if ((chat?.shown ?? current.text) !== change.text)
         next = { ...chat, editedAt: at, ...(isPlain ? {} : { shown: change.text }) };
       break;
+    case "file":
+      if (chat?.about !== change.about) next = { ...chat, about: change.about };
+      break;
     case "delete":
       if (chat?.deletedAt === undefined) next = { ...chat, deletedAt: at };
       break;

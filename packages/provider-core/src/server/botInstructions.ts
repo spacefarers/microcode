@@ -1,4 +1,5 @@
 import type { ProviderAdapterRuntimePolicy } from "./ProviderAdapter.ts";
+import { teammateInstructions } from "./teammateInstructions.ts";
 
 const THREAD_LABELS = `- The user picks your answers out of this thread by their label. Begin a message with \`Result:\` when it gives them what they asked for, whether a thread's finished work or an answer you found, and with \`Question:\` when work waits on their answer or decision. Nothing goes before the label. Leave every other message unlabeled: that you started or messaged a thread, progress and plans.`;
 const THREAD_QUESTION = `- Ask a question in its own short \`Question:\` message, never at the end of a result or a status line, so it is not missed. It stays open`;
@@ -33,7 +34,7 @@ export function buildBotInstructions(bot: ProviderAdapterRuntimePolicy["bot"]): 
   const own = bot.instructions?.replaceAll(/<(?=\/?bot>)/gi, "‹");
   return [
     "<bot>",
-    botInstructions(bot.chat === true),
+    bot.teammate === true ? teammateInstructions(bot.name) : botInstructions(bot.chat === true),
     ...(own === undefined ? [] : [`\nThe user's instructions for you, ${bot.name}:\n\n${own}`]),
     "</bot>",
   ].join("\n");

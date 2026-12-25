@@ -476,6 +476,8 @@ import { useDraftEnvironmentRouting } from "./chat/useDraftEnvironmentRouting";
 import { branchMismatchBannerItem, extensionStatusBannerItem } from "./chat/ThreadActivityBanners";
 import { ThreadNow, ThreadNowLine, ThreadSyncStatus } from "./chat/ThreadNow"; // microcode: ThreadNowLine
 import { useBotChatFooter } from "../fork/BotChat"; // microcode
+import { useTeammate, useTypedIn } from "../fork/teammateState"; // microcode
+import { TeammateHeader } from "../fork/Teammate"; // microcode
 import { useThreadWake } from "../fork/useThreadWake"; // microcode
 import { EarlierBotQuestions, useEarlierBotQuestions } from "../fork/BotQuestions"; // microcode
 import { OpenSecretCards } from "../fork/OpenSecretCards"; // microcode
@@ -1323,6 +1325,8 @@ export default function ChatView(props: ChatViewProps) {
   })();
   const activeThreadRef = useActiveThreadRef(activeThread);
   const activeThreadKey = activeThreadRef ? scopedThreadKey(activeThreadRef) : null;
+  const teammate = useTeammate(isServerThread && !embedded ? activeThreadRef : null); // microcode
+  const typedIn = useTypedIn(isServerThread ? activeThreadRef : null); // microcode
   const activeEnvironmentServerBrowser = useEnvironmentSupportsServerBrowser(
     activeThreadRef?.environmentId ?? null,
   );
@@ -2364,6 +2368,7 @@ export default function ChatView(props: ChatViewProps) {
       input: {
         threadId: activeThreadId,
         message: { messageId: newMessageId(), role: "user", text, attachments: [] },
+        ...typedIn, // microcode
         runtimeMode,
         interactionMode: DEFAULT_INTERACTION_MODE,
         dispatchMode: "queue",
@@ -2432,22 +2437,23 @@ export default function ChatView(props: ChatViewProps) {
       ? activePreviewMiniPlayer
       : null;
   const canvasPreview = useThreadPreviewCanvasSource(activeThreadRef, shownPreviewMiniPlayer);
-  const detailsCardThread = embedded ? null : activeThreadRef;
+  const detailsCardThread = embedded || teammate !== null ? null : activeThreadRef; // microcode
   const threadPanelInlineOpen = useRightPanelStore((state) =>
     selectThreadPanelOpen(state.threadPanelVisibilityByThreadKey, detailsCardThread, "inline"),
   );
   // Selects only the mode, so canvas resizes rerender the chat view only when the
   // card switches presentation.
-  const threadPanelPresentation = useStore(
-    chatCanvasStore,
-    (state) =>
-      resolveChatCanvasModel({
-        measurements: selectCanvasMeasurements(state, rightPanelOpen),
-        detailsCardMeasurement: state.detailsCardMeasurement,
-        threadRef: detailsCardThread,
-        preview: canvasPreview,
-        detailsCardInlineOpen: threadPanelInlineOpen,
-      }).detailsCardMode,
+  const threadPanelPresentation = useStore(chatCanvasStore, (state) =>
+    // microcode: a teammate's pages keep the room, and open the card on demand
+    teammate !== null
+      ? "popover"
+      : resolveChatCanvasModel({
+          measurements: selectCanvasMeasurements(state, rightPanelOpen),
+          detailsCardMeasurement: state.detailsCardMeasurement,
+          threadRef: detailsCardThread,
+          preview: canvasPreview,
+          detailsCardInlineOpen: threadPanelInlineOpen,
+        }).detailsCardMode,
   );
   const threadPanelOpen = useRightPanelStore((state) =>
     selectThreadPanelOpen(
@@ -3968,7 +3974,7 @@ export default function ChatView(props: ChatViewProps) {
   const wakeNow = useThreadWake(environmentId, isServerThread ? activeThreadRef : null); // microcode
   // microcode: a bot's open questions that are not its last message
   const earlierQuestions = useEarlierBotQuestions(
-    isServerThread ? activeThreadRef : null,
+    isServerThread && teammate === null ? activeThreadRef : null,
     botChatView ? botChatView.lastMessageId : serverProjection?.messages.at(-1)?.id,
   );
   const openSecrets = useOpenSecretCards(isServerThread ? activeThreadRef : null); // microcode
@@ -4243,27 +4249,33 @@ export default function ChatView(props: ChatViewProps) {
             ) : null}
             {!rightPanelControlsAtRoot && !rightPanelControlsInPanel ? panelLayoutControls : null}
             {inlineRightPanelOwnsTitleBar ? threadPanelHeaderControl : null}
-            <ChatHeader
-              activeThreadEnvironmentId={activeThread.environmentId}
-              activeThreadId={activeThread.id}
-              isServerThread={isServerThread}
-              activeThreadTitle={activeThread.title}
-              activeThreadLinkOrigin={
-                activeThreadShell?.linkOrigin == null
-                  ? null
-                  : (delegatedFromLabel ?? activeThreadShell.linkOrigin.label)
-              }
-              activeProject={activeProject ?? null}
-              parentThreadLink={headerParentThreadLink}
-              onOpenThread={onOpenRelatedThreadStable}
-              rightPanelOpen={inlineRightPanelOwnsTitleBar}
-              // A pop-out is pinned to its thread, so its project is a label there.
-              {...(poppedOut ? {} : { onNewThreadInProject: handleNewThreadInActiveProjectStable })}
-              {...(activeDraftLogicalProjectKey
-                ? { onOpenProjectSettings: handleOpenDraftProjectSettingsStable }
-                : {})}
-              {...(threadFindEnabled ? { onFindInThread: openThreadFindStable } : {})}
-            />
+            {teammate ? ( // microcode: where in the teammate's projects the person is
+              <TeammateHeader teammate={teammate} />
+            ) : (
+              <ChatHeader
+                activeThreadEnvironmentId={activeThread.environmentId}
+                activeThreadId={activeThread.id}
+                isServerThread={isServerThread}
+                activeThreadTitle={activeThread.title}
+                activeThreadLinkOrigin={
+                  activeThreadShell?.linkOrigin == null
+                    ? null
+                    : (delegatedFromLabel ?? activeThreadShell.linkOrigin.label)
+                }
+                activeProject={activeProject ?? null}
+                parentThreadLink={headerParentThreadLink}
+                onOpenThread={onOpenRelatedThreadStable}
+                rightPanelOpen={inlineRightPanelOwnsTitleBar}
+                // A pop-out is pinned to its thread, so its project is a label there.
+                {...(poppedOut
+                  ? {}
+                  : { onNewThreadInProject: handleNewThreadInActiveProjectStable })}
+                {...(activeDraftLogicalProjectKey
+                  ? { onOpenProjectSettings: handleOpenDraftProjectSettingsStable }
+                  : {})}
+                {...(threadFindEnabled ? { onFindInThread: openThreadFindStable } : {})}
+              />
+            )}
           </header>
         )}
 
@@ -4815,6 +4827,7 @@ export default function ChatView(props: ChatViewProps) {
                 <ThreadDetailsPanel
                   anchor={threadPanelPopoverAnchorRef}
                   handle={threadPanelPopoverHandle}
+                  popoverOnly={teammate !== null} // microcode
                   forceNewWorktree={multipleModelSelections !== null}
                   environmentId={detailsEnvironmentId}
                   threadId={detailsThreadId}

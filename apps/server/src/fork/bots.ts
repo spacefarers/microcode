@@ -7,12 +7,15 @@ import {
   type RuntimeRequestId,
   type ThreadId,
 } from "@t3tools/contracts";
-import { isBotConversation } from "@t3tools/shared/fork/botHighlight";
+import { isSilent } from "@t3tools/shared/fork/botChat";
+import { asksQuestion, isBotConversation } from "@t3tools/shared/fork/botHighlight";
+import { isTeammatesThread } from "@t3tools/shared/fork/teammate";
 import { botMain, isBotGroup } from "@t3tools/shared/fork/threadBots";
 import { formatThreadLink } from "@t3tools/shared/threadLinks";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -32,6 +35,8 @@ import { recordBotNotes } from "./botNotes.ts";
 import { reportRecipients } from "./botThreadMoves.ts";
 import { placeQuestions, QUESTION_REMINDER_PREFIX, startQuestions } from "./botQuestions.ts";
 import { settleSecretCard } from "./botSecretCards.ts";
+import { SubjectStore } from "./subjects.ts";
+import { passOn } from "./teammateAnswers.ts";
 import { followsUnsettledWake, threadWakeId, wakesAgain } from "./threadWakes.ts";
 
 const ENDED: ReadonlySet<OrchestrationV2Run["status"]> = new Set([
@@ -97,13 +102,14 @@ export const layerRuntimePolicy = Layer.effect(
         );
         if (!main) return policy;
         const { name, instructions } = group;
-        const chat = yield* mode.atTurnStart(input.thread);
+        const chat = yield* mode.atTurnStart(input.thread, group.teammate === true);
         return {
           ...policy,
           bot: {
             name,
             ...(instructions ? { instructions } : {}),
             ...(chat ? { chat: true as const } : {}),
+            ...(group.teammate === true ? { teammate: true as const } : {}),
           },
         };
       }),
@@ -147,6 +153,7 @@ const reportText = (
 /** Wakes a bot with the result when a thread it launched or messaged finishes. */
 const makeReports = Effect.gen(function* () {
   const engine = yield* Orchestrator.OrchestratorV2;
+  const store = yield* Effect.serviceOption(SubjectStore);
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   const sql = yield* SqlClient.SqlClient;
   const environmentId = yield* ServerEnvironment.ServerEnvironment.pipe(
@@ -393,8 +400,15 @@ const makeReports = Effect.gen(function* () {
         paused = "background";
       }
       if (yield* wakesAgain(sql, threadId)) paused ??= "asleep";
+      const isTeammates = isTeammatesThread(thread.group);
       // The bot heard about this work when the request's own run paused; the run that ends it reports.
-      if (paused !== null && !direct) return;
+      // A question of the teammate's thread is for the user, who has not heard it.
+      if (
+        paused !== null &&
+        !direct &&
+        !(isTeammates && asksQuestion(yield* answerOfRun(projections, threadId, run.id)))
+      )
+        return;
       const { messages } = yield* projections.getThreadRecords(threadId, ["messages"], {
         messageRoles: ["assistant"],
         messageRunIds: [run.id],
@@ -422,7 +436,21 @@ const makeReports = Effect.gen(function* () {
                   .join("\n\n")
             ).slice(-RESULT_MAX_CHARS);
       // A later run that said nothing, such as a wake that found nothing new, has nothing to report.
-      if (!direct && answer === "") return;
+      if (!direct && (answer === "" || (isTeammates && isSilent(answer)))) return;
+      if (
+        Option.isSome(store) &&
+        (yield* passOn(
+          { projections, store: store.value, dispatch: engine.dispatch },
+          thread,
+          run,
+          {
+            text: paused === null ? answer : last,
+            goesOn: paused !== null,
+            completed: outcome === "completed",
+          },
+        ))
+      )
+        return;
       if (paused === null && isBotGroup(thread.group))
         yield* recordBotNotes(thread.group, answer, thread.title).pipe(
           Effect.catchCause((cause) => Effect.logWarning("Could not save a bot's notes", cause)),

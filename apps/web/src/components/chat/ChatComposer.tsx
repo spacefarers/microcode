@@ -1,4 +1,6 @@
 import { copySnapshot } from "./copySnapshot";
+import { useTeammate } from "../../fork/teammateState"; // microcode
+import { useSubjectPlaceholder } from "../../fork/Teammate"; // microcode
 import { composerRequiresModifier } from "@t3tools/client-runtime/composer-shortcut-context";
 import { voiceMessageDuration } from "@t3tools/shared/speech";
 import { recordingFile } from "../files/voiceWaveform";
@@ -3224,6 +3226,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   // After /clear the next message starts a fresh session that cannot see what the suggestion refers to.
   const freshSessionArmed = useFreshSessionArmed(scopedThreadKey(routeThreadRef));
   // Offered only where the default placeholder would show, so it never hides a pending question.
+  const teammate = useTeammate(routeKind === "server" ? routeThreadRef : null); // microcode
+  const subjectPlaceholder = useSubjectPlaceholder(teammate); // microcode
   const offeredPromptSuggestion =
     phase !== "running" &&
     !isSendBusy &&
@@ -3233,7 +3237,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     !isComposerApprovalState &&
     !activePendingProgress &&
     !projectSelectionRequired &&
-    !showProviderUnavailable
+    !showProviderUnavailable &&
+    teammate === null // microcode: it guesses from the whole conversation, not from the page
       ? promptSuggestion
       : null;
 
@@ -5244,7 +5249,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                             ? gt`Choose a project above to start a thread`
                             : showProviderUnavailable
                               ? gt`Enable a provider in Settings to send a message`
-                              : (offeredPromptSuggestion ?? m(DEFAULT_COMPOSER_PLACEHOLDER))
+                              : (offeredPromptSuggestion ??
+                                subjectPlaceholder ?? // microcode
+                                m(DEFAULT_COMPOSER_PLACEHOLDER))
                     }
                     placeholderSuffix={
                       offeredPromptSuggestion !== null ? (

@@ -125,6 +125,7 @@ import {
   withBotStampsOf,
 } from "@t3tools/shared/fork/threadBots"; // microcode
 import { botChatEvents, planBotChat, withDispatchedChat } from "../fork/botChatRecord.ts"; // microcode
+import { isTeammate } from "@t3tools/shared/fork/teammate"; // microcode
 import { fileUnderBot } from "../fork/botThreadMoves.ts"; // microcode
 import { recordThreadOpen } from "@t3tools/shared/paletteSearch";
 import { isSlashCommand } from "@t3tools/shared/composerTrigger";
@@ -4805,6 +4806,25 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
 
     const now = yield* DateTime.now;
     const emitEvent = emit(events, command);
+    // microcode: only a fresh conversation may take the role. Two devices can submit drafts
+    // together, so check inside the same transaction as thread creation.
+    if (isBotGroup(command.group) && !command.group.launched) {
+      const group = command.group;
+      const teammate = isTeammate(group);
+      const { threads } = yield* projectionStore
+        .getShellSnapshot(teammate ? {} : { groupId: group.id })
+        .pipe(mapDispatchError(command));
+      if (
+        threads.some(
+          (thread) => isTeammate(thread.group) || (teammate && thread.group?.id === group.id),
+        )
+      )
+        return yield* new OrchestratorDispatchError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause: "A teammate or a conversation with this name already exists.",
+        });
+    }
     // Clients hide groups while the setting is off. A thread one still asks to group starts ungrouped.
     const group =
       command.group !== undefined &&

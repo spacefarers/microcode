@@ -75,6 +75,7 @@ export const launchedByBot = ({
 /** What a bot's group holds beyond a plain group's. */
 export const botDetails = ({
   bot,
+  teammate,
   instructions,
   launched,
   askedAt,
@@ -84,6 +85,7 @@ export const botDetails = ({
   page,
 }: ThreadGroup) => ({
   ...(bot ? { bot } : {}),
+  ...(teammate ? { teammate } : {}),
   ...(instructions ? { instructions } : {}),
   ...(launched ? { launched } : {}),
   ...(askedAt ? { askedAt } : {}),
@@ -281,7 +283,7 @@ export function botMenu(
       ...(finished > 0 ? ["archive-finished" as const] : []),
       bot.archived ? "unarchive" : "archive",
     ],
-    ["to-group", "delete"],
+    bot.group.teammate ? ["delete"] : ["to-group", "delete"],
   ];
 }
 

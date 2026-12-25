@@ -26,6 +26,7 @@ export function ThreadDetailsCard({
   anchor,
   handle,
   contentKey,
+  popoverOnly = false, // microcode
   onContextMenu,
   children,
 }: {
@@ -34,6 +35,8 @@ export function ThreadDetailsCard({
   handle: ReturnType<typeof PopoverCreateHandle>;
   /** Changes when the set of rendered items changes, so cached heights are measured again. */
   contentKey: string;
+  /** microcode: a teammate's pages keep the room beside them, so the card opens on demand. */
+  popoverOnly?: boolean;
   onContextMenu?: MouseEventHandler<HTMLDivElement>;
   children: (density: "full" | "compact" | "essential") => ReactNode;
 }) {
@@ -42,7 +45,7 @@ export function ThreadDetailsCard({
   const detailsArea = workspaceAreaProps("details", 3, gt`Thread details`);
   const canvas = useChatCanvas();
   const preferredPlacement = canvas?.preferredDetailsCard ?? null;
-  const placement = canvas?.detailsCardPlacement ?? null;
+  const placement = popoverOnly ? null : (canvas?.detailsCardPlacement ?? null); // microcode
   const mode = placement ? "inline" : "popover";
   const topInset = canvas?.detailsCardTopInset ?? 0;
   const inlineOpen = useRightPanelStore((state) =>

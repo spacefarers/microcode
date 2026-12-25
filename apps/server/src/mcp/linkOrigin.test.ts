@@ -464,6 +464,55 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
     }),
   );
 
+  // microcode: a pre-teammate client sends back the group without its new field.
+  it.effect("keeps one teammate through old clients' edits and competing drafts", () =>
+    Effect.gen(function* () {
+      const engine = yield* Orchestrator.OrchestratorV2;
+      const create = (id: string, group: ThreadGroup) =>
+        engine.dispatch({
+          type: "thread.create",
+          commandId: CommandId.make(`create:${id}`),
+          threadId: ThreadId.make(id),
+          projectId,
+          title: group.name,
+          modelSelection: { instanceId, model: "gpt-5" },
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          branch: null,
+          worktreePath: null,
+          createdBy: "user",
+          creationSource: "web",
+          group,
+        });
+      const bot = botGroup("Operations")!;
+      const teammate = { ...botGroup("Assistant")!, teammate: true as const };
+      yield* create("original", bot);
+      yield* Effect.flip(create("collision", { ...bot, teammate: true }));
+      const competing = yield* Effect.forEach(
+        ["first", "second"],
+        (id) => create(id, { ...teammate, id }).pipe(Effect.result),
+        { concurrency: "unbounded" },
+      );
+      assert.equal(competing.filter((r) => r._tag === "Success").length, 1);
+      const { threads } = yield* engine.getShellSnapshot();
+      const main = threads.find(({ group }) => group?.teammate)!;
+      const edit = (threadId: ThreadId, group: ThreadGroup | null, id: string) =>
+        engine.dispatch({
+          type: "thread.group.set",
+          commandId: CommandId.make(id),
+          threadId,
+          group,
+        });
+      const old = { ...botGroup("Renamed")!, id: main.group!.id };
+      yield* edit(main.id, old, "legacy:rename");
+      yield* Effect.flip(edit(main.id, null, "legacy:ungroup"));
+      yield* Effect.flip(edit(ThreadId.make("original"), { ...bot, teammate: true }, "convert"));
+      yield* Effect.flip(create("old-draft", old));
+      assert.deepEqual((yield* engine.getThreadShell(main.id))?.group, { ...old, teammate: true });
+      assert.deepEqual((yield* engine.getThreadShell(ThreadId.make("original")))?.group, bot);
+    }),
+  );
+
   it.effect("thread groups reach agents only while the Labs setting is on", () =>
     Effect.gen(function* () {
       const projections = yield* ProjectionStore.ProjectionStoreV2;

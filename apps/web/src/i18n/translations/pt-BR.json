@@ -8827,13 +8827,16 @@
   "5416f2a1863a0bed": "Aguardando uma thread que iniciou",
   "1b7c524fccf06537": "Precisa de você",
   "201ec95b9bcd4859": ["Instruções para ", ["bot"]],
+  "851aa2bdfc5b9a2a": "Choose a name that another bot does not use.",
   "fa8f95c395c173c3": "Adicione um projeto para iniciar um bot",
+  "50699eb65c67ae8a": "New teammate",
   "22bce906cfb793b2": "Novo bot",
   "70c4276eea57cad1": "Nome do bot",
   "8aa1ca5072f29b62": "Para que serve este bot (opcional)",
   "415b630709663c28": "Criar",
   "a06a7da4fe839526": ["Inicia o bot ", ["name"]],
   "0339c023f7de0f3d": "Para que serve este bot. Ele já passa o trabalho para as próprias threads.",
+  "df6f654a7382580d": "Your first message starts a separate conversation. Your existing bots and their history stay as they are.",
   "83f4d34150d8a687": "Um bot é uma conversa que passa o trabalho para conversas próprias. Elas aparecem em Bots, separadas das suas. A primeira mensagem o inicia.",
   "3ee461156a513bbc": "Só no app",
   "eb4b4bdfec9dbb03": "Push",
@@ -9282,6 +9285,7 @@
   "a76e3ae104cb075e": "Ir para o início",
   "32f0bf2767460473": "Recarregar o app",
   "636ff2633ab8e813": "Usar o frontend incluído",
+  "5c943968db8b4f5e": "Turn off teammate view",
   "e1ee7933d7e81c9e": "Relatório de erro",
   "dc51ec5b41e61ba0": "Início",
   "a1c2e064ead9e88d": "Não foi possível iniciar uma nova thread",
@@ -9675,6 +9679,44 @@
   "bb5a5ea74c0d66a4": "Fast e Ultrafast não estão disponíveis com esta conexão do ChatGPT. Use um login existente do Codex CLI para as opções de velocidade que sua conta permite.",
   "5c0eb4217bb673bd": "Usando o plano do ChatGPT",
   "5ccdfad88d67abce": "Trilha da thread",
+  "144f155a04f58a26": ["Ask about ", ["subject"], ", or anything"],
+  "75d77b9225dfd0bb": "New",
+  "222ac15eba4c277e": ["New · ", ["time"]],
+  "decf9151fa32e2c4": [["name"], " keeps this up to date · ", ["time"]],
+  "6dea35762836c9dd": ["· updated ", ["time"]],
+  "9e4534c5cc8aabf1": "Tracked",
+  "929100dc56c3217a": "Work",
+  "7fd11de818101e44": "thread ›",
+  "cee7be74e3ba950b": "Show earlier",
+  "8fcd292582224aea": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 hour later",
+        "other": [["count"], " hours later"]
+      }
+    ]
+  ],
+  "92f41d134844e200": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 day later",
+        "other": [["count"], " days later"]
+      }
+    ]
+  ],
+  "1ffabba268c5ccf5": "This is no longer here.",
+  "5f2764a9b7b57698": "What changed",
+  "341c159143286dbb": "Your asks",
+  "388834996bc33686": "Show a teammate and its projects on this device. Turn this off to see the same conversations under Bots. Work continues in either view.",
+  "3887a2e3c750051d": "Teammate view",
+  "28b62593726ad9a3": "Open a project to start a teammate.",
+  "234d9804224c87c5": "This server needs an update for teammate view.",
+  "68f0ed0d043d7ce7": "You need permission to start threads on this server.",
+  "e52120a89f2df761": "New teammate",
   "e250dd3ecc9f364a": ["Abrir a thread principal: ", ["title"]],
   "8db02b98d4297404": ["Ações da thread ", ["title"]],
   "6776c8c65bce6d94": [
@@ -19198,6 +19240,9 @@
   "a5435caf703630bf": "Isso faz rebase e merge agora, ignorando as regras da branch, então verificações e revisões obrigatórias são puladas.",
   "f1f71f519a5e3bee": "Isso faz fast-forward agora, ignorando as regras da branch, então verificações e revisões obrigatórias são puladas.",
   "ee14f73415247fcc": "Fazer merge sem esperar os requisitos?",
+  "3ff5aa25f0eecd46": [["bot"], " asks: ", ["subject"]],
+  "e5a59dffef14d3d8": [["bot"], ": ", ["subject"]],
+  "afe8ad87210f4af0": "Open",
   "c5da1f708037dc57": "Não foi possível alterar o despertar",
   "58e13ddce38fce98": [
     [
@@ -21696,6 +21741,7 @@
   "a85e5014889a9732": "largo largura total coluna layout mensagens editor de mensagens monitor",
   "43641551d79f7e37": "largo largura total em linha página renderizar gráfico painel artefato centralizado",
   "817c75fd131771b6": "personalizar mostrar ocultar painel cartão ambiente editor scripts branch pull request git alterações servidores automações linhagem uso limites 5 horas semanal cota tokens janela de contexto",
+  "58d8c539f6f16a4c": "bots sidebar projects classic threads",
   "b5c67211f1634ede": "personalizar layout barra lateral thread linha cartão branch worktree ambiente máquina projeto pull request issues terminais agentes ocultar mover",
   "a9c3ac6e1ee4a822": "esforço de raciocínio pensamento barras gráfico palavra rótulo nível editor de mensagens",
   "d588ba32a73e7116": "latex tex katex equações fórmulas markdown",
@@ -22057,6 +22103,14 @@
   "f2c2d92538d121a6": "Falhou",
   "615d2fdc0a93bb24": "Despertou",
   "3289313a9cc92802": "Pronta",
+  "925c4de8244de77f": "Projects",
+  "9e339a57d6a893b5": "Your threads",
+  "3a16e63273d7d383": "Projects",
+  "7352ec585c726006": "Needs you",
+  "b613cf9a232bfef3": "New",
+  "0e50cafd6cefb0a1": "Done",
+  "a1728a90c74c5a65": "Quiet",
+  "3486fad16c6cebf5": "Asked you something",
   "e7216984f39779e8": "Transformar em bot",
   "915c92ecde05b381": "Pendente",
   "231c9f85d96ddef0": ["Issue ", ["key"], ": ", ["title"], ", ", ["state"]],

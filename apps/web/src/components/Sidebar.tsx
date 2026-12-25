@@ -13,6 +13,8 @@ import { discardComposerDraft } from "../lib/discardComposerDraft";
 import { requestCustomSnooze } from "./customSnoozeDialogStore";
 import { isBotMainThread, openBotInstructions } from "../fork/BotInstructionsDialog"; // microcode
 import { botToggle, SidebarBots, threadsOutsideBots, useSidebarBots } from "../fork/SidebarBots"; // microcode
+import { SidebarTeammate } from "../fork/SidebarTeammate"; // microcode
+import { filedRunningAtom } from "../fork/teammateState"; // microcode
 import {
   botDropAt,
   botMenuTargets,
@@ -1248,6 +1250,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const allThreads = threadsOutsideBots(
     useQuietThreadShells(isSearchingThreads),
     isSearchingThreads,
+    useAtomValue(filedRunningAtom),
   );
   const threads =
     excludedEnvironmentIds.size === 0
@@ -3870,7 +3873,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           </SidebarGroup>
         }
       >
-        <SidebarGroup className="flex-1" role="presentation">
+        {showThreadList && sidebarBots.teammate.teammates.length > 0 ? ( // microcode: the teammate and its projects scroll with the threads
+          <SidebarGroup role="presentation">
+            <SidebarTeammate state={sidebarBots.teammate} activeKey={sidebarBots.activeKey} />
+          </SidebarGroup>
+        ) : null}
+        <SidebarGroup
+          className={cn("flex-1", showThreadList && sidebarBots.teammate.ownHidden && "hidden")} // microcode
+          role="presentation"
+        >
           {showRecentSearches ? (
             <>
               <ul

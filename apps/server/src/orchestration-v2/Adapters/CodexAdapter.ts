@@ -154,7 +154,7 @@ import {
   isCodexAudio,
 } from "../../provider/CodexAudio.ts";
 import { botAsksInMessage } from "../../fork/botAsksInMessage.ts"; // microcode
-import { codexBotContext } from "../../fork/codexBotContext.ts"; // microcode
+import { codexBotContext, TEAMMATE_TOOLS } from "../../fork/codexBotContext.ts"; // microcode
 import { buildCodexAdditionalContext } from "../../provider/CodexDeveloperInstructions.ts";
 import {
   describeMcpElicitation,
@@ -1861,6 +1861,11 @@ function codexThreadRuntimeParams(input: {
           http_headers: { Authorization: mcpSession.authorizationHeader },
         };
   const tools = mcpSession?.tools ?? McpProviderSession.EMPTY_MCP_PROVIDER_SESSION_TOOLS;
+  // microcode: the teammate sees the tools it talks with
+  const directTools =
+    input.runtimePolicy?.bot?.teammate === true
+      ? [...CODEX_DIRECT_ONLY_T3_TOOLS, ...TEAMMATE_TOOLS]
+      : CODEX_DIRECT_ONLY_T3_TOOLS;
   const mcpServerConfig: Record<string, Schema.Json> =
     t3Server === undefined
       ? {}
@@ -1870,7 +1875,7 @@ function codexThreadRuntimeParams(input: {
           ...codexUserMcpServers(tools.servers, input.threadId),
           [`mcp_servers.${CODEX_T3_MCP_SERVER}`]: {
             ...t3Server,
-            disabled_tools: CODEX_DIRECT_ONLY_T3_TOOLS,
+            disabled_tools: directTools, // microcode
           },
           // Code Mode runs a blocking wait or delegate wait as a nested call, and the model
           // keeps polling it. A second, direct-only registration makes it a plain tool call.
@@ -1880,7 +1885,7 @@ function codexThreadRuntimeParams(input: {
               ...t3Server.http_headers,
               [McpProviderSession.MCP_DIRECT_TOOLS_HEADER]: "1",
             },
-            enabled_tools: CODEX_DIRECT_ONLY_T3_TOOLS,
+            enabled_tools: directTools, // microcode
             omit_tools_from: ["code_mode", "deferred"],
           },
         };

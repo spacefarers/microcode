@@ -504,6 +504,13 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/server/testkit/OrchestratorScenario.ts`                        | M      | Test commands for bot messages name their thread                                                                                             |
 | `apps/server/src/fork/botClosingWord.ts`                             | A      | The word a bot ends its turn with is never stored, so no app has to hide it                                                                  |
 | `apps/server/src/orchestration-v2/RunExecutionService.ts`            | M      | Drops the word a bot ends its turn with                                                                                                      |
+| `apps/server/src/fork/subjects.ts`                                   | A      | The teammate's projects, the things it tracks in them and the work it handed off                                                             |
+| `apps/server/src/fork/teammateAnswers.ts`                            | A      | Passes a thread's answer to the user as it is and keeps the notes in step                                                                    |
+| `apps/server/src/fork/teammateBrief.ts`                              | A      | What a thread gets under the user's own words when the teammate hands it work                                                                |
+| `apps/server/src/fork/teammateNote.ts`                               | A      | What the teammate is told beside a message: its index, the page it was written on, what changed                                              |
+| `apps/server/src/fork/teammateTools.ts`                              | A      | `tell_user`, `hand_off`, `look_up` and `organize` for the teammate, `update_notes` for its threads                                           |
+| `apps/server/src/fork/teammateView.ts`                               | A      | The teammate's sidebar, pages and news for the apps, read from messages, notes and what runs                                                 |
+| `apps/server/src/fork/threadFiler.ts`                                | A      | Files the person's own running threads under the teammate's projects, with the model that names threads                                      |
 
 ### Web
 
@@ -597,6 +604,18 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/web/src/rightPanelStore.ts`                                | M      | Drops the replies panel that .30 to .32 saved                                                     |
 | `apps/web/src/session-logic.ts`                                  | M      | Messages carry their place and source to the timeline                                             |
 | `apps/web/src/types.ts`                                          | M      | Messages carry their place and source                                                             |
+| `apps/web/src/components/chat/ThreadDetailsCard.tsx`             | M      | A teammate's pages open the details card on demand only                                           |
+| `apps/web/src/fork/SidebarTeammate.tsx`                          | A      | The teammate, its projects and what it tracks, above the user's own threads                       |
+| `apps/web/src/fork/Teammate.tsx`                                 | A      | The teammate's header, pages, answer lines and choices                                            |
+| `apps/web/src/fork/teammateAlerts.tsx`                           | A      | One notification for each question or answer of the teammate, taken back once read                |
+| `apps/web/src/fork/teammateTime.ts`                              | A      | How long after its ask an answer came, and short dates                                            |
+| `apps/web/src/routes/_chat.$environmentId.$threadId.tsx`         | M      | The page of a teammate in the address                                                             |
+| `apps/web/src/threadNotifications.ts`                            | M      | The badge counts the teammate's notifications too                                                 |
+| `apps/web/src/fork/teammateState.ts`                             | A      | Which page of the teammate is open, its asks with answers, and what is seen                       |
+| `apps/web/src/routes/_chat.index.tsx`                            | M      | The app opens on the teammate's conversation when there is one                                    |
+| `apps/web/src/components/settings/AppearanceSettingsPanel.tsx`   | M      | Offers the teammate view alongside the classic thread list                                        |
+| `apps/web/src/fork/TeammateSettings.tsx`                         | A      | Starts a separate conversation for a teammate from Appearance                                     |
+| `apps/web/src/fork/teammateMode.ts`                              | A      | Keeps the view preference local and checks the connected server                                   |
 
 ### Shared packages
 
@@ -662,6 +681,10 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `packages/contracts/src/botChat.ts`                                      | A      | What a message in a bot's conversation carries, and the inputs of the bot chat tools            |
 | `packages/provider-core/src/server/handoffBudget.ts`                     | M      | Copies the agent never got stay out of its handoff                                              |
 | `packages/shared/src/fork/botChat.ts`                                    | A      | What of a bot's timeline people read, in the conversation and in each reply thread              |
+| `packages/client-runtime/src/rpc/client.ts`                              | M      | Registers the teammate's subscriptions                                                          |
+| `packages/contracts/src/teammate.ts`                                     | A      | Projects, tracked things, pages and news of a teammate, and its tools' inputs                   |
+| `packages/provider-core/src/server/teammateInstructions.ts`              | A      | What the teammate is told: hand work off, keep the projects, answer in chat                     |
+| `packages/shared/src/fork/teammate.ts`                                   | A      | Answers under their asks, what the sidebar lists, and merged subjects                           |
 
 ### Other
 

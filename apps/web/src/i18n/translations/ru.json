@@ -9661,13 +9661,16 @@
   "5416f2a1863a0bed": "Ожидает запущенный им тред",
   "1b7c524fccf06537": "Нужен ответ",
   "201ec95b9bcd4859": ["Инструкции для ", ["bot"]],
+  "851aa2bdfc5b9a2a": "Choose a name that another bot does not use.",
   "fa8f95c395c173c3": "Добавьте проект, чтобы запустить в нём бота",
+  "50699eb65c67ae8a": "New teammate",
   "22bce906cfb793b2": "Новый бот",
   "70c4276eea57cad1": "Имя бота",
   "8aa1ca5072f29b62": "Для чего этот бот (необязательно)",
   "415b630709663c28": "Создать",
   "a06a7da4fe839526": ["Запускает бота ", ["name"]],
   "0339c023f7de0f3d": "Для чего нужен этот бот. Работу он уже передаёт собственным тредам.",
+  "df6f654a7382580d": "Your first message starts a separate conversation. Your existing bots and their history stay as they are.",
   "83f4d34150d8a687": "Бот — это разговор, который передаёт работу своим тредам. Они видны в разделе «Боты», отдельно от ваших. Первое сообщение запускает бота.",
   "3ee461156a513bbc": "Только в приложении",
   "eb4b4bdfec9dbb03": "Push",
@@ -10148,6 +10151,7 @@
   "a76e3ae104cb075e": "На главную",
   "32f0bf2767460473": "Перезагрузить приложение",
   "636ff2633ab8e813": "Использовать встроенный фронтенд",
+  "5c943968db8b4f5e": "Turn off teammate view",
   "e1ee7933d7e81c9e": "Отчёт об ошибке",
   "dc51ec5b41e61ba0": "Главная",
   "a1c2e064ead9e88d": "Не удалось начать новый тред",
@@ -10551,6 +10555,44 @@
   "bb5a5ea74c0d66a4": "Fast и Ultrafast недоступны с этим подключением ChatGPT. Используйте существующий вход в Codex CLI, чтобы получить варианты скорости, которые поддерживает ваш аккаунт.",
   "5c0eb4217bb673bd": "Используется тариф ChatGPT",
   "5ccdfad88d67abce": "Навигация по треду",
+  "144f155a04f58a26": ["Ask about ", ["subject"], ", or anything"],
+  "75d77b9225dfd0bb": "New",
+  "222ac15eba4c277e": ["New · ", ["time"]],
+  "decf9151fa32e2c4": [["name"], " keeps this up to date · ", ["time"]],
+  "6dea35762836c9dd": ["· updated ", ["time"]],
+  "9e4534c5cc8aabf1": "Tracked",
+  "929100dc56c3217a": "Work",
+  "7fd11de818101e44": "thread ›",
+  "cee7be74e3ba950b": "Show earlier",
+  "8fcd292582224aea": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 hour later",
+        "other": [["count"], " hours later"]
+      }
+    ]
+  ],
+  "92f41d134844e200": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 day later",
+        "other": [["count"], " days later"]
+      }
+    ]
+  ],
+  "1ffabba268c5ccf5": "This is no longer here.",
+  "5f2764a9b7b57698": "What changed",
+  "341c159143286dbb": "Your asks",
+  "388834996bc33686": "Show a teammate and its projects on this device. Turn this off to see the same conversations under Bots. Work continues in either view.",
+  "3887a2e3c750051d": "Teammate view",
+  "28b62593726ad9a3": "Open a project to start a teammate.",
+  "234d9804224c87c5": "This server needs an update for teammate view.",
+  "68f0ed0d043d7ce7": "You need permission to start threads on this server.",
+  "e52120a89f2df761": "New teammate",
   "e250dd3ecc9f364a": ["Открыть родительский тред: ", ["title"]],
   "8db02b98d4297404": ["Действия с тредом «", ["title"], "»"],
   "6776c8c65bce6d94": [
@@ -20481,6 +20523,9 @@
   "a5435caf703630bf": "Будет выполнен rebase и слияние сейчас в обход правил ветки, поэтому обязательные проверки и ревью будут пропущены.",
   "f1f71f519a5e3bee": "Будет выполнена перемотка вперёд сейчас в обход правил ветки, поэтому обязательные проверки и ревью будут пропущены.",
   "ee14f73415247fcc": "Слить, не дожидаясь выполнения требований?",
+  "3ff5aa25f0eecd46": [["bot"], " asks: ", ["subject"]],
+  "e5a59dffef14d3d8": [["bot"], ": ", ["subject"]],
+  "afe8ad87210f4af0": "Open",
   "c5da1f708037dc57": "Не удалось изменить пробуждение",
   "58e13ddce38fce98": [
     [
@@ -23060,6 +23105,7 @@
   "a85e5014889a9732": "широкий полная ширина колонка раскладка сообщения поле ввода монитор",
   "43641551d79f7e37": "широкий полная ширина встроенная страница рендер график дашборд артефакт по центру",
   "817c75fd131771b6": "настроить показать скрыть панель карточка окружение редактор скрипты ветка пул-реквест git изменения серверы автоматизации происхождение использование лимиты 5 часов неделя квота токены контекстное окно",
+  "58d8c539f6f16a4c": "bots sidebar projects classic threads",
   "b5c67211f1634ede": "настроить макет боковая панель тред строка карточка ветка worktree окружение машина проект pull request задачи терминалы агенты скрыть переместить",
   "a9c3ac6e1ee4a822": "усилие рассуждений размышление полосы график слово метка уровень поле ввода",
   "d588ba32a73e7116": "latex tex katex уравнения формулы markdown",
@@ -23483,6 +23529,14 @@
   "f2c2d92538d121a6": "Ошибка",
   "615d2fdc0a93bb24": "Проснулся",
   "3289313a9cc92802": "Готово",
+  "925c4de8244de77f": "Projects",
+  "9e339a57d6a893b5": "Your threads",
+  "3a16e63273d7d383": "Projects",
+  "7352ec585c726006": "Needs you",
+  "b613cf9a232bfef3": "New",
+  "0e50cafd6cefb0a1": "Done",
+  "a1728a90c74c5a65": "Quiet",
+  "3486fad16c6cebf5": "Asked you something",
   "e7216984f39779e8": "Сделать ботом",
   "915c92ecde05b381": "Ожидает",
   "231c9f85d96ddef0": ["Задача ", ["key"], ": ", ["title"], ", ", ["state"]],

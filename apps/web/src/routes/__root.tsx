@@ -71,6 +71,7 @@ import { primaryServerConfigAtom, primaryServerWelcomeAtom } from "../state/serv
 import { readProject } from "../state/entities";
 
 import { getDesktopSnapShotBridge } from "../lib/desktopSnapShot";
+import { setTeammateMode, teammateModeAtom } from "../fork/teammateMode"; // microcode
 import { isChunkLoadError } from "../lib/chunkReloadGuard";
 import { shouldResumeSnapShotSetupOnStartup } from "../lib/snapShotSetupResume";
 
@@ -281,6 +282,7 @@ function RootRouteErrorView({ error }: ErrorComponentProps) {
   // Router pathname rather than window.location: desktop uses hash history, where the window path is always "/".
   const pathname = useLocation({ select: (location) => location.pathname });
   const report = errorReport(error, pathname);
+  const teammateView = useAtomValue(teammateModeAtom); // microcode
   const restoreBundledFrontend = window.desktopBridge?.isCustomFrontend?.()
     ? window.desktopBridge.restoreBundledFrontend
     : undefined;
@@ -304,6 +306,18 @@ function RootRouteErrorView({ error }: ErrorComponentProps) {
         {restoreBundledFrontend ? (
           <Button size="sm" variant="outline" onClick={() => void restoreBundledFrontend()}>
             <T>Use bundled frontend</T>
+          </Button>
+        ) : null}
+        {teammateView ? ( // microcode: escape even if the sidebar cannot render
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              setTeammateMode(false);
+              window.location.reload();
+            }}
+          >
+            <T>Turn off teammate view</T>
           </Button>
         ) : null}
         <CopyErrorButton report={report} />

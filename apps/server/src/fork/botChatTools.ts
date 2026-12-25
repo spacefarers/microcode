@@ -55,7 +55,7 @@ const BotSendTool = Tool.make("bot_send", {
   .annotate(Tool.Meta, { "anthropic/alwaysLoad": true })
   .annotate(Tool.Destructive, false)
   .annotate(Tool.OpenWorld, false)
-  .annotate(McpSchema.EnabledWhen, McpInvocationContext.botChatOnly);
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.plainBotChatOnly);
 
 const BotEditTool = Tool.make("bot_edit", {
   description:
@@ -76,17 +76,17 @@ const BotEditTool = Tool.make("bot_edit", {
 /** Offered to a bot that has switched to them, so no other thread's tool list changes. */
 export const BotChatToolkit = Toolkit.make(BotSendTool, BotEditTool);
 
-const refuse = (message: string) =>
+export const refuse = (message: string) =>
   new OrchestratorMcpFailure({ code: "invalid_request", message });
 
 /** The thread service as the reads of `botChatRecord.ts`. */
-const readsOf = ({ getThreadRecords, getTurnItem }: Threads) => ({
+export const readsOf = ({ getThreadRecords, getTurnItem }: Threads) => ({
   getThreadRecords,
   getTurnItem: (input: Parameters<Threads["getTurnItem"]>[0]) =>
     getTurnItem(input).pipe(Effect.map((found) => found?.item)),
 });
 
-const recordChat = Effect.fnUntraced(function* (
+export const recordChat = Effect.fnUntraced(function* (
   threads: Threads,
   threadId: ThreadId,
   messageId: MessageId,
@@ -113,7 +113,11 @@ const inBotChat = Effect.fnUntraced(function* () {
 });
 
 /** The message a call names, or a refusal the bot can act on. */
-const named = Effect.fnUntraced(function* (threads: Threads, threadId: ThreadId, handle: string) {
+export const named = Effect.fnUntraced(function* (
+  threads: Threads,
+  threadId: ThreadId,
+  handle: string,
+) {
   const messageId = yield* resolveHandle(threads, threadId, handle).pipe(
     Effect.mapError(unavailable),
   );

@@ -1,8 +1,14 @@
+import { useAtomValue } from "@effect/atom-react"; // microcode
+import { shownTeammatesAtom } from "../fork/SidebarTeammate"; // microcode
 import { workspaceAreaProps } from "../lib/workspaceFocus";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { deadlineAfter } from "@t3tools/client-runtime/clock";
-import { scopeProjectRef } from "@t3tools/client-runtime/environment";
-import { createFileRoute, useRouter } from "@tanstack/react-router";
+import {
+  scopedThreadKey,
+  scopeThreadRef,
+  scopeProjectRef,
+} from "@t3tools/client-runtime/environment";
+import { createFileRoute, Navigate, useRouter } from "@tanstack/react-router"; // microcode: Navigate
 import { T, useGT } from "gt-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
@@ -40,7 +46,18 @@ function ChatIndexRouteView() {
     if (environments.length === 0) return <HostedEmptyState />;
   }
 
-  return <IndexDraftLanding />;
+  return <IndexLanding />;
+}
+
+// microcode: with a teammate the app opens on its conversation, not on a new thread
+function IndexLanding() {
+  const shown = useAtomValue(shownTeammatesAtom);
+  const teammate = useVisibleThreadShells().find(({ environmentId, id }) =>
+    shown.has(scopedThreadKey(scopeThreadRef(environmentId, id))),
+  );
+  if (teammate === undefined) return <IndexDraftLanding />;
+  const params = { environmentId: teammate.environmentId, threadId: teammate.id };
+  return <Navigate to="/$environmentId/$threadId" params={params} replace />;
 }
 
 function IndexDraftLanding() {

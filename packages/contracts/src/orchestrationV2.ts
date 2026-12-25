@@ -591,6 +591,8 @@ export const ThreadGroup = Schema.Struct({
   icon: Schema.optional(ProjectIconOverride),
   /** microcode: a bot's threads list under Bots, whether or not Thread groups is on. */
   bot: Schema.optional(Schema.Literal(true)),
+  /** microcode: the one bot that keeps the sidebar's projects (see `teammate.ts`). */
+  teammate: Schema.optional(Schema.Literal(true)),
   /** microcode: what this bot is for, on its main thread only. */
   instructions: Schema.optional(
     TrimmedNonEmptyString.check(Schema.isMaxLength(BOT_INSTRUCTIONS_MAX_LENGTH)),
@@ -624,6 +626,7 @@ export const sameThreadGroup = (
   a?.id === b?.id &&
   a?.name === b?.name &&
   a?.bot === b?.bot && // microcode
+  a?.teammate === b?.teammate && // microcode
   a?.instructions === b?.instructions && // microcode
   iconKey(a?.icon) === iconKey(b?.icon);
 

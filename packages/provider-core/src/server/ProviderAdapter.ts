@@ -91,6 +91,8 @@ export const ProviderAdapterRuntimePolicy = Schema.Struct({
       instructions: Schema.optional(Schema.String),
       /** It speaks through `bot_send`; see `BotChatMode`. */
       chat: Schema.optional(Schema.Literal(true)),
+      /** It keeps the user's projects; see `teammateInstructions.ts`. */
+      teammate: Schema.optional(Schema.Literal(true)),
     }),
   ),
   /** microcode: the conversation began with `schedule_task`, so its instructions still name it. */

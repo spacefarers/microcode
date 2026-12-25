@@ -6,6 +6,7 @@ import {
   type EnvironmentId,
 } from "@t3tools/contracts";
 import { isBotConversation } from "@t3tools/shared/fork/botHighlight";
+import { isTeammate, isTeammatesThread } from "@t3tools/shared/fork/teammate";
 import { botNotifyLevel } from "@t3tools/shared/fork/botPush";
 import { openBotPage, openBotQuestion } from "@t3tools/shared/fork/threadBots";
 import { Atom } from "effect/reactivity";
@@ -55,11 +56,14 @@ export function mayAlert(
   nowMs: number,
 ): boolean {
   const { group } = state.thread;
+  if (isTeammatesThread(group)) return false;
   const bot = isBotConversation(group) ? group : null;
   if (bot && botNotifyLevel(settings, bot.id, nowMs) === "nothing") return false;
   // An open page shows its question itself. Once it is silenced, a question is about something new.
   const page = openBotPage(state.thread);
   if (asksQuestion(state) && page !== null && page.seenAt === undefined) return false;
+  // The teammate's answers and questions alert by themselves (teammateAlerts.tsx).
+  if (isTeammate(group) && asksQuestion(state)) return false;
   // A bot's reply waits as unread, whoever may notify.
   if (bot && kind === "completion") return false;
   if (settings.pushFrom === "all") return true;

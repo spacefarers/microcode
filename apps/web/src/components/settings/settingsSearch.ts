@@ -430,6 +430,13 @@ const SETTINGS_SEARCH_ITEMS = [
       ),
     ],
   },
+  // microcode
+  {
+    id: "teammate-view",
+    title: msg("Teammate view"),
+    to: "/settings/appearance",
+    searchTerms: [msg("bots sidebar projects classic threads")],
+  },
   {
     id: "sidebar-row-layout",
     title: msg("Sidebar thread rows"),

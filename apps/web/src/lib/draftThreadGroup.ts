@@ -14,6 +14,7 @@ export function draftSendGroup(
   if (!group) return undefined;
   // microcode: a bot lists under Bots whether or not Thread groups is on
   if (!isBotGroup(group) && !readEnvironmentThreadGroupsEnabled(environmentId)) return undefined;
+  if (group.teammate) return group; // microcode: never turn a teammate draft into a different bot
   const copies = readThreadShells().flatMap((thread) =>
     thread.group?.id === group.id ? [thread.group] : [],
   );

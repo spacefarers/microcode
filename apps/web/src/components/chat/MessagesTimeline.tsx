@@ -282,6 +282,8 @@ interface MessagesTimelineProps {
   isWorking: boolean;
   /** microcode: the rows are a bot's conversation, without the work behind it. */
   conversation?: boolean;
+  /** microcode: stands above the first row. */
+  header?: ReactNode;
   /** The thread is catching up from a cached copy, whose working state may be stale. */
   syncing?: boolean;
   runlessWorkActive?: boolean;
@@ -459,6 +461,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   runningRunId = null,
   turnDiffSummaries,
   conversation, // microcode
+  header, // microcode
   routeThreadKey,
   displayThreadKey,
   announceTurnStatus = true,
@@ -1640,6 +1643,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     <>
       {parentThreadLink === null ? listHeaderLeadingContent : null}
       {historyControls ? <TimelineHistoryControl {...historyControls} /> : null}
+      {header /* microcode */}
       {parentThreadLink !== null ? listHeaderLeadingContent : null}
     </>
   );
@@ -2059,7 +2063,8 @@ function TimelineHistoryGap({
   );
 }
 
-function TimelineHistoryDivider({
+// microcode: exported for the pages of a teammate
+export function TimelineHistoryDivider({
   dashed = false,
   children,
   ...props

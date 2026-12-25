@@ -8029,13 +8029,16 @@
   "5416f2a1863a0bed": "正在等待它启动的线程",
   "1b7c524fccf06537": "需要你",
   "201ec95b9bcd4859": [["bot"], "的指令"],
+  "851aa2bdfc5b9a2a": "Choose a name that another bot does not use.",
   "fa8f95c395c173c3": "先添加一个项目来启动机器人",
+  "50699eb65c67ae8a": "New teammate",
   "22bce906cfb793b2": "新建机器人",
   "70c4276eea57cad1": "机器人名称",
   "8aa1ca5072f29b62": "这个机器人的用途（可选）",
   "415b630709663c28": "创建",
   "a06a7da4fe839526": ["启动机器人 ", ["name"]],
   "0339c023f7de0f3d": "这个机器人的用途。它已经会把工作交给自己的线程。",
+  "df6f654a7382580d": "Your first message starts a separate conversation. Your existing bots and their history stay as they are.",
   "83f4d34150d8a687": "机器人是一个把工作交给自己线程的对话。这些线程列在“机器人”下，与你的线程分开。发送第一条消息即可启动它。",
   "3ee461156a513bbc": "仅在应用内",
   "eb4b4bdfec9dbb03": "推送",
@@ -8449,6 +8452,7 @@
   "a76e3ae104cb075e": "返回首页",
   "32f0bf2767460473": "重新加载应用",
   "636ff2633ab8e813": "使用内置前端",
+  "5c943968db8b4f5e": "Turn off teammate view",
   "e1ee7933d7e81c9e": "错误报告",
   "dc51ec5b41e61ba0": "首页",
   "a1c2e064ead9e88d": "无法新建会话",
@@ -8823,6 +8827,44 @@
   "bb5a5ea74c0d66a4": "这个 ChatGPT 连接不支持快速和极速模式。如需使用账户支持的速度选项，请改用现有的 Codex CLI 登录。",
   "5c0eb4217bb673bd": "正在使用 ChatGPT 套餐",
   "5ccdfad88d67abce": "会话路径导航",
+  "144f155a04f58a26": ["Ask about ", ["subject"], ", or anything"],
+  "75d77b9225dfd0bb": "New",
+  "222ac15eba4c277e": ["New · ", ["time"]],
+  "decf9151fa32e2c4": [["name"], " keeps this up to date · ", ["time"]],
+  "6dea35762836c9dd": ["· updated ", ["time"]],
+  "9e4534c5cc8aabf1": "Tracked",
+  "929100dc56c3217a": "Work",
+  "7fd11de818101e44": "thread ›",
+  "cee7be74e3ba950b": "Show earlier",
+  "8fcd292582224aea": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 hour later",
+        "other": [["count"], " hours later"]
+      }
+    ]
+  ],
+  "92f41d134844e200": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 day later",
+        "other": [["count"], " days later"]
+      }
+    ]
+  ],
+  "1ffabba268c5ccf5": "This is no longer here.",
+  "5f2764a9b7b57698": "What changed",
+  "341c159143286dbb": "Your asks",
+  "388834996bc33686": "Show a teammate and its projects on this device. Turn this off to see the same conversations under Bots. Work continues in either view.",
+  "3887a2e3c750051d": "Teammate view",
+  "28b62593726ad9a3": "Open a project to start a teammate.",
+  "234d9804224c87c5": "This server needs an update for teammate view.",
+  "68f0ed0d043d7ce7": "You need permission to start threads on this server.",
+  "e52120a89f2df761": "New teammate",
   "e250dd3ecc9f364a": ["打开父会话：", ["title"]],
   "8db02b98d4297404": [["title"], " 的会话操作"],
   "6776c8c65bce6d94": [
@@ -17841,6 +17883,9 @@
   "a5435caf703630bf": "这将立即变基并合并，绕过分支规则，因此会跳过必需的检查和审查。",
   "f1f71f519a5e3bee": "这将立即快进合并，绕过分支规则，因此会跳过必需的检查和审查。",
   "ee14f73415247fcc": "不等待要求满足就合并？",
+  "3ff5aa25f0eecd46": [["bot"], " asks: ", ["subject"]],
+  "e5a59dffef14d3d8": [["bot"], ": ", ["subject"]],
+  "afe8ad87210f4af0": "Open",
   "c5da1f708037dc57": "无法更改唤醒设置",
   "58e13ddce38fce98": [
     [
@@ -20256,6 +20301,7 @@
   "a85e5014889a9732": "宽 全宽 列 布局 消息 输入框 显示器",
   "43641551d79f7e37": "宽 全宽 内嵌 页面 渲染 图表 仪表板 工件 居中",
   "817c75fd131771b6": "自定义 显示 隐藏 面板 卡片 环境 编辑器 脚本 分支 PR git 更改 服务器 自动化 谱系 用量 限制 5 小时 每周 配额 token 上下文窗口",
+  "58d8c539f6f16a4c": "bots sidebar projects classic threads",
   "b5c67211f1634ede": "自定义 布局 侧边栏 线程 行 卡片 分支 工作树 环境 机器 项目 拉取请求 议题 终端 智能体 隐藏 移动",
   "a9c3ac6e1ee4a822": "推理强度 思考 条形 图表 文字 标签 级别 输入框",
   "d588ba32a73e7116": "latex tex katex 方程 公式 markdown",
@@ -20581,6 +20627,14 @@
   "f2c2d92538d121a6": "失败",
   "615d2fdc0a93bb24": "已唤醒",
   "3289313a9cc92802": "完成",
+  "925c4de8244de77f": "Projects",
+  "9e339a57d6a893b5": "Your threads",
+  "3a16e63273d7d383": "Projects",
+  "7352ec585c726006": "Needs you",
+  "b613cf9a232bfef3": "New",
+  "0e50cafd6cefb0a1": "Done",
+  "a1728a90c74c5a65": "Quiet",
+  "3486fad16c6cebf5": "Asked you something",
   "e7216984f39779e8": "转为机器人",
   "915c92ecde05b381": "待同步",
   "231c9f85d96ddef0": ["议题 ", ["key"], "：", ["title"], "，", ["state"]],

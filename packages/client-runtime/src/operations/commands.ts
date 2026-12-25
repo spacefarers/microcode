@@ -238,8 +238,10 @@ export interface StartThreadTurnInput extends ThreadCommandInput {
   readonly dispatchMode?: "auto" | "queue" | "steer" | "restart" | "start";
   /** Start a new provider session; needs the server's `freshContext` capability. */
   readonly freshContext?: boolean;
-  /** microcode: the reply thread of a bot's conversation it goes in; needs `botChat`. */
-  readonly chat?: { readonly replyTo: MessageId } | undefined;
+  /** microcode: the reply thread it goes in, or the page of a teammate it was written on. */
+  readonly chat?:
+    | { readonly replyTo?: MessageId | undefined; readonly typedIn?: string | undefined }
+    | undefined;
   /** Defaults to true. Callers with their own retry queue opt out so a dead socket fails fast. */
   readonly resendAfterSocketLoss?: boolean;
 }

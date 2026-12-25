@@ -106,6 +106,8 @@ import * as BotChatMode from "../fork/botChatMode.ts"; // microcode
 import * as BotChatTools from "../fork/botChatTools.ts"; // microcode
 import * as CloseQuestion from "../fork/closeQuestion.ts"; // microcode
 import * as PageUser from "../fork/pageUser.ts"; // microcode
+import * as TeammateTools from "../fork/teammateTools.ts"; // microcode
+import { TEAMMATE_TOOLS } from "../fork/codexBotContext.ts"; // microcode
 import * as RetireAutomations from "../fork/retireAutomations.ts"; // microcode
 import { OrchestratorToolkit } from "./toolkits/orchestrator/tools.ts";
 import * as PreviewHandlers from "./toolkits/preview/handlers.ts";
@@ -137,6 +139,7 @@ import { MCP_HTTP_PATH } from "../httpCors.ts";
 import { requestUrl } from "../requestUrl.ts";
 import { routineSpan } from "@t3tools/shared/observability";
 import { isBotConversation } from "@t3tools/shared/fork/botHighlight"; // microcode
+import { isTeammate, isTeammatesThread } from "@t3tools/shared/fork/teammate"; // microcode
 
 const mcpResourceMetadataUrl = (request: HttpServerRequest.HttpServerRequest) =>
   requestUrl(request).pipe(
@@ -383,10 +386,17 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
   // microcode: one indexed read
   const lookupBotConversation = (threadId: ThreadId | undefined) =>
     threadId === undefined || Option.isNone(projections)
-      ? Effect.succeed(false)
+      ? Effect.succeed({ isBot: false, teammate: undefined })
       : projections.value.getThreadShell(threadId).pipe(
-          Effect.map((thread) => isBotConversation(thread?.group)),
-          Effect.orElseSucceed(() => false),
+          Effect.map((thread) => ({
+            isBot: isBotConversation(thread?.group),
+            teammate: isTeammate(thread?.group)
+              ? ("own" as const)
+              : isTeammatesThread(thread?.group)
+                ? ("thread" as const)
+                : undefined,
+          })),
+          Effect.orElseSucceed(() => ({ isBot: false, teammate: undefined })),
         );
   const keepsScheduling = yield* RetireAutomations.makeKeepsScheduling; // microcode
   const lookupScope = yield* Effect.scope;
@@ -493,7 +503,10 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
     const forge =
       limited.thread === undefined ? undefined : yield* lookupForge(limited.thread.threadId);
     const toolExposure = parseMcpToolExposureMode(request.headers[MCP_TOOL_EXPOSURE_HEADER]);
-    const botConversation = yield* lookupBotConversation(limited.thread?.threadId); // microcode
+    // microcode
+    const { isBot: botConversation, teammate } = yield* lookupBotConversation(
+      limited.thread?.threadId,
+    );
     return {
       ...limited,
       questionCursor:
@@ -507,6 +520,7 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
       threadGroups: threadGroups || botConversation,
       botConversation, // microcode
       botChat: botConversation && isBotChatOn(limited.thread?.threadId), // microcode
+      teammate, // microcode
       // microcode
       keepsScheduling:
         limited.thread !== undefined && (yield* keepsScheduling(limited.thread.threadId)),
@@ -1672,6 +1686,8 @@ export const layerCloseQuestionToolkit = servedToolkitRegistration(
 const layerBotChatToolkit = Layer.mergeAll(
   servedToolkitRegistration(BotChatTools.BotChatToolkit, BotChatTools.layer),
   servedToolkitRegistration(BotChatTools.BotMirrorToolkit, BotChatTools.layerMirror),
+  servedToolkitRegistration(TeammateTools.TeammateToolkit, TeammateTools.layer),
+  servedToolkitRegistration(TeammateTools.TeammatesThreadToolkit, TeammateTools.layerThreads),
 );
 
 const layerWorktreeToolkitRegistration = servedToolkitRegistration(
@@ -2003,7 +2019,9 @@ const layerDeferredListing = McpServer.visibility(
       if (
         providerSessionId !== undefined &&
         headers[MCP_DIRECT_TOOLS_HEADER]?.trim() === "1" &&
-        !CODEX_DIRECT_ONLY_T3_TOOL_SET.has(target)
+        !CODEX_DIRECT_ONLY_T3_TOOL_SET.has(target) &&
+        // microcode: the teammate sees the tools it talks with
+        !(Option.getOrUndefined(scope)?.teammate === "own" && TEAMMATE_TOOLS.includes(target))
       ) {
         return false;
       }

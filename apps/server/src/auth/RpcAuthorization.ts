@@ -168,6 +168,8 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.pullRequestsLinkedThreads]: AuthOrchestrationReadScope,
   [WS_METHODS.pullRequestsDetail]: AuthOrchestrationReadScope,
   [WS_METHODS.pullRequestsCheckLogs]: AuthOrchestrationReadScope, // microcode
+  [WS_METHODS.teammateProjects]: AuthOrchestrationReadScope, // microcode
+  [WS_METHODS.teammatePage]: AuthOrchestrationReadScope, // microcode
   [WS_METHODS.issuesList]: AuthOrchestrationReadScope,
   [WS_METHODS.issuesSummaries]: AuthOrchestrationReadScope,
   [WS_METHODS.issuesDetail]: AuthOrchestrationReadScope,

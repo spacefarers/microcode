@@ -8219,13 +8219,16 @@
   "5416f2a1863a0bed": "시작한 스레드를 기다리는 중",
   "1b7c524fccf06537": "확인 필요",
   "201ec95b9bcd4859": [["bot"], "에 대한 지침"],
+  "851aa2bdfc5b9a2a": "Choose a name that another bot does not use.",
   "fa8f95c395c173c3": "봇을 시작할 프로젝트를 추가하세요",
+  "50699eb65c67ae8a": "New teammate",
   "22bce906cfb793b2": "새 봇",
   "70c4276eea57cad1": "봇 이름",
   "8aa1ca5072f29b62": "이 봇의 용도(선택 사항)",
   "415b630709663c28": "만들기",
   "a06a7da4fe839526": ["봇 ", ["name"], " 시작"],
   "0339c023f7de0f3d": "이 봇의 역할입니다. 작업은 이미 자체 스레드에 맡깁니다.",
+  "df6f654a7382580d": "Your first message starts a separate conversation. Your existing bots and their history stay as they are.",
   "83f4d34150d8a687": "봇은 작업을 자신의 스레드에 맡기는 대화입니다. 그 스레드는 내 스레드와 별도로 봇 아래에 표시됩니다. 첫 메시지를 보내면 봇이 시작됩니다.",
   "3ee461156a513bbc": "앱에서만",
   "eb4b4bdfec9dbb03": "푸시 알림",
@@ -8643,6 +8646,7 @@
   "a76e3ae104cb075e": "홈으로 이동",
   "32f0bf2767460473": "앱 새로 고침",
   "636ff2633ab8e813": "기본 제공 프런트엔드 사용",
+  "5c943968db8b4f5e": "Turn off teammate view",
   "e1ee7933d7e81c9e": "오류 보고서",
   "dc51ec5b41e61ba0": "홈",
   "a1c2e064ead9e88d": "새 스레드를 시작할 수 없습니다",
@@ -9030,6 +9034,44 @@
   "bb5a5ea74c0d66a4": "이 ChatGPT 연결에서는 Fast와 Ultrafast를 사용할 수 없습니다. 계정에서 지원하는 속도 옵션을 사용하려면 기존 Codex CLI 로그인을 사용하세요.",
   "5c0eb4217bb673bd": "ChatGPT 요금제 사용 중",
   "5ccdfad88d67abce": "스레드 탐색 경로",
+  "144f155a04f58a26": ["Ask about ", ["subject"], ", or anything"],
+  "75d77b9225dfd0bb": "New",
+  "222ac15eba4c277e": ["New · ", ["time"]],
+  "decf9151fa32e2c4": [["name"], " keeps this up to date · ", ["time"]],
+  "6dea35762836c9dd": ["· updated ", ["time"]],
+  "9e4534c5cc8aabf1": "Tracked",
+  "929100dc56c3217a": "Work",
+  "7fd11de818101e44": "thread ›",
+  "cee7be74e3ba950b": "Show earlier",
+  "8fcd292582224aea": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 hour later",
+        "other": [["count"], " hours later"]
+      }
+    ]
+  ],
+  "92f41d134844e200": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 day later",
+        "other": [["count"], " days later"]
+      }
+    ]
+  ],
+  "1ffabba268c5ccf5": "This is no longer here.",
+  "5f2764a9b7b57698": "What changed",
+  "341c159143286dbb": "Your asks",
+  "388834996bc33686": "Show a teammate and its projects on this device. Turn this off to see the same conversations under Bots. Work continues in either view.",
+  "3887a2e3c750051d": "Teammate view",
+  "28b62593726ad9a3": "Open a project to start a teammate.",
+  "234d9804224c87c5": "This server needs an update for teammate view.",
+  "68f0ed0d043d7ce7": "You need permission to start threads on this server.",
+  "e52120a89f2df761": "New teammate",
   "e250dd3ecc9f364a": ["상위 스레드 열기: ", ["title"]],
   "8db02b98d4297404": [["title"], " 스레드 작업"],
   "6776c8c65bce6d94": [
@@ -18162,6 +18204,9 @@
   "a5435caf703630bf": "지금 리베이스 후 병합하고 브랜치 규칙을 우회하므로 필수 검사와 리뷰를 건너뜁니다.",
   "f1f71f519a5e3bee": "지금 빨리 감기 병합하고 브랜치 규칙을 우회하므로 필수 검사와 리뷰를 건너뜁니다.",
   "ee14f73415247fcc": "요구 사항 충족을 기다리지 않고 병합할까요?",
+  "3ff5aa25f0eecd46": [["bot"], " asks: ", ["subject"]],
+  "e5a59dffef14d3d8": [["bot"], ": ", ["subject"]],
+  "afe8ad87210f4af0": "Open",
   "c5da1f708037dc57": "깨우기 설정을 변경하지 못했습니다",
   "58e13ddce38fce98": [
     [
@@ -20614,6 +20659,7 @@
   "a85e5014889a9732": "넓게 전체 너비 열 레이아웃 메시지 입력창 모니터",
   "43641551d79f7e37": "넓게 전체 너비 인라인 페이지 렌더링 차트 대시보드 아티팩트 가운데",
   "817c75fd131771b6": "사용자 지정 표시 숨기기 패널 카드 환경 편집기 스크립트 브랜치 풀 리퀘스트 git 변경 사항 서버 자동화 계보 사용량 한도 5시간 주간 할당량 토큰 컨텍스트 창",
+  "58d8c539f6f16a4c": "bots sidebar projects classic threads",
   "b5c67211f1634ede": "사용자 지정 레이아웃 사이드바 스레드 행 카드 줄 브랜치 워크트리 환경 머신 프로젝트 풀 리퀘스트 이슈 터미널 에이전트 숨기기 이동",
   "a9c3ac6e1ee4a822": "추론 수준 생각 막대 그래프 단어 레이블 수준 입력창",
   "d588ba32a73e7116": "latex tex katex 수식 공식 마크다운",
@@ -20953,6 +20999,14 @@
   "f2c2d92538d121a6": "실패",
   "615d2fdc0a93bb24": "깨어남",
   "3289313a9cc92802": "완료",
+  "925c4de8244de77f": "Projects",
+  "9e339a57d6a893b5": "Your threads",
+  "3a16e63273d7d383": "Projects",
+  "7352ec585c726006": "Needs you",
+  "b613cf9a232bfef3": "New",
+  "0e50cafd6cefb0a1": "Done",
+  "a1728a90c74c5a65": "Quiet",
+  "3486fad16c6cebf5": "Asked you something",
   "e7216984f39779e8": "봇으로 전환",
   "915c92ecde05b381": "대기 중",
   "231c9f85d96ddef0": ["이슈 ", ["key"], ": ", ["title"], ", ", ["state"]],

@@ -57,6 +57,7 @@ import * as OrchestrationMcp from "../../OrchestratorMcpService.ts";
 import { firstLineTitle } from "../../firstLineTitle.ts";
 import * as PeerForwarding from "../../../peer/PeerForwarding.ts";
 import { isBotMain } from "../../../fork/bots.ts"; // microcode
+import { isTeammate } from "@t3tools/shared/fork/teammate"; // microcode
 import { botNotesBrief } from "../../../fork/botNotes.ts"; // microcode
 import * as SpawnGroup from "../../spawnGroup.ts";
 import {
@@ -389,6 +390,13 @@ const launchesThread = McpToolAccess.startsThreads(
           code: "invalid_request",
           message:
             "scratch:true picks its own project and folder; omit projectId and workspaceStrategy.",
+        });
+      // microcode: work of the teammate that no project shows would run where nobody sees it
+      if (isTeammate(caller?.group))
+        return yield* new OrchestratorMcpFailure({
+          code: "invalid_request",
+          message:
+            "Start threads with `hand_off`: it files the work under its project, and takes a `model` and a `folder` too.",
         });
       const projectId =
         input.scratch === true

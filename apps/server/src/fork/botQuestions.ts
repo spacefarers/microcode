@@ -10,6 +10,7 @@ import {
   type ThreadGroup,
   type ThreadId,
 } from "@t3tools/contracts";
+import { withoutChoices } from "@t3tools/shared/fork/botChat";
 import { asksQuestion, isBotConversation, questionLine } from "@t3tools/shared/fork/botHighlight";
 import {
   BOT_STAMP_COMMAND,
@@ -280,7 +281,10 @@ export const startQuestions = Effect.fnUntraced(function* <E>(
             {
               at,
               messageId: message.id,
-              text: message.text,
+              // Its choices end the text, and are not what it asks.
+              text: group.teammate
+                ? withoutChoices(message.text, message.chat?.choices)
+                : message.text,
               ...(message.chat?.replyTo === undefined ? {} : { replyTo: message.chat.replyTo }),
             },
             reminder,
@@ -462,7 +466,13 @@ export const startQuestions = Effect.fnUntraced(function* <E>(
         if (!(yield* isBotMain(thread))) return;
         yield* catchUp(thread, now);
         // A busy bot is already working, and a message would bring back one the person archived.
-        if (minutes === null || thread.activeRunId !== null || thread.settledOverride === "settled")
+        // The sidebar shows a teammate's questions until they are answered, so nothing asks again.
+        if (
+          minutes === null ||
+          thread.group?.teammate === true ||
+          thread.activeRunId !== null ||
+          thread.settledOverride === "settled"
+        )
           return;
         yield* remind(thread, minutes, now);
       }).pipe(
