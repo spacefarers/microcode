@@ -3,7 +3,7 @@ import {
   getTraitSelectChange,
 } from "@t3tools/client-runtime/model-traits";
 import { Menu } from "../../components/ui/Menu";
-import { T, useGT, useLocale, useMessages, plural, part } from "gt-react-native";
+import { T, useGT, useLocale, useMessages, msg, plural, part } from "gt-react-native"; // microcode
 import * as Dialog from "../../components/ui/Dialog";
 import { createV5StackNavigator as createNativeStackNavigator } from "../../native/createV5StackNavigator";
 import { useSheetStackOptions } from "../layout/nested-stacks";
@@ -31,7 +31,7 @@ import {
   getProviderOptionCurrentLabel,
   getProviderOptionCurrentValue,
 } from "@t3tools/shared/model";
-import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
+import { useNavigation, useRoute, type StaticScreenProps } from "@react-navigation/native"; // microcode
 import { type NativeStackNavigationProp } from "@react-navigation/native-stack";
 import * as Haptics from "expo-haptics";
 import { AsyncResult } from "effect/reactivity";
@@ -58,6 +58,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { AppBar } from "../../components/ui/AppBar";
+import { Button } from "../../components/ui/Button"; // microcode
 import { ProviderIcon, ProviderInstanceIcon } from "../../components/ProviderIcon";
 import { ThemedSwitch } from "../../components/ui/ThemedSwitch";
 import { themeColorWithAlpha } from "../../lib/mobileTheme";
@@ -128,6 +129,7 @@ import {
 } from "./thread-settings-sheet-state";
 import { formatProviderUpdateRequiredNotice } from "@t3tools/client-runtime/providerUpdateRequiredModels";
 import type { MessageResolver } from "../../i18n/messages";
+import { threadSettingsDismissAction } from "../../fork/thread-settings-navigation"; // microcode
 
 /** Keep measured size changes stable; let catalog mutations return underflowing filtered lists to the top. */
 const THREAD_SETTINGS_MAINTAIN_VISIBLE_CONTENT_POSITION = {
@@ -303,6 +305,8 @@ type ThreadSettingsSessionProps = {
   readonly reportedModelSelection?: ModelSelection | null;
   readonly onSelectModel: (option: ModelOption) => void;
   readonly onClose: () => void;
+  readonly inInspector?: boolean; // microcode: an in-pane picker needs its own close button
+  readonly canSelectModel?: () => boolean; // microcode: ignore taps after the picker has closed
   readonly restoreSelection?: (selection: ModelSelection) => ModelSelection;
   readonly onUpdateOptionSelections: (selections: ReadonlyArray<ProviderOptionSelection>) => void;
   readonly runtimeMode: RuntimeMode;
@@ -338,6 +342,8 @@ type ThreadSettingsSessionValue = {
   readonly applyOptionChange: (id: string, value: string | boolean) => void;
   readonly isApplied: (option: ModelOption) => boolean;
   readonly pressModel: (option: ModelOption) => void;
+  readonly onClose: () => void; // microcode
+  readonly inInspector: boolean; // microcode
   readonly setSearchQuery: (query: string) => void;
   readonly toggleProvider: (providerKey: string) => void;
   /** The provider whose catalog for this folder the picker keeps fresh. */
@@ -549,7 +555,10 @@ function ThreadSettingsSessionProvider(
     });
   };
 
+  // microcode: native rows can deliver a second press while dismissal is in flight.
+  const didChooseModel = useRef(false);
   const pressModel = (option: ModelOption) => {
+    if (didChooseModel.current || props.canSelectModel?.() === false) return;
     const selection = pendingModelAfterPress({
       pressed: option,
       pressedIsApplied: isApplied(option),
@@ -562,6 +571,7 @@ function ThreadSettingsSessionProvider(
       );
       return;
     }
+    didChooseModel.current = true; // microcode
     void Haptics.selectionAsync();
     if (selection) {
       props.onSelectModel(selection);
@@ -601,6 +611,8 @@ function ThreadSettingsSessionProvider(
     applyOptionChange,
     isApplied,
     pressModel,
+    onClose: props.onClose, // microcode
+    inInspector: props.inInspector === true, // microcode
     rail,
     selectRail: setRailChoice,
     setSearchQuery,
@@ -1232,7 +1244,6 @@ const ThreadSettingsPickerStack = createNativeStackNavigator<{ ThreadSettingsMod
 function ThreadSettingsModelsScreen() {
   const gt = useGT();
   const session = useThreadSettingsSession();
-  const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const overlap = useBarOverlap();
   const search: AppBarSearch = {
@@ -1248,9 +1259,10 @@ function ThreadSettingsModelsScreen() {
     <>
       <AppBar
         title=""
-        onBack={() => navigation.goBack()}
+        onBack={session.onClose} // microcode: close the model picker, including from its nested stack
+        onClose={session.inInspector ? session.onClose : undefined} // microcode
         search={search}
-        hideBarWithBottomSearch
+        hideBarWithBottomSearch={!session.inInspector} // microcode
         hideBottomBorder
       />
       <ScreenContent surface="screen">
@@ -1283,9 +1295,17 @@ export function ThreadSettingsPickerScreen(props: ThreadSettingsSessionProps) {
 
 export function ExistingThreadSettingsRouteScreen({
   route,
-}: StaticScreenProps<ExistingThreadSettingsRouteParams>) {
+  inInspector = false, // microcode
+}: StaticScreenProps<ExistingThreadSettingsRouteParams> & { readonly inInspector?: boolean }) {
   const m = useMessages();
   const navigation = useNavigation<NativeStackNavigationProp<Record<string, object | undefined>>>();
+  // microcode: only this picker can commit a selection or dismiss its route.
+  const pickerKey = useRoute().key;
+  const dismissAction = () => threadSettingsDismissAction(navigation.getState(), pickerKey);
+  const closePicker = () => {
+    const action = dismissAction();
+    if (action) navigation.dispatch(action);
+  };
   // Reads the same environmentId/threadId params as the Thread route beneath it.
   const { selectedThread, selectedThreadDetailRef, selectedEnvironmentRuntime } =
     useThreadSelection();
@@ -1302,6 +1322,14 @@ export function ExistingThreadSettingsRouteScreen({
   const prompt = useComposerDraft(draftKey).text;
 
   if (!selectedThread) {
+    // microcode: the inline picker still needs an exit if the chat disappears during sync.
+    if (inInspector) {
+      return (
+        <View className="flex-1 items-start bg-sheet p-4">
+          <Button label={m(msg("Close"))} onPress={closePicker} />
+        </View>
+      );
+    }
     return <View className="flex-1 bg-sheet" />;
   }
 
@@ -1349,7 +1377,9 @@ export function ExistingThreadSettingsRouteScreen({
       }}
       runtimeMode={threadDraftSettings.runtimeMode ?? selectedThread.runtimeMode}
       onUpdateRuntimeMode={(runtimeMode) => updateComposerDraftSettings(threadKey, { runtimeMode })}
-      onClose={() => navigation.goBack()}
+      inInspector={inInspector} // microcode
+      canSelectModel={() => dismissAction() !== null} // microcode
+      onClose={closePicker} // microcode
     />
   );
 }

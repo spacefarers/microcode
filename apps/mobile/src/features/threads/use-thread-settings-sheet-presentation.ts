@@ -1,4 +1,4 @@
-import { useRef, useState, type RefObject } from "react";
+import { useEffectEvent, useLayoutEffect, useRef, useState, type RefObject } from "react"; // microcode
 import { KeyboardController } from "react-native-keyboard-controller";
 
 import type { ComposerEditorHandle } from "../../components/ComposerEditor";
@@ -18,13 +18,22 @@ const NATIVE_DISMISSAL_ECHO_WINDOW_MS = 150;
 /** Blur/focus costs two keyboard animations; inputView overrides also replay show when removed. */
 export function useThreadSettingsSheetPresentation(input: {
   readonly editorRef: RefObject<ComposerEditorHandle | null>;
+  readonly ownerKey: string; // microcode: a reused Thread screen can swap composers before the frame runs
   /** Runs on the frame the sheet becomes visible, after the keyboard started leaving. */
-  readonly onPresent: () => void;
+  readonly onPresent: () => boolean; // microcode: false when the owner left before presentation
 }) {
   // Destructured so the compiler keys memoized handlers on the stable editor ref, not on
   // the fresh input object: the finishTransitioning listener re-subscribes on every change.
-  const { editorRef, onPresent } = input;
-  const [phase, setPhase] = useState<PresentationPhase>("closed");
+  const { editorRef, onPresent, ownerKey } = input;
+  // microcode: never use a previous draft's presentation phase on a reused composer.
+  const [presentation, setPresentation] = useState<{ ownerKey: string; phase: PresentationPhase }>({
+    ownerKey,
+    phase: "closed",
+  });
+  if (presentation.ownerKey !== ownerKey) setPresentation({ ownerKey, phase: "closed" });
+  const phase = presentation.ownerKey === ownerKey ? presentation.phase : "closed";
+  const setPhase = (phase: PresentationPhase) => setPresentation({ ownerKey, phase });
+  const activeOwnerRef = useRef<string | null>(null);
   const isActiveRef = useRef(false);
   // Written by the editor's focus handlers; read when restoring focus after dismissal.
   const isEditorFocusedRef = useRef(false);
@@ -47,6 +56,7 @@ export function useThreadSettingsSheetPresentation(input: {
     }
 
     isActiveRef.current = true;
+    activeOwnerRef.current = ownerKey; // microcode
     focusRestoreIdRef.current += 1;
     clearDismissRestoreTimer();
     restorePendingRef.current = false;
@@ -63,15 +73,11 @@ export function useThreadSettingsSheetPresentation(input: {
 
     requestAnimationFrame(() => {
       // A composer unmounted during the frame takes its editor with it; present nothing.
-      if (
-        !isActiveRef.current ||
-        openingIdRef.current !== openingId ||
-        editorRef.current === null
-      ) {
-        return;
-      }
-      setPhase("visible");
-      onPresent();
+      if (!isActiveRef.current || openingIdRef.current !== openingId) return;
+      // microcode: an outgoing route must not present a sheet over the incoming one.
+      const presented = editorRef.current !== null && onPresent();
+      isActiveRef.current = presented;
+      setPhase(presented ? "visible" : "closed");
     });
   };
 
@@ -110,6 +116,7 @@ export function useThreadSettingsSheetPresentation(input: {
   };
 
   const onDismissed = () => {
+    if (activeOwnerRef.current !== ownerKey) return; // microcode
     isActiveRef.current = false;
 
     if (!restoreFocusAfterDismissRef.current) {
@@ -142,13 +149,20 @@ export function useThreadSettingsSheetPresentation(input: {
 
   // Called when the composer unmounts: cancels a queued presentation frame, the
   // dismissal restore timer, and any focus-restore retries still in flight.
-  const dispose = () => {
+  const dispose = (key: string) => {
+    if (activeOwnerRef.current !== key) return; // microcode
+    activeOwnerRef.current = null; // microcode
     isActiveRef.current = false;
     openingIdRef.current += 1;
     focusRestoreIdRef.current += 1;
     restorePendingRef.current = false;
+    restoreFocusAfterDismissRef.current = false; // microcode
     clearDismissRestoreTimer();
   };
+  // microcode: cancel deferred presentation and focus restoration even if React reuses this screen.
+  const disposePresentation = useEffectEvent(dispose);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the native transition belongs to the previous composer
+  useLayoutEffect(() => () => disposePresentation(ownerKey), [ownerKey]);
 
   return {
     isActive: phase === "opening" || phase === "visible",
@@ -158,6 +172,5 @@ export function useThreadSettingsSheetPresentation(input: {
     onEditorFocusChange,
     onDismissed,
     onStackTransitionsFinished,
-    dispose,
   } as const;
 }

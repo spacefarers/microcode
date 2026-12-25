@@ -21,8 +21,16 @@ import type {
   NativeStackTypeBag,
 } from "@react-navigation/native-stack";
 import type { ReactNode } from "react";
+import { View } from "react-native"; // microcode: render the model picker in the inspector
+
+import {
+  ExistingThreadSettingsRouteScreen,
+  type ExistingThreadSettingsRouteParams,
+} from "./ThreadSettingsSheet"; // microcode
 
 import { useMobileNavigationTheme } from "../../lib/useMobileNavigationTheme";
+import { InspectorCloseContext } from "../layout/inspector-bar-store"; // microcode
+import { WorkspaceSlotOptionsContext } from "../../native/v5-workspace-context"; // microcode
 
 function ThreadPreviewNavigator({
   id,
@@ -52,8 +60,33 @@ function ThreadPreviewNavigator({
     screenLayout,
     UNSTABLE_router,
   });
+  // microcode: keep the preview mounted and its picker in the same pane and navigation tree.
   const route = state.routes[state.index];
-  return <NavigationContent>{route ? descriptors[route.key]?.render() : null}</NavigationContent>;
+  const picker = route?.name === "ThreadSettingsSheet" ? route : undefined;
+  const thread = picker ? state.routes[state.index - 1] : route;
+  return (
+    <NavigationContent>
+      <View className="flex-1">
+        <View
+          className="flex-1"
+          pointerEvents={picker ? "none" : "auto"}
+          accessibilityElementsHidden={picker !== undefined}
+          importantForAccessibility={picker ? "no-hide-descendants" : "auto"}
+        >
+          {thread ? descriptors[thread.key]?.render() : null}
+        </View>
+        {picker ? (
+          <View className="absolute inset-0 bg-screen">
+            <InspectorCloseContext value={null}>
+              <WorkspaceSlotOptionsContext value={null}>
+                {descriptors[picker.key]?.render()}
+              </WorkspaceSlotOptionsContext>
+            </InspectorCloseContext>
+          </View>
+        ) : null}
+      </View>
+    </NavigationContent>
+  );
 }
 
 type ThreadPreviewTypeBag<ParamList extends ParamListBase> = Omit<
@@ -71,12 +104,15 @@ function createThreadPreviewNavigator<
 
 type ThreadPreviewParams = { readonly environmentId: string; readonly threadId: string };
 
-const Preview = createThreadPreviewNavigator<{ Thread: ThreadPreviewParams }>();
+const Preview = createThreadPreviewNavigator<{
+  Thread: ThreadPreviewParams;
+  ThreadSettingsSheet: ExistingThreadSettingsRouteParams; // microcode
+}>();
 
 /**
  * A `Thread` route of its own for a thread shown inside another screen. Thread state resolves the
  * thread from route params, so the preview needs its own params, and its `replace` must not swap
- * the host thread. Draws no native UI; actions it can't handle go to the host.
+ * the host thread. Actions the preview stack can't handle go to the host.
  */
 export function ThreadPreviewRoute(
   props: ThreadPreviewParams & {
@@ -92,6 +128,10 @@ export function ThreadPreviewRoute(
         <Preview.Navigator key={`${environmentId}:${threadId}`}>
           <Preview.Screen name="Thread" initialParams={{ environmentId, threadId }}>
             {(screen) => props.children(screen.route)}
+          </Preview.Screen>
+          {/* microcode: the picker must not blur the preview's host or present over its sheet. */}
+          <Preview.Screen name="ThreadSettingsSheet">
+            {({ route }) => <ExistingThreadSettingsRouteScreen route={route} inInspector />}
           </Preview.Screen>
         </Preview.Navigator>
       </NavigationContainer>

@@ -31,7 +31,7 @@ import {
 } from "@t3tools/shared/usageLimits";
 import { isForkComposerCommand } from "@t3tools/shared/composerTrigger";
 import { voiceMessageDuration } from "@t3tools/shared/speech";
-import { StackActions, useFocusEffect, useNavigation } from "@react-navigation/native";
+import { StackActions, useNavigation } from "@react-navigation/native"; // microcode
 import { msg, T, useGT, useMessages } from "gt-react-native";
 import type { ComponentProps, ReactNode } from "react";
 import {
@@ -315,11 +315,14 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   const { rowRef, rowHeight } = props;
   const acceptedSuggestionRef = useRef<string | null>(null);
   const [isFocused, setIsFocused] = useState(false);
+  const composerOwnerKey = scopedThreadKey(props.environmentId, props.selectedThread.id); // microcode
+  const composerDraftKey = props.draftKey ?? composerOwnerKey; // microcode
   const settingsRoutePresentedRef = useRef(false);
   const settingsSheetPresentation = useThreadSettingsSheetPresentation({
     editorRef: inputRef,
+    ownerKey: composerDraftKey, // microcode
     onPresent: () => {
-      if (settingsRoutePresentedRef.current) return;
+      if (settingsRoutePresentedRef.current || !navigation.isFocused()) return false; // microcode
       settingsRoutePresentedRef.current = true;
       // The draft composer edits the new-task flow, which owns its own settings route.
       navigation.dispatch(
@@ -331,16 +334,14 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
               draftKey: composerDraftKey,
             } satisfies ExistingThreadSettingsRouteParams),
       );
+      return true; // microcode
     },
   });
-  const disposeSettingsSheetPresentation = useEffectEvent(settingsSheetPresentation.dispose);
   const wasExpandedBeforePreviewRef = useRef(false);
   const inFlightThreadIdsRef = useRef(new Set<string>());
 
   const [previewFile, setPreviewFile] = useState<FilePreviewSource | null>(null);
   const [previewVideo, setPreviewVideo] = useState<VideoPreviewSource | null>(null);
-  const composerOwnerKey = scopedThreadKey(props.environmentId, props.selectedThread.id);
-  const composerDraftKey = props.draftKey ?? composerOwnerKey;
   const readResetGeneration = useComposerDraftResetGeneration(composerDraftKey);
   const {
     text: draftMessage,
@@ -675,10 +676,6 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     ? canSendAfterDictation && pendingNativeImageCount === 0 && !voiceInput.sendPending
     : canSend;
 
-  // A pending sheet presentation or focus restore has no composer left to act on.
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- disposes the pending settings sheet presentation and focus restore on unmount
-  useEffect(() => () => disposeSettingsSheetPresentation(), []);
-
   const onPressPreview = (source: FilePreviewSource) => {
     wasExpandedBeforePreviewRef.current = isFocused;
     setPreviewVideo(null);
@@ -838,14 +835,14 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     settingsSheetPresentation.open();
   };
 
-  useFocusEffect(() => {
-    if (!settingsRoutePresentedRef.current) {
-      return;
-    }
-
+  // microcode: only a navigation focus event is a dismissal, including in the inspector.
+  const onSettingsRouteFocus = useEffectEvent(() => {
+    if (!settingsRoutePresentedRef.current) return;
     settingsRoutePresentedRef.current = false;
     settingsSheetPresentation.onDismissed();
   });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- route focus signals the picker has popped
+  useEffect(() => navigation.addListener("focus", () => onSettingsRouteFocus()), [navigation]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to the native stack's finishTransitioning event to restore the keyboard after a sheet dismisses
   useEffect(

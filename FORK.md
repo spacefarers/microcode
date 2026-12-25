@@ -384,6 +384,11 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 
 ### Mobile
 
+| Path                                                                                                                                                       | Change | Reason                                                                                     |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------ |
+| `apps/mobile/src/features/threads/{ThreadSettingsSheet.tsx,thread-preview-route.tsx,thread-route-state.test.ts,use-thread-settings-sheet-presentation.ts}` | M      | Keep the model picker on the owning chat and scope presentation and dismissal to that chat |
+| `apps/mobile/src/fork/thread-settings-navigation.ts`                                                                                                       | A      | Scope picker dismissal to the focused route                                                |
+
 | Path                                                                         | Change | Reason                                                                                    |
 | ---------------------------------------------------------------------------- | ------ | ----------------------------------------------------------------------------------------- |
 | `apps/mobile/src/features/voice-input/ComposerDictationControl.tsx`          | M      | Shows live dictation words above the composer                                             |

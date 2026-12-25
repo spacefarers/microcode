@@ -1,5 +1,6 @@
 import * as NodeModule from "node:module";
 import { describe, expect, it } from "vite-plus/test";
+import { threadSettingsDismissAction } from "../../fork/thread-settings-navigation"; // microcode
 import {
   draftRouteIdentity,
   isDraftThreadRoute,
@@ -9,11 +10,63 @@ import {
 const requireNavigation = NodeModule.createRequire(
   NodeModule.createRequire(import.meta.url).resolve("@react-navigation/native/package.json"),
 );
-const { StackRouter, CommonActions } = requireNavigation("@react-navigation/routers") as {
+const { StackRouter, CommonActions, StackActions } = requireNavigation(
+  "@react-navigation/routers",
+) as {
   StackRouter: typeof import("@react-navigation/native").StackRouter;
   CommonActions: typeof import("@react-navigation/native").CommonActions;
   StackActions: typeof import("@react-navigation/native").StackActions;
 };
+
+// microcode: only the current picker may pop, in the workspace stack or the inspector stack.
+it.each(["sidebar", "stacked side chat", "inspector"])(
+  "keeps the %s chat selected across repeated picker dismissals",
+  (presentation) => {
+    const router = StackRouter({
+      initialRouteName: presentation === "inspector" ? "Thread" : "Home",
+    });
+    const options = {
+      routeNames: ["Home", "Thread", "ThreadSettingsSheet"],
+      routeParamList: {},
+      routeGetIdList: {},
+    };
+    let state = router.getInitialState(options);
+    const dispatch = (action: Parameters<typeof router.getStateForAction>[1]) => {
+      const next = router.getStateForAction(state, action, options);
+      if (!next || next.stale !== false) throw new Error("Expected a stack transition");
+      state = next;
+    };
+    if (presentation === "stacked side chat") {
+      dispatch(StackActions.push("Thread", { environmentId: "env", threadId: "main" }));
+    }
+    const side = { environmentId: "env", threadId: "side" };
+    dispatch(
+      presentation === "inspector"
+        ? CommonActions.setParams(side)
+        : StackActions.push("Thread", side),
+    );
+    const chatRoutes = state.routes;
+    const openPicker = () => {
+      dispatch(StackActions.push("ThreadSettingsSheet", { ...side, draftKey: "side-draft" }));
+      expect(state.routes[state.index]?.params).toEqual({ ...side, draftKey: "side-draft" });
+      expect(state.routes.slice(0, -1)).toEqual(chatRoutes);
+      return state.routes[state.index]!.key;
+    };
+    const dismiss = (picker: string) => {
+      const action = threadSettingsDismissAction(state, picker);
+      expect(action).not.toBeNull();
+      dispatch(action!);
+      expect(state.routes).toEqual(chatRoutes);
+    };
+
+    const first = openPicker();
+    dismiss(first);
+    expect(threadSettingsDismissAction(state, first)).toBeNull();
+    const second = openPicker();
+    expect(threadSettingsDismissAction(state, first)).toBeNull();
+    dismiss(second);
+  },
+);
 
 describe("draft thread handoff", () => {
   it("submits in the existing route and stops suppressing the live thread selection", () => {
