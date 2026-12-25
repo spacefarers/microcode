@@ -481,6 +481,9 @@ describe("worktreeUsedByOtherThread", () => {
 
     expect(used([sibling("open")])).toBe(true);
     expect(used([sibling("settled", { settledOverride: "settled" })])).toBe(false);
+    expect(
+      used([sibling("idle-archive", { settledOverride: "settled", idleArchived: true })]),
+    ).toBe(true); // microcode
     expect(used([childOf(settling)])).toBe(false);
     const archivedParent = sibling("archived-parent", { archivedAt: at(-1) });
     expect(used([childOf(archivedParent.id)], [archivedParent])).toBe(false);

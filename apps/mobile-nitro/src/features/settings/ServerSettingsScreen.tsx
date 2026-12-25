@@ -7,6 +7,7 @@ import {
 } from "@t3tools/client-runtime/state/shared-settings";
 import { runAtomCommand, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import {
+  DEFAULT_SIDEBAR_AUTO_SETTLE_AFTER_DAYS, // microcode
   type AgentFeedbackMode,
   AuthSettingsWriteScope,
   isManagedSettingPath,
@@ -191,7 +192,6 @@ const BRANCH_NAMING_MODES: Readonly<
   },
 };
 
-const AUTO_SETTLE_DEFAULT_DAYS = DEFAULT_SERVER_SETTINGS.sidebarAutoSettleAfterDays ?? 7;
 const DEFAULT_PREFIX = DEFAULT_SERVER_SETTINGS.branchNamePrefix; // microcode
 
 type BooleanSettingKey = {
@@ -768,7 +768,11 @@ export function ServerSettingsScreen() {
                   value={afterDays !== null}
                   disabled={disabledFor("sidebarAutoSettleAfterDays")}
                   onChange={(value) =>
-                    write({ sidebarAutoSettleAfterDays: value ? AUTO_SETTLE_DEFAULT_DAYS : null })
+                    write({
+                      sidebarAutoSettleAfterDays: value
+                        ? DEFAULT_SIDEBAR_AUTO_SETTLE_AFTER_DAYS
+                        : null,
+                    })
                   }
                 />
                 {afterDays !== null ? (

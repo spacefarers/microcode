@@ -116,7 +116,7 @@ export const SidebarAutoSettleAfterDays = Schema.Number.check(
   }),
 );
 export type SidebarAutoSettleAfterDays = typeof SidebarAutoSettleAfterDays.Type;
-const DEFAULT_SIDEBAR_AUTO_SETTLE_AFTER_DAYS: SidebarAutoSettleAfterDays = 7;
+export const DEFAULT_SIDEBAR_AUTO_SETTLE_AFTER_DAYS: SidebarAutoSettleAfterDays = 3; // microcode
 // microcode: how long a bot's unanswered question waits before the bot asks again; null is off.
 export const BotQuestionReminderMinutes = Schema.Number.check(
   Schema.isBetween({ minimum: 5, maximum: 10_080 }),

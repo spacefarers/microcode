@@ -15,6 +15,7 @@ import { msg, T, useGT, useMessages, plural, part, type Msg } from "gt-react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import {
+  DEFAULT_SIDEBAR_AUTO_SETTLE_AFTER_DAYS, // microcode
   AgentFeedbackMode,
   type DesktopUpdateChannel,
   IDLE_COMPACTION_MODES,
@@ -798,8 +799,6 @@ export function useSettingsRestore(onRestored?: () => void) {
     restoreDefaults,
   };
 }
-
-const AUTO_SETTLE_DEFAULT_DAYS = DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleAfterDays ?? 7;
 
 function AutoSettleDaysInput({
   value,
@@ -2227,7 +2226,9 @@ export function ThreadsSettingsPanel() {
                 checked={settings.sidebarAutoSettleAfterDays !== null}
                 onCheckedChange={(checked) =>
                   updateSettings({
-                    sidebarAutoSettleAfterDays: checked ? AUTO_SETTLE_DEFAULT_DAYS : null,
+                    sidebarAutoSettleAfterDays: checked
+                      ? DEFAULT_SIDEBAR_AUTO_SETTLE_AFTER_DAYS
+                      : null,
                   })
                 }
                 aria-label={gt`Auto-archive inactive threads`} // microcode

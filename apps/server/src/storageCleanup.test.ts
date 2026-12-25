@@ -3609,6 +3609,34 @@ describe("storage cleanup reports and local file policies", () => {
         }),
       ),
   );
+  // microcode: inactivity archiving cannot trigger checkout removal.
+  it.effect("preserves a checkout while an idle-archived thread still owns it", () =>
+    runCleanupTest(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(NOW_MS);
+        const { service, fs, worktree, setThreads } = yield* cleanupFixture({
+          ...DEFAULT_SERVER_SETTINGS.storageCleanup,
+          worktreeUnchanged: true,
+          worktreeSettledAfterDays: 1,
+        });
+        setThreads([
+          shell({
+            branch: "feature",
+            worktreePath: worktree,
+            settledOverride: "settled",
+            settledAt: at(-2 * DAY_MS),
+            idleArchived: true,
+          }),
+        ]);
+        const report = yield* service.runNow;
+        expect(report.entries[0]).toMatchObject({
+          outcome: "kept",
+          reason: expect.stringContaining("idle-archived thread"),
+        });
+        expect(yield* fs.exists(worktree)).toBe(true);
+      }),
+    ),
+  );
   it.live("keeps an unsettled new thread's unchanged worktree after its first turn", () =>
     runCleanupTest(
       Effect.gen(function* () {

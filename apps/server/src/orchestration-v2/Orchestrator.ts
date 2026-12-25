@@ -128,6 +128,8 @@ import {
 } from "@t3tools/shared/fork/threadBots"; // microcode
 import { botChatEvents, planBotChat, withDispatchedChat } from "../fork/botChatRecord.ts"; // microcode
 import { defaultOwner } from "../fork/botDirectory.ts"; // microcode
+import { canIdleArchiveBotWork, hasReadBotResult } from "../fork/idleBotArchive.ts"; // microcode
+import { resolveProjectSettings } from "@t3tools/shared/projectSettings"; // microcode
 import { fileUnderBot } from "../fork/botThreadMoves.ts"; // microcode
 import { recordThreadOpen } from "@t3tools/shared/paletteSearch";
 import { isSlashCommand } from "@t3tools/shared/composerTrigger";
@@ -6021,6 +6023,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             ...thread,
             settledOverride: "settled",
             settledAt: alreadySettled ? thread.settledAt : (command.settledAt ?? now),
+            idleArchived: undefined, // microcode: explicit archive uses the normal lifecycle
             // Settled threads refuse recovery, so an armed resume would stay hidden until un-settled.
             limitRecovery: thread.limitRecovery
               ? { ...thread.limitRecovery, autoResume: false, snooze: false }
@@ -6047,6 +6050,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             ...thread,
             settledOverride: "active",
             settledAt: null,
+            idleArchived: undefined, // microcode
             unsettledAt: alreadyPinnedActive
               ? (thread.unsettledAt ?? null)
               : restoredUnsettledAt === undefined
@@ -6095,6 +6099,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             settledOverride:
               thread.settledOverride === "settled" ? "active" : thread.settledOverride,
             settledAt: thread.settledOverride === "settled" ? null : thread.settledAt,
+            idleArchived: undefined, // microcode: pinning reopens an idle archive
             ...(thread.settledOverride === "settled" ? { unsettledAt: now } : {}),
             snoozedUntil: null,
             snoozedAt: null,
@@ -8826,6 +8831,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ...projection.thread,
         settledOverride: null,
         settledAt: null,
+        idleArchived: undefined, // microcode
         unsettledAt:
           projection.thread.settledOverride === "active"
             ? (projection.thread.unsettledAt ?? null)
@@ -18667,6 +18673,56 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               (cause) => new OrchestratorProjectionError({ threadId: command.threadId, cause }),
             ),
           );
+        // microcode: a bot's idle archive is a sidebar state change, without settle scripts or detaches.
+        if (command.idleBot) {
+          const now = yield* DateTime.now;
+          const settings = resolveProjectSettings(
+            yield* serverSettings.getSettings.pipe(Effect.orDie),
+            thread.projectId,
+          ).settings;
+          const shell = yield* projectionStore
+            .getThreadShell(thread.id)
+            .pipe(mapDispatchError(command));
+          if (
+            shell === null ||
+            thread.deletedAt !== null ||
+            !thread.group ||
+            thread.guestShare != null ||
+            DateTime.isGreaterThan(thread.updatedAt, command.snapshotAt) ||
+            !canIdleArchiveBotWork(
+              shell,
+              now,
+              settings.sidebarAutoSettleAfterDays,
+              settings.sidebarAutoSettleKeepPullRequests,
+            ) ||
+            !hasReadBotResult(
+              shell.lastVisitedAt,
+              yield* projectionStore
+                .idleBotArchiveResult(thread.id, thread.group.id)
+                .pipe(mapDispatchError(command)),
+            )
+          )
+            break;
+          yield* emit(
+            events,
+            command,
+          )({
+            type: "thread.metadata-updated",
+            threadId: thread.id,
+            providerInstanceId: thread.providerInstanceId,
+            occurredAt: now,
+            payload: {
+              ...thread,
+              settledOverride: "settled",
+              settledAt: now,
+              idleArchived: true,
+              activeOrderKey: null,
+              activeOrderAt: null,
+              updatedAt: now,
+            },
+          });
+          break;
+        }
         if (
           thread.settledOverride === "settled" ||
           (thread.settledOverride === "active" &&
@@ -19517,6 +19573,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           // microcode: the same copy or edit again changes nothing.
           command.type === "message.read" ||
           command.type === "bot-chat.record" ||
+          (command.type === "thread.auto-settle" && command.idleBot === true) || // microcode
           // A stale visit changes no read state.
           command.type === "thread.visit" ||
           // A read can answer a watch again before a push's reopen lands; nothing is left to clear.

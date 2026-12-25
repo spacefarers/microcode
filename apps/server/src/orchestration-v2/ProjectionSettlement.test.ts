@@ -685,3 +685,72 @@ it.effect("sql: settlement candidate sweep walks active shell index without temp
     );
   }).pipe(Effect.provide(layerSql)),
 );
+
+// microcode: even a schedule without a next timestamp protects its existing work thread.
+it.effect("idle bot archives keep enabled trigger threads", () =>
+  Effect.gen(function* () {
+    const store = yield* ProjectionStore.ProjectionStoreV2;
+    const sql = yield* SqlClient.SqlClient;
+    const threadId = yield* createThread("trigger-work");
+    const runId = yield* createRun(threadId);
+    const bot = { id: "trigger-bot", name: "Trigger bot", bot: true } as const;
+    const senderThreadId = yield* createThread("trigger-bot", { group: bot });
+    yield* store.apply({
+      id: EventId.make("event:trigger-work:ask"),
+      type: "message.updated",
+      threadId,
+      occurredAt: old,
+      payload: {
+        id: MessageId.make("message:trigger-work:ask"),
+        createdBy: "agent",
+        creationSource: "mcp",
+        threadId,
+        senderThreadId,
+        runId,
+        nodeId: null,
+        role: "user",
+        text: "Run a check.",
+        attachments: [],
+        streaming: false,
+        createdAt: old,
+        updatedAt: old,
+      },
+    });
+    yield* store.apply({
+      id: EventId.make("event:trigger-work:reply"),
+      type: "message.updated",
+      threadId,
+      occurredAt: old,
+      payload: {
+        id: MessageId.make("message:trigger-work:reply"),
+        createdBy: "agent",
+        creationSource: "provider",
+        threadId,
+        runId,
+        nodeId: null,
+        role: "assistant",
+        text: "Check complete.",
+        attachments: [],
+        streaming: false,
+        createdAt: old,
+        updatedAt: old,
+      },
+    });
+    const created = DateTime.formatIso(old);
+    yield* sql`
+      INSERT INTO scheduled_tasks (
+        task_id, title, prompt, enabled, schedule_json, project_id, thread_id,
+        workspace_strategy_json, model_selection_json, runtime_mode, interaction_mode,
+        created_by, creation_source, created_at, updated_at, last_run_status, run_count,
+        thread_mode
+      ) VALUES (
+        'trigger-work', 'Trigger', 'Run a check', 1, '{}', 'project:settlement', ${threadId},
+        '{}', '{}', 'full-access', 'default', 'agent', 'mcp', ${created}, ${created}, 'idle', 0,
+        'continue'
+      )
+    `;
+    assert.isNull(yield* store.idleBotArchiveResult(threadId, bot.id));
+    yield* sql`UPDATE scheduled_tasks SET enabled = 0 WHERE task_id = 'trigger-work'`;
+    assert.equal((yield* store.idleBotArchiveResult(threadId, bot.id))?.text, "Check complete.");
+  }).pipe(Effect.provide(layerSql)),
+);

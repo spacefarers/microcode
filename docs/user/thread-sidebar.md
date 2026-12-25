@@ -121,7 +121,7 @@ On web and desktop, set **Settings → General → Project order** to **Manual**
 
 ### Auto-archive rules and hooks
 
-- **Automatic archiving** runs even while your apps are closed. By default, the server archives a thread after 7 days of inactivity or when [its PR](#link-a-pull-request) merges or closes. Active work, pending questions or approvals, background work the agent is waiting for, and an agent waiting for its next wake block automatic archiving. Configure rules in **Settings → Threads** (per environment or **All environments**), including **Keep threads with a PR**.
+- **Automatic archiving** runs even while your apps are closed. The default inactivity period is 3 days. In **Settings → Threads**, you can change the interval, turn off inactivity archiving, or keep threads with a pull request. Completed bot work archives after you have read its result and the inactivity period has passed. Bot conversations, personal threads filed under a bot, and work with open questions, approvals or active jobs stay visible. Automatic bot archiving keeps the checkout and conversation. You can reopen the thread from **Archived**. Other threads also follow the existing rules for merged or closed pull requests.
 - **Per-thread override**: Click the thread's title above the chat → **Auto-archive behavior → Never** to exempt a single thread.
 - **Drag-to-archive** (web/desktop): Press and drag down/up from a thread's **Archive**, **Unarchive**, or **Wake** button to act on a contiguous range (`Esc` cancels).
 - **Offline archive/snooze**: Queues locally (**Pending** / **Waiting to sync**) and syncs on reconnect; remote changes take precedence if the thread changed in the meantime.

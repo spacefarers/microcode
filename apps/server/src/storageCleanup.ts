@@ -1827,6 +1827,8 @@ const make = Effect.gen(function* () {
             key === worktreeKey ? Effect.succeed(false) : occupies(guardedPaths, key),
           ).pipe(Effect.map((nested) => nested.length));
         if (!exists) return;
+        if (group.some((member) => member.idleArchived))
+          return keep("used by an idle-archived thread"); // microcode
         if (deleted && !settings.worktreeOnDelete) return keep("no rules apply");
         const elsewhere = yield* threadsElsewhereInFolder(liveKeys);
         if (elsewhere > 0 || (members.length > 1 && worktreeOwner(members) === undefined))
@@ -1956,6 +1958,7 @@ const make = Effect.gen(function* () {
                 const previous = group.find((member) => member.id === shell.id);
                 return (
                   previous === undefined ||
+                  shell.idleArchived === true || // microcode
                   shell.branch !== thread.branch ||
                   !Equal.equals(shell.settledAt, previous.settledAt) ||
                   (shell.settledAt !== null &&

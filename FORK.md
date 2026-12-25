@@ -142,7 +142,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/server/src/cloud/npmRelease.ts`                                                  | M      | Never asks npm about upstream's `t3` package; the newest release comes from the fork's mirror                                     |
 | `packages/shared/src/relayTracing.ts`                                                  | M      | Relay client traces are never exported                                                                                            |
 | `packages/shared/src/favicon.ts`                                                       | M      | No Google favicon lookups for linked hosts                                                                                        |
-| `packages/contracts/src/settings.ts`                                                   | M      | Agent feedback off by default; default branch prefix `microcode`; bot question delay                                              |
+| `packages/contracts/src/settings.ts`                                                   | M      | Agent feedback off by default; default branch prefix `microcode`; bot question delay and 3-day inactivity default                 |
 | `apps/server/src/cli/feedback.ts`                                                      | M      | Feedback reports stay local; no upstream team to send them to                                                                     |
 | `apps/server/src/mcp/{OrchestratorMcpService,toolkits/feedback/tools}.ts`              | M      | Feedback tool records locally and names no recipient; a bot's secret card does not wait; a steer ends a wait                      |
 | `apps/server/src/provider/agentContextBudget.json`                                     | M      | Measured MCP tool list size after the fork's tool copy changes                                                                    |
@@ -490,7 +490,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/server/src/peer/PeerForwarding.ts`                             | M      | A steer ends a wait on a thread in a linked environment                                                                                      |
 | `apps/server/src/fork/retireAutomations.ts`                          | A      | No scheduled tasks: pauses saved ones, refuses new ones, and drops their tools from each conversation when it is compacted                   |
 | `apps/server/src/mcp/McpToolExposure.ts`                             | M      | A search for reminders finds `wake_me`                                                                                                       |
-| `apps/server/src/orchestration-v2/ThreadSettlementService.ts`        | M      | A thread whose agent waits for its next wake is not archived by itself                                                                       |
+| `apps/server/src/orchestration-v2/ThreadSettlementService.ts`        | M      | Protects scheduled work and sweeps completed, read bot work without running settle hooks                                                     |
 | `apps/server/src/provider/CodexDeveloperInstructions.ts`             | M      | Older conversations keep the instructions that name `schedule_task`                                                                          |
 | `apps/server/testkit/ScheduledTaskHarness.ts`                        | M      | Can run the wakes-only scheduler                                                                                                             |
 | `apps/server/src/fork/botChatEvents.ts`                              | A      | Files what a bot left unsent, and keeps quiet turns from showing as unread                                                                   |
@@ -507,6 +507,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/server/src/orchestration-v2/RunExecutionService.ts`            | M      | Drops the word a bot ends its turn with                                                                                                      |
 | `apps/server/src/fork/botCreate.ts`                                  | A      | Let the primary bot create an idle bot through the standard launch service                                                                   |
 | `apps/server/src/fork/botDirectory.ts`                               | A      | Read current bot responsibilities and assign local work to its owner                                                                         |
+| `apps/server/src/fork/idleBotArchive.ts`                             | A      | Checks inactivity, ownership and read results before archiving bot work                                                                      |
 
 ### Web
 
@@ -708,6 +709,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `packages/client-runtime/src/state/threadList.ts`                        | M      | Show working bot threads first, including pinned and snoozed work                               |
 | `packages/shared/src/keybindings.ts`                                     | M      | Remove the workspace panel shortcut and retain the standard new-chat command                    |
 | `packages/shared/src/usageLimits.ts`                                     | M      | Keep the shared usage calculation internal after removing the panel                             |
+| `packages/contracts/src/orchestrationV2ShellWire.ts`                     | M      | Preserves the idle-archive flag when compacting thread shells                                   |
 
 ### Other
 

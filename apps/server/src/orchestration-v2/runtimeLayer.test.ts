@@ -3047,6 +3047,226 @@ const writeHtmlRenderRun = Effect.fn("test.writeHtmlRenderRun")(function* (input
   return { runId, pagePath };
 });
 
+it.layer(layerTest)("Microcode idle bot archive", (it) => {
+  // microcode: idle archives are reversible metadata, even for threads with worktrees.
+  it.effect(
+    "archives only read and idle bot work and gives restored work a fresh inactivity window",
+    () =>
+      Effect.gen(function* () {
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        const eventSink = yield* EventSink.EventSinkV2;
+        const outbox = yield* EffectOutbox.EffectOutboxV2;
+        const store = yield* ProjectionStore.ProjectionStoreV2;
+        const now = yield* DateTime.now;
+        const boundary = DateTime.subtract(now, { days: 3 });
+        const work = { id: "bot-test", name: "Test bot", bot: true, launched: true } as const;
+        const owner = ThreadId.make("idle-archive-owner");
+        yield* orchestrator.dispatch({
+          type: "thread.create",
+          commandId: CommandId.make("create:" + owner),
+          createdBy: "user",
+          creationSource: "web",
+          threadId: owner,
+          projectId: ProjectId.make("idle-archive-project"),
+          title: "Bot",
+          modelSelection,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          branch: null,
+          worktreePath: null,
+          group: { id: work.id, name: work.name, bot: true },
+        });
+        const seedThread = Effect.fnUntraced(function* (
+          label: string,
+          options: {
+            read?: boolean;
+            personal?: boolean;
+            botChat?: boolean;
+            noBotSender?: boolean;
+            queued?: boolean;
+            ask?: boolean;
+            recent?: boolean;
+            pinned?: boolean;
+            snoozed?: boolean;
+          } = {},
+        ) {
+          const id = ThreadId.make("idle-archive-" + label);
+          const completedAt = options.recent
+            ? DateTime.add(boundary, { milliseconds: 1 })
+            : boundary;
+          const runId = RunId.make("run:" + id);
+          yield* orchestrator.dispatch({
+            type: "thread.create",
+            commandId: CommandId.make("create:" + id),
+            createdBy: options.personal ? "user" : "agent",
+            creationSource: options.personal ? "web" : "mcp",
+            threadId: id,
+            projectId: ProjectId.make("idle-archive-project"),
+            title: label,
+            modelSelection,
+            runtimeMode: "full-access",
+            interactionMode: "default",
+            branch: "feature/idle",
+            worktreePath: "/tmp/isolated-idle-archive-checkout",
+            group: options.botChat ? { id: "bot-chat-only", name: "Chat only", bot: true } : work,
+          });
+          const thread = yield* store.getThread(id);
+          yield* eventSink.write({
+            events: [
+              {
+                id: EventId.make("timestamp:" + id),
+                type: "thread.metadata-updated",
+                threadId: id,
+                occurredAt: completedAt,
+                payload: {
+                  ...thread,
+                  createdAt: completedAt,
+                  updatedAt: completedAt,
+                  pinnedAt: options.pinned ? completedAt : null,
+                  snoozedUntil: options.snoozed ? DateTime.add(now, { days: 1 }) : null,
+                  lastVisitedAt: options.read === false ? null : completedAt,
+                },
+              },
+              ...[false, ...(options.queued ? [true] : [])].map((queued) => ({
+                id: EventId.make((queued ? "queued:" : "complete:") + id),
+                type: "run.created" as const,
+                threadId: id,
+                occurredAt: completedAt,
+                payload: {
+                  id: queued ? RunId.make("queued:" + id) : runId,
+                  threadId: id,
+                  ordinal: queued ? 2 : 1,
+                  providerInstanceId: modelSelection.instanceId,
+                  modelSelection,
+                  providerThreadId: null,
+                  userMessageId: MessageId.make((queued ? "queued-message:" : "ask:") + id),
+                  rootNodeId: null,
+                  activeAttemptId: null,
+                  status: queued ? ("queued" as const) : ("completed" as const),
+                  requestedAt: completedAt,
+                  startedAt: queued ? null : completedAt,
+                  completedAt: queued ? null : completedAt,
+                  checkpointId: null,
+                  contextHandoffId: null,
+                },
+              })),
+              {
+                id: EventId.make("ask:" + id),
+                type: "message.updated",
+                threadId: id,
+                occurredAt: completedAt,
+                payload: {
+                  createdBy: "agent",
+                  creationSource: "mcp",
+                  id: MessageId.make("ask:" + id),
+                  threadId: id,
+                  runId,
+                  nodeId: null,
+                  role: "user",
+                  ...(options.noBotSender ? {} : { senderThreadId: owner }),
+                  text: "Run a check.",
+                  attachments: [],
+                  streaming: false,
+                  createdAt: completedAt,
+                  updatedAt: completedAt,
+                },
+              },
+              {
+                id: EventId.make("reply:" + id),
+                type: "message.updated",
+                threadId: id,
+                occurredAt: completedAt,
+                payload: {
+                  createdBy: "agent",
+                  creationSource: "provider",
+                  id: MessageId.make("reply:" + id),
+                  threadId: id,
+                  runId,
+                  nodeId: null,
+                  role: "assistant",
+                  text: options.ask ? "Question: Should I apply the fix?" : "The check passed.",
+                  attachments: [],
+                  streaming: false,
+                  createdAt: completedAt,
+                  updatedAt: completedAt,
+                },
+              },
+            ],
+          });
+          return id;
+        });
+        const archive = (id: ThreadId, suffix: string, snapshotAt = now) =>
+          orchestrator.dispatch({
+            type: "thread.auto-settle",
+            commandId: CommandId.make("idle:" + id + ":" + suffix),
+            threadId: id,
+            snapshotAt,
+            idleBot: true,
+          });
+
+        for (const [label, options] of [
+          ["too-recent", { recent: true }],
+          ["unread", { read: false }],
+          ["personal", { personal: true }],
+          ["fallback-owner", { noBotSender: true }],
+          ["bot-chat", { botChat: true }],
+          ["queued", { queued: true }],
+          ["pinned", { pinned: true }],
+          ["snoozed", { snoozed: true }],
+          ["question", { ask: true }],
+        ] as const) {
+          const id = yield* seedThread(label, options);
+          yield* archive(id, "skip");
+          assert.isNull((yield* store.getThread(id)).settledAt, label);
+        }
+
+        const id = yield* seedThread("completed");
+        yield* archive(id, "stale", DateTime.subtract(boundary, { milliseconds: 1 }));
+        assert.isNull((yield* store.getThread(id)).settledAt);
+        yield* archive(id, "due");
+        const archived = yield* store.getThread(id);
+        assert.equal(archived.idleArchived, true);
+        assert.equal(archived.settledOverride, "settled");
+        assert.equal(archived.worktreePath, "/tmp/isolated-idle-archive-checkout");
+        assert.lengthOf((yield* orchestrator.getThreadProjection(id)).messages, 2);
+        assert.deepEqual(yield* outbox.listByCommandId(CommandId.make("idle:" + id + ":due")), []);
+        assert.equal((yield* store.getThreadShell(id))?.idleArchived, true);
+
+        const replay = yield* ProjectionReplay.ProjectionReplay;
+        assert.isTrue((yield* replay.rebuild).valid);
+        assert.equal((yield* store.getThread(id)).idleArchived, true);
+
+        yield* orchestrator.dispatch({
+          type: "thread.unsettle",
+          commandId: CommandId.make("restore:" + id),
+          threadId: id,
+          reason: "user",
+        });
+        yield* archive(id, "restored");
+        assert.isNull((yield* store.getThread(id)).settledAt);
+        assert.isUndefined((yield* store.getThread(id)).idleArchived);
+
+        const continued = yield* seedThread("follow-up");
+        yield* archive(continued, "due");
+        const messageId = MessageId.make("idle-archived-follow-up");
+        yield* orchestrator.dispatch({
+          type: "message.dispatch",
+          commandId: CommandId.make("idle-archived-follow-up"),
+          threadId: continued,
+          messageId,
+          text: "One more check, please.",
+          attachments: [],
+          dispatchMode: { type: "defer_start" },
+          createdBy: "user",
+          creationSource: "web",
+        });
+        assert.isNull((yield* store.getThread(continued)).settledAt);
+        assert.isUndefined((yield* store.getThread(continued)).idleArchived);
+        assert.lengthOf((yield* orchestrator.getThreadProjection(continued)).messages, 3);
+      }),
+  );
+});
+
 it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
   it.effect("deleting a thread deletes nested and archived subagent threads", () =>
     Effect.gen(function* () {
