@@ -40,4 +40,12 @@ describe("productIdentity", () => {
       assert.notInclude(source, "`t3code://");
     }
   });
+
+  it("keeps Android notifications' inlined fallback scheme in step", () => {
+    const source = read(
+      "apps/mobile/modules/t3-agent-notifications/android/src/main/java/expo/modules/t3agentnotifications/AgentNotifications.kt",
+    );
+    assert.include(source, `prefs.getString("scheme", "${URL_SCHEME}") ?: "${URL_SCHEME}"`);
+    assert.notInclude(source, '"t3code"');
+  });
 });

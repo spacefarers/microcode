@@ -2,8 +2,10 @@ import type { NavigationState, PartialState } from "@react-navigation/native";
 import { URL_SCHEME, URL_SCHEME_DEV, URL_SCHEME_PREVIEW } from "@t3tools/shared/productIdentity"; // microcode
 
 // microcode: Microcode's schemes instead of T3 Code's.
-const SCHEME_ONLY_URL = new RegExp(
-  `^(?:${[URL_SCHEME, URL_SCHEME_DEV, URL_SCHEME_PREVIEW].join("|")}):\\/*$`,
+const APP_SCHEMES = [URL_SCHEME, URL_SCHEME_DEV, URL_SCHEME_PREVIEW].join("|");
+const SCHEME_ONLY_URL = new RegExp(`^(?:${APP_SCHEMES}):\\/*$`);
+const CACHED_NOTIFICATION_PATH = new RegExp(
+  `^(?:${APP_SCHEMES}):\\/\\/(threads\\/[^/?#]+\\/[^/?#]+)$`,
 );
 
 /**
@@ -67,7 +69,7 @@ export function takeCachedAndroidNotificationPath(
 ): string | undefined {
   const url = linking.getLinkingURL();
   if (!url || (receivedURL !== undefined && receivedURL !== url)) return undefined;
-  const path = /^t3code(?:-dev|-preview)?:\/\/(threads\/[^/?#]+\/[^/?#]+)$/.exec(url)?.[1];
+  const path = CACHED_NOTIFICATION_PATH.exec(url)?.[1]; // microcode
   if (!path) return undefined;
   linking.clearInitialURL();
   try {
