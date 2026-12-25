@@ -9,7 +9,9 @@ import {
   parseMarkdownFileLink,
   parseMarkdownSandboxFileLink,
 } from "./markdownLinks.ts";
-import { THREAD_LINK_PROTOCOL } from "./threadLinks.ts";
+import { ASSISTANT_CITATION_PROTOCOLS } from "./assistantCitations.ts"; // microcode
+import { COMPOSER_CONTEXT_PROTOCOLS } from "./composerContextReferences.ts"; // microcode
+import { THREAD_LINK_PROTOCOLS } from "./threadLinks.ts"; // microcode
 
 type MarkdownImageHastNode = {
   type?: string;
@@ -171,7 +173,11 @@ export function rehypePreserveImageSourceMeta() {
   };
 }
 
-const IMAGE_SRC_PROTOCOLS = [...(defaultSchema.protocols?.src ?? []), "file", "t3-context"];
+const IMAGE_SRC_PROTOCOLS = [
+  ...(defaultSchema.protocols?.src ?? []),
+  "file",
+  ...COMPOSER_CONTEXT_PROTOCOLS,
+]; // microcode
 const NORMALIZED_HREF_SCHEMES = new Set([...(defaultSchema.protocols?.href ?? []), "file"]);
 
 // The sanitizer compares schemes case-sensitively, so lowercase accepted link schemes first.
@@ -253,9 +259,9 @@ export const CHAT_MARKDOWN_SANITIZE_SCHEMA = {
       ...(defaultSchema.protocols?.href ?? []),
       "file",
       "sandbox",
-      "t3-citation",
-      "t3-context",
-      THREAD_LINK_PROTOCOL,
+      ...ASSISTANT_CITATION_PROTOCOLS, // microcode
+      ...COMPOSER_CONTEXT_PROTOCOLS, // microcode
+      ...THREAD_LINK_PROTOCOLS, // microcode
       // Scheme only: the renderer's URL transform checks the rest of the link shape.
       ...LOCAL_FILE_LINK_SCHEMES,
     ],

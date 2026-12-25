@@ -11,13 +11,16 @@ import { UNFINISHED_DRIVE_PATH } from "./markdownLinks.ts";
 import { remarkKeepWindowsPaths } from "./markdownWindowsPaths.ts";
 import { parseUrl } from "./url.ts";
 
-export const THREAD_LINK_PROTOCOL = "t3-thread";
+const THREAD_LINK_PROTOCOL = "t3-thread";
+export const THREAD_LINK_PROTOCOLS = [THREAD_LINK_PROTOCOL, "micro-thread"] as const; // microcode
 const V1_PREFIX = `${THREAD_LINK_PROTOCOL}://v1/`;
 const V2_PREFIX = `${THREAD_LINK_PROTOCOL}://v2/`;
+const V1_PREFIXES = THREAD_LINK_PROTOCOLS.map((protocol) => `${protocol}://v1/`); // microcode
+const V2_PREFIXES = THREAD_LINK_PROTOCOLS.map((protocol) => `${protocol}://v2/`); // microcode
 const HOSTED_PREFIX = `${DEFAULT_HOSTED_APP_URL}/threads/`;
 const HOSTED_SEGMENT = "[A-Za-z0-9_%-]+(?:\\.+[A-Za-z0-9_%-]+)*";
 const HOSTED_LINK = `${HOSTED_PREFIX.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}${HOSTED_SEGMENT}/${HOSTED_SEGMENT}`;
-const THREAD_HREF = String.raw`t3-thread:\/\/v[12]\/`;
+const THREAD_HREF = String.raw`(?:${THREAD_LINK_PROTOCOLS.join("|")}):\/\/v[12]\/`; // microcode
 // Unescaped brackets end a label, so consecutive unclosed brackets cannot restart a long scan.
 // Code spans and autolinks bind tighter than brackets, so a label holding ` or < is left to the parser.
 const LABEL = String.raw`(?:\\[^\n]|[^\\[\]\n<\`])*`;
@@ -253,12 +256,14 @@ export function parseThreadLinkHref(
     return parseHostedThreadLinkPath(href.slice(HOSTED_PREFIX.length));
   }
   if (appOrigins.length > 0 && /^https?:/i.test(href)) return parseAppThreadLink(href, appOrigins);
-  if (href.startsWith(V1_PREFIX)) {
-    const threadId = Option.getOrNull(decodeThreadId(href.slice(V1_PREFIX.length)));
+  const v1Prefix = V1_PREFIXES.find((prefix) => href.startsWith(prefix)); // microcode
+  if (v1Prefix !== undefined) {
+    const threadId = Option.getOrNull(decodeThreadId(href.slice(v1Prefix.length)));
     return threadId === null ? null : { environmentId: null, threadId };
   }
-  if (!href.startsWith(V2_PREFIX)) return null;
-  const path = href.slice(V2_PREFIX.length);
+  const v2Prefix = V2_PREFIXES.find((prefix) => href.startsWith(prefix)); // microcode
+  if (v2Prefix === undefined) return null;
+  const path = href.slice(v2Prefix.length);
   const slash = path.indexOf("/");
   if (slash < 0) return null;
   const environmentId = Option.getOrNull(decodeEnvironmentId(path.slice(0, slash)));
@@ -380,7 +385,10 @@ export function formatHostedThreadLink(
 }
 
 export function hasThreadLinks(markdown: string): boolean {
-  return markdown.includes(`${THREAD_LINK_PROTOCOL}://v`) || markdown.includes(HOSTED_PREFIX);
+  return (
+    THREAD_LINK_PROTOCOLS.some((protocol) => markdown.includes(`${protocol}://v`)) ||
+    markdown.includes(HOSTED_PREFIX)
+  ); // microcode
 }
 
 /** Every thread the markdown's links can name, so their titles are keyed reads. */
@@ -513,7 +521,7 @@ function listMayAffectCode(markdown: string) {
   // Column-one fences cannot belong to list items. Keep the parser for nested fences,
   // code spans that may cross a list boundary, and HTML blocks that may absorb a fence.
   const rest = markdown.replace(/(^|[\r\n])(?:`{3,}|~{3,})/g, "$1");
-  return /`|~~~|<(?!t3-thread:\/\/|https?:\/\/)/.test(rest);
+  return /`|~~~|<(?!t3-thread:\/\/|micro-thread:\/\/|https?:\/\/)/.test(rest); // microcode
 }
 
 function parsedLinkSource(markdown: string) {

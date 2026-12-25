@@ -38,6 +38,13 @@ describe("href codec", () => {
     const href = formatComposerContextHref("review-comment", ctx("ctx_1"));
     expect(href).toBe("t3-context://v1/review-comment/ctx_1");
     expect(parseComposerContextHref(href)).toEqual({ kind: "review-comment", contextId: "ctx_1" });
+    expect(parseComposerContextHref("micro-context://v1/review-comment/ctx_1")).toEqual({
+      kind: "review-comment",
+      contextId: "ctx_1",
+    });
+    expect(
+      collectComposerContextReferences("See [ref](micro-context://v1/file/ctx_2)"),
+    ).toMatchObject([{ kind: "file", contextId: "ctx_2", label: "ref", image: false }]);
   });
 });
 

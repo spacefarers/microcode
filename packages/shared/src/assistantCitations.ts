@@ -9,7 +9,9 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 const CITATION_PROTOCOL = "t3-citation:";
+export const ASSISTANT_CITATION_PROTOCOLS = ["t3-citation", "micro-citation"] as const; // microcode
 const CITATION_HREF_PREFIX = `${CITATION_PROTOCOL}//v1/`;
+const CITATION_HREF_PREFIXES = ASSISTANT_CITATION_PROTOCOLS.map((protocol) => `${protocol}://v1/`); // microcode
 // Percent encoding needs up to nine characters per UTF-16 code unit; 1k covers keys and offsets.
 export const MAX_CITATION_HREF_LENGTH =
   9 *
@@ -19,9 +21,13 @@ export const MAX_CITATION_HREF_LENGTH =
       2 * ASSISTANT_CITATION_CONTEXT_LENGTH) +
   1_000;
 const CITATION_LINK = new RegExp(
-  String.raw`\[Assistant quote\]\((${CITATION_HREF_PREFIX}[^\s)]{1,${MAX_CITATION_HREF_LENGTH - CITATION_HREF_PREFIX.length}})\)`,
+  String.raw`\[Assistant quote\]\(((?:${ASSISTANT_CITATION_PROTOCOLS.join("|")})://v1/[^\s)]{1,${MAX_CITATION_HREF_LENGTH - CITATION_HREF_PREFIX.length}})\)`,
   "g",
-);
+); // microcode
+
+export function hasAssistantCitations(text: string): boolean {
+  return ASSISTANT_CITATION_PROTOCOLS.some((protocol) => text.includes(`${protocol}:`));
+} // microcode
 const decodeCitation = Schema.decodeUnknownOption(AssistantCitation);
 
 function encodePathPart(value: string): string {
@@ -56,15 +62,16 @@ export function formatAssistantCitationHref(citation: AssistantCitation): string
 }
 
 export function parseAssistantCitationHref(href: string): AssistantCitation | null {
-  if (!href.startsWith(CITATION_HREF_PREFIX) || href.length > MAX_CITATION_HREF_LENGTH) {
+  const prefix = CITATION_HREF_PREFIXES.find((candidate) => href.startsWith(candidate)); // microcode
+  if (prefix === undefined || href.length > MAX_CITATION_HREF_LENGTH) {
     return null;
   }
   try {
     const url = new URL(href);
     // URL canonicalizes "." and ".." path segments, which are valid IDs.
-    const parts = href.slice(CITATION_HREF_PREFIX.length).split("?", 1)[0]!.split("/");
+    const parts = href.slice(prefix.length).split("?", 1)[0]!.split("/");
     if (
-      url.protocol !== CITATION_PROTOCOL ||
+      !ASSISTANT_CITATION_PROTOCOLS.some((protocol) => url.protocol === `${protocol}:`) || // microcode
       url.hostname !== "v1" ||
       parts.length !== 3 ||
       url.username ||

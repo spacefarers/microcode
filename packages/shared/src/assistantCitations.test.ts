@@ -46,6 +46,9 @@ function readProviderContext(expanded: string): unknown {
 describe("assistant citation references", () => {
   it("preserves legacy v1 link bytes without adding a comment", () => {
     expect(parseAssistantCitationHref(legacyHref)).toStrictEqual(legacyCitation);
+    expect(
+      parseAssistantCitationHref(legacyHref.replace("t3-citation://", "micro-citation://")),
+    ).toStrictEqual(legacyCitation);
     expect(formatAssistantCitationHref(legacyCitation)).toBe(legacyHref);
     expect(formatAssistantCitationHref({ ...legacyCitation, comment: undefined })).toBe(legacyHref);
     expect(serializeAssistantCitation(legacyCitation)).toBe(`[Assistant quote](${legacyHref})`);

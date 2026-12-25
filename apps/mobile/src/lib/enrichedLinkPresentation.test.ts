@@ -82,5 +82,13 @@ describe("Enriched link presentation", () => {
       },
     ]);
     expect(threadChipTargets(here, "No links here.")).toEqual([]);
+    expect(threadChipTargets(here, "See [M](micro-thread://v2/env-there/thread_m).")).toEqual([
+      {
+        href: "micro-thread://v2/env-there/thread_m",
+        environmentId: there,
+        threadId: "thread_m",
+        link: true,
+      },
+    ]);
   });
 });

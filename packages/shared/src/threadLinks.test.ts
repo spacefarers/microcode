@@ -10,6 +10,7 @@ import {
   formatThreadLink,
   guessThreadLinkRef,
   hostedThreadLink,
+  hasThreadLinks,
   parseThreadLinkHref,
   replaceThreadLinks,
   threadLinkCandidates,
@@ -63,12 +64,28 @@ describe("thread link destinations", () => {
 describe("thread links", () => {
   it("takes the ids verbatim, percent escapes included", () => {
     expect(parseThreadLinkHref("t3-thread://v1/mcp:1234")).toEqual(v1("mcp:1234"));
+    expect(parseThreadLinkHref("micro-thread://v1/mcp:1234")).toEqual(v1("mcp:1234"));
     expect(parseThreadLinkHref("t3-thread://v1/thread:delegated-task:mcp%3A1")).toEqual(
       v1("thread:delegated-task:mcp%3A1"),
     );
     expect(parseThreadLinkHref("t3-thread://v2/env-1/thread:a/b%3A1")).toEqual(
       ref("env-1", "thread:a/b%3A1"),
     );
+    expect(parseThreadLinkHref("micro-thread://v2/env-1/thread:a/b%3A1")).toEqual(
+      ref("env-1", "thread:a/b%3A1"),
+    );
+  });
+
+  it("recognizes and relabels micro-thread links while emitting t3-thread", () => {
+    const title = titlesIn({ local: { t1: "Here" }, there: { t1: "There" } });
+    expect(hasThreadLinks("<micro-thread://v2/there/t1>")).toBe(true);
+    expect(
+      relabelThreadLinks(
+        "<micro-thread://v2/there/t1> and [old](micro-thread://v1/t1)",
+        local,
+        title,
+      ),
+    ).toBe("[There](t3-thread://v2/there/t1) and [Here](t3-thread://v1/t1)");
   });
 
   it("rejects other links and an empty id", () => {
