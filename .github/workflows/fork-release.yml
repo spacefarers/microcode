@@ -2,10 +2,9 @@
 # Assets: CLI archives in the layout packages/shared/src/cliRelease.ts downloads
 # (t3-<version>-<platform>.tar.gz plus SHA256SUMS), the Linux desktop AppImage and .deb with their
 # update feed, and the hosted web app. The macOS app is signed and notarized when the Apple secrets
-# below are set, else unsigned; Linux is unsigned. The iPhone build is fork-ios.yml (same tag trigger).
+# below are set, else unsigned; Linux is unsigned. The iPhone build is fork-ios.yml (same push).
 #
-# Version: tag v<upstream version>-microcode.<n> (for example v0.1.17-microcode.1), or a dispatch
-# with that version, which tags the dispatched commit.
+# Main pushes get the next v<upstream version>-microcode.<n>. Tags and dispatches allow recovery.
 # Repository variables or secrets: T3CODE_RELAY_URL (else fork/deploy.env's relay),
 # T3CODE_CLERK_PUBLISHABLE_KEY, T3CODE_CLERK_JWT_TEMPLATE, T3CODE_CLERK_CLI_OAUTH_CLIENT_ID.
 # macOS signing (all or none): secrets CSC_LINK (base64 Developer ID Application .p12),
@@ -22,6 +21,7 @@ name: Fork release
 
 on:
   push:
+    branches: [main]
     tags:
       - "v*-microcode.*"
   workflow_dispatch:
@@ -32,11 +32,11 @@ on:
         type: string
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
-  group: fork-release-${{ inputs.version || github.ref_name }}
-  cancel-in-progress: false
+  group: fork-release
+  queue: max
 
 defaults:
   run:
@@ -51,28 +51,36 @@ env:
 jobs:
   preflight:
     name: Resolve version
+    if: >-
+      github.repository == 'spacefarers/microcode' && !github.event.deleted &&
+      (github.ref == 'refs/heads/main' ||
+       (startsWith(github.ref, 'refs/tags/v') && contains(github.ref, '-microcode.')))
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       version: ${{ steps.meta.outputs.version }}
       tag: ${{ steps.meta.outputs.tag }}
     steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+          sparse-checkout: |
+            /fork/release-version.sh
+            /apps/server/package.json
+          sparse-checkout-cone-mode: false
       - id: meta
         env:
-          RAW: ${{ inputs.version || github.ref_name }}
-        run: |
-          version="${RAW#v}"
-          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-microcode\.[0-9]+$ ]]; then
-            echo "::error::Release versions look like 0.1.17-microcode.1; got '$RAW'."
-            exit 1
-          fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version || (github.ref_type == 'tag' && github.ref_name) || '' }}
+        run: bash fork/release-version.sh "$VERSION"
 
   # The server bundle (with the web client inside) and the Electron main, shared by later jobs.
   bundle:
     name: Build JS bundle
     needs: preflight
+    if: needs.preflight.outputs.version != ''
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -124,6 +132,7 @@ jobs:
   web:
     name: Build hosted web app
     needs: preflight
+    if: needs.preflight.outputs.version != ''
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -441,6 +450,8 @@ jobs:
 
   release:
     name: Publish release
+    permissions:
+      contents: write
     needs: [preflight, cli, desktop, web]
     # The Linux desktop build is best effort; CLI archives and the web app are required.
     if: ${{ !cancelled() && needs.cli.result == 'success' && needs.web.result == 'success' }}
@@ -454,12 +465,18 @@ jobs:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
+          fetch-depth: 0
           sparse-checkout: |
             /fork/
             /packages/shared/src/productIdentity.ts
             /packages/shared/src/fork/releaseMirror.ts
             /scripts/install.sh
           sparse-checkout-cone-mode: false
+
+      - name: Verify release is still current
+        run: |
+          bash fork/release-version.sh "$TAG"
+          grep -Fxq "tag=$TAG" "$GITHUB_OUTPUT"
 
       - name: Setup Node.js
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
@@ -501,13 +518,15 @@ jobs:
           cat SHA256SUMS
           ls -l
 
-      - name: Publish GitHub release
+      - name: Stage GitHub release
         run: |
+          # Never replace the desktop mirror with a Linux-only build after a Mac failure.
+          test -s desktop-assets/latest-mac.yml
           if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" --target "$GITHUB_SHA" --title "$PRODUCT_NAME $TAG" \
-              --generate-notes --latest ||
-              gh release view "$TAG" >/dev/null
+            gh release create "$TAG" --verify-tag --target "$GITHUB_SHA" --title "$PRODUCT_NAME $TAG" \
+              --generate-notes --draft
           fi
+          [[ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" == true ]]
           shopt -s nullglob
           gh release upload "$TAG" cli-assets/* desktop-assets/* --clobber
 
@@ -554,3 +573,6 @@ jobs:
             echo "Desktop update feed: $MICROCODE_DESKTOP_FEED_URL/"
             if [[ -f web-dist/install.sh ]]; then echo "Installer: $MICROCODE_APP_URL/install.sh"; fi
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish GitHub release
+        run: gh release edit "$TAG" --draft=false --latest

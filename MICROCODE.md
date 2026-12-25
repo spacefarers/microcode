@@ -136,13 +136,12 @@ The weekly sync is a Microcode agent that wakes itself each week, runs this scri
 
 ## Releases & iPhone install
 
-Releases are built by GitHub Actions in the private `spacefarers/microcode` repository and mirrored to <https://app.microcode.yangm.tech/releases/>. Push a tag named after the upstream version it is based on:
+Every push to `main` in `spacefarers/microcode` starts two independent queues at the pushed commit. No manual tag is needed. Each queue runs one build at a time and accepts up to 100 pending runs.
 
-```bash
-git tag v0.1.17-microcode.1 && git push origin v0.1.17-microcode.1
-```
+- **Fork release** reserves the next `v<apps/server version>-microcode.<n>` tag and builds the CLI archives (Linux x64 and arm64, macOS arm64), desktop installers and hosted web app. It stages a GitHub release, updates the [mirror](https://app.microcode.yangm.tech/releases/) and hosted web app, then publishes the release.
+- **Fork iOS** signs the iPhone app and uploads it to TestFlight when signing is configured. The upload is separate from Apple's processing and distribution to testers.
 
-**Fork release** then builds the `microcode` CLI archives (Linux x64 and arm64, macOS arm64) with `SHA256SUMS`, the Linux desktop AppImage and `.deb`, and the web app. It attaches them to a GitHub release, copies them to `/releases/v<version>/` and replaces the hosted web app. **Fork iOS** builds the iPhone app from the same tag, signs it and uploads it to TestFlight once its signing secrets are set. Both can also be started by hand from the Actions tab.
+For a failed build, rerun failed jobs in Actions. A reserved tag stays with its commit. Once a newer release supersedes a build, fix forward on `main`. For manual recovery, dispatch **Fork release** on `main` with an unused higher version or **Fork iOS** for a fresh build number. Pushing a matching release tag on a main commit still triggers both workflows. The automatic tag uses GitHub's workflow token and does not trigger a second build.
 
 Because the repository is private, installs and updates download from the mirror by default (`RELEASE_DEFAULT_BASE_URL` in `productIdentity.ts`). Set `T3CODE_RELEASE_BASE_URL` to use another mirror.
 

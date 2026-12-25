@@ -1,4 +1,4 @@
-# microcode: builds the iPhone app from a release tag, signs it for the App Store with manual signing
+# microcode: builds the iPhone app from main or a release tag, signs it for the App Store with manual signing
 # and uploads it to App Store Connect for TestFlight, the fork's only iPhone channel. Skipped with a
 # notice until secret IOS_DISTRIBUTION_P12 is set. Then it also needs secrets
 # IOS_DISTRIBUTION_P12_PASSWORD, APPLE_API_KEY (.p8 contents), APPLE_API_KEY_ID, APPLE_API_ISSUER and
@@ -16,6 +16,7 @@ name: Fork iOS
 
 on:
   push:
+    branches: [main]
     tags:
       - "v*-microcode.*"
   workflow_dispatch:
@@ -29,8 +30,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: fork-ios-${{ github.ref }}
-  cancel-in-progress: false
+  group: fork-ios
+  queue: max
 
 defaults:
   run:
@@ -40,12 +41,51 @@ jobs:
   # Secrets cannot gate a job, so this decides without starting a macOS runner.
   testflight-secrets:
     name: TestFlight secrets
+    if: >-
+      github.repository == 'spacefarers/microcode' && !github.event.deleted &&
+      (github.ref == 'refs/heads/main' ||
+       (startsWith(github.ref, 'refs/tags/v') && contains(github.ref, '-microcode.')))
     runs-on: ubuntu-latest
-    permissions: {}
+    permissions:
+      actions: read
+      contents: read
     outputs:
       ready: ${{ steps.check.outputs.ready }}
     steps:
+      - &order
+        name: Verify TestFlight build order
+        id: order
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          api="repos/$GITHUB_REPOSITORY"
+          if [[ "$GITHUB_REF" != refs/heads/main ]]; then
+            [[ "$GITHUB_REF" =~ ^refs/tags/v[0-9]+\.[0-9]+\.[0-9]+-microcode\.[0-9]+$ ]]
+            gh api "$api/compare/$GITHUB_SHA...main" --jq .status | grep -Ex 'ahead|identical'
+          fi
+          previous="$(gh api "$api/actions/workflows/fork-ios.yml/runs?status=success&per_page=1" --jq '.workflow_runs[0]')"
+          if [[ -n "$previous" ]]; then
+            number="$(jq -r .run_number <<<"$previous")"
+            sha="$(jq -r .head_sha <<<"$previous")"
+            relation="$(gh api "$api/compare/$sha...$GITHUB_SHA" --jq .status)"
+            if ((number >= GITHUB_RUN_NUMBER)) || [[ "$relation" != ahead && "$relation" != identical ]]; then
+              echo "::error::Build $number at $sha supersedes this upload."
+              exit 1
+            fi
+            if [[ "$relation" == identical && "$GITHUB_EVENT_NAME" == push ]]; then
+              echo "::notice::Already uploaded $sha."
+              echo "uploaded=true" >> "$GITHUB_OUTPUT"
+            fi
+          fi
+          # A rerun replaces the run's conclusion, but its earlier attempts are still visible.
+          if ((GITHUB_RUN_ATTEMPT > 1)); then
+            uploaded="$(gh api --paginate "$api/actions/runs/$GITHUB_RUN_ID/jobs?filter=all&per_page=100" \
+              --jq '.jobs[].steps[]? | select(.name == "Upload to TestFlight" and .conclusion == "success") | .name')"
+            if [[ -n "$uploaded" ]]; then echo "uploaded=true" >> "$GITHUB_OUTPUT"; fi
+          fi
+
       - id: check
+        if: steps.order.outputs.uploaded != 'true'
         name: Check the TestFlight secrets
         env:
           IOS_DISTRIBUTION_P12: ${{ secrets.IOS_DISTRIBUTION_P12 != '' }}
@@ -76,6 +116,9 @@ jobs:
     if: needs.testflight-secrets.outputs.ready == 'true'
     runs-on: xcode-27 # Older SDKs run in compatibility mode on newer iPhones.
     timeout-minutes: 120
+    permissions:
+      actions: read
+      contents: read
     env:
       APP_VARIANT: production
       EXPO_NO_GIT_STATUS: "1"
@@ -92,6 +135,9 @@ jobs:
             /*
             !/.repos/
           sparse-checkout-cone-mode: false
+
+      # Recheck inside the upload job too. A failed-job retry can reuse an old preflight.
+      - *order
 
       - name: Setup dependencies
         uses: ./.github/actions/setup-ci-deps
@@ -225,6 +271,7 @@ jobs:
             | tail -n 200
 
       - name: Upload to TestFlight
+        if: steps.order.outputs.uploaded != 'true'
         env:
           APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
           APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
