@@ -1,5 +1,6 @@
 import { steadyBotThreadShellsAtom } from "../../state/threads"; // microcode
-import { isBotChat } from "@t3tools/shared/fork/threadBots"; // microcode
+import { isBotChat, isHiddenPrimaryBot } from "@t3tools/shared/fork/threadBots"; // microcode
+import { hiddenPrimaryBotEnvironmentIdsAtom } from "../../fork/botThreads"; // microcode
 import { HomeBots } from "../../fork/HomeBots"; // microcode
 import { WorkingSectionEnd } from "../../fork/ThreadActivityRing"; // microcode
 import {
@@ -611,7 +612,14 @@ export function HomeScreen(props: HomeScreenProps) {
     actions: props.bulkActions,
     onBeforeEnterSelection: () => openSwipeableRef.current?.close(),
   });
-  const hasBots = useAtomValue(steadyBotThreadShellsAtom, (rows) => rows.some(isBotChat)); // microcode
+  const hiddenPrimaryEnvs = useAtomValue(hiddenPrimaryBotEnvironmentIdsAtom); // microcode
+  const hasBots = useAtomValue(steadyBotThreadShellsAtom, (rows) =>
+    rows.some(
+      (thread) =>
+        isBotChat(thread) &&
+        !isHiddenPrimaryBot(thread, hiddenPrimaryEnvs.has(thread.environmentId)),
+    ),
+  ); // microcode
   const homeListItems = insertThreadListShelfSpacer(threadListItems);
   const hasAnyThreads =
     hasBots ||

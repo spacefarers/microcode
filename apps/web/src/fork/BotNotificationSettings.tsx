@@ -3,13 +3,18 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import {
+  AuthSettingsWriteScope,
   type BotNotificationSettings,
   BotNotifyLevel,
   DEFAULT_SERVER_SETTINGS,
   type EnvironmentId,
+  type ThreadId,
 } from "@t3tools/contracts";
 import { MUTED_FOREVER, muteUntil } from "@t3tools/shared/fork/botPush";
+import { isPrimaryBot } from "@t3tools/shared/fork/threadBots";
+import type { AnyRouter } from "@tanstack/react-router";
 import { type Msg, msg, T, useGT, useMessages } from "gt-react";
+import { EyeIcon, EyeOffIcon } from "lucide-react";
 import { useState } from "react";
 import { create } from "zustand";
 
@@ -46,10 +51,14 @@ import { Switch } from "../components/ui/switch";
 import { toastManager } from "../components/ui/toast";
 import { useClientSettings } from "../hooks/useSettings";
 import { randomUUID } from "../lib/utils";
+import { useVisibleThreadShells } from "../state/entities";
+import { useConnectedEnvironmentIds } from "../state/environments";
 import { serverEnvironment } from "../state/server";
+import { readEnvironmentScope } from "../state/session";
 import { useAtomCommand } from "../state/use-atom-command";
 import { formatUpcomingTimestamp } from "../timestampFormat";
 import { botNotificationSettingsAtom } from "./botAlerts";
+import { hiddenPrimaryBotEnvironmentIdsAtom } from "./openPrimaryBot";
 
 const DEFAULTS = DEFAULT_SERVER_SETTINGS.botNotifications;
 
@@ -144,6 +153,118 @@ function ChoiceSelect<Value extends string>(props: {
         ))}
       </SelectPopup>
     </Select>
+  );
+}
+
+/** Command palette action to hide or show the top-level bot on writable connected environments. */
+export function usePrimaryBotVisibilityPaletteItem(
+  router: AnyRouter,
+  activeThread: {
+    readonly environmentId: EnvironmentId;
+    readonly id: ThreadId;
+    readonly group?: EnvironmentThreadShell["group"];
+  } | null,
+  iconClassName: string,
+) {
+  const gt = useGT();
+  const m = useMessages();
+  const threads = useVisibleThreadShells();
+  const connected = useConnectedEnvironmentIds();
+  const hiddenEnvs = useAtomValue(hiddenPrimaryBotEnvironmentIdsAtom);
+  const updateSettings = useAtomCommand(serverEnvironment.updateSettings, { reportFailure: false });
+  const targetEnvironmentIds = [
+    ...new Set(
+      threads
+        .filter(
+          (thread) =>
+            isPrimaryBot(thread.group) &&
+            !thread.linkOrigin &&
+            thread.archivedAt === null &&
+            thread.settledOverride !== "settled" &&
+            connected.includes(thread.environmentId) &&
+            readEnvironmentScope(thread.environmentId, AuthSettingsWriteScope),
+        )
+        .map((thread) => thread.environmentId),
+    ),
+  ];
+  if (targetEnvironmentIds.length === 0) return null;
+  const anyHidden = targetEnvironmentIds.some((environmentId) => hiddenEnvs.has(environmentId));
+  const nextHidden = !anyHidden;
+  return {
+    kind: "action" as const,
+    value: "action:toggle-primary-bot-visibility",
+    searchTerms: ["hide bot", "show bot", "top-level bot", "primary bot", "slack", "visibility"],
+    title: anyHidden ? gt`Show top-level bot` : gt`Hide top-level bot`,
+    icon: anyHidden ? (
+      <EyeIcon className={iconClassName} />
+    ) : (
+      <EyeOffIcon className={iconClassName} />
+    ),
+    run: async () => {
+      for (const environmentId of targetEnvironmentIds) {
+        const result = await updateSettings({
+          environmentId,
+          input: { patch: { hidePrimaryBot: nextHidden } },
+        });
+        if (result._tag !== "Success") {
+          toastManager.add({
+            type: "error",
+            title: gt`Setting not saved`,
+            description:
+              thrownErrorMessage(squashAtomCommandFailure(result), m) ??
+              gt`Check the connection and try again.`,
+          });
+          return;
+        }
+      }
+      if (
+        nextHidden &&
+        activeThread !== null &&
+        isPrimaryBot(activeThread.group) &&
+        targetEnvironmentIds.includes(activeThread.environmentId)
+      ) {
+        await router.navigate({ to: "/", replace: true });
+      }
+    },
+  };
+}
+
+/** Visibility of the environment's top-level bot in the UI. */
+export function TopLevelBotSettingsSection() {
+  const gt = useGT();
+  const setting = useSearchableSetting();
+  const { targets } = useSettingsScope();
+  const hidePrimaryBot = useScopedSettings((all) => all.hidePrimaryBot);
+  const updateSettings = useUpdateScopedSettings();
+  const isMixed = targets.some((target) => target.settings.hidePrimaryBot !== hidePrimaryBot);
+  return (
+    <SettingsSection id="top-level-bot" title={gt`Top-level bot`}>
+      <SettingsRow
+        serverScoped
+        settingKeys={["hidePrimaryBot"]}
+        {...setting("hide-primary-bot")}
+        mixed={isMixed}
+        description={gt`Hides the top-level bot from the sidebar, shortcuts, and search. It keeps running in the background so Slack and other external messages can still reach it.`}
+        resetAction={
+          hidePrimaryBot !== DEFAULT_SERVER_SETTINGS.hidePrimaryBot ? (
+            <SettingResetButton
+              ariaLabel={gt`Reset top-level bot visibility to default`}
+              onClick={() =>
+                updateSettings({ hidePrimaryBot: DEFAULT_SERVER_SETTINGS.hidePrimaryBot })
+              }
+            />
+          ) : null
+        }
+        control={
+          <Switch
+            mixed={isMixed}
+            checked={!isMixed && hidePrimaryBot}
+            onCheckedChange={(checked) => updateSettings({ hidePrimaryBot: Boolean(checked) })}
+            aria-label={gt`Hide top-level bot`}
+          />
+        }
+      />
+    </SettingsSection>
   );
 }
 

@@ -3,6 +3,7 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/model
 import { type BotMarkState, resolveBotMark } from "@t3tools/client-runtime/state/bot-mark";
 import {
   isBotThread,
+  isHiddenPrimaryBot,
   listBots,
   isPrimaryBot,
   PRIMARY_BOT_NAME,
@@ -19,6 +20,7 @@ import { Menu } from "../components/ui/Menu";
 import { cn } from "../lib/cn";
 import { ThreadRowStatus, threadRowStatusLabel } from "../features/threads/thread-list-items";
 import { steadyBotThreadShellsAtom } from "../state/threads";
+import { hiddenPrimaryBotEnvironmentIdsAtom } from "./botThreads";
 import { useBotMenu } from "./botMenu";
 
 type Thread = EnvironmentThreadShell;
@@ -98,9 +100,14 @@ function BotThreadRow(props: {
 /** Automations' threads, apart from the person's own. */
 export function HomeBots(props: { onOpen: (thread: Thread) => void }) {
   const gt = useGT();
-  const bots = listBots(useAtomValue(steadyBotThreadShellsAtom).filter(isBotThread)).filter(
-    ({ group }) => !group.launched,
-  );
+  const hiddenPrimaryEnvs = useAtomValue(hiddenPrimaryBotEnvironmentIdsAtom);
+  const bots = listBots(
+    useAtomValue(steadyBotThreadShellsAtom).filter(
+      (thread) =>
+        isBotThread(thread) &&
+        !isHiddenPrimaryBot(thread, hiddenPrimaryEnvs.has(thread.environmentId)),
+    ),
+  ).filter(({ group }) => !group.launched);
   const botMenu = useBotMenu();
   if (bots.length === 0) return null;
   const primary = bots.find((bot) => !bot.archived && isPrimaryBot(bot.group));

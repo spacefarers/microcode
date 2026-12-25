@@ -3,6 +3,7 @@ import {
   resolveComposerDispatchMode,
 } from "@t3tools/client-runtime/state/composer-dispatch";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
+import { enabledEnvironmentIds } from "@t3tools/client-runtime/state/connections"; // microcode
 import { parseScopedThreadKey, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { createEnvironmentProjectAtoms } from "@t3tools/client-runtime/state/projects";
 import {
@@ -241,6 +242,21 @@ export const steadyNavigationThreadShellsAtom = createEnvironmentThreadShellAtom
   hiddenThreadTagsAtom: () => NO_HIDDEN_TAGS,
   threadGroupsEnabledAtom: serverEnvironment.threadGroupsEnabledAtom,
 }).navigationThreadShellsAtom;
+
+// microcode: enabled environments whose top-level bot is hidden from the UI.
+export const hiddenPrimaryBotEnvironmentIdsAtom = Atom.make((get): ReadonlySet<EnvironmentId> => {
+  const hidden = new Set<EnvironmentId>();
+  for (const environmentId of enabledEnvironmentIds(get(environmentCatalog.catalogValueAtom))) {
+    if (get(serverEnvironment.hidePrimaryBotAtom(environmentId))) hidden.add(environmentId);
+  }
+  return hidden;
+}).pipe(
+  Atom.withEquality(
+    (a: ReadonlySet<EnvironmentId>, b: ReadonlySet<EnvironmentId>) =>
+      a.size === b.size && [...a].every((id) => b.has(id)),
+  ),
+  Atom.withLabel("nitro:fork:hidden-primary-bot-environments"),
+);
 
 export const environmentProjects = createEnvironmentProjectAtoms({
   catalogValueAtom: environmentCatalog.catalogValueAtom,

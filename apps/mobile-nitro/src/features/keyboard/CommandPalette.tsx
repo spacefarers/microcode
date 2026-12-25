@@ -1,3 +1,4 @@
+import { isHiddenPrimaryBot } from "@t3tools/shared/fork/threadBots"; // microcode
 import { canShareWithGuest } from "@t3tools/client-runtime/state/guest-share";
 import { threadRuntimeCanArchive } from "@t3tools/client-runtime/state/models";
 import { threadCanChangeProject } from "@t3tools/client-runtime/state/peerLinks";
@@ -69,6 +70,7 @@ import { useThreadSearch } from "../../state/threadList.ts";
 import {
   environmentProjects,
   environmentThreadShells,
+  hiddenPrimaryBotEnvironmentIdsAtom, // microcode
   threadEnvironment,
 } from "../../state/threads.ts";
 import { Icon } from "../../ui/Icon.tsx";
@@ -295,7 +297,15 @@ function OpenCommandPaletteContent() {
   const activeRoute = useAtomValue(activeNavigationRouteAtom);
   const presentations = [...useAtomValue(environmentPresentations.presentationsAtom).values()];
   const projects = useAtomValue(environmentProjects.projectsAtom);
-  const threads = useAtomValue(paletteThreadShellsAtom);
+  const rawThreads = useAtomValue(paletteThreadShellsAtom);
+  const hiddenPrimaryEnvs = useAtomValue(hiddenPrimaryBotEnvironmentIdsAtom); // microcode
+  const threads = useMemo(
+    () =>
+      rawThreads.filter(
+        (thread) => !isHiddenPrimaryBot(thread, hiddenPrimaryEnvs.has(thread.environmentId)),
+      ),
+    [rawThreads, hiddenPrimaryEnvs],
+  ); // microcode
   const draft = useAtomValue(newChatDraftAtom);
   const boringSidebarEnabled = useAtomValue(preferencesAtom, (prefs) =>
     prefs.labsWarningAccepted ? prefs.boringSidebarEnabled : null,

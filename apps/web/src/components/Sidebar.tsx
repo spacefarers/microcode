@@ -14,6 +14,8 @@ import { requestCustomSnooze } from "./customSnoozeDialogStore";
 import { isBotMainThread, openBotInstructions } from "../fork/BotInstructionsDialog"; // microcode
 import { openPrimaryBot } from "../fork/openPrimaryBot"; // microcode
 import { botToggle, SidebarBots, threadsOutsideBots, useSidebarBots } from "../fork/SidebarBots"; // microcode
+import { isHiddenPrimaryBot } from "@t3tools/shared/fork/threadBots"; // microcode
+import { hiddenPrimaryBotEnvironmentIdsAtom } from "../fork/openPrimaryBot"; // microcode
 import {
   botDropAt,
   botMenuTargets,
@@ -1233,9 +1235,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const isSearchingThreads = threadSearchQuery.trim().length > 0;
   const showRecentSearches = searchFocused && !isSearchingThreads && recentSearches.length > 0;
   const showThreadList = !isSearchingThreads && !showRecentSearches;
-  // microcode: a bot's threads list in SidebarBots
+  // microcode: a bot's threads list in SidebarBots; hidden primary bots leave both lists and search
+  const hiddenPrimaryEnvs = useAtomValue(hiddenPrimaryBotEnvironmentIdsAtom);
   const allThreads = threadsOutsideBots(
-    useQuietThreadShells(isSearchingThreads),
+    useQuietThreadShells(isSearchingThreads).filter(
+      (thread) => !isHiddenPrimaryBot(thread, hiddenPrimaryEnvs.has(thread.environmentId)),
+    ),
     isSearchingThreads,
   );
   const threads =

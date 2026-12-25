@@ -1,4 +1,4 @@
-import { isPrimaryBot } from "@t3tools/shared/fork/threadBots"; // microcode
+import { isHiddenPrimaryBot, isPrimaryBot } from "@t3tools/shared/fork/threadBots"; // microcode
 import { appAtomRegistry } from "../../state/registry.ts";
 import { useAtomValue } from "@effect/atom-react";
 import { resolveThreadReferenceCopyTarget } from "@t3tools/client-runtime/thread-reference";
@@ -19,7 +19,11 @@ import {
 } from "../../navigation/rootNavigation.ts";
 import { subscribeTabSplitLayout } from "../../navigation/splitView.ts";
 import { beginNewChat } from "../../state/newChat.ts";
-import { environmentThreadShells, steadyNavigationThreadShellsAtom } from "../../state/threads.ts";
+import {
+  environmentThreadShells,
+  hiddenPrimaryBotEnvironmentIdsAtom, // microcode
+  steadyNavigationThreadShellsAtom,
+} from "../../state/threads.ts";
 import { copyText, hideToast, setHardwareKeyboardCommands, showToast } from "../../ui/uikit.ts";
 import {
   commandPaletteOpenAtom,
@@ -126,15 +130,15 @@ export function HardwareKeyboardCommandProvider() {
       }
 
       if (command === "newTask") {
-        const bot = appAtomRegistry
-          .get(steadyNavigationThreadShellsAtom)
-          .find(
-            (thread) =>
-              isPrimaryBot(thread.group) &&
-              !thread.linkOrigin &&
-              !thread.archivedAt &&
-              thread.settledOverride !== "settled",
-          );
+        const hiddenPrimaryEnvs = appAtomRegistry.get(hiddenPrimaryBotEnvironmentIdsAtom); // microcode
+        const bot = appAtomRegistry.get(steadyNavigationThreadShellsAtom).find(
+          (thread) =>
+            isPrimaryBot(thread.group) &&
+            !isHiddenPrimaryBot(thread, hiddenPrimaryEnvs.has(thread.environmentId)) && // microcode
+            !thread.linkOrigin &&
+            !thread.archivedAt &&
+            thread.settledOverride !== "settled",
+        );
         if (bot) {
           openTabDetail("Chats", "Thread", {
             environmentId: bot.environmentId,

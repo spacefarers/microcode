@@ -1,4 +1,5 @@
-import { threadsOutsideBotsAtom } from "../fork/botThreads"; // microcode
+import { isHiddenPrimaryBot } from "@t3tools/shared/fork/threadBots"; // microcode
+import { hiddenPrimaryBotEnvironmentIdsAtom, threadsOutsideBotsAtom } from "../fork/botThreads"; // microcode
 import { createChildThreadApprovalsAtom } from "@t3tools/client-runtime/state/thread-requests";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import {
@@ -135,7 +136,13 @@ const steadyNavigationShells = createEnvironmentThreadShellAtoms({
 export const steadyBotThreadShellsAtom = steadyNavigationShells.navigationThreadShellsAtom;
 export const steadyNavigationThreadShellsAtom = threadsOutsideBotsAtom(steadyBotThreadShellsAtom);
 /** Search lists read the live rows, so a match that arrives while searching shows. */
-export const searchThreadShellsAtom = environmentThreadShells.liveNavigationThreadShellsAtom;
+export const searchThreadShellsAtom = Atom.make((get) => {
+  const hidden = get(hiddenPrimaryBotEnvironmentIdsAtom); // microcode
+  const live = get(environmentThreadShells.liveNavigationThreadShellsAtom);
+  return hidden.size === 0
+    ? live
+    : live.filter((thread) => !isHiddenPrimaryBot(thread, hidden.has(thread.environmentId)));
+}).pipe(Atom.withLabel("mobile:search-thread-shells"));
 export const childThreadApprovalsAtom = createChildThreadApprovalsAtom({
   childThreadInputsAtom: environmentThreadShells.childThreadInputsAtom,
   pendingRequestsAtom: environmentThreadDetails.pendingRequestsAtom,

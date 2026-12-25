@@ -547,6 +547,13 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   // microcode
   {
+    id: "hide-primary-bot",
+    title: msg("Hide top-level bot"),
+    to: "/settings/threads",
+    searchTerms: [msg("bot hide show top-level primary slack background sidebar hidden")],
+    scope: "environment-defaults",
+  },
+  {
     id: "bot-notifications-from",
     title: msg("Who may notify you"),
     to: "/settings/threads",

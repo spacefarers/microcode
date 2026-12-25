@@ -1,4 +1,9 @@
-import { isBotChat, listBots, botThreadTitle } from "@t3tools/shared/fork/threadBots"; // microcode
+import {
+  isBotChat,
+  isHiddenPrimaryBot,
+  listBots,
+  botThreadTitle,
+} from "@t3tools/shared/fork/threadBots"; // microcode
 import { useAtomValue } from "@effect/atom-react";
 import type {
   EnvironmentProject,
@@ -132,6 +137,7 @@ import { pendingThreadOrderAtom } from "../../state/threadOrder.ts";
 import {
   environmentProjects,
   environmentThreadShells,
+  hiddenPrimaryBotEnvironmentIdsAtom, // microcode
   steadyNavigationThreadShellsAtom,
   staleThreadRowEnvironmentIdsAtom,
   syncingThreadsEnvironmentIdsAtom,
@@ -626,7 +632,14 @@ function ChatsContent() {
     focused,
   );
   const launching = useAtomValueWhileVisible(launchingChatsAtom, focused);
-  const allThreads = useMemo(() => withLaunchingThreads(shells, launching), [shells, launching]);
+  const hiddenPrimaryEnvs = useAtomValueWhileVisible(hiddenPrimaryBotEnvironmentIdsAtom, focused); // microcode
+  const allThreads = useMemo(
+    () =>
+      withLaunchingThreads(shells, launching).filter(
+        (thread) => !isHiddenPrimaryBot(thread, hiddenPrimaryEnvs.has(thread.environmentId)),
+      ),
+    [shells, launching, hiddenPrimaryEnvs],
+  ); // microcode
   const threads = useMemo(
     () => (searching ? allThreads : allThreads.filter((thread) => !isBotChat(thread))),
     [allThreads, searching],

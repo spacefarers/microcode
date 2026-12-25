@@ -1,4 +1,5 @@
-import { isPrimaryBot } from "@t3tools/shared/fork/threadBots"; // microcode
+import { isHiddenPrimaryBot, isPrimaryBot } from "@t3tools/shared/fork/threadBots"; // microcode
+import { hiddenPrimaryBotEnvironmentIdsAtom } from "../../fork/botThreads"; // microcode
 import { appAtomRegistry } from "../../state/atom-registry";
 import { steadyBotThreadShellsAtom } from "../../state/threads";
 import { StackActions, useNavigation } from "@react-navigation/native";
@@ -166,15 +167,15 @@ export function HardwareKeyboardCommandProvider({
       }
 
       if (command === "newTask") {
-        const bot = appAtomRegistry
-          .get(steadyBotThreadShellsAtom)
-          .find(
-            (thread) =>
-              isPrimaryBot(thread.group) &&
-              !thread.linkOrigin &&
-              !thread.archivedAt &&
-              thread.settledOverride !== "settled",
-          );
+        const hiddenPrimaryEnvs = appAtomRegistry.get(hiddenPrimaryBotEnvironmentIdsAtom); // microcode
+        const bot = appAtomRegistry.get(steadyBotThreadShellsAtom).find(
+          (thread) =>
+            isPrimaryBot(thread.group) &&
+            !isHiddenPrimaryBot(thread, hiddenPrimaryEnvs.has(thread.environmentId)) && // microcode
+            !thread.linkOrigin &&
+            !thread.archivedAt &&
+            thread.settledOverride !== "settled",
+        );
         navigation.dispatch(
           selectWorkspaceDetail({
             name: "Thread",

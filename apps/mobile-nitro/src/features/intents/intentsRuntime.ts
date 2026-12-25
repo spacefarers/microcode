@@ -1,3 +1,4 @@
+import { isHiddenPrimaryBot } from "@t3tools/shared/fork/threadBots"; // microcode
 import { runAtomCommand, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { EnvironmentId, ProjectId, ScheduledTaskId, ThreadId } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
@@ -19,6 +20,7 @@ import {
   environmentProjects,
   environmentThreadDetails,
   environmentThreadShells,
+  hiddenPrimaryBotEnvironmentIdsAtom, // microcode
   sendMessage,
 } from "../../state/threads.ts";
 import { buildIntentCatalog, type IntentCatalogSource } from "./intentCatalog.ts";
@@ -32,9 +34,12 @@ const catalogSourceAtom = Atom.make((get): IntentCatalogSource => {
   for (const [environmentId, presentation] of get(environmentPresentations.presentationsAtom)) {
     labels.set(environmentId, presentation.entry.target.label);
   }
+  const hiddenPrimaryEnvs = get(hiddenPrimaryBotEnvironmentIdsAtom); // microcode
   return {
     labels,
-    threads: get(environmentThreadShells.threadShellsAtom),
+    threads: get(environmentThreadShells.threadShellsAtom).filter(
+      (thread) => !isHiddenPrimaryBot(thread, hiddenPrimaryEnvs.has(thread.environmentId)),
+    ), // microcode
     projects: get(environmentProjects.projectsAtom),
     scheduledTasks: [], // microcode: agents wake themselves, so there is no task to run
   };

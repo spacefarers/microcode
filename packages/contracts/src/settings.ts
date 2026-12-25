@@ -1596,6 +1596,7 @@ export const ServerSettings = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed(120)),
   ), // microcode
   botNotifications: BotNotificationSettings.pipe(Schema.withDecodingDefault(Effect.succeed({}))), // microcode
+  hidePrimaryBot: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))), // microcode
   compactIdleThreads: LegacyCompactIdleThreads.pipe(
     Schema.withDecodingDefault(Effect.succeed(false)),
   ),
@@ -2394,6 +2395,7 @@ export const ServerSettingsPatch = Schema.Struct({
   sidebarAutoSettleAfterDays: Schema.optionalKey(Schema.NullOr(SidebarAutoSettleAfterDays)),
   botQuestionReminderMinutes: Schema.optionalKey(Schema.NullOr(BotQuestionReminderMinutes)), // microcode
   botNotifications: Schema.optionalKey(BotNotificationSettingsPatch), // microcode
+  hidePrimaryBot: Schema.optionalKey(Schema.Boolean), // microcode
   compactIdleThreads: Schema.optionalKey(LegacyCompactIdleThreads),
   idleCompaction: Schema.optionalKey(IdleCompactionMode),
   sidebarAutoSettleKeepPullRequests: Schema.optionalKey(Schema.Boolean),

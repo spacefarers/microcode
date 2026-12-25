@@ -2,7 +2,10 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 
 import { useAtomValue } from "@effect/atom-react";
 import { NotificationSettings } from "./NotificationSettings";
-import { BotNotificationsSection } from "../../fork/BotNotificationSettings"; // microcode
+import {
+  BotNotificationsSection,
+  TopLevelBotSettingsSection,
+} from "../../fork/BotNotificationSettings"; // microcode
 import { SidebarNavigationSettings } from "./SidebarNavigationSettings";
 import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";
 import {
@@ -2167,6 +2170,7 @@ export function ThreadsSettingsPanel() {
         />
       </SettingsSection>
 
+      {hasServerTargets && !isProjectScope ? <TopLevelBotSettingsSection /> : null /* microcode */}
       {hasServerTargets && !isProjectScope ? <BotNotificationsSection /> : null /* microcode */}
 
       {hasServerTargets ? (

@@ -2,7 +2,9 @@ import { workspaceAreaProps } from "../lib/workspaceFocus";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { deadlineAfter } from "@t3tools/client-runtime/clock";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
-import { listBots, isPrimaryBot } from "@t3tools/shared/fork/threadBots"; // microcode
+import { listBots, isHiddenPrimaryBot, isPrimaryBot } from "@t3tools/shared/fork/threadBots"; // microcode
+import { useAtomValue } from "@effect/atom-react"; // microcode
+import { hiddenPrimaryBotEnvironmentIdsAtom } from "../fork/openPrimaryBot"; // microcode
 import { createFileRoute, Navigate, useRouter } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
@@ -48,9 +50,13 @@ function ChatIndexRouteView() {
 function IndexLanding() {
   const threads = useVisibleThreadShells();
   const connected = useConnectedEnvironmentIds();
+  const hiddenPrimaryEnvs = useAtomValue(hiddenPrimaryBotEnvironmentIdsAtom);
   const bot = listBots(threads).find(
     ({ group, main, archived }) =>
-      !archived && isPrimaryBot(group) && connected.includes(main.environmentId),
+      !archived &&
+      isPrimaryBot(group) &&
+      !isHiddenPrimaryBot(main, hiddenPrimaryEnvs.has(main.environmentId)) &&
+      connected.includes(main.environmentId),
   );
   if (!bot) return <IndexDraftLanding />;
   return (

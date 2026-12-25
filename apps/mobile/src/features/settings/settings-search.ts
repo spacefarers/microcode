@@ -151,6 +151,11 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`usage limits`,
     msg({ context: "settings search keyword" })`auto-resume`,
     msg({ context: "settings search keyword" })`thread behavior`,
+    // microcode: top-level bot visibility
+    msg({ context: "settings search keyword" })`bot`,
+    msg({ context: "settings search keyword" })`top-level bot`,
+    msg({ context: "settings search keyword" })`hide bot`,
+    msg({ context: "settings search keyword" })`slack`,
   ],
   SettingsFollowUp: [
     msg({ context: "settings search keyword" })`follow-ups`,

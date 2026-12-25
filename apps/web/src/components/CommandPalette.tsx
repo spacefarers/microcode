@@ -112,7 +112,13 @@ import { useAtomValue } from "@effect/atom-react";
 import { type DraftId, useComposerDraftStore } from "../composerDraftStore";
 import { isDesktopLocalConnectionTarget } from "../connection/desktopLocal";
 import { useDesktopLocalBootstraps } from "../connection/useDesktopLocalBootstraps";
-import { openPrimaryBot, primaryBot } from "../fork/openPrimaryBot"; // microcode
+import { usePrimaryBotVisibilityPaletteItem } from "../fork/BotNotificationSettings"; // microcode
+import { isHiddenPrimaryBot } from "@t3tools/shared/fork/threadBots"; // microcode
+import {
+  hiddenPrimaryBotEnvironmentIdsAtom,
+  openPrimaryBot,
+  primaryBot,
+} from "../fork/openPrimaryBot"; // microcode
 import { useHandleNewThread } from "../hooks/useHandleNewThread";
 import { useActiveCopyReferenceTarget } from "../hooks/useActiveCopyReferenceTarget";
 import { configuredHostedAppUrl } from "../hostedPairing";
@@ -493,6 +499,7 @@ function OpenCommandPaletteDialog(props: {
   const pathname = useLocation({ select: (location) => location.pathname });
   const { openChildSearch, setOpen } = props;
   const { environments } = useEnvironments();
+  const hiddenPrimaryEnvs = useAtomValue(hiddenPrimaryBotEnvironmentIdsAtom); // microcode
   const setEnvironmentPinned = useSetEnvironmentPinned();
   const [workspaceFolder] = useState(() =>
     props.openIntent?.kind === "change-workspace-folder" ? props.openIntent.target : null,
@@ -1065,7 +1072,10 @@ function OpenCommandPaletteDialog(props: {
     const now = new Date().toISOString();
     // Exclude subagents, delegated tasks, side chats, workflow steps, and departed copies so opening a project lands on a top-level thread.
     const openableThreads = filterSearchableThreads(readVisibleThreadShells()).filter(
-      (thread) => thread.settledOverride !== "settled" && !effectiveSnoozed(thread, { now }),
+      (thread) =>
+        thread.settledOverride !== "settled" &&
+        !effectiveSnoozed(thread, { now }) &&
+        !isHiddenPrimaryBot(thread, hiddenPrimaryEnvs.has(thread.environmentId)), // microcode
     );
     const latestThread = groupedProjectKeys
       ? (sortThreads(
@@ -1601,7 +1611,12 @@ function OpenCommandPaletteDialog(props: {
 
   const actionItems: Array<CommandPaletteActionItem | CommandPaletteSubmenuItem> = [];
 
-  const primary = primaryBot(); // microcode
+  const primary = primaryBot(hiddenPrimaryEnvs); // microcode
+  const togglePrimaryBotItem = usePrimaryBotVisibilityPaletteItem(
+    router,
+    activeThread ?? null,
+    ITEM_ICON_CLASS,
+  ); // microcode
   if (primary) {
     actionItems.push({
       kind: "action",
@@ -1659,6 +1674,7 @@ function OpenCommandPaletteDialog(props: {
     });
     actionItems.push(newBotPaletteItem(gt`New bot…`, ITEM_ICON_CLASS)); // microcode
   }
+  if (togglePrimaryBotItem) actionItems.push(togglePrimaryBotItem); // microcode
 
   if (scratchTargetEnvironmentId !== null) {
     actionItems.push({

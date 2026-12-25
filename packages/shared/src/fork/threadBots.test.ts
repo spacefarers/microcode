@@ -8,10 +8,12 @@ import {
   botGroup,
   botMain,
   botMenu,
+  isHiddenPrimaryBot,
   launchedByBot,
   listBots,
   openBotQuestion,
   openBotQuestions,
+  PRIMARY_BOT_NAME,
   withBotInstructions,
   withBotQuestions,
   withBotStampsOf,
@@ -124,4 +126,15 @@ it("keeps every listed question open whatever is said later, and only the server
   const renamed = { ...botGroup("Slack bot")!, id: group.id };
   expect(withBotStampsOf(renamed, group)).toEqual({ ...group, name: "Slack bot" });
   expect(launchedByBot(group)).not.toHaveProperty("questions");
+});
+
+it("hides only the top-level bot when enabled, keeping launched threads and other bots", () => {
+  const primary = botGroup(PRIMARY_BOT_NAME)!;
+  const launched = launchedByBot(primary);
+  const other = botGroup("Slack")!;
+  expect(isHiddenPrimaryBot({ group: primary }, false)).toBe(false);
+  expect(isHiddenPrimaryBot({ group: primary }, true)).toBe(true);
+  expect(isHiddenPrimaryBot({ group: launched }, true)).toBe(false);
+  expect(isHiddenPrimaryBot({ group: other }, true)).toBe(false);
+  expect(isHiddenPrimaryBot({ group: { id: "plain", name: PRIMARY_BOT_NAME } }, true)).toBe(false);
 });

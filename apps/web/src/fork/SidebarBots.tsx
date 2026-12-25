@@ -31,6 +31,7 @@ import {
   botTier,
   isBotThread,
   isBotChat,
+  isHiddenPrimaryBot,
   isPrimaryBot,
   PRIMARY_BOT_NAME,
   listBots,
@@ -41,6 +42,7 @@ import { useRef, useState } from "react";
 import { PlusIcon } from "lucide-react";
 import * as Schema from "effect/Schema";
 
+import { hiddenPrimaryBotEnvironmentIdsAtom } from "./openPrimaryBot";
 import { openNewBot } from "./BotInstructionsDialog";
 import { useBotMenu } from "./botMenu";
 import { ThreadGroupIcon } from "../components/ProjectFavicon";
@@ -84,6 +86,7 @@ const keyOf = (thread: EnvironmentThreadShell) => scopedThreadKey(refOf(thread))
 /** The bots, and the main threads the sidebar's shortcuts reach before any other row. */
 export function useSidebarBots(shown: boolean, activeThreadRef: ScopedThreadRef | null) {
   const threads = useAtomValue(environmentThreadShells.navigationThreadShellsAtom);
+  const hiddenPrimaryEnvs = useAtomValue(hiddenPrimaryBotEnvironmentIdsAtom);
   const [open, setOpen] = useLocalStorage(OPEN_KEY, true, Schema.Boolean);
   const [pending, setPending] = useState<PendingBotOrder>(new Map());
   const { reorderActiveThread } = useThreadActions();
@@ -99,7 +102,13 @@ export function useSidebarBots(shown: boolean, activeThreadRef: ScopedThreadRef 
   }
 
   const bots = shown
-    ? listBots(applyPendingBotOrder(threads, pending).filter(isBotChat)).map((bot) => ({
+    ? listBots(
+        applyPendingBotOrder(threads, pending).filter(
+          (thread) =>
+            isBotChat(thread) &&
+            !isHiddenPrimaryBot(thread, hiddenPrimaryEnvs.has(thread.environmentId)),
+        ),
+      ).map((bot) => ({
         ...bot,
         others: workers.get(`${bot.main.environmentId}:${bot.group.id}`) ?? [],
       }))

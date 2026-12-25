@@ -3,7 +3,7 @@ import { createEnvironmentRpcCommand } from "@t3tools/client-runtime/state/runti
 import { type BotPage, type EnvironmentId, type ThreadId, WS_METHODS } from "@t3tools/contracts";
 import { isBotConversation } from "@t3tools/shared/fork/botHighlight";
 import { botNotifyLevel } from "@t3tools/shared/fork/botPush";
-import { openBotPage } from "@t3tools/shared/fork/threadBots";
+import { isHiddenPrimaryBot, openBotPage } from "@t3tools/shared/fork/threadBots";
 import * as Option from "effect/Option";
 import { Atom, type AtomRegistry } from "effect/reactivity";
 import { getMessages, msg } from "gt-react";
@@ -13,6 +13,7 @@ import { liveShellEnvironmentIdsAtom } from "../state/shell";
 import { environmentThreadShells } from "../state/threads";
 import { threadNotificationTag } from "../threadNotifications";
 import { useThreadPopoutStore } from "../threadPopoutStore";
+import { serverEnvironment } from "../state/server";
 import { botNotificationSettingsAtom } from "./botAlerts";
 
 export interface OpenBotPage {
@@ -36,6 +37,8 @@ export const openBotPagesAtom = Atom.make((get): readonly OpenBotPage[] => {
   for (const thread of get(environmentThreadShells.visibleThreadShellsAtom)) {
     const { environmentId, id: threadId, group } = thread;
     if (!isBotConversation(group) || !group || thread.archivedAt !== null) continue;
+    if (isHiddenPrimaryBot(thread, get(serverEnvironment.hidePrimaryBotAtom(environmentId))))
+      continue;
     const page = openBotPage(thread);
     if (page === null || page.seenAt !== undefined) continue;
     const key = `${threadKey({ environmentId, threadId })}:${page.at}`;

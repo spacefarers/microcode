@@ -23,6 +23,9 @@ export const isPrimaryBot = (group: ThreadGroup | null | undefined) =>
   !group.launched &&
   group.name.normalize("NFKC").trim().toLowerCase() === PRIMARY_BOT_NAME.toLowerCase();
 
+export const isHiddenPrimaryBot = (thread: Grouped, hidePrimaryBot: boolean) =>
+  hidePrimaryBot && isPrimaryBot(thread.group);
+
 /** The bot with `text` as its instructions, or with none when it is blank. */
 export function withBotInstructions(
   { instructions: _, ...bot }: ThreadGroup,

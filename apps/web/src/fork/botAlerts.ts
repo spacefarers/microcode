@@ -7,7 +7,7 @@ import {
 } from "@t3tools/contracts";
 import { isBotConversation } from "@t3tools/shared/fork/botHighlight";
 import { botNotifyLevel } from "@t3tools/shared/fork/botPush";
-import { openBotPage, openBotQuestion } from "@t3tools/shared/fork/threadBots";
+import { isHiddenPrimaryBot, openBotPage, openBotQuestion } from "@t3tools/shared/fork/threadBots";
 import { Atom } from "effect/reactivity";
 import { type Msg, msg } from "gt-react";
 
@@ -53,7 +53,9 @@ export function mayAlert(
   state: ObservedThread,
   kind: ThreadNotificationKind,
   nowMs: number,
+  hidePrimaryBot = false,
 ): boolean {
+  if (isHiddenPrimaryBot(state.thread, hidePrimaryBot)) return false;
   const { group } = state.thread;
   const bot = isBotConversation(group) ? group : null;
   if (bot && botNotifyLevel(settings, bot.id, nowMs) === "nothing") return false;

@@ -755,6 +755,19 @@ export function ServerSettingsScreen() {
               </GroupedSection>
             ) : null}
             {/* microcode: Settle reads as Archive */}
+            {!projectSelected && autoSettleRef !== null ? (
+              <GroupedSection title={m(msg("Top-level bot"))}>
+                {toggle(
+                  "hidePrimaryBot",
+                  m(msg("Hide top-level bot")),
+                  m(
+                    msg(
+                      "Hides the top-level bot from the list, shortcuts, and search. It keeps running in the background so Slack and other external messages can still reach it.",
+                    ),
+                  ),
+                )}
+              </GroupedSection>
+            ) : null}
             {autoSettleRef !== null ? (
               <GroupedSection title={m(msg("Auto-archive"))}>
                 <ToggleRow

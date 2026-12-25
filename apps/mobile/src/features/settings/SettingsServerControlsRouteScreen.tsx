@@ -423,6 +423,18 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                   />
                 </SettingsSection>
                 <AutoSettleSettingsRows write={write} pending={pendingWrites > 0} />
+                {!projectSelected ? (
+                  <SettingsSection title={gt`Top-level bot` /* microcode */}>
+                    <SettingsSwitchRow
+                      icon="eye.slash"
+                      label={gt`Hide top-level bot`}
+                      subtitle={gt`Hides the top-level bot from the list, shortcuts, and search. It keeps running in the background so Slack and other external messages can still reach it.`}
+                      value={isMixed("hidePrimaryBot") ? null : uniform("hidePrimaryBot")}
+                      disabled={disabledFor("hidePrimaryBot")}
+                      onValueChange={(value) => write({ hidePrimaryBot: value })}
+                    />
+                  </SettingsSection>
+                ) : null}
                 {rememberedApprovals.length > 0 ? (
                   <SettingsSection>
                     <Pressable
