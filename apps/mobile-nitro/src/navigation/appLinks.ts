@@ -119,7 +119,7 @@ export type SettingsLinkScreen =
       >;
     };
 
-/** Custom schemes (`t3nitro`, `t3nitro-dev`, `t3code`, `t3code-dev`, `t3code-preview`) and hosted universal links. */
+/** Custom schemes (`t3nitro`, `t3nitro-dev`, `microcode`, `microcode-dev`, `microcode-preview`) and hosted universal links. */
 // microcode: Microcode's schemes and hosted origin instead of T3 Code's.
 const APP_SCHEME = new RegExp(
   `^(?:t3nitro(?:-dev)?|${[URL_SCHEME, URL_SCHEME_DEV, URL_SCHEME_PREVIEW].join("|")}):\\/*`,
@@ -194,7 +194,7 @@ function withHost<A extends object>(link: A, host: string | null): A & { readonl
 }
 
 /**
- * The screen `href` opens: a `t3nitro://`, `t3code://`, or `https://app.t3.codes/...` URL, or an
+ * The screen `href` opens: a `t3nitro://`, `microcode://`, or hosted app URL, or an
  * app path such as a notification's `/threads/<environmentId>/<threadId>`. `null` for unsupported URLs.
  */
 export function parseAppLink(href: string): AppLink | null {

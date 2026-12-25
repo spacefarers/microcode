@@ -1,5 +1,6 @@
 // oxlint-disable effecttsgo/node-builtin-import -- Host-side device automation.
 
+import { URL_SCHEME_DEV } from "@t3tools/shared/productIdentity"; // microcode
 import * as NodePath from "node:path";
 
 import {
@@ -143,7 +144,7 @@ export async function runJourney(
   let threads: Snapshot | null = null;
   for (let attempt = 1; attempt <= 2 && !threads; attempt++) {
     const pairing = new URLSearchParams({ pairingUrl: await pair(), autoConnect: "1" });
-    await device.openUrl(`t3code-dev://connections/new?${pairing}`);
+    await device.openUrl(`${URL_SCHEME_DEV}://connections/new?${pairing}`); // microcode
     threads = await settle(
       (snapshot) => threadRow(snapshot) !== undefined,
       "the paired thread list",

@@ -275,9 +275,8 @@ function resolveMacBundleInfoPlistStrings(executableName) {
     CFBundleIdentifier: APP_BUNDLE_ID,
     CFBundleExecutable: executableName,
     CFBundleIconFile: "icon.icns",
-    NSScreenCaptureUsageDescription:
-      "T3 Code captures the active window when you use the snapshot shortcut.",
-    NSDocumentsFolderUsageDescription: "T3 Code reads project files you open in the desktop app.",
+    NSScreenCaptureUsageDescription: `${PRODUCT_NAME} captures the active window when you use the snapshot shortcut.`, // microcode
+    NSDocumentsFolderUsageDescription: `${PRODUCT_NAME} reads project files you open in the desktop app.`, // microcode
   };
 }
 

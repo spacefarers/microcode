@@ -1,8 +1,9 @@
+import { APP_ID_DEV } from "@t3tools/shared/productIdentity"; // microcode
 import { describe, expect, it } from "@effect/vitest";
 
 import { layoutChecks, type Snapshot, type SnapshotNode } from "./checks.ts";
 
-const APP = "com.t3tools.t3code.dev";
+const APP = APP_ID_DEV; // microcode
 const node = (index: number, fields: Omit<SnapshotNode, "index">): SnapshotNode => ({
   index,
   hittable: true,

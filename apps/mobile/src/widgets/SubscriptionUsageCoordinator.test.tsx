@@ -1,3 +1,4 @@
+import { URL_SCHEME } from "@t3tools/shared/productIdentity"; // microcode
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -19,7 +20,7 @@ vi.mock("react-native", () => ({
 }));
 
 vi.mock("expo-linking", () => ({
-  createURL: (path: string) => `t3://${path}`,
+  createURL: (path: string) => `${URL_SCHEME}://${path}`, // microcode
 }));
 
 vi.mock("../features/settings/appearance/AppearancePreferencesProvider", () => ({

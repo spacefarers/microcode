@@ -24,13 +24,14 @@ describe("botHighlight", () => {
     expect(
       botHighlight("Result: done.\n\n**Question:** keep the old row as a fallback.")?.kind,
     ).toBe("question");
-    expect(botHighlight("I started [Bench](t3://x). Want me to also run evals?**")?.kind).toBe(
-      "question",
-    );
+    expect(
+      botHighlight("I started [Bench](micro-thread://v2/env/x). Want me to also run evals?**")
+        ?.kind,
+    ).toBe("question");
   });
 
   it("leaves other messages alone", () => {
-    expect(botHighlight("I started a thread: [Compare](t3://x).")).toBeNull();
+    expect(botHighlight("I started a thread: [Compare](micro-thread://v2/env/x).")).toBeNull();
     expect(botHighlight("Results are in the thread.")).toBeNull();
     expect(botHighlight("The result: fine.")).toBeNull();
     expect(botHighlight('Result: it asked "why?" and fixed it.\n\nAll green.')?.kind).toBe(

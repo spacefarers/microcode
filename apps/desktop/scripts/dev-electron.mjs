@@ -3,6 +3,7 @@ import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
+import { PRODUCT_NAME } from "@t3tools/shared/productIdentity"; // microcode
 import {
   desktopDir,
   resolveDevProtocolClient,
@@ -202,17 +203,17 @@ async function restartAfterUnexpectedExit(reason) {
   }
   const holderNote =
     holders.length > 0
-      ? `; T3 Code (Dev) pid ${holders.join(", ")} is still running and holds the single-instance lock`
+      ? `; ${PRODUCT_NAME} (Dev) pid ${holders.join(", ")} is still running and holds the single-instance lock` // microcode
       : "";
   if (quickExits >= maxQuickExits) {
     log(
-      `T3 Code (Dev) ${reason} ${quickExits} times within ${quickExitWindowMs / 1000}s of starting${holderNote}. ` +
+      `${PRODUCT_NAME} (Dev) ${reason} ${quickExits} times within ${quickExitWindowMs / 1000}s of starting${holderNote}. ` + // microcode
         "Not relaunching until the next rebuild.",
     );
     return;
   }
   const delay = quickExitBackoffMs * 2 ** (quickExits - 1);
-  log(`T3 Code (Dev) ${reason}${holderNote}; relaunching in ${delay / 1000}s`);
+  log(`${PRODUCT_NAME} (Dev) ${reason}${holderNote}; relaunching in ${delay / 1000}s`); // microcode
   scheduleRestart(delay);
 }
 
