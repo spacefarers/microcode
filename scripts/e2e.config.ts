@@ -20,16 +20,16 @@ const resolved = await Effect.gen(function* () {
   const env = yield* HostProcess.Environment;
   const scripts = yield* path.fromFileUrl(new URL(".", import.meta.url));
   const home = path.resolve(scripts, "../.t3/scenarios");
-  const localIos = env.T3_SCENARIO_LOCAL_IOS === "1"; // microcode: use the engine's built-in local simulator driver
+  const localIosDevice = env.T3_SCENARIO_LOCAL_IOS_DEVICE?.trim() || undefined; // microcode
   // A pooled device reaches this machine over the tailnet, not localhost.
-  const host = localIos
+  const host = localIosDevice
     ? ""
     : yield* run("tailscale", ["ip", "-4"]).pipe(
         Effect.map((result) => result.stdout.trim().split("\n")[0] ?? ""),
         Effect.orElseSucceed(() => ""),
       );
   return {
-    localIos, // microcode
+    localIosDevice, // microcode
     node: yield* HostProcess.ExecutablePath,
     scripts,
     /** The checkout whose app runs. `prove-scenario.ts` points it at a base or head worktree. */
@@ -178,7 +178,7 @@ export default {
       name: "ios",
       engine: mobile({
         platform: "ios",
-        device: resolved.localIos ? undefined : simlock("iPhone 18 Pro"), // microcode
+        device: resolved.localIosDevice ?? simlock("iPhone 18 Pro"), // microcode
         session: "t3-scenarios",
       }),
       app: {

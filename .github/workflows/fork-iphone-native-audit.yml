@@ -17,10 +17,9 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 55
     env:
-      T3_SCENARIO_LOCAL_IOS: "1"
       T3_NATIVE_CLIENT_CACHE: "off"
       T3_NATIVE_CLIENT_BUILD: local
-      T3_SCENARIO_INHERIT_ENV: T3_SCENARIO_LOCAL_IOS,T3_NATIVE_CLIENT_CACHE,T3_NATIVE_CLIENT_BUILD
+      T3_SCENARIO_INHERIT_ENV: T3_SCENARIO_LOCAL_IOS_DEVICE,T3_NATIVE_CLIENT_CACHE,T3_NATIVE_CLIENT_BUILD
       NODE_OPTIONS: --max-old-space-size=8192
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -43,6 +42,28 @@ jobs:
           fi
           xcodebuild -version
           command -v pod >/dev/null || sudo gem install cocoapods --no-document
+
+      - name: Select iPhone simulator
+        working-directory: scripts
+        run: |
+          node --input-type=module <<'JS'
+          import { appendFile } from "node:fs/promises";
+          import { createAgentDeviceClient } from "agent-device";
+
+          const devices = await createAgentDeviceClient().devices.list({ platform: "ios" });
+          const versionOrder = new Intl.Collator("en", { numeric: true });
+          const [iPhone] = devices
+            .filter((device) =>
+              device.platform === "ios" && device.kind === "simulator" &&
+              device.name.startsWith("iPhone ") && !device.claimedBy,
+            )
+            .sort((first, second) =>
+              versionOrder.compare(second.osVersion ?? "", first.osVersion ?? ""),
+            );
+          if (!iPhone) throw new Error("No available iPhone simulator on this runner.");
+          await appendFile(process.env.GITHUB_ENV, `T3_SCENARIO_LOCAL_IOS_DEVICE=${iPhone.id}\n`);
+          console.log(`Selected ${iPhone.name} on iOS ${iPhone.osVersion ?? "unknown"}.`);
+          JS
 
       - name: Build the simulator client
         run: vp run mobile:install ios --prepare
