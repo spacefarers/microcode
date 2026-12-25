@@ -46,10 +46,13 @@ jobs:
       - name: Select iPhone simulator
         working-directory: scripts
         run: |
-          node --input-type=module <<'JS'
+          node --experimental-import-meta-resolve --input-type=module <<'JS'
           import { appendFile } from "node:fs/promises";
-          import { createAgentDeviceClient, ensureDaemon } from "agent-device";
 
+          // Start the same daemon version that the mobile scenario engine uses.
+          const engine = import.meta.resolve("@e2e-dev/mobile");
+          const { createAgentDeviceClient, ensureDaemon } =
+            await import(import.meta.resolve("agent-device", engine));
           await ensureDaemon();
           const devices = await createAgentDeviceClient().devices.list({ platform: "ios" });
           const versionOrder = new Intl.Collator("en", { numeric: true });
@@ -74,7 +77,7 @@ jobs:
           vp run scenarios 'scenarios/fork/mobile-bot-worker-link.e2e.ts' \
             'scenarios/fork/mobile-side-chat-model-picker.e2e.ts' \
             'scenarios/mobile-opens-a-seeded-thread.e2e.ts' --target ios \
-            --output .e2e/iphone-native-audit --video off --trace off
+            --output .e2e/iphone-native-audit --video off --trace off --debug
 
       - name: Check fixture crash reports
         if: failure()
