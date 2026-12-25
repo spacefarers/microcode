@@ -1,0 +1,74 @@
+# microcode: temporary native scenario run for the isolated iPhone audit branch.
+name: Fork iPhone Native Audit
+
+on:
+  push:
+    branches: [michael/iphone-native-audit]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-iphone-native-audit
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    runs-on: xcode-27
+    timeout-minutes: 55
+    env:
+      T3_SCENARIO_LOCAL_IOS: "1"
+      T3_NATIVE_CLIENT_CACHE: "off"
+      T3_NATIVE_CLIENT_BUILD: local
+      T3_SCENARIO_INHERIT_ENV: T3_SCENARIO_LOCAL_IOS,T3_NATIVE_CLIENT_CACHE,T3_NATIVE_CLIENT_BUILD
+      NODE_OPTIONS: --max-old-space-size=8192
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /*
+            !/.repos/
+          sparse-checkout-cone-mode: false
+
+      - uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=@t3tools/mobile... --filter=@t3tools/scripts... --filter=t3...
+          save-pnpm-store: "false"
+
+      - name: Select Xcode
+        run: |
+          if [[ -d /Applications/Xcode_27.1.app ]]; then
+            sudo xcode-select -s /Applications/Xcode_27.1.app/Contents/Developer
+          fi
+          xcodebuild -version
+          command -v pod >/dev/null || sudo gem install cocoapods --no-document
+
+      - name: Build the simulator client
+        run: vp run mobile:install ios --prepare
+
+      - name: Run iPhone scenarios
+        run: |
+          vp run scenarios 'scenarios/fork/mobile-bot-worker-link.e2e.ts' \
+            'scenarios/fork/mobile-side-chat-model-picker.e2e.ts' \
+            'scenarios/mobile-opens-a-seeded-thread.e2e.ts' --target ios \
+            --output .e2e/iphone-native-audit --video off --trace off
+
+      - name: Check fixture crash reports
+        if: failure()
+        run: |
+          shopt -s nullglob
+          reports=("$HOME"/Library/Logs/DiagnosticReports/MicrocodeDev*.ips)
+          printf 'Simulator client crash reports on this runner: %s\n' "${#reports[@]}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload scenario evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: iphone-native-audit
+          path: |
+            scripts/.e2e/iphone-native-audit/report.json
+            scripts/.e2e/iphone-native-audit/report.md
+            scripts/.e2e/iphone-native-audit/**/*.png
+          if-no-files-found: warn
+          retention-days: 7

@@ -18,6 +18,7 @@ import * as Stream from "effect/Stream";
 import { Argument, Command, Flag } from "effect/cli";
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import { MOBILE_VARIANT_IDENTITY } from "../apps/mobile/fork.identity.ts"; // microcode
 
 export type NativePlatform = "ios" | "android";
 const NativeClientRecord = Schema.Struct({ fingerprint: Schema.String, binary: Schema.String });
@@ -145,7 +146,10 @@ const clientApps = {
     name: "expo",
     directory: "apps/mobile",
     packageName: "@t3tools/mobile",
-    bundleId: { ios: "com.t3tools.t3code.dev", android: "com.t3tools.t3code.dev" },
+    bundleId: {
+      ios: MOBILE_VARIANT_IDENTITY.development.bundleIdentifier,
+      android: MOBILE_VARIANT_IDENTITY.development.bundleIdentifier,
+    }, // microcode
     artifactNames: { ios: "T3CodeDev.app", android: "app-debug.apk" },
     variant: "development",
     install: "vp run mobile:install",
@@ -795,6 +799,8 @@ const buildExpo = Effect.fn("nativeClient.buildExpo")(function* (
     );
   }
   yield* prebuild;
+  // microcode: Expo derives the Xcode project, scheme and product from the app display name.
+  const project = MOBILE_VARIANT_IDENTITY.development.appName.replace(/[^A-Za-z0-9]/g, "");
   const output = yield* fs.makeTempDirectoryScoped({ prefix: "t3-native-client-" });
   yield* command("pod", ["install"], true, path.join(app, "ios"));
   // One device-independent arm64 simulator build installs on every iPhone and iPad simulator.
@@ -803,9 +809,9 @@ const buildExpo = Effect.fn("nativeClient.buildExpo")(function* (
     [
       "xcodebuild",
       "-workspace",
-      path.join(app, "ios/T3CodeDev.xcworkspace"),
+      path.join(app, "ios", `${project}.xcworkspace`), // microcode
       "-scheme",
-      "T3CodeDev",
+      project, // microcode
       ...simulatorBuild,
       "-derivedDataPath",
       output,
@@ -816,7 +822,7 @@ const buildExpo = Effect.fn("nativeClient.buildExpo")(function* (
     true,
   );
   yield* command("ditto", [
-    path.join(output, "Build/Products/Debug-iphonesimulator", artifactNames.ios),
+    path.join(output, "Build/Products/Debug-iphonesimulator", `${project}.app`), // microcode
     path.join(staging, artifactNames.ios),
   ]);
 });

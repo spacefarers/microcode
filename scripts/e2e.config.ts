@@ -4,6 +4,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { mobile, type DeviceProvider } from "@e2e-dev/mobile";
 import { web } from "@e2e-dev/web";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { APP_ID_DEV } from "@t3tools/shared/productIdentity"; // microcode
 import { createAgentDeviceClient } from "agent-device";
 import type { E2EConfig } from "e2e";
 import * as Effect from "effect/Effect";
@@ -19,12 +20,16 @@ const resolved = await Effect.gen(function* () {
   const env = yield* HostProcess.Environment;
   const scripts = yield* path.fromFileUrl(new URL(".", import.meta.url));
   const home = path.resolve(scripts, "../.t3/scenarios");
+  const localIos = env.T3_SCENARIO_LOCAL_IOS === "1"; // microcode: use the engine's built-in local simulator driver
   // A pooled device reaches this machine over the tailnet, not localhost.
-  const host = yield* run("tailscale", ["ip", "-4"]).pipe(
-    Effect.map((result) => result.stdout.trim().split("\n")[0] ?? ""),
-    Effect.orElseSucceed(() => ""),
-  );
+  const host = localIos
+    ? ""
+    : yield* run("tailscale", ["ip", "-4"]).pipe(
+        Effect.map((result) => result.stdout.trim().split("\n")[0] ?? ""),
+        Effect.orElseSucceed(() => ""),
+      );
   return {
+    localIos, // microcode
     node: yield* HostProcess.ExecutablePath,
     scripts,
     /** The checkout whose app runs. `prove-scenario.ts` points it at a base or head worktree. */
@@ -173,11 +178,11 @@ export default {
       name: "ios",
       engine: mobile({
         platform: "ios",
-        device: simlock("iPhone 18 Pro"),
+        device: resolved.localIos ? undefined : simlock("iPhone 18 Pro"), // microcode
         session: "t3-scenarios",
       }),
       app: {
-        bundleId: "com.t3tools.t3code.dev",
+        bundleId: APP_ID_DEV, // microcode
         // Metro starts after the server listens, so it answering means both are up.
         readyUrl: `http://127.0.0.1:${MOBILE.metroPort}/status`,
         command: {

@@ -47,6 +47,7 @@
         "e2e.config.ts",
         "prove-scenario.ts",
         "scenarios/*.ts",
+        "scenarios/fork/*.e2e.ts", // microcode: e2e discovers fork scenarios in the same suite
         "setup-worktree.ts",
         "sign-macos.ts",
         "prepare-server-compile-cache.cjs",
