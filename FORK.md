@@ -397,7 +397,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/server/src/fork/claudeTaskSteps.ts`                    | A      | Turns on Claude's task tools and starts a new list for a new request                                                                        |
 | `apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts` | M      | Uses claudeTaskSteps.ts for the process environment and task list; a bot's question tool holds no turn; a steer moves parallel commands too |
 | `apps/web/src/fork/LiveTaskSteps.tsx`                        | A      | The agent's steps, checked off live under the working line                                                                                  |
-| `apps/web/src/components/ChatView.tsx`                       | M      | Shows LiveTaskSteps at the end of the timeline                                                                                              |
+| `apps/web/src/components/ChatView.tsx`                       | M      | Shows LiveTaskSteps at the end of the timeline and keeps chat scrolling inside the timeline                                                 |
 | `apps/web/src/components/chat/MessagesTimeline.logic.ts`     | M      | Hides duplicate active-run todo rows while LiveTaskSteps is shown                                                                           |
 
 ### Mobile
