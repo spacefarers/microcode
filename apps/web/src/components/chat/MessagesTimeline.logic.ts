@@ -2099,7 +2099,8 @@ export function deriveMessagesTimelineRows(
   const runIdIsActiveResponse = (runId: RunId | null | undefined) =>
     runId == null ? runlessWorkActive : activeVisualResponseRunIds.has(runId);
   const workEntryIsInActiveRun = (entry: WorkLogEntry) =>
-    input.isWorking &&
+    (input.isWorking ||
+      (input.conversation === true && entry.sourceActivityKind === "context-compaction")) && // microcode
     entry.toolLifecycleStatus === "inProgress" &&
     (entry.runId == null ? runlessWorkActive : entry.runId === unsettledRunId);
 
@@ -2318,7 +2319,9 @@ export function deriveMessagesTimelineRows(
       workEntryIsInActiveRun(entry.entry),
   );
   const activeRunIsCompaction =
-    input.isWorking && unsettledRunId !== null && compactionRuns.has(unsettledRunId);
+    (input.isWorking || input.conversation === true) && // microcode
+    unsettledRunId !== null &&
+    compactionRuns.has(unsettledRunId);
   // The item can finish before its run settles; only other work should keep activity visible.
   const compactionRunFinished =
     activeRunIsCompaction &&
@@ -2344,9 +2347,12 @@ export function deriveMessagesTimelineRows(
     resumeCompactionAgeByEntryId.has(activeCompactionEntry.id)
       ? activeCompactionEntry
       : undefined;
-  const activeCompactionRunId = compactsOnReturn
-    ? runningCompactionRunId
-    : (resumeCompactionEntry?.entry.runId ?? null);
+  // microcode: Only replace a compaction divider with a working row when that row can render.
+  const activeCompactionRunId = !input.isWorking
+    ? null
+    : compactsOnReturn
+      ? runningCompactionRunId
+      : (resumeCompactionEntry?.entry.runId ?? null);
   const endedRunId = input.latestRun?.turnEnded === true ? input.latestRun.runId : null;
   const zenAnswerLanded =
     input.toolCallVisibility === "zen" &&

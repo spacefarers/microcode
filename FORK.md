@@ -398,7 +398,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts` | M      | Uses claudeTaskSteps.ts for the process environment and task list; a bot's question tool holds no turn; a steer moves parallel commands too |
 | `apps/web/src/fork/LiveTaskSteps.tsx`                        | A      | The agent's steps, checked off live under the working line                                                                                  |
 | `apps/web/src/components/ChatView.tsx`                       | M      | Shows LiveTaskSteps at the end of the timeline and keeps chat scrolling inside the timeline                                                 |
-| `apps/web/src/components/chat/MessagesTimeline.logic.ts`     | M      | Hides duplicate active-run todo rows while LiveTaskSteps is shown                                                                           |
+| `apps/web/src/components/chat/MessagesTimeline.logic.ts`     | M      | Hides duplicate active-run todo rows and keeps compaction visible in bot chats                                                              |
 
 ### Mobile
 
@@ -740,7 +740,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `packages/client-runtime/src/userMessage.ts`                             | M      | A message from another app shows its own words, not the header its bridge gave the bot          |
 | `packages/contracts/src/botChat.ts`                                      | A      | What a message in a bot's conversation carries, and the inputs of the bot chat tools            |
 | `packages/provider-core/src/server/handoffBudget.ts`                     | M      | Copies the agent never got stay out of its handoff                                              |
-| `packages/shared/src/fork/botChat.ts`                                    | A      | What of a bot's timeline people read, in the conversation and in each reply thread              |
+| `packages/shared/src/fork/botChat.ts`                                    | A      | Bot messages and replies, with compaction dividers in the flat chat                             |
 | `packages/client-runtime/src/state/threadList.ts`                        | M      | Show working bot threads first, including pinned and snoozed work                               |
 | `packages/shared/src/keybindings.ts`                                     | M      | Remove the workspace panel shortcut and retain the standard new-chat command                    |
 | `packages/shared/src/usageLimits.ts`                                     | M      | Keep the shared usage calculation internal after removing the panel                             |
@@ -805,9 +805,9 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/mobile-nitro/ios/T3Intents/T3AppShortcuts.swift`                        | M      | Nitro trial: no Run Task shortcut                                          |
 | `apps/mobile-nitro/src/features/intents/intentsRuntime.ts`                    | M      | Nitro trial: offers iOS no scheduled tasks                                 |
 | `apps/mobile-nitro/src/features/thread/QueueSheet.tsx`                        | M      | Nitro trial: a queued wake reads as a wake                                 |
-| `apps/mobile-nitro/src/features/thread/Timeline.tsx`                          | M      | Nitro trial: a wake reads as a line, not a message                         |
+| `apps/mobile-nitro/src/features/thread/Timeline.tsx`                          | M      | Shows wakes and compaction commands as dividers                            |
 | `apps/mobile-nitro/src/features/keyboard/HardwareKeyboardCommandProvider.tsx` | M      | Open the existing primary bot from the new-chat shortcut                   |
-| `apps/mobile-nitro/src/features/thread/ThreadScreen.tsx`                      | M      | Keep bot conversations in the native chat and work in the flat thread list |
+| `apps/mobile-nitro/src/features/thread/ThreadScreen.tsx`                      | M      | Native bot chat, flat work list, and animated compaction                   |
 | `apps/mobile-nitro/src/state/threads.ts`                                      | M      | Track environments whose top-level bot is hidden from the UI               |
 | `apps/mobile-nitro/src/fork/foregroundInterval.ts`                            | A      | Nitro trial: AppState-aware foreground interval helper                     |
 | `apps/mobile-nitro/src/fork/foregroundTimers.ts`                              | A      | Nitro trial: pure foreground interval scheduler backing foregroundInterval |

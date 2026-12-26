@@ -1,9 +1,10 @@
-import type {
-  BotChatFields,
-  MessageId,
-  OrchestrationV2ConversationMessage,
-  OrchestrationV2Run,
-  OrchestrationV2TurnItem,
+import {
+  type BotChatFields,
+  isCompactionCommandMessage,
+  type MessageId,
+  type OrchestrationV2ConversationMessage,
+  type OrchestrationV2Run,
+  type OrchestrationV2TurnItem,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 
@@ -299,7 +300,22 @@ export function flatBotChat<R extends Row>(
   const { main, replies } = botChat(rows, isEnded);
   const said = new Set([...main, ...[...replies.values()].flat()]);
   return rows
-    .filter((row) => said.has(row) && chatOf(row.item)?.deletedAt === undefined)
+    .filter((row) => {
+      const { item } = row;
+      if (chatOf(item)?.deletedAt !== undefined) return false;
+      return (
+        said.has(row) ||
+        item.type === "compaction" ||
+        (item.type === "user_message" &&
+          item.runId !== null &&
+          item.chat?.copyOf === undefined &&
+          isCompactionCommandMessage({
+            role: "user",
+            text: item.text,
+            attachments: item.attachments,
+          }))
+      );
+    })
     .sort((a, b) => writtenAt(a) - writtenAt(b));
 }
 

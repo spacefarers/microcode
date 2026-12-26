@@ -15,6 +15,7 @@ import {
   subagentThreadTarget,
 } from "@t3tools/client-runtime/state/thread-subagents";
 import {
+  IDLE_COMPACTING_LABELS, // microcode
   resolveUserMessageFileCards,
   resolveUserMessagePresentation,
   splitUserMessageFileQuotes,
@@ -50,6 +51,8 @@ import {
   type AssistantCitation,
   type ChatAttachment,
   type EnvironmentId,
+  idleCompactionOf, // microcode
+  isCompactionCommandMessage, // microcode
   isThreadMoveMessage,
   MessageId,
   type OrchestrationV2ProjectedTurnItem,
@@ -1899,6 +1902,21 @@ function ContextDivider(props: {
   );
 }
 
+// microcode: The command stands in for the compaction until the provider reports it.
+function CompactionCommandDivider(props: {
+  readonly message: Extract<ThreadFeedEntry, { type: "message" }>["message"];
+  readonly active: boolean;
+}) {
+  const m = useMessages();
+  const reason = idleCompactionOf(props.message);
+  const label = props.active
+    ? reason === undefined
+      ? m(msg("Compacting context"))
+      : m(IDLE_COMPACTING_LABELS[reason])
+    : m(msg("Context compaction"));
+  return <ContextDivider label={label} failed={false} active={props.active} />;
+}
+
 const ActivityGroup = memo(function ActivityGroup(props: {
   readonly row: TimelineRow;
   readonly entry: Extract<ThreadFeedEntry, { type: "activity-group" }>;
@@ -1976,6 +1994,12 @@ function TimelineEntryContent(props: { readonly row: TimelineRow }) {
     case "message":
       if (entry.message.role !== "user") {
         return <AssistantMessage entry={entry} showMeta={props.row.showAssistantMeta} />;
+      }
+      // microcode
+      if (entry.message.runId !== null && isCompactionCommandMessage(entry.message)) {
+        return (
+          <CompactionCommandDivider message={entry.message} active={props.row.compactionActive} />
+        );
       }
       if (isAutomationMessage(entry.message)) {
         return (
