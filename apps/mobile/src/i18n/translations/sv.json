@@ -8007,6 +8007,9 @@
   "8faa4d870b9d92cd": "Avbruten",
   "50961c67ff831d25": "Avbruten",
   "ca61934875e62c42": "Startar",
+  "3101d82c3f867428": "Läser filer",
+  "e22183d8ec5178aa": "Redigerar filer",
+  "8ce187f7e3241f74": "Söker",
   "4124c529476df32b": [["label"], " ", ["elapsed"]],
   "afb937fdab286709": [["label"], " på ", ["elapsed"]],
   "2e3539a242bc0579": "subagent",
@@ -8062,6 +8065,7 @@
   "b20c254fc4f4c948": "Kör en subagent",
   "70e182db5b885c48": "Väntar på ett kommando",
   "fa2df246a03a7c18": "Kör ett kommando",
+  "aa518442e712cd3d": "Delegerar en underuppgift",
   "026237597d7cf82d": "Väntar på en övervakare",
   "40dd065b753f5977": "Kör en övervakare",
   "e108919aa88baf5d": "Väntar på en bakgrundsuppgift",
@@ -10595,7 +10599,7 @@
   "8bac05ba4a2e72e0": ["Kunde inte migrera den lokala anslutningskatalogen: ", ["cause"]],
   "fae7a198c6fa085d": ["Kunde inte läsa in den mobila enhetsidentiteten: ", ["cause"]],
   "4a7775ae5fe46d1b": [["feature"], "-miljöer är bara tillgängliga i skrivbordsappen."],
-  "5416f2a1863a0bed": "Väntar på en tråd den startade",
+  "9387a8ef7971f6fa": ["Startad av ", ["title"]],
   "4b4347a583a51a97": "Behöver dig",
   "0ac4469a7b43683d": "Flytta till bot",
   "93809983349e46d3": "Flytta ut ur boten",
@@ -12580,6 +12584,27 @@
   "f857fb59247dda45": "Flytta den här tråden till en annan maskin?",
   "6b2743e5e1d65c18": "Bara den som kan köra agenter på den här datorn kan flytta tråden eller avböja.",
   "8ecb601325fea12b": ["Öppna ", ["title"]],
+  "98f320b3ed0538ec": "Väntar på en tråd den startade",
+  "d662b0aecf05ae9d": [
+    "Väntar på ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " +",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " till"
+  ],
+  "9d892d8b20bb7879": [
+    "Väntar på ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "d9209e3f3cade31a": ["Läs in ", ["title"], " igen"],
   "12f0890f800baa7a": "Sidan är inte tillgänglig",
   "481373fbd4042755": "Bara en session som hanterar åtkomst här kan svara på det här.",

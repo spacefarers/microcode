@@ -464,7 +464,7 @@ import { pastedSecretReferenceFiles } from "@t3tools/client-runtime/secret-reque
 import { useDraftEnvironmentRouting } from "./chat/useDraftEnvironmentRouting";
 import { branchMismatchBannerItem, extensionStatusBannerItem } from "./chat/ThreadActivityBanners";
 import { ThreadNow, ThreadNowLine, ThreadSyncStatus } from "./chat/ThreadNow"; // microcode: ThreadNowLine
-import { useBotChatFooter } from "../fork/BotChat"; // microcode
+import { useBotChatFooter, useBotParentLink } from "../fork/BotChat"; // microcode
 import { useThreadWake } from "../fork/useThreadWake"; // microcode
 import { EarlierBotQuestions, useEarlierBotQuestions } from "../fork/BotQuestions"; // microcode
 import { OpenSecretCards } from "../fork/OpenSecretCards"; // microcode
@@ -1161,6 +1161,7 @@ export default function ChatView(props: ChatViewProps) {
   const sideChatParentRef =
     contextThreadId === null ? null : scopeThreadRef(environmentId, contextThreadId);
   const sideChatParentTitle = useQuietThreadShellSelector(sideChatParentRef, selectShellTitle);
+  const botParentLink = useBotParentLink(serverThread ?? null); // microcode
   const parentThreadLink = (() => {
     if (sideChatParentRef !== null) {
       const title = sideChatParentTitle ?? gt`Parent thread`;
@@ -1216,6 +1217,19 @@ export default function ChatView(props: ChatViewProps) {
         },
       };
     }
+    // microcode: bot-launched worker threads link back to their owning bot chat
+    if (botParentLink !== null) {
+      return {
+        title: botParentLink.title,
+        relation: { label: gt`Started by`, actionLabel: gt`Open bot` },
+        open: (): void => {
+          void navigate({
+            to: "/$environmentId/$threadId",
+            params: buildThreadRouteParams(botParentLink.ref),
+          });
+        },
+      };
+    }
     if (delegatedFrom === null || delegatedFromRef === null) return null;
     const parentRef = delegatedFromRef;
     return {
@@ -1236,12 +1250,17 @@ export default function ChatView(props: ChatViewProps) {
   })();
   // The header's breadcrumb opens a parent in this environment only.
   const headerParentThreadLink =
-    parentSubagentThreadRef === null
-      ? null
-      : {
+    parentSubagentThreadRef !== null
+      ? {
           threadId: parentSubagentThreadRef.threadId,
           title: parentSubagentTitle ?? gt`Parent thread`,
-        };
+        }
+      : botParentLink !== null // microcode: breadcrumb back to owning bot
+        ? {
+            threadId: botParentLink.ref.threadId,
+            title: botParentLink.title,
+          }
+        : null;
   const { threadError, sessionDismissal: threadErrorSessionDismissal } = resolveThreadErrorBanner({
     isServerThread,
     localServerError,
@@ -3940,7 +3959,10 @@ export default function ChatView(props: ChatViewProps) {
         <ThreadNow
           key={routeThreadKey}
           attention={attentionNow}
-          work={botChatView ? null : workNow /* microcode */}
+          work={
+            botChatView && !workNow?.id.startsWith("run-stop:") ? null : workNow
+            /* microcode: keep Stopping visible in bot chats */
+          }
           goal={goalNow}
         />
         {wakeNow ? <ThreadNowLine item={wakeNow} /> : null /* microcode */}

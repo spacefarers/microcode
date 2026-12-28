@@ -8,13 +8,14 @@ import {
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 
+import { classifyToolActivity } from "../toolActivity.ts";
 import {
   homeWidgetIdFromToolItem,
   htmlRenderFromToolItem,
   mcpAppFromToolItem,
   sentMessageFromToolItem,
 } from "../toolOutput.ts";
-import { resolveT3McpToolId } from "../t3McpToolPresentation.ts";
+import { resolveT3McpToolDefinition, resolveT3McpToolId } from "../t3McpToolPresentation.ts";
 import {
   findTerminalTurnFoldAssistantIndex,
   selectRetainedTurnFoldAssistantIds,
@@ -320,10 +321,10 @@ export function flatBotChat<R extends Row>(
 }
 
 /** The message each piece of work shows under: the newest one shown of what the work is about. */
-export function workByNewest(
+export function workByNewest<T = BotWork>(
   rows: readonly Row[],
-  work: ReadonlyMap<string, BotWork>,
-): ReadonlyMap<string, BotWork> {
+  work: ReadonlyMap<string, T>,
+): ReadonlyMap<string, T> {
   if (work.size === 0) return work;
   const newest = new Map<string, string>();
   for (const { item } of rows)
@@ -331,8 +332,35 @@ export function workByNewest(
   return new Map([...work].map(([root, state]) => [newest.get(root) ?? root, state]));
 }
 
+/** What an active bot turn is doing now, derived from its latest active work item. */
+export type BotWorkActivity =
+  | { readonly kind: "starting" }
+  | { readonly kind: "compacting" }
+  | { readonly kind: "thinking" }
+  | { readonly kind: "reading" }
+  | { readonly kind: "editing" }
+  | { readonly kind: "searching" }
+  | { readonly kind: "running-command" }
+  | { readonly kind: "delegating" }
+  | {
+      readonly kind: "tool";
+      readonly toolName: string;
+      readonly input: unknown;
+      /** Running label from `t3McpToolPresentation.ts`, e.g. "Reading a T3 thread". */
+      readonly label: string;
+    };
+
 /** `working` while a turn is on a message, `waiting` while only a thread it led to still runs. */
-export type BotWork = "working" | "waiting";
+export type BotWork =
+  | {
+      readonly state: "working";
+      readonly activity?: BotWorkActivity | undefined;
+    }
+  | {
+      readonly state: "waiting";
+      /** Running child thread ids on the bot's environment that this turn handed work to. */
+      readonly threads: readonly string[];
+    };
 
 type Run = Pick<
   OrchestrationV2Run,
@@ -343,19 +371,85 @@ type Run = Pick<
   | "usageLimitContinuationOfRunId"
 >;
 const ACTIVE: ReadonlySet<OrchestrationV2Run["status"]> = new Set([
-  "queued",
   "preparing",
   "starting",
   "running",
   "waiting",
 ]);
+const ACTIVE_ITEM: ReadonlySet<Item["status"]> = new Set(["pending", "running", "waiting"]);
+
+function activeRunActivity(rows: readonly Row[], active: Run): BotWorkActivity | undefined {
+  for (let index = rows.length - 1; index >= 0; index -= 1) {
+    const { item } = rows[index]!;
+    if (item.runId !== active.id) continue;
+    if (item.type === "assistant_message" && item.streaming) return undefined;
+    if (!ACTIVE_ITEM.has(item.status)) continue;
+    switch (item.type) {
+      case "compaction":
+        return { kind: "compacting" };
+      case "reasoning":
+        return { kind: "thinking" };
+      case "command_execution":
+        return { kind: "running-command" };
+      case "file_change":
+        return { kind: "editing" };
+      case "file_search":
+      case "web_search":
+        return { kind: "searching" };
+      case "subagent":
+        return { kind: "delegating" };
+      case "dynamic_tool": {
+        const definition = resolveT3McpToolDefinition(item.toolName, item.input);
+        if (definition !== null && item.toolName !== null) {
+          return {
+            kind: "tool",
+            toolName: item.toolName,
+            input: item.input,
+            label: `${definition.labels[1]} ${definition.labels[3]}`,
+          };
+        }
+        switch (
+          classifyToolActivity({
+            itemType: "dynamic_tool",
+            title: item.title ?? undefined,
+            data: {
+              ...(item.toolName === null ? {} : { toolName: item.toolName }),
+              input: item.input,
+            },
+          })
+        ) {
+          case "read":
+            return { kind: "reading" };
+          case "file_change":
+            return { kind: "editing" };
+          case "search":
+            return { kind: "searching" };
+          case "command":
+            return { kind: "running-command" };
+          case "other":
+            return undefined;
+        }
+      }
+      default:
+        continue;
+    }
+  }
+  return active.status === "preparing" || active.status === "starting"
+    ? { kind: "starting" }
+    : undefined;
+}
 
 /** What names the thread an item of a bot's turn gave work to, or null for any other item. */
 function handover(item: Item): string | null {
   if (item.type === "thread_created") return item.targetThreadId;
+  if (item.type === "subagent") return item.childThreadId;
   if (item.type !== "dynamic_tool") return null;
   const tool = resolveT3McpToolId(item.toolName);
-  return tool === "t3_thread_launch" || tool === "t3_thread_send"
+  return tool === "t3_thread_launch" ||
+    tool === "t3_thread_send" ||
+    tool === "delegate_task" ||
+    tool === "create_threads" ||
+    tool === "t3_thread_start"
     ? JSON.stringify([item.input, item.output])
     : null;
 }
@@ -414,9 +508,14 @@ export function botWork(input: {
         handed.set(threadId, { run: runId, place: threadUnder(sent) });
     }
   }
-  for (const { place } of handed.values()) if (place !== undefined) work.set(place, "waiting");
+  const activeRunIds = new Set<string>();
+  const workingPlaces: Array<{
+    readonly place: string;
+    readonly activity: BotWorkActivity | undefined;
+  }> = [];
   for (const active of runs) {
     if (!ACTIVE.has(active.status)) continue;
+    activeRunIds.add(active.id);
     // A turn that goes on after a restart was asked for by the one it continues.
     let run: Run | undefined = active;
     for (let steps = 0; run !== undefined && !topics.has(run.id) && steps < runs.length; steps++) {
@@ -425,8 +524,25 @@ export function botWork(input: {
         run.manualContinuationOfRunId ??
         run.usageLimitContinuationOfRunId;
       run = runs.find(({ id }) => id === before);
+      if (run !== undefined) activeRunIds.add(run.id);
     }
-    for (const topic of topics.get(run?.id ?? "") ?? []) work.set(topic, "working");
+    const place = places.get(run?.id ?? "") ?? [...(topics.get(run?.id ?? "") ?? [])][0];
+    if (place !== undefined) {
+      workingPlaces.push({ place, activity: activeRunActivity(rows, active) });
+    }
+  }
+  const waitingByPlace = new Map<string, string[]>();
+  for (const [threadId, { run, place }] of handed) {
+    if (place === undefined || activeRunIds.has(run)) continue;
+    const list = waitingByPlace.get(place);
+    if (list) list.push(threadId);
+    else waitingByPlace.set(place, [threadId]);
+  }
+  for (const [place, threads] of waitingByPlace) {
+    work.set(place, { state: "waiting", threads });
+  }
+  for (const { place, activity } of workingPlaces) {
+    work.set(place, activity === undefined ? { state: "working" } : { state: "working", activity });
   }
   return work;
 }

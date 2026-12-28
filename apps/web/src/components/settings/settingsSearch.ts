@@ -581,12 +581,7 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("bot notification privacy lock screen push text")],
     scope: "environment-defaults",
   },
-  {
-    id: "working-shelf",
-    title: msg("Working section"),
-    to: "/settings/general",
-    searchTerms: [msg("hide fold running monitoring threads inbox sidebar shelf")],
-  },
+  // microcode: Working section is always on in the web sidebar
   {
     id: "boring-sidebar",
     title: msg("Boring sidebar (group by project)"),

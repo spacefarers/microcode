@@ -433,7 +433,7 @@ import {
 } from "./threadFeedEndFollow";
 import { useMessageTimeFormatter } from "./useMessageTimeFormatter";
 import { BotHighlightLabel, botHighlightClassName, useBotHighlight } from "../../fork/BotHighlight"; // microcode
-import { BotMessageFooter, BotSourceMark } from "../../fork/BotChat"; // microcode
+import { BotMessageFooter, BotSourceMark, BotWorkStatus } from "../../fork/BotChat"; // microcode
 import { perfProbe, type PerfProbe } from "../development/perf-probe-hooks";
 
 // iOS interactive dismissal starts only once the finger reaches the keyboard, below the floating
@@ -2285,6 +2285,7 @@ const AssistantMessageRow = memo(function AssistantMessageRow(props: AssistantMe
           </Text>
         </View>
       ) : null}
+      <BotWorkStatus message={message} />
     </Animated.View>
   );
 
@@ -3145,6 +3146,8 @@ function renderFeedEntry(
               ) : null}
             </View>
           ) : null}
+          {/* microcode */}
+          <BotWorkStatus message={message} end />
         </View>
       );
     }

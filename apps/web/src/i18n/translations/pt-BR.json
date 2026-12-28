@@ -3637,6 +3637,7 @@
   "b20c254fc4f4c948": "Executando um subagente",
   "70e182db5b885c48": "Aguardando um comando",
   "fa2df246a03a7c18": "Executando um comando",
+  "aa518442e712cd3d": "Delegando uma tarefa filha",
   "026237597d7cf82d": "Aguardando um monitor",
   "40dd065b753f5977": "Executando um monitor",
   "e108919aa88baf5d": "Aguardando uma tarefa em segundo plano",
@@ -5649,6 +5650,9 @@
     ]
   ],
   "946012c2d263ccd3": "Pensando",
+  "3101d82c3f867428": "Lendo arquivos",
+  "e22183d8ec5178aa": "Editando arquivos",
+  "8ce187f7e3241f74": "Pesquisando",
   "e9425ec49c42b470": "Raciocínio",
   "547f96861c267f10": "Leu o arquivo",
   "7e2c9d593ebbeb07": [["path"], " e mais ", ["count"]],
@@ -6642,6 +6646,8 @@
   "8199deb7ae65312b": "Thread principal",
   "0e6e50ef4a7327bf": "Etapa da execução do workflow",
   "dbd3febb5f3e109a": "Abrir execução",
+  "4e11749d477daa23": "Iniciada por",
+  "8d7f717587d4fea0": "Abrir bot",
   "687716a9a272fdbc": ["Não foi possível baixar ", ["name"]],
   "42c2b330d1501e1d": "O anexo não está disponível.",
   "e4213495c52a2956": "Falha ao interromper o turno atual.",
@@ -8610,7 +8616,27 @@
   "95f022c48452dc26": "Erro desconhecido de remoção do IndexedDB",
   "209af684ae725118": "Erro desconhecido de cursor do IndexedDB",
   "3d972ff4e82a7a4a": "O armazenamento seguro do desktop não está disponível neste contexto do sistema.",
-  "5416f2a1863a0bed": "Aguardando uma thread que iniciou",
+  "98f320b3ed0538ec": "Aguardando uma thread que iniciou",
+  "d662b0aecf05ae9d": [
+    "Aguardando ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " +",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " mais"
+  ],
+  "9d892d8b20bb7879": [
+    "Aguardando ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "1b7c524fccf06537": "Precisa de você",
   "201ec95b9bcd4859": ["Instruções para ", ["bot"]],
   "fa8f95c395c173c3": "Adicione um projeto para iniciar um bot",
@@ -19284,7 +19310,6 @@
   "6a994710fa6038b8": "Notificações no app",
   "34e6a30e96e3a25c": "Agrupamento de projetos",
   "c1ad7ceaf68ebad5": "Ordem dos projetos",
-  "557a6e22489fb58d": "Seção Trabalhando",
   "c848e84ddf8a10e1": "Arquivar automaticamente threads inativas",
   "388f38e8ab00ab3f": "Manter threads com PR",
   "e51c6054153ffd0e": "Arquivar automaticamente threads mescladas",
@@ -19329,7 +19354,6 @@
   "d3fcfd3978110b84": "Redefinir o agrupamento de projetos para o padrão",
   "dc07aa37cbf0c321": "Agrupamento de projetos",
   "2d56fec612cd7754": "Redefinir a ordem dos projetos para o padrão",
-  "a5169b903d6a9126": "Redefinir a seção Trabalhando para o padrão",
   "3ab816eed991790d": "Confirmações",
   "4eb6ec087020ac5a": "Redefinir a confirmação ao desafixar para o padrão",
   "9bbc5272ef9e9c14": "Confirmar ao desafixar threads",
@@ -19459,9 +19483,8 @@
   "3476687eaa175b32": "Nightly",
   "0dde92a0e2d0258a": "Mais recente",
   "12e3dc09786b2676": "Mostra um aviso quando um bot precisa de você enquanto o app está em foco, e de outras threads quando todas as threads podem notificar você.",
-  "83ca942c7163904f": "Combina repositórios correspondentes entre ambientes.",
-  "609da998ca13521e": "Ordem dos projetos no seletor da barra lateral e na paleta de comandos.",
-  "b4c541137a76b351": "Agrupa as threads em andamento e em monitoramento em uma seção Trabalhando. Elas voltam ao topo da caixa de entrada quando precisam de você. A barra lateral sem graça do Labs não tem seção Trabalhando.",
+  "2a658467e1d601b3": "Combina repositórios correspondentes entre ambientes nas configurações do projeto e na paleta de comandos.",
+  "2b2d371481540d24": "Ordem dos projetos na paleta de comandos e nos grupos de projetos.",
   "e815f49e5abedcfd": "Pergunta antes de desafixar uma thread da seção de fixadas.",
   "84f3d2cefc8d2a74": "Pergunta antes de excluir uma thread e o histórico dela.",
   "ca169211b232a6c4": "Pergunta antes de fechar terminais e parar os processos em execução.",
@@ -21422,7 +21445,6 @@
   "0b5b4ad3390c93c1": "bot notificação push alarme urgente celular nível",
   "2c572a287b2f573b": "bot notificação silenciar silêncio não perturbe push alarme",
   "fb77b84e8784b0e5": "bot notificação privacidade tela bloqueada push texto",
-  "cac7d70a0cd22347": "ocultar agrupar em execução monitoramento threads caixa de entrada barra lateral prateleira",
   "743dda5e37bdd614": "beta pastas projeto árvore barra lateral clássica",
   "43eeee8c6cc810b8": "beta barra lateral sem graça pasta linhas várias linhas branch pull request detalhes",
   "87826b0c9c56666e": "ocultar chamadas de ferramentas comandos edições pesquisas registro de trabalho atividade chat silencioso zen só respostas finais",

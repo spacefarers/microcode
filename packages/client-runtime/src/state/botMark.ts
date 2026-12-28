@@ -1,6 +1,9 @@
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import { type EnvironmentId, type ScopedThreadRef, ThreadId } from "@t3tools/contracts";
+import type { BotWorkActivity } from "@t3tools/shared/fork/botChat";
 import { openBotQuestion } from "@t3tools/shared/fork/threadBots";
+import { type M, mSource, msg } from "gt-i18n";
 
+import { resolveWorkEntryToolPresentation } from "../work-log/presentation.ts";
 import type { EnvironmentThreadShell } from "./models.ts";
 import {
   hasUnseenCompletion,
@@ -81,4 +84,84 @@ export function runningThreads(
         : [],
     )
     .join("\n");
+}
+
+export const MAX_BOT_WAITING_LINKS = 3;
+
+/** Short human status text beside a bot's active-turn mark. */
+export function botWorkActivityLabel(
+  activity: BotWorkActivity | undefined,
+  resolve: M = mSource,
+): string {
+  if (activity === undefined) return resolve(msg("Working"));
+  switch (activity.kind) {
+    case "starting":
+      return resolve(msg("Starting"));
+    case "compacting":
+      return resolve(msg("Compacting context"));
+    case "thinking":
+      return resolve(msg("Thinking"));
+    case "reading":
+      return resolve(msg("Reading files"));
+    case "editing":
+      return resolve(msg("Editing files"));
+    case "searching":
+      return resolve(msg("Searching"));
+    case "running-command":
+      return resolve(msg("Running a command"));
+    case "delegating":
+      return resolve(msg("Delegating a child task"));
+    case "tool":
+      return (
+        resolveWorkEntryToolPresentation(
+          {
+            label: "",
+            toolTitle: activity.toolName,
+            toolData: { input: activity.input },
+            toolLifecycleStatus: "inProgress",
+          },
+          "inProgress",
+          resolve,
+        )?.displayName ?? activity.label
+      );
+  }
+}
+
+/**
+ * Resolves titles for `threadIds` on `environmentId`, preserving handover order and skipping
+ * unloaded or archived threads. Serialized as lines so atom selectors only re-render on changes.
+ */
+export function serializeBotWaitingThreads(
+  threads: readonly EnvironmentThreadShell[],
+  environmentId: EnvironmentId,
+  threadIds: readonly string[],
+): string {
+  if (threadIds.length === 0) return "";
+  const byId = new Map<string, string>();
+  for (const thread of threads) {
+    if (thread.environmentId === environmentId && thread.archivedAt === null) {
+      byId.set(thread.id, thread.title.trim());
+    }
+  }
+  const lines: string[] = [];
+  for (const id of threadIds) {
+    const title = byId.get(id);
+    if (title !== undefined) {
+      lines.push(`${id}\0${title.replaceAll("\n", " ")}`);
+    }
+  }
+  return lines.join("\n");
+}
+
+export function parseBotWaitingThreads(
+  serialized: string,
+): ReadonlyArray<{ readonly id: ThreadId; readonly title: string }> {
+  if (serialized === "") return [];
+  return serialized.split("\n").map((line) => {
+    const sep = line.indexOf("\0");
+    return {
+      id: ThreadId.make(line.slice(0, sep)),
+      title: line.slice(sep + 1),
+    };
+  });
 }

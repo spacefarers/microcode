@@ -8068,6 +8068,9 @@
   "8faa4d870b9d92cd": "Interrompido",
   "50961c67ff831d25": "Cancelado",
   "ca61934875e62c42": "Iniciando",
+  "3101d82c3f867428": "Lendo arquivos",
+  "e22183d8ec5178aa": "Editando arquivos",
+  "8ce187f7e3241f74": "Pesquisando",
   "4124c529476df32b": [["label"], " ", ["elapsed"]],
   "afb937fdab286709": [["label"], " em ", ["elapsed"]],
   "2e3539a242bc0579": "subagente",
@@ -8123,6 +8126,7 @@
   "b20c254fc4f4c948": "Executando um subagente",
   "70e182db5b885c48": "Aguardando um comando",
   "fa2df246a03a7c18": "Executando um comando",
+  "aa518442e712cd3d": "Delegando uma tarefa filha",
   "026237597d7cf82d": "Aguardando um monitor",
   "40dd065b753f5977": "Executando um monitor",
   "e108919aa88baf5d": "Aguardando uma tarefa em segundo plano",
@@ -10668,7 +10672,7 @@
   "8bac05ba4a2e72e0": ["Não foi possível migrar o catálogo local de conexões: ", ["cause"]],
   "fae7a198c6fa085d": ["Não foi possível carregar a identidade do dispositivo móvel: ", ["cause"]],
   "4a7775ae5fe46d1b": ["Ambientes ", ["feature"], " só estão disponíveis no app desktop."],
-  "5416f2a1863a0bed": "Aguardando uma thread que iniciou",
+  "9387a8ef7971f6fa": ["Iniciada por ", ["title"]],
   "4b4347a583a51a97": "Precisa de você",
   "0ac4469a7b43683d": "Mover para bot",
   "93809983349e46d3": "Tirar do bot",
@@ -12665,6 +12669,27 @@
   "f857fb59247dda45": "Mover esta conversa para outra máquina?",
   "6b2743e5e1d65c18": "Somente quem pode executar agentes nesta máquina pode mover a conversa ou recusar.",
   "8ecb601325fea12b": ["Abrir ", ["title"]],
+  "98f320b3ed0538ec": "Aguardando uma thread que iniciou",
+  "d662b0aecf05ae9d": [
+    "Aguardando ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " +",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " mais"
+  ],
+  "9d892d8b20bb7879": [
+    "Aguardando ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "d9209e3f3cade31a": ["Recarregar ", ["title"]],
   "12f0890f800baa7a": "Página indisponível",
   "481373fbd4042755": "Só uma sessão que gerencia o acesso aqui pode responder a isto.",

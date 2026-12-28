@@ -2,7 +2,12 @@ import { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts";
 import { botGroup, withBotQuestions } from "@t3tools/shared/fork/threadBots";
 import { expect, it } from "vite-plus/test";
 
-import { resolveBotMark } from "./botMark.ts";
+import {
+  botWorkActivityLabel,
+  parseBotWaitingThreads,
+  resolveBotMark,
+  serializeBotWaitingThreads,
+} from "./botMark.ts";
 import type { EnvironmentThreadShell } from "./models.ts";
 
 const VISITED = "2026-04-10T10:00:00.000Z";
@@ -52,4 +57,58 @@ it("keeps showing an open question whatever the person writes and the bot does m
   });
   expect(mark([asking([question])])).toBe("question");
   expect(mark([asking([])])).toBe("status");
+});
+
+it("resolves short labels from shared activity descriptors and T3 MCP tool definitions", () => {
+  expect(botWorkActivityLabel(undefined)).toBe("Working");
+  expect(botWorkActivityLabel({ kind: "thinking" })).toBe("Thinking");
+  expect(botWorkActivityLabel({ kind: "compacting" })).toBe("Compacting context");
+  expect(
+    botWorkActivityLabel({
+      kind: "tool",
+      toolName: "mcp__t3-code__t3_thread_read",
+      input: { threadId: "worker" },
+      label: "Reading a T3 thread",
+    }),
+  ).toBe("Reading a T3 thread");
+  expect(
+    botWorkActivityLabel({
+      kind: "tool",
+      toolName: "mcp__t3-code__wake_me",
+      input: { at: "2026-04-10T12:00:00Z" },
+      label: "Setting the next wake",
+    }),
+  ).toBe("Setting the next wake");
+});
+
+it("serializes loaded non-archived waiting threads in handover order for the bot's environment", () => {
+  const envA = EnvironmentId.make("env-a");
+  const envB = EnvironmentId.make("env-b");
+  const thread = (
+    id: string,
+    title: string,
+    environmentId = envA,
+    archivedAt: string | null = null,
+  ) =>
+    ({
+      ...shell(id),
+      title,
+      environmentId,
+      archivedAt,
+    }) as EnvironmentThreadShell;
+
+  const serialized = serializeBotWaitingThreads(
+    [
+      thread("w2", "Slurm check"),
+      thread("w1", "Fix eval runners"),
+      thread("w-remote", "Other box", envB),
+      thread("w-archived", "Old work", envA, VISITED),
+    ],
+    envA,
+    ["w1", "w-remote", "w-archived", "w-missing", "w2"],
+  );
+  expect(parseBotWaitingThreads(serialized)).toEqual([
+    { id: ThreadId.make("w1"), title: "Fix eval runners" },
+    { id: ThreadId.make("w2"), title: "Slurm check" },
+  ]);
 });

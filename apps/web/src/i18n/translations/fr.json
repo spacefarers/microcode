@@ -3660,6 +3660,7 @@
   "b20c254fc4f4c948": "Exécution d’un sous-agent",
   "70e182db5b885c48": "En attente d’une commande",
   "fa2df246a03a7c18": "Exécution d’une commande",
+  "aa518442e712cd3d": "Délégation d’une tâche enfant",
   "026237597d7cf82d": "En attente d’un moniteur",
   "40dd065b753f5977": "Exécution d’un moniteur",
   "e108919aa88baf5d": "En attente d’une tâche en arrière-plan",
@@ -5672,6 +5673,9 @@
     ]
   ],
   "946012c2d263ccd3": "Réflexion",
+  "3101d82c3f867428": "Lecture de fichiers",
+  "e22183d8ec5178aa": "Modification de fichiers",
+  "8ce187f7e3241f74": "Recherche",
   "e9425ec49c42b470": "Réflexion",
   "547f96861c267f10": "Fichier lu",
   "7e2c9d593ebbeb07": [["path"], " et ", ["count"], " de plus"],
@@ -6683,6 +6687,8 @@
   "8199deb7ae65312b": "Fil parent",
   "0e6e50ef4a7327bf": "Étape de l’exécution du workflow",
   "dbd3febb5f3e109a": "Ouvrir l’exécution",
+  "4e11749d477daa23": "Lancé par",
+  "8d7f717587d4fea0": "Ouvrir le bot",
   "687716a9a272fdbc": ["Impossible de télécharger ", ["name"]],
   "42c2b330d1501e1d": "La pièce jointe est indisponible.",
   "e4213495c52a2956": "Échec de l’interruption du tour en cours.",
@@ -8632,7 +8638,27 @@
   "95f022c48452dc26": "Erreur de suppression IndexedDB inconnue",
   "209af684ae725118": "Erreur de curseur IndexedDB inconnue",
   "3d972ff4e82a7a4a": "Le stockage sécurisé de l’app desktop n’est pas disponible dans ce contexte système.",
-  "5416f2a1863a0bed": "En attente d’un fil qu’il a lancé",
+  "98f320b3ed0538ec": "En attente d’un fil qu’il a lancé",
+  "d662b0aecf05ae9d": [
+    "En attente de ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " +",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " autres"
+  ],
+  "9d892d8b20bb7879": [
+    "En attente de ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "1b7c524fccf06537": "Attend ta réponse",
   "201ec95b9bcd4859": ["Instructions pour ", ["bot"]],
   "fa8f95c395c173c3": "Ajoutez un projet pour y lancer un bot",
@@ -19362,7 +19388,6 @@
   "6a994710fa6038b8": "Notifications dans l’app",
   "34e6a30e96e3a25c": "Regroupement des projets",
   "c1ad7ceaf68ebad5": "Ordre des projets",
-  "557a6e22489fb58d": "Section En cours",
   "c848e84ddf8a10e1": "Archiver automatiquement les fils inactifs",
   "388f38e8ab00ab3f": "Garder les fils avec une PR",
   "e51c6054153ffd0e": "Archiver automatiquement les fils fusionnés",
@@ -19407,7 +19432,6 @@
   "d3fcfd3978110b84": "Réinitialiser le regroupement des projets à la valeur par défaut",
   "dc07aa37cbf0c321": "Regroupement des projets",
   "2d56fec612cd7754": "Réinitialiser l’ordre des projets à la valeur par défaut",
-  "a5169b903d6a9126": "Réinitialiser la section En cours à la valeur par défaut",
   "3ab816eed991790d": "Confirmations",
   "4eb6ec087020ac5a": "Réinitialiser la confirmation avant de désépingler à la valeur par défaut",
   "9bbc5272ef9e9c14": "Confirmer avant de désépingler un fil",
@@ -19537,9 +19561,8 @@
   "3476687eaa175b32": "Nightly",
   "0dde92a0e2d0258a": "Dernière",
   "12e3dc09786b2676": "Affiche une notification dans l’app quand un bot a besoin de vous pendant que l’app est active, et pour les autres fils quand tous les fils peuvent vous notifier.",
-  "83ca942c7163904f": "Regroupe les dépôts identiques de tous les environnements.",
-  "609da998ca13521e": "Ordre des projets dans le sélecteur de la barre latérale et dans la palette de commandes.",
-  "b4c541137a76b351": "Regroupe les fils en cours et en surveillance dans une section En cours. Ils reviennent en haut de la boîte de réception quand ils ont besoin de vous. La barre latérale classique de Labs n’a pas de section En cours.",
+  "2a658467e1d601b3": "Regroupe les dépôts identiques de tous les environnements dans les réglages des projets et la palette de commandes.",
+  "2b2d371481540d24": "Ordre des projets dans la palette de commandes et les groupes de projets.",
   "e815f49e5abedcfd": "Demande confirmation avant de désépingler un fil.",
   "84f3d2cefc8d2a74": "Demande confirmation avant de supprimer un fil et son historique de discussion.",
   "ca169211b232a6c4": "Demander avant de fermer des terminaux et d’arrêter leurs processus en cours.",
@@ -21522,7 +21545,6 @@
   "0b5b4ad3390c93c1": "bot notification push alarme urgent téléphone niveau",
   "2c572a287b2f573b": "bot notification silence sourdine ne pas déranger push alarme",
   "fb77b84e8784b0e5": "bot notification confidentialité écran verrouillé push texte",
-  "cac7d70a0cd22347": "masquer regrouper en cours surveillance fils boîte de réception barre latérale étagère",
   "743dda5e37bdd614": "bêta dossiers arborescence de projets barre latérale classique",
   "43eeee8c6cc810b8": "bêta barre latérale classique lignes de dossier multiligne branche détails pull request",
   "87826b0c9c56666e": "masquer appels d’outils commandes modifications recherches journal de travail activité discussion silencieuse zen réponses finales uniquement",

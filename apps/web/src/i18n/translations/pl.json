@@ -4311,6 +4311,7 @@
   "b20c254fc4f4c948": "Działa subagent",
   "70e182db5b885c48": "Oczekiwanie na polecenie",
   "fa2df246a03a7c18": "Wykonywanie polecenia",
+  "aa518442e712cd3d": "Delegowanie zadania podrzędnego",
   "026237597d7cf82d": "Oczekiwanie na monitor",
   "40dd065b753f5977": "Działa monitor",
   "e108919aa88baf5d": "Oczekiwanie na zadanie w tle",
@@ -6354,6 +6355,9 @@
     ]
   ],
   "946012c2d263ccd3": "Myślenie",
+  "3101d82c3f867428": "Czytanie plików",
+  "e22183d8ec5178aa": "Edytowanie plików",
+  "8ce187f7e3241f74": "Wyszukiwanie",
   "e9425ec49c42b470": "Myśl",
   "547f96861c267f10": "Odczytano plik",
   "7e2c9d593ebbeb07": [["path"], " +", ["count"], " więcej"],
@@ -7370,6 +7374,8 @@
   "8199deb7ae65312b": "Wątek nadrzędny",
   "0e6e50ef4a7327bf": "Krok uruchomienia przepływu pracy",
   "dbd3febb5f3e109a": "Otwórz uruchomienie",
+  "4e11749d477daa23": "Uruchomiony przez",
+  "8d7f717587d4fea0": "Otwórz bota",
   "687716a9a272fdbc": ["Nie udało się pobrać ", ["name"]],
   "42c2b330d1501e1d": "Załącznik jest niedostępny.",
   "e4213495c52a2956": "Nie udało się przerwać bieżącej tury.",
@@ -9525,7 +9531,27 @@
   "95f022c48452dc26": "Nieznany błąd usuwania IndexedDB",
   "209af684ae725118": "Nieznany błąd kursora IndexedDB",
   "3d972ff4e82a7a4a": "Bezpieczny magazyn desktopa jest niedostępny w tym kontekście systemowym.",
-  "5416f2a1863a0bed": "Czeka na wątek, który uruchomił",
+  "98f320b3ed0538ec": "Czeka na wątek, który uruchomił",
+  "d662b0aecf05ae9d": [
+    "Czeka na ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " +",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " więcej"
+  ],
+  "9d892d8b20bb7879": [
+    "Czeka na ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "1b7c524fccf06537": "Czeka na ciebie",
   "201ec95b9bcd4859": ["Instrukcje dla: ", ["bot"]],
   "fa8f95c395c173c3": "Dodaj projekt, w którym uruchomisz bota",
@@ -20761,7 +20787,6 @@
   "6a994710fa6038b8": "Powiadomienia w aplikacji",
   "34e6a30e96e3a25c": "Grupowanie projektów",
   "c1ad7ceaf68ebad5": "Kolejność projektów",
-  "557a6e22489fb58d": "Sekcja robocza",
   "c848e84ddf8a10e1": "Automatyczna archiwizacja nieaktywnych wątków",
   "388f38e8ab00ab3f": "Zostawiaj wątki z pull requestem",
   "e51c6054153ffd0e": "Automatyczna archiwizacja scalonych wątków",
@@ -20806,7 +20831,6 @@
   "d3fcfd3978110b84": "Zresetuj grupowanie projektów do domyślnego",
   "dc07aa37cbf0c321": "Grupowanie projektów",
   "2d56fec612cd7754": "Zresetuj kolejność projektów do domyślnej",
-  "a5169b903d6a9126": "Zresetuj sekcję roboczą do domyślnej",
   "3ab816eed991790d": "Potwierdzenia",
   "4eb6ec087020ac5a": "Zresetuj potwierdzenie odpięcia do domyślnego",
   "9bbc5272ef9e9c14": "Potwierdzaj odpinanie wątków",
@@ -20936,9 +20960,8 @@
   "3476687eaa175b32": "Nightly",
   "0dde92a0e2d0258a": "Najnowsza",
   "12e3dc09786b2676": "Pokazuj powiadomienie w aplikacji, gdy bot Cię potrzebuje, a ta aplikacja ma fokus, a także dla pozostałych wątków, gdy wszystkie wątki mogą Cię powiadamiać.",
-  "83ca942c7163904f": "Łącz pasujące repozytoria między środowiskami.",
-  "609da998ca13521e": "Kolejność projektów w selektorze projektów na pasku bocznym i palecie poleceń.",
-  "b4c541137a76b351": "Zwiń wątki robocze i monitorowane do sekcji roboczej. Wracają na górę skrzynki odbiorczej, gdy potrzebują Cię. Nudny pasek boczny w Laboratorium nie ma sekcji roboczej.",
+  "2a658467e1d601b3": "Łącz pasujące repozytoria między środowiskami w ustawieniach projektów i palecie poleceń.",
+  "2b2d371481540d24": "Kolejność projektów w palecie poleceń i grupach projektów.",
   "e815f49e5abedcfd": "Pytaj przed odpięciem wątku z sekcji przypiętych.",
   "84f3d2cefc8d2a74": "Pytaj przed usunięciem wątku i jego historii czatu.",
   "ca169211b232a6c4": "Pytaj przed zamknięciem terminali i zatrzymaniem ich działających procesów.",
@@ -22964,7 +22987,6 @@
   "0b5b4ad3390c93c1": "bot powiadomienie push alarm pilne telefon poziom",
   "2c572a287b2f573b": "bot powiadomienie wycisz cisza nie przeszkadzać push alarm",
   "fb77b84e8784b0e5": "bot powiadomienie prywatność ekran blokady push tekst",
-  "cac7d70a0cd22347": "ukryj zwiń uruchomione monitorowane wątki skrzynka panel boczny półka",
   "743dda5e37bdd614": "beta foldery drzewo projektu klasyczny panel boczny",
   "43eeee8c6cc810b8": "beta nudny panel boczny foldery wiersze wielolinijkowe gałąź pull request szczegóły",
   "87826b0c9c56666e": "ukryj wywołania narzędzi komendy edycje wyszukiwania dziennik pracy aktywność cichy czat zen tylko ostateczne odpowiedzi",

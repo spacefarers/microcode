@@ -156,8 +156,8 @@ it("shows every message in the order it was written, whichever message it answer
     "Result: Built.",
   ]);
   // The ring stands under the newest message of what is worked on, where the answer will come.
-  expect([...workByNewest(flat, new Map([["asked:Build it", "working"]]))]).toEqual([
-    ["said:Result: Built.", "working"],
+  expect([...workByNewest(flat, new Map([["asked:Build it", { state: "working" }]]))]).toEqual([
+    ["said:Result: Built.", { state: "working" }],
   ]);
 });
 
@@ -194,9 +194,92 @@ describe("what still goes on", () => {
   const before = "1969-12-31T23:59:00.000Z worker";
 
   it("works while a turn is on it, and not once that ended in any way", () => {
-    expect(work([question], [{ id: "run-1", status: "running" }])).toEqual({ [root]: "working" });
-    for (const status of ["completed", "interrupted", "failed", "cancelled"])
+    expect(work([question], [{ id: "run-1", status: "running" }])).toEqual({
+      [root]: { state: "working" },
+    });
+    for (const status of ["queued", "completed", "interrupted", "failed", "cancelled"])
       expect(work([question], [{ id: "run-1", status }])).toEqual({});
+  });
+
+  it("keeps one active-turn mark across steers, mid-turn replies, restarts, and queued messages", () => {
+    const steer = asks("Use eval runners", undefined, "steer");
+    const steerId = MessageId.make("asked:Use eval runners");
+    const pendingSteer = { ...steer, status: "pending" } as OrchestrationV2TurnItem;
+    const reply = says("On it.", { sent: true });
+    const replyId = MessageId.make("said:On it.");
+    const queued = {
+      ...asks("And check logs"),
+      runId: RunId.make("run-2"),
+    } as OrchestrationV2TurnItem;
+
+    // Read steer: single mark moves to the steer (the duplicate-spinner screenshot case).
+    expect(work([question, steer], [{ id: "run-1", status: "running" }])).toEqual({
+      [steerId]: { state: "working" },
+    });
+    // Unread steer: single mark stays on the message the bot has actually read.
+    expect(work([question, pendingSteer], [{ id: "run-1", status: "running" }])).toEqual({
+      [root]: { state: "working" },
+    });
+    // Mid-turn bot reply: single mark moves onto the bot's reply.
+    expect(work([question, reply], [{ id: "run-1", status: "running" }])).toEqual({
+      [replyId]: { state: "working" },
+    });
+    // Restart continuation after a read steer keeps the single mark on the steer.
+    expect(
+      work(
+        [question, steer],
+        [
+          { id: "run-1", status: "cancelled" },
+          { id: "run-2", status: "running", restartContinuationOfRunId: "run-1" },
+        ],
+      ),
+    ).toEqual({ [steerId]: { state: "working" } });
+    // Queued follow-up gets no mark while the running turn keeps its own.
+    expect(
+      work(
+        [question, queued],
+        [
+          { id: "run-1", status: "running" },
+          { id: "run-2", status: "queued" },
+        ],
+      ),
+    ).toEqual({ [root]: { state: "working" } });
+    // Launching a worker earlier in the active turn does not add a second waiting mark after a steer.
+    expect(work([question, launch, steer], [{ id: "run-1", status: "running" }], [before])).toEqual(
+      { [steerId]: { state: "working" } },
+    );
+  });
+
+  it("derives short semantic activity from the active run's in-progress item", () => {
+    const thinking = item({ type: "reasoning", status: "running", text: "..." });
+    const reading = item({
+      type: "dynamic_tool",
+      status: "running",
+      toolName: "mcp__t3-code__t3_thread_read",
+      input: { threadId: "worker" },
+    });
+    const compacting = item({ type: "compaction", status: "running" });
+
+    expect(work([question], [{ id: "run-1", status: "starting" }])).toEqual({
+      [root]: { state: "working", activity: { kind: "starting" } },
+    });
+    expect(work([question, thinking], [{ id: "run-1", status: "running" }])).toEqual({
+      [root]: { state: "working", activity: { kind: "thinking" } },
+    });
+    expect(work([question, thinking, reading], [{ id: "run-1", status: "running" }])).toEqual({
+      [root]: {
+        state: "working",
+        activity: {
+          kind: "tool",
+          toolName: "mcp__t3-code__t3_thread_read",
+          input: { threadId: "worker" },
+          label: "Reading a T3 thread",
+        },
+      },
+    });
+    expect(work([question, compacting], [{ id: "run-1", status: "running" }])).toEqual({
+      [root]: { state: "working", activity: { kind: "compacting" } },
+    });
   });
 
   it("goes on with the turn that continues it, and with a thread's report", () => {
@@ -209,15 +292,42 @@ describe("what still goes on", () => {
           { ...next, restartContinuationOfRunId: "run-1" },
         ],
       ),
-    ).toEqual({ [root]: "working" });
+    ).toEqual({ [root]: { state: "working" } });
     expect(
       work([question], [next], [], [{ role: "user", runId: "run-2", chat: { replyTo: root } }]),
-    ).toEqual({ [root]: "working" });
+    ).toEqual({ [root]: { state: "working" } });
   });
 
-  it("waits only while a thread runs the turn it was given", () => {
+  it("waits only while a thread runs the turn it was given, including delegated children", () => {
     const done = [{ id: "run-1", status: "completed" }];
-    expect(work([question, launch], done, [before])).toEqual({ [root]: "waiting" });
+    const delegated = item({
+      type: "dynamic_tool",
+      toolName: "mcp__t3-code__delegate_task",
+      input: { task: "Review" },
+      output: { structuredContent: { childThreadId: "child-1" } },
+    });
+    const subagent = item({
+      type: "subagent",
+      subagentId: "node-1",
+      origin: "app_owned",
+      driver: "claude",
+      providerInstanceId: "claude",
+      childThreadId: ThreadId.make("child-2"),
+      prompt: "Check logs",
+      result: null,
+    });
+    expect(work([question, launch], done, [before])).toEqual({
+      [root]: { state: "waiting", threads: ["worker"] },
+    });
+    expect(
+      work([question, launch, delegated, subagent], done, [
+        before,
+        "1969-12-31T23:59:00.000Z child-1",
+        "1969-12-31T23:59:00.000Z child-2",
+      ]),
+    ).toEqual({
+      [root]: { state: "waiting", threads: ["worker", "child-1", "child-2"] },
+    });
     expect(work([question, launch], done, ["1970-01-01T01:00:00.000Z worker"])).toEqual({});
     expect(work([question, launch], done, ["1969-12-31T23:59:00.000Z other"])).toEqual({});
   });

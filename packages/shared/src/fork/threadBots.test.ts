@@ -8,6 +8,7 @@ import {
   botGroup,
   botMain,
   botMenu,
+  botParentChat,
   isHiddenPrimaryBot,
   launchedByBot,
   listBots,
@@ -137,4 +138,40 @@ it("hides only the top-level bot when enabled, keeping launched threads and othe
   expect(isHiddenPrimaryBot({ group: launched }, true)).toBe(false);
   expect(isHiddenPrimaryBot({ group: other }, true)).toBe(false);
   expect(isHiddenPrimaryBot({ group: { id: "plain", name: PRIMARY_BOT_NAME } }, true)).toBe(false);
+});
+
+it("finds a launched worker's owning bot chat only when loaded, live, and in the same environment", () => {
+  const bot = botGroup("Eval Bot")!;
+  const workerGroup = launchedByBot(bot);
+  const mainOld = {
+    id: "bot-1",
+    environmentId: "env-a",
+    createdAt: "2026-01-01",
+    archivedAt: null,
+    group: bot,
+  };
+  const mainNew = {
+    id: "bot-2",
+    environmentId: "env-a",
+    createdAt: "2026-01-02",
+    archivedAt: null,
+    group: bot,
+  };
+  const worker = {
+    id: "worker-1",
+    environmentId: "env-a",
+    createdAt: "2026-01-03",
+    archivedAt: null,
+    group: workerGroup,
+  };
+  const remoteMain = { ...mainOld, id: "bot-remote", environmentId: "env-b" };
+  const archivedMain = { ...mainOld, id: "bot-archived", archivedAt: "2026-01-04" };
+  const otherWorker = { ...worker, id: "worker-2", createdAt: "2026-01-01" };
+
+  expect(botParentChat(worker, [mainNew, mainOld, worker, remoteMain])).toBe(mainOld);
+  expect(botParentChat(mainOld, [mainOld, worker])).toBeUndefined();
+  expect(botParentChat(worker, [worker, otherWorker])).toBeUndefined();
+  expect(botParentChat(worker, [worker, remoteMain])).toBeUndefined();
+  expect(botParentChat(worker, [worker, archivedMain])).toBeUndefined();
+  expect(botParentChat({ ...worker, group: null }, [mainOld])).toBeUndefined();
 });

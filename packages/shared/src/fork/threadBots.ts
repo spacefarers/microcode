@@ -83,6 +83,47 @@ export function botMain<T extends Grouped & { readonly createdAt: string }>(
   return byAge.find((thread) => thread.group?.launched !== true) ?? byAge[0];
 }
 
+/**
+ * The owning bot's conversation for a bot-launched worker thread in the same environment, or
+ * undefined when the worker has no loaded non-deleted bot chat here.
+ */
+export function botParentChat<
+  T extends Grouped & {
+    readonly id: string;
+    readonly environmentId?: string | undefined;
+    readonly createdAt: string;
+    readonly archivedAt?: string | null | undefined;
+  },
+>(
+  worker:
+    | (Grouped & {
+        readonly id: string;
+        readonly environmentId?: string | undefined;
+      })
+    | null
+    | undefined,
+  threads: readonly T[],
+): T | undefined {
+  if (!worker || !isBotGroup(worker.group) || worker.group.launched !== true) return undefined;
+  const groupId = worker.group.id;
+  let oldest: T | undefined;
+  for (const candidate of threads) {
+    if (
+      candidate.id === worker.id ||
+      candidate.environmentId !== worker.environmentId ||
+      candidate.archivedAt != null ||
+      !isBotChat(candidate) ||
+      candidate.group?.id !== groupId
+    ) {
+      continue;
+    }
+    if (oldest === undefined || candidate.createdAt.localeCompare(oldest.createdAt) < 0) {
+      oldest = candidate;
+    }
+  }
+  return oldest;
+}
+
 /** The group of a thread the bot starts. The bot's instructions are for its main thread alone. */
 export const launchedByBot = ({
   instructions: _,

@@ -173,7 +173,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/mobile/src/features/cloud/CloudAuthProvider.tsx`                                 | M      | Clerk SDK telemetry off                                                                                                           |
 | `apps/mobile/src/features/observability/{observe.ts,ConnectionTracesSwitch.tsx}`       | M      | Crash reports and connection traces never sent; switches hidden                                                                   |
 | `apps/web/src/components/onboarding/WelcomePage.tsx`                                   | M      | No telemetry notice; the phone QR opens TestFlight, iPhone only                                                                   |
-| `apps/web/src/components/settings/SettingsPanels.tsx`                                  | M      | States that no usage data is collected; Microcode default theme; hold-to-quit copy                                                |
+| `apps/web/src/components/settings/SettingsPanels.tsx`                                  | M      | States that no usage data is collected; Microcode default theme; hold-to-quit copy; drops dead Working toggle                     |
 | `scripts/fork/check-no-phone-home.ts`                                                  | A      | Fails builds whose output names a denylisted endpoint                                                                             |
 | `docs/user/{telemetry,faq}.md`                                                         | M      | Fork privacy statement and self-hosted relay                                                                                      |
 | `docs/internals/08_product-analytics.md`                                               | M      | Fork note above upstream's analytics docs                                                                                         |
@@ -310,35 +310,35 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 
 ### Naming
 
-| Path                                                                                                                                                      | Change | Reason                                                                                                         |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | -------------------------------------------------------------------------------------------------------------- |
-| `apps/desktop/gnome-extension/*`                                                                                                                          | M      | The GNOME capture extension carries Microcode's uuid, bus name and client ids, beside T3 Code's                |
-| `apps/desktop/src/fork/gnomeCaptureIdentity.ts`                                                                                                           | A      | Derives the GNOME extension's ids from productIdentity; its test keeps the raw JS in step                      |
-| `apps/desktop/src/backend/DesktopBackendRecoveryDirectory.ts`                                                                                             | M      | Recovery records live in a Microcode folder, not T3 Code's                                                     |
-| `apps/desktop/src/{backend/DesktopHomeOwner,wsl/DesktopWslBackend}.ts`                                                                                    | M      | Recovery hints name the fork's installer, never `npx t3`                                                       |
-| `apps/desktop/src/shell/DesktopShellEnvironment.ts`                                                                                                       | M      | Recognizes Microcode AppImage mounts on PATH                                                                   |
-| `apps/mobile/modules/t3-native-controls/ios/{T3NativeControlsModule,T3NativeImageViewer}.swift`                                                           | M      | Native permission and save copy names Microcode (Swift cannot import productIdentity; a test keeps it in step) |
-| `apps/mobile/modules/t3-composer-editor/{ios/T3ComposerEditorModule.swift,android/src/main/java/expo/modules/t3composereditor/T3ComposerEditorModule.kt}` | M      | Composer native copy names Microcode; detects `t3-thread://v2/`, `micro-thread://v2/` and hosted thread links  |
-| `apps/mobile/src/features/settings/{SettingsThreadRowsRouteScreen,appearance/components/AppearancePreviews,components/BranchNamingSettings}.tsx`          | M      | Settings previews and branch examples use fork samples and the default prefix                                  |
-| `apps/server/src/bin.ts`                                                                                                                                  | M      | The Linux process name is `microcode`, not `t3`                                                                |
-| `apps/server/src/{serverOwnership,cli/pair}.ts`                                                                                                           | M      | Ownership and version-mismatch hints use `microcode`, never `npx t3`                                           |
-| `apps/server/src/{mcp/McpHttpServer,provider/CodexAuthCallbackPage}.ts`                                                                                   | M      | Product name in MCP and sign-in copy; a bot's conversation gets group tools with Thread groups off             |
-| `apps/server/src/preview/ServerBrowserStream.ts`                                                                                                          | M      | Browser setup hint runs `microcode`, never `npx t3`                                                            |
-| `packages/client-runtime/src/preview/serverBrowserStream.ts`                                                                                              | M      | Browser setup hint runs `microcode`, never `npx t3`                                                            |
-| `apps/server/src/process/agentScope.ts`                                                                                                                   | M      | systemd slices and scopes named after the fork's service                                                       |
-| `apps/server/src/{peer/handoff/HandoffGit,vcs/GitVcsDriver}.ts`                                                                                           | M      | Commits written to users' repos carry Microcode's identity                                                     |
-| `packages/source-control-github/src/server/githubStackRebase.ts`                                                                                          | M      | Stack-rebase commits carry Microcode's identity                                                                |
-| `packages/shared/src/fork/{commitIdentity,docsUrl,cliInstall,previewSamples}.ts`                                                                          | A      | Fork commit identity, docs links, installer command and settings preview samples                               |
-| `apps/web/src/components/settings/{MultipleAccountsNote.tsx,settingsSearch.ts}`                                                                           | M      | Help links open the fork's docs; command search names the fork's CLI; no Scheduled tasks page                  |
-| `apps/web/src/components/workflows/WorkflowInbox.tsx`                                                                                                     | M      | Help link opens the fork's docs                                                                                |
-| `packages/contracts/src/environmentHttp.ts`                                                                                                               | M      | Troubleshooting links open the fork's docs                                                                     |
-| `apps/web/src/versionSkew.ts`                                                                                                                             | M      | Manual update commands use the fork's CLI or installer, never an npm runner; compares fork build numbers       |
-| `packages/client-runtime/src/githubStarPrompt.ts`                                                                                                         | M      | No GitHub star prompt; the fork's repository is private                                                        |
-| `packages/client-runtime/src/threadRowPreviewThreads.ts`                                                                                                  | M      | Settings previews show fork sample names                                                                       |
-| `packages/contracts/src/t3ProjectFile.ts`                                                                                                                 | M      | New t3.json files point `$schema` at the fork's web app; settle script descriptions say archive                |
-| `scripts/fork/write-project-schema.ts`                                                                                                                    | A      | Writes the t3.json schema into the web build the release deploys                                               |
-| `packages/shared/src/{git,paletteSearch}.ts`                                                                                                              | M      | Default branch prefix `microcode`; legacy t3 branches still recognized                                         |
-| `skills/t3-workflows/SKILL.md`                                                                                                                            | M      | The workflow skill uses `microcode` and `~/.microcode`                                                         |
+| Path                                                                                                                                                      | Change | Reason                                                                                                               |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------- |
+| `apps/desktop/gnome-extension/*`                                                                                                                          | M      | The GNOME capture extension carries Microcode's uuid, bus name and client ids, beside T3 Code's                      |
+| `apps/desktop/src/fork/gnomeCaptureIdentity.ts`                                                                                                           | A      | Derives the GNOME extension's ids from productIdentity; its test keeps the raw JS in step                            |
+| `apps/desktop/src/backend/DesktopBackendRecoveryDirectory.ts`                                                                                             | M      | Recovery records live in a Microcode folder, not T3 Code's                                                           |
+| `apps/desktop/src/{backend/DesktopHomeOwner,wsl/DesktopWslBackend}.ts`                                                                                    | M      | Recovery hints name the fork's installer, never `npx t3`                                                             |
+| `apps/desktop/src/shell/DesktopShellEnvironment.ts`                                                                                                       | M      | Recognizes Microcode AppImage mounts on PATH                                                                         |
+| `apps/mobile/modules/t3-native-controls/ios/{T3NativeControlsModule,T3NativeImageViewer}.swift`                                                           | M      | Native permission and save copy names Microcode (Swift cannot import productIdentity; a test keeps it in step)       |
+| `apps/mobile/modules/t3-composer-editor/{ios/T3ComposerEditorModule.swift,android/src/main/java/expo/modules/t3composereditor/T3ComposerEditorModule.kt}` | M      | Composer native copy names Microcode; detects `t3-thread://v2/`, `micro-thread://v2/` and hosted thread links        |
+| `apps/mobile/src/features/settings/{SettingsThreadRowsRouteScreen,appearance/components/AppearancePreviews,components/BranchNamingSettings}.tsx`          | M      | Settings previews and branch examples use fork samples and the default prefix                                        |
+| `apps/server/src/bin.ts`                                                                                                                                  | M      | The Linux process name is `microcode`, not `t3`                                                                      |
+| `apps/server/src/{serverOwnership,cli/pair}.ts`                                                                                                           | M      | Ownership and version-mismatch hints use `microcode`, never `npx t3`                                                 |
+| `apps/server/src/{mcp/McpHttpServer,provider/CodexAuthCallbackPage}.ts`                                                                                   | M      | Product name in MCP and sign-in copy; a bot's conversation gets group tools with Thread groups off                   |
+| `apps/server/src/preview/ServerBrowserStream.ts`                                                                                                          | M      | Browser setup hint runs `microcode`, never `npx t3`                                                                  |
+| `packages/client-runtime/src/preview/serverBrowserStream.ts`                                                                                              | M      | Browser setup hint runs `microcode`, never `npx t3`                                                                  |
+| `apps/server/src/process/agentScope.ts`                                                                                                                   | M      | systemd slices and scopes named after the fork's service                                                             |
+| `apps/server/src/{peer/handoff/HandoffGit,vcs/GitVcsDriver}.ts`                                                                                           | M      | Commits written to users' repos carry Microcode's identity                                                           |
+| `packages/source-control-github/src/server/githubStackRebase.ts`                                                                                          | M      | Stack-rebase commits carry Microcode's identity                                                                      |
+| `packages/shared/src/fork/{commitIdentity,docsUrl,cliInstall,previewSamples}.ts`                                                                          | A      | Fork commit identity, docs links, installer command and settings preview samples                                     |
+| `apps/web/src/components/settings/{MultipleAccountsNote.tsx,settingsSearch.ts}`                                                                           | M      | Help links open the fork's docs; command search names the fork's CLI; no Scheduled tasks page or dead Working toggle |
+| `apps/web/src/components/workflows/WorkflowInbox.tsx`                                                                                                     | M      | Help link opens the fork's docs                                                                                      |
+| `packages/contracts/src/environmentHttp.ts`                                                                                                               | M      | Troubleshooting links open the fork's docs                                                                           |
+| `apps/web/src/versionSkew.ts`                                                                                                                             | M      | Manual update commands use the fork's CLI or installer, never an npm runner; compares fork build numbers             |
+| `packages/client-runtime/src/githubStarPrompt.ts`                                                                                                         | M      | No GitHub star prompt; the fork's repository is private                                                              |
+| `packages/client-runtime/src/threadRowPreviewThreads.ts`                                                                                                  | M      | Settings previews show fork sample names                                                                             |
+| `packages/contracts/src/t3ProjectFile.ts`                                                                                                                 | M      | New t3.json files point `$schema` at the fork's web app; settle script descriptions say archive                      |
+| `scripts/fork/write-project-schema.ts`                                                                                                                    | A      | Writes the t3.json schema into the web build the release deploys                                                     |
+| `packages/shared/src/{git,paletteSearch}.ts`                                                                                                              | M      | Default branch prefix `microcode`; legacy t3 branches still recognized                                               |
+| `skills/t3-workflows/SKILL.md`                                                                                                                            | M      | The workflow skill uses `microcode` and `~/.microcode`                                                               |
 
 ### Tests
 
@@ -397,7 +397,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/server/src/fork/claudeTaskSteps.ts`                    | A      | Turns on Claude's task tools and starts a new list for a new request                                                                        |
 | `apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts` | M      | Uses claudeTaskSteps.ts for the process environment and task list; a bot's question tool holds no turn; a steer moves parallel commands too |
 | `apps/web/src/fork/LiveTaskSteps.tsx`                        | A      | The agent's steps, checked off live under the working line                                                                                  |
-| `apps/web/src/components/ChatView.tsx`                       | M      | Shows LiveTaskSteps at the end of the timeline and keeps chat scrolling inside the timeline                                                 |
+| `apps/web/src/components/ChatView.tsx`                       | M      | LiveTaskSteps, chat scroll containment, bot Stopping line, and worker-to-bot parent links                                                   |
 | `apps/web/src/components/chat/MessagesTimeline.logic.ts`     | M      | Hides duplicate active-run todo rows and keeps compaction visible in bot chats                                                              |
 
 ### Mobile
@@ -452,7 +452,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/mobile/src/features/threads/SecretRequestCard.tsx`                                                                                                   | M      | A bot's open card shows a line here; its form is exported for the end of the conversation  |
 | `apps/mobile/src/fork/BotSecretCards.tsx`                                                                                                                  | A      | The forms of a bot's open secret cards at the end of its conversation                      |
 | `apps/mobile/src/fork/useOpenSecretCards.ts`                                                                                                               | A      | Which secret cards a bot has open                                                          |
-| `apps/mobile/src/fork/BotChat.tsx`                                                                                                                         | A      | A bot's conversation as one flat chat: rows, its work, the app a message came from         |
+| `apps/mobile/src/fork/BotChat.tsx`                                                                                                                         | A      | Flat bot chat: rows, single status/worker-link line, message source, parent bot link       |
 | `apps/mobile/src/fork/botActivity.ts`                                                                                                                      | A      | Which bots show the work behind their messages                                             |
 | `apps/mobile/src/fork/foregroundInterval.ts`                                                                                                               | A      | AppState-aware foreground interval and timeout helpers for mobile polling and clocks       |
 | `apps/mobile/src/fork/foregroundTimers.ts`                                                                                                                 | A      | Pure AppState-aware timer scheduler backing foregroundInterval.ts and its unit tests       |
@@ -543,137 +543,137 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 
 ### Web
 
-| Path                                                             | Change | Reason                                                                                            |
-| ---------------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------- |
-| `apps/web/src/components/Sidebar.logic.ts`                       | M      | New thread reuses the current or last-used project instead of opening the picker                  |
-| `apps/web/src/components/clerk/MobileClientsUserProfilePage.tsx` | M      | Hide the Live Activities status badge on iOS devices while keeping push and Android               |
-| `apps/web/src/shortcuts/chatRouteCommands.ts`                    | M      | New thread reuses the current or last-used project, including from the desktop menu               |
-| `apps/web/src/components/ComposerPromptEditorTiptap.tsx`         | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands    |
-| `apps/web/src/components/chat/ChatComposer.tsx`                  | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands    |
-| `apps/web/src/components/settings/VoiceSettingsPanel.tsx`        | M      | Streaming switch for OpenAI, and the live words switch (upstream branch)                          |
-| `apps/web/src/index.css`                                         | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands    |
-| `apps/web/src/speech/browserVoiceInput.ts`                       | M      | Streams OpenAI dictation; reports the locale for live words (upstream branch)                     |
-| `apps/web/src/speech/useEnvironmentSpeechInput.ts`               | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands    |
-| `apps/web/src/speech/voiceInputSession.ts`                       | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands    |
-| `apps/web/src/speech/voiceLivePreview.ts`                        | A      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands    |
-| `apps/web/src/fork/VoiceCall.tsx`                                | A      | Call menu and call bar for web and desktop                                                        |
-| `apps/web/src/fork/voiceCallSession.ts`                          | A      | Web and desktop calls over browser WebRTC                                                         |
-| `apps/web/src/components/chat/ChatHeader.tsx`                    | M      | Starts a voice call from the header of a thread or draft                                          |
-| `apps/web/src/components/AppRouteModal.tsx`                      | M      | Keeps voice controls usable inside Settings and Usage                                             |
-| `apps/web/src/routes/_chat.tsx`                                  | M      | Mounts the call bar above every view                                                              |
-| `apps/web/src/fork/fnDictation.ts`                               | A      | macOS focused Fn (Globe) dictation shortcut handler and chord guard                               |
-| `apps/web/src/speech/useDictationShortcut.ts`                    | M      | Connects macOS focused Fn dictation events and shortcut label                                     |
-| `apps/web/src/components/preview/PreviewChromeRow.tsx`           | M      | Omnibox autocomplete dropdown and leading/trailing address bar slots                              |
-| `apps/web/src/components/preview/PreviewMoreMenu.tsx`            | M      | Adds Print, Save page, View source, and Bookmarks & History menu items                            |
-| `apps/web/src/components/preview/PreviewView.tsx`                | M      | Wires Site Info, Bookmarks, Downloads, global history, and Chrome parity menu actions             |
-| `apps/web/src/fork/BrowserDownloadsPopover.tsx`                  | A      | Live browser downloads progress, cancel, open, and reveal-in-folder popover                       |
-| `apps/web/src/fork/BrowserLibraryPopover.tsx`                    | A      | Address bar bookmark star and searchable Bookmarks & Global History popover                       |
-| `apps/web/src/fork/BrowserSiteInfoPopover.tsx`                   | A      | Address bar TLS/security indicator and per-origin site permissions / external-app manager         |
-| `apps/web/src/fork/browserBookmarksStore.ts`                     | A      | Persistent bookmarks, 2,000-entry global history, and Omnibox suggestion ranker                   |
-| `apps/web/src/components/chat/ComposerSurface.tsx`               | M      | Start point of the sent-message motion                                                            |
-| `apps/web/src/components/chat/TimelineUserMessageRow.tsx`        | M      | Sent-message motion's end point; media-only bubbles get no border; a wake reads as a line         |
-| `apps/web/src/components/chat/sendFlight.ts`                     | A      | Moves sent text from the composer into its bubble                                                 |
-| `apps/web/src/components/chat/useComposerSend.ts`                | M      | Starts the sent-message motion                                                                    |
-| `apps/web/src/speech/browserPcmCapture.ts`                       | M      | Records from the microphone warmCapture.ts opened                                                 |
-| `apps/web/src/themePalette.ts`                                   | M      | Colors for the sent-message motion                                                                |
-| `apps/web/src/components/CommandPaletteThreadActions.tsx`        | M      | Icon for the bot action                                                                           |
-| `apps/web/src/contextMenuFallback.ts`                            | M      | Icon for the bot action                                                                           |
-| `apps/web/src/fork/SidebarBots.tsx`                              | A      | Lists bots and the threads they started above the user's own threads; drag reorders bots          |
-| `apps/web/src/components/chat/ThreadNow.tsx`                     | M      | Exports its line for the wake line                                                                |
-| `apps/web/src/fork/useThreadWake.tsx`                            | A      | The line at the end of a thread that says what its sleeping agent waits for                       |
-| `apps/web/src/fork/warmCapture.ts`                               | A      | Opens the microphone and audio engine on the Fn press, and closes them if it was a shortcut       |
-| `apps/web/src/components/chat/ThreadAutomationsPanel.tsx`        | M      | Leaves out wakes, which the end of the thread shows                                               |
-| `apps/web/src/components/sidebar/useUpdateEverything.ts`         | M      | A web page served by an outdated server also looks up the newest release                          |
-| `apps/web/src/fork/middleClickDictation.ts`                      | A      | The middle mouse button works like Fn for dictation                                               |
-| `apps/web/src/fork/BotInstructionsDialog.tsx`                    | A      | The Bot instructions dialog                                                                       |
-| `apps/web/src/routes/__root.tsx`                                 | M      | Mounts the Bot instructions dialog                                                                |
-| `apps/web/src/components/Sidebar.drag.ts`                        | M      | Drags account for the Working section at the top                                                  |
-| `apps/web/src/components/sidebar/SidebarListMarkers.tsx`         | M      | Rule between Working and the threads below it                                                     |
-| `apps/web/src/fork/ThreadActivityRing.tsx`                       | A      | Moving ring for working and waiting threads                                                       |
-| `apps/web/src/fork/threadActivityRing.css`                       | A      | Stepped keyframes for ThreadActivityRing.tsx                                                      |
-| `apps/web/src/components/ThreadGroupDialog.tsx`                  | M      | Renaming a bot keeps it a bot, with its instructions                                              |
-| `apps/web/src/components/pullRequest/PullRequestActionsMenu.tsx` | M      | "Merge, bypassing rules…" item                                                                    |
-| `apps/web/src/components/pullRequest/PullRequestDetailPanel.tsx` | M      | Offers and sends the bypass-rules merge                                                           |
-| `apps/web/src/components/pullRequest/PullRequestSummaryTab.tsx`  | M      | Checks section uses PullRequestChecksList                                                         |
-| `apps/web/src/fork/PullRequestChecksList.tsx`                    | A      | GitHub-style checks: counted, grouped by state, timing, required, log and re-run                  |
-| `apps/web/src/fork/pullRequestBypassMerge.ts`                    | A      | When to offer an admin merge past branch rules, and its confirmation                              |
-| `apps/web/src/fork/TurnIntoBotMenuItem.tsx`                      | A      | Turn into bot on a group heading, the reverse of Make a regular group                             |
-| `apps/web/src/fork/botMenu.ts`                                   | A      | A bot's right-click menu: rename, instructions, pin, archive, group, delete                       |
-| `apps/web/src/components/CommandPalette.tsx`                     | M      | Offers bot creation and visibility settings alongside normal new-thread actions                   |
-| `apps/web/src/components/chat/DraftHeroHeadline.tsx`             | M      | A new bot's draft says its first message starts the bot                                           |
-| `apps/web/src/lib/draftThreadGroup.ts`                           | M      | A new bot's draft starts the bot even with Thread groups off                                      |
-| `apps/web/src/components/chat/TimelineAssistantRows.tsx`         | M      | Shows a bot's highlighted replies through BotHighlight.tsx                                        |
-| `apps/web/src/fork/BotHighlight.tsx`                             | A      | A bot's question stands out for as long as it waits; its label is left out                        |
-| `apps/web/src/components/sidebar/SidebarThreadUndoNotice.tsx`    | M      | The undo notice names threads moved between bots                                                  |
-| `apps/web/src/fork/botThreadMoves.ts`                            | A      | Drops and menu moves of threads under, between and out of bots, with undo                         |
-| `apps/web/src/hooks/showThreadUndoNotice.ts`                     | M      | Undo for threads moved between bots                                                               |
-| `apps/web/src/appInit.tsx`                                       | M      | Starts page alerts and presence reports; ends voice when the window closes                        |
-| `apps/web/src/components/ThreadNotificationCoordinator.tsx`      | M      | Follows who may notify; alerts for a bot's question                                               |
-| `apps/web/src/components/settings/NotificationSettings.tsx`      | M      | Copy matches bots-only alerts                                                                     |
-| `apps/web/src/fork/BotNotificationSettings.tsx`                  | A      | Bot notifications section, and a bot's own level and mute                                         |
-| `apps/web/src/fork/BotPageDialog.tsx`                            | A      | A bot's page on the computer, safe against keys typed elsewhere                                   |
-| `apps/web/src/fork/BotPageDialogHost.tsx`                        | A      | Queues open pages and sends their answers                                                         |
-| `apps/web/src/fork/botAlerts.ts`                                 | A      | Decides which threads may alert, and words a question alert                                       |
-| `apps/web/src/fork/botPages.ts`                                  | A      | Lists open pages, silences them, and shows the system notification                                |
-| `apps/web/src/fork/computerPresenceReporter.ts`                  | A      | Tells every connected server when the person last used this computer                              |
-| `apps/web/src/fork/endVoiceWhenWindowCloses.ts`                  | A      | A closed Mac window ends calls and dictation, though its page lives on                            |
-| `apps/web/src/fork/BotQuestions.tsx`                             | A      | Lists a bot's earlier open questions at the end of its conversation, and dismisses them           |
-| `apps/web/src/fork/testflightUrl.ts`                             | A      | The TestFlight link without imports, so branding.ts does not load the connection code             |
-| `apps/web/src/components/chat/SecretRequestCard.tsx`             | M      | A bot's open card shows a line here; its form is at the end of the conversation                   |
-| `apps/web/src/fork/OpenSecretCards.tsx`                          | A      | The forms of a bot's open secret cards at the end of its conversation                             |
-| `apps/web/src/fork/useOpenSecretCards.ts`                        | A      | Which secret cards a bot has open                                                                 |
-| `apps/web/src/components/chat/QueuedRunsControl.tsx`             | M      | A queued wake reads as a wake; no link to scheduled tasks                                         |
-| `apps/web/src/components/chat/ThreadDetailsPanel.tsx`            | D      | Remove the workspace panel and its automation controls                                            |
-| `apps/web/src/components/chat/threadDetailsItems.ts`             | D      | Remove the workspace panel customization list                                                     |
-| `apps/web/src/fork/WokeUpRow.tsx`                                | A      | The line where an agent woke itself, with what it waited for                                      |
-| `apps/web/src/routes/_chat.settings.scheduled-tasks.tsx`         | M      | The Scheduled tasks page redirects to Threads settings                                            |
-| `apps/web/src/components/chat/MessagesTimeline.tsx`              | M      | A bot's conversation folds nothing, since each row was said to somebody                           |
-| `apps/web/src/components/chat/ThreadTimeline.tsx`                | M      | Shows a bot's messages without the work behind them, in the conversation or in one reply thread   |
-| `apps/web/src/fork/BotChat.tsx`                                  | A      | A bot's conversation as one flat chat: rows, its work, the app a message came from, Show activity |
-| `apps/web/src/fork/botActivity.ts`                               | A      | Which bots show the work behind their messages                                                    |
-| `apps/web/src/rightPanelStore.ts`                                | M      | Drops the replies panel that .30 to .32 saved                                                     |
-| `apps/web/src/session-logic.ts`                                  | M      | Messages carry their place and source to the timeline                                             |
-| `apps/web/src/types.ts`                                          | M      | Messages carry their place and source                                                             |
-| `apps/web/src/components/GitActionsControl.logic.ts`             | M      | Keep shared Git helpers after removing the workspace panel controls                               |
-| `apps/web/src/components/GitActionsControl.tsx`                  | D      | Remove controls and data used only by the workspace panel                                         |
-| `apps/web/src/components/ProjectComboboxRow.tsx`                 | D      | Remove the sidebar project switcher                                                               |
-| `apps/web/src/components/ProjectScriptsControl.tsx`              | D      | Remove controls and data used only by the workspace panel                                         |
-| `apps/web/src/components/StartTruncatedPath.tsx`                 | D      | Remove controls and data used only by the workspace panel                                         |
-| `apps/web/src/components/chat/ChatCanvas.tsx`                    | M      | Remove workspace panel measurements and reserved space                                            |
-| `apps/web/src/components/chat/ChatCanvasContext.ts`              | M      | Remove the workspace panel from shared chat layout state                                          |
-| `apps/web/src/components/chat/DiffStatLabel.tsx`                 | M      | Remove controls and data used only by the workspace panel                                         |
-| `apps/web/src/components/chat/PanelLayoutControls.tsx`           | M      | Remove the workspace panel toggle                                                                 |
-| `apps/web/src/components/chat/ThreadDetailsBlocks.tsx`           | D      | Remove controls and data used only by the workspace panel                                         |
-| `apps/web/src/components/chat/ThreadDetailsCard.tsx`             | D      | Remove controls and data used only by the workspace panel                                         |
-| `apps/web/src/components/chat/ThreadDetailsItemsMenu.tsx`        | D      | Remove controls and data used only by the workspace panel                                         |
-| `apps/web/src/components/chat/ThreadDetailsMachineLoad.logic.ts` | D      | Remove controls and data used only by the workspace panel                                         |
-| `apps/web/src/components/chat/ThreadDetailsTasks.tsx`            | D      | Remove controls and data used only by the workspace panel                                         |
-| `apps/web/src/components/chat/ThreadDetailsUsage.logic.ts`       | D      | Remove controls and data used only by the workspace panel                                         |
-| `apps/web/src/components/chat/ThreadDetailsUsage.tsx`            | D      | Remove controls and data used only by the workspace panel                                         |
-| `apps/web/src/components/chat/ThreadFindBar.tsx`                 | M      | Size the find bar independently of the removed workspace panel                                    |
-| `apps/web/src/components/chat/ThreadRepositorySections.tsx`      | D      | Remove controls and data used only by the workspace panel                                         |
-| `apps/web/src/components/chat/canvasStore.ts`                    | M      | Track only the remaining chat and preview surfaces                                                |
-| `apps/web/src/components/chat/chatCanvasLayout.ts`               | M      | Keep the find bar and preview clear of each other                                                 |
-| `apps/web/src/components/chat/threadDetailsCardLayout.ts`        | D      | Remove controls and data used only by the workspace panel                                         |
-| `apps/web/src/components/chat/useProjectScriptEditing.ts`        | D      | Remove controls and data used only by the workspace panel                                         |
-| `apps/web/src/components/chat/useRightPanelActions.ts`           | M      | Keep the regular right panel independent of the removed workspace panel                           |
-| `apps/web/src/components/files/BrowserDocumentFrame.tsx`         | M      | Use the shared chat layout without a workspace panel                                              |
-| `apps/web/src/components/issue/IssuesPage.tsx`                   | M      | Use the shared chat layout without a workspace panel                                              |
-| `apps/web/src/components/pullRequest/PullRequestsPage.tsx`       | M      | Use the shared chat layout without a workspace panel                                              |
-| `apps/web/src/components/settings/AppearanceSettingsPanel.tsx`   | M      | Remove workspace panel appearance options                                                         |
-| `apps/web/src/components/settings/ThreadDetailsItemsRow.tsx`     | D      | Remove controls and data used only by the workspace panel                                         |
-| `apps/web/src/components/sidebar/SidebarEnvironmentFilter.tsx`   | D      | Remove the environment picker specific to the project menu                                        |
-| `apps/web/src/components/sidebar/SidebarProjectScopeMenu.tsx`    | D      | Keep all work visible without a sidebar project filter                                            |
-| `apps/web/src/components/sidebar/SidebarThreadHeader.tsx`        | M      | Keep the search and new-chat actions without the project menu                                     |
-| `apps/web/src/components/ui/popover.tsx`                         | M      | Use the find bar width for its popover                                                            |
-| `apps/web/src/components/usage/UsageAccessDialog.tsx`            | M      | Keep usage access on the Usage page after removing the panel                                      |
-| `apps/web/src/components/usage/UsageLimitsPooled.tsx`            | M      | Keep pooled usage display helpers private to the Usage page                                       |
-| `apps/web/src/fork/primaryBotVisibility.ts`                      | A      | Tracks the environments whose top-level bot is hidden                                             |
-| `apps/web/src/projectScripts.ts`                                 | M      | Keep project script shortcuts and settings without the workspace panel                            |
-| `apps/web/src/rightPanelLayout.ts`                               | M      | Remove the obsolete workspace panel presentation mode                                             |
-| `apps/web/src/sidebarProjectGrouping.ts`                         | M      | Keep project selection internal to repository targeting                                           |
-| `apps/web/src/threadRepositoryPinsStore.ts`                      | D      | Remove controls and data used only by the workspace panel                                         |
-| `apps/web/src/components/CommandPaletteThreadItems.tsx`          | M      | Exclude hidden top-level bots from command palette thread and message search                      |
+| Path                                                             | Change | Reason                                                                                              |
+| ---------------------------------------------------------------- | ------ | --------------------------------------------------------------------------------------------------- |
+| `apps/web/src/components/Sidebar.logic.ts`                       | M      | New thread reuses the current or last-used project instead of opening the picker                    |
+| `apps/web/src/components/clerk/MobileClientsUserProfilePage.tsx` | M      | Hide the Live Activities status badge on iOS devices while keeping push and Android                 |
+| `apps/web/src/shortcuts/chatRouteCommands.ts`                    | M      | New thread reuses the current or last-used project, including from the desktop menu                 |
+| `apps/web/src/components/ComposerPromptEditorTiptap.tsx`         | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands      |
+| `apps/web/src/components/chat/ChatComposer.tsx`                  | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands      |
+| `apps/web/src/components/settings/VoiceSettingsPanel.tsx`        | M      | Streaming switch for OpenAI, and the live words switch (upstream branch)                            |
+| `apps/web/src/index.css`                                         | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands      |
+| `apps/web/src/speech/browserVoiceInput.ts`                       | M      | Streams OpenAI dictation; reports the locale for live words (upstream branch)                       |
+| `apps/web/src/speech/useEnvironmentSpeechInput.ts`               | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands      |
+| `apps/web/src/speech/voiceInputSession.ts`                       | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands      |
+| `apps/web/src/speech/voiceLivePreview.ts`                        | A      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands      |
+| `apps/web/src/fork/VoiceCall.tsx`                                | A      | Call menu and call bar for web and desktop                                                          |
+| `apps/web/src/fork/voiceCallSession.ts`                          | A      | Web and desktop calls over browser WebRTC                                                           |
+| `apps/web/src/components/chat/ChatHeader.tsx`                    | M      | Starts a voice call from the header of a thread or draft                                            |
+| `apps/web/src/components/AppRouteModal.tsx`                      | M      | Keeps voice controls usable inside Settings and Usage                                               |
+| `apps/web/src/routes/_chat.tsx`                                  | M      | Mounts the call bar above every view                                                                |
+| `apps/web/src/fork/fnDictation.ts`                               | A      | macOS focused Fn (Globe) dictation shortcut handler and chord guard                                 |
+| `apps/web/src/speech/useDictationShortcut.ts`                    | M      | Connects macOS focused Fn dictation events and shortcut label                                       |
+| `apps/web/src/components/preview/PreviewChromeRow.tsx`           | M      | Omnibox autocomplete dropdown and leading/trailing address bar slots                                |
+| `apps/web/src/components/preview/PreviewMoreMenu.tsx`            | M      | Adds Print, Save page, View source, and Bookmarks & History menu items                              |
+| `apps/web/src/components/preview/PreviewView.tsx`                | M      | Wires Site Info, Bookmarks, Downloads, global history, and Chrome parity menu actions               |
+| `apps/web/src/fork/BrowserDownloadsPopover.tsx`                  | A      | Live browser downloads progress, cancel, open, and reveal-in-folder popover                         |
+| `apps/web/src/fork/BrowserLibraryPopover.tsx`                    | A      | Address bar bookmark star and searchable Bookmarks & Global History popover                         |
+| `apps/web/src/fork/BrowserSiteInfoPopover.tsx`                   | A      | Address bar TLS/security indicator and per-origin site permissions / external-app manager           |
+| `apps/web/src/fork/browserBookmarksStore.ts`                     | A      | Persistent bookmarks, 2,000-entry global history, and Omnibox suggestion ranker                     |
+| `apps/web/src/components/chat/ComposerSurface.tsx`               | M      | Start point of the sent-message motion                                                              |
+| `apps/web/src/components/chat/TimelineUserMessageRow.tsx`        | M      | Sent-message motion's end point; media-only bubbles get no border; a wake reads as a line           |
+| `apps/web/src/components/chat/sendFlight.ts`                     | A      | Moves sent text from the composer into its bubble                                                   |
+| `apps/web/src/components/chat/useComposerSend.ts`                | M      | Starts the sent-message motion                                                                      |
+| `apps/web/src/speech/browserPcmCapture.ts`                       | M      | Records from the microphone warmCapture.ts opened                                                   |
+| `apps/web/src/themePalette.ts`                                   | M      | Colors for the sent-message motion                                                                  |
+| `apps/web/src/components/CommandPaletteThreadActions.tsx`        | M      | Icon for the bot action                                                                             |
+| `apps/web/src/contextMenuFallback.ts`                            | M      | Icon for the bot action                                                                             |
+| `apps/web/src/fork/SidebarBots.tsx`                              | A      | Lists bots and the threads they started above the user's own threads; drag reorders bots            |
+| `apps/web/src/components/chat/ThreadNow.tsx`                     | M      | Exports its line for the wake line                                                                  |
+| `apps/web/src/fork/useThreadWake.tsx`                            | A      | The line at the end of a thread that says what its sleeping agent waits for                         |
+| `apps/web/src/fork/warmCapture.ts`                               | A      | Opens the microphone and audio engine on the Fn press, and closes them if it was a shortcut         |
+| `apps/web/src/components/chat/ThreadAutomationsPanel.tsx`        | M      | Leaves out wakes, which the end of the thread shows                                                 |
+| `apps/web/src/components/sidebar/useUpdateEverything.ts`         | M      | A web page served by an outdated server also looks up the newest release                            |
+| `apps/web/src/fork/middleClickDictation.ts`                      | A      | The middle mouse button works like Fn for dictation                                                 |
+| `apps/web/src/fork/BotInstructionsDialog.tsx`                    | A      | The Bot instructions dialog                                                                         |
+| `apps/web/src/routes/__root.tsx`                                 | M      | Mounts the Bot instructions dialog                                                                  |
+| `apps/web/src/components/Sidebar.drag.ts`                        | M      | Drags account for the Working section at the top                                                    |
+| `apps/web/src/components/sidebar/SidebarListMarkers.tsx`         | M      | Rule between Working and the threads below it                                                       |
+| `apps/web/src/fork/ThreadActivityRing.tsx`                       | A      | Moving ring for working and waiting threads                                                         |
+| `apps/web/src/fork/threadActivityRing.css`                       | A      | Stepped keyframes for ThreadActivityRing.tsx                                                        |
+| `apps/web/src/components/ThreadGroupDialog.tsx`                  | M      | Renaming a bot keeps it a bot, with its instructions                                                |
+| `apps/web/src/components/pullRequest/PullRequestActionsMenu.tsx` | M      | "Merge, bypassing rules…" item                                                                      |
+| `apps/web/src/components/pullRequest/PullRequestDetailPanel.tsx` | M      | Offers and sends the bypass-rules merge                                                             |
+| `apps/web/src/components/pullRequest/PullRequestSummaryTab.tsx`  | M      | Checks section uses PullRequestChecksList                                                           |
+| `apps/web/src/fork/PullRequestChecksList.tsx`                    | A      | GitHub-style checks: counted, grouped by state, timing, required, log and re-run                    |
+| `apps/web/src/fork/pullRequestBypassMerge.ts`                    | A      | When to offer an admin merge past branch rules, and its confirmation                                |
+| `apps/web/src/fork/TurnIntoBotMenuItem.tsx`                      | A      | Turn into bot on a group heading, the reverse of Make a regular group                               |
+| `apps/web/src/fork/botMenu.ts`                                   | A      | A bot's right-click menu: rename, instructions, pin, archive, group, delete                         |
+| `apps/web/src/components/CommandPalette.tsx`                     | M      | Offers bot creation and visibility settings alongside normal new-thread actions                     |
+| `apps/web/src/components/chat/DraftHeroHeadline.tsx`             | M      | A new bot's draft says its first message starts the bot                                             |
+| `apps/web/src/lib/draftThreadGroup.ts`                           | M      | A new bot's draft starts the bot even with Thread groups off                                        |
+| `apps/web/src/components/chat/TimelineAssistantRows.tsx`         | M      | Shows a bot's highlighted replies through BotHighlight.tsx                                          |
+| `apps/web/src/fork/BotHighlight.tsx`                             | A      | A bot's question stands out for as long as it waits; its label is left out                          |
+| `apps/web/src/components/sidebar/SidebarThreadUndoNotice.tsx`    | M      | The undo notice names threads moved between bots                                                    |
+| `apps/web/src/fork/botThreadMoves.ts`                            | A      | Drops and menu moves of threads under, between and out of bots, with undo                           |
+| `apps/web/src/hooks/showThreadUndoNotice.ts`                     | M      | Undo for threads moved between bots                                                                 |
+| `apps/web/src/appInit.tsx`                                       | M      | Starts page alerts and presence reports; ends voice when the window closes                          |
+| `apps/web/src/components/ThreadNotificationCoordinator.tsx`      | M      | Follows who may notify; alerts for a bot's question                                                 |
+| `apps/web/src/components/settings/NotificationSettings.tsx`      | M      | Copy matches bots-only alerts                                                                       |
+| `apps/web/src/fork/BotNotificationSettings.tsx`                  | A      | Bot notifications section, and a bot's own level and mute                                           |
+| `apps/web/src/fork/BotPageDialog.tsx`                            | A      | A bot's page on the computer, safe against keys typed elsewhere                                     |
+| `apps/web/src/fork/BotPageDialogHost.tsx`                        | A      | Queues open pages and sends their answers                                                           |
+| `apps/web/src/fork/botAlerts.ts`                                 | A      | Decides which threads may alert, and words a question alert                                         |
+| `apps/web/src/fork/botPages.ts`                                  | A      | Lists open pages, silences them, and shows the system notification                                  |
+| `apps/web/src/fork/computerPresenceReporter.ts`                  | A      | Tells every connected server when the person last used this computer                                |
+| `apps/web/src/fork/endVoiceWhenWindowCloses.ts`                  | A      | A closed Mac window ends calls and dictation, though its page lives on                              |
+| `apps/web/src/fork/BotQuestions.tsx`                             | A      | Lists a bot's earlier open questions at the end of its conversation, and dismisses them             |
+| `apps/web/src/fork/testflightUrl.ts`                             | A      | The TestFlight link without imports, so branding.ts does not load the connection code               |
+| `apps/web/src/components/chat/SecretRequestCard.tsx`             | M      | A bot's open card shows a line here; its form is at the end of the conversation                     |
+| `apps/web/src/fork/OpenSecretCards.tsx`                          | A      | The forms of a bot's open secret cards at the end of its conversation                               |
+| `apps/web/src/fork/useOpenSecretCards.ts`                        | A      | Which secret cards a bot has open                                                                   |
+| `apps/web/src/components/chat/QueuedRunsControl.tsx`             | M      | A queued wake reads as a wake; no link to scheduled tasks                                           |
+| `apps/web/src/components/chat/ThreadDetailsPanel.tsx`            | D      | Remove the workspace panel and its automation controls                                              |
+| `apps/web/src/components/chat/threadDetailsItems.ts`             | D      | Remove the workspace panel customization list                                                       |
+| `apps/web/src/fork/WokeUpRow.tsx`                                | A      | The line where an agent woke itself, with what it waited for                                        |
+| `apps/web/src/routes/_chat.settings.scheduled-tasks.tsx`         | M      | The Scheduled tasks page redirects to Threads settings                                              |
+| `apps/web/src/components/chat/MessagesTimeline.tsx`              | M      | A bot's conversation folds nothing, since each row was said to somebody                             |
+| `apps/web/src/components/chat/ThreadTimeline.tsx`                | M      | Shows a bot's messages without the work behind them, in the conversation or in one reply thread     |
+| `apps/web/src/fork/BotChat.tsx`                                  | A      | Flat bot chat: rows, single status/worker-link line, message source, Show activity, parent bot link |
+| `apps/web/src/fork/botActivity.ts`                               | A      | Which bots show the work behind their messages                                                      |
+| `apps/web/src/rightPanelStore.ts`                                | M      | Drops the replies panel that .30 to .32 saved                                                       |
+| `apps/web/src/session-logic.ts`                                  | M      | Messages carry their place and source to the timeline                                               |
+| `apps/web/src/types.ts`                                          | M      | Messages carry their place and source                                                               |
+| `apps/web/src/components/GitActionsControl.logic.ts`             | M      | Keep shared Git helpers after removing the workspace panel controls                                 |
+| `apps/web/src/components/GitActionsControl.tsx`                  | D      | Remove controls and data used only by the workspace panel                                           |
+| `apps/web/src/components/ProjectComboboxRow.tsx`                 | D      | Remove the sidebar project switcher                                                                 |
+| `apps/web/src/components/ProjectScriptsControl.tsx`              | D      | Remove controls and data used only by the workspace panel                                           |
+| `apps/web/src/components/StartTruncatedPath.tsx`                 | D      | Remove controls and data used only by the workspace panel                                           |
+| `apps/web/src/components/chat/ChatCanvas.tsx`                    | M      | Remove workspace panel measurements and reserved space                                              |
+| `apps/web/src/components/chat/ChatCanvasContext.ts`              | M      | Remove the workspace panel from shared chat layout state                                            |
+| `apps/web/src/components/chat/DiffStatLabel.tsx`                 | M      | Remove controls and data used only by the workspace panel                                           |
+| `apps/web/src/components/chat/PanelLayoutControls.tsx`           | M      | Remove the workspace panel toggle                                                                   |
+| `apps/web/src/components/chat/ThreadDetailsBlocks.tsx`           | D      | Remove controls and data used only by the workspace panel                                           |
+| `apps/web/src/components/chat/ThreadDetailsCard.tsx`             | D      | Remove controls and data used only by the workspace panel                                           |
+| `apps/web/src/components/chat/ThreadDetailsItemsMenu.tsx`        | D      | Remove controls and data used only by the workspace panel                                           |
+| `apps/web/src/components/chat/ThreadDetailsMachineLoad.logic.ts` | D      | Remove controls and data used only by the workspace panel                                           |
+| `apps/web/src/components/chat/ThreadDetailsTasks.tsx`            | D      | Remove controls and data used only by the workspace panel                                           |
+| `apps/web/src/components/chat/ThreadDetailsUsage.logic.ts`       | D      | Remove controls and data used only by the workspace panel                                           |
+| `apps/web/src/components/chat/ThreadDetailsUsage.tsx`            | D      | Remove controls and data used only by the workspace panel                                           |
+| `apps/web/src/components/chat/ThreadFindBar.tsx`                 | M      | Size the find bar independently of the removed workspace panel                                      |
+| `apps/web/src/components/chat/ThreadRepositorySections.tsx`      | D      | Remove controls and data used only by the workspace panel                                           |
+| `apps/web/src/components/chat/canvasStore.ts`                    | M      | Track only the remaining chat and preview surfaces                                                  |
+| `apps/web/src/components/chat/chatCanvasLayout.ts`               | M      | Keep the find bar and preview clear of each other                                                   |
+| `apps/web/src/components/chat/threadDetailsCardLayout.ts`        | D      | Remove controls and data used only by the workspace panel                                           |
+| `apps/web/src/components/chat/useProjectScriptEditing.ts`        | D      | Remove controls and data used only by the workspace panel                                           |
+| `apps/web/src/components/chat/useRightPanelActions.ts`           | M      | Keep the regular right panel independent of the removed workspace panel                             |
+| `apps/web/src/components/files/BrowserDocumentFrame.tsx`         | M      | Use the shared chat layout without a workspace panel                                                |
+| `apps/web/src/components/issue/IssuesPage.tsx`                   | M      | Use the shared chat layout without a workspace panel                                                |
+| `apps/web/src/components/pullRequest/PullRequestsPage.tsx`       | M      | Use the shared chat layout without a workspace panel                                                |
+| `apps/web/src/components/settings/AppearanceSettingsPanel.tsx`   | M      | Remove workspace panel appearance options                                                           |
+| `apps/web/src/components/settings/ThreadDetailsItemsRow.tsx`     | D      | Remove controls and data used only by the workspace panel                                           |
+| `apps/web/src/components/sidebar/SidebarEnvironmentFilter.tsx`   | D      | Remove the environment picker specific to the project menu                                          |
+| `apps/web/src/components/sidebar/SidebarProjectScopeMenu.tsx`    | D      | Keep all work visible without a sidebar project filter                                              |
+| `apps/web/src/components/sidebar/SidebarThreadHeader.tsx`        | M      | Keep the search and new-chat actions without the project menu                                       |
+| `apps/web/src/components/ui/popover.tsx`                         | M      | Use the find bar width for its popover                                                              |
+| `apps/web/src/components/usage/UsageAccessDialog.tsx`            | M      | Keep usage access on the Usage page after removing the panel                                        |
+| `apps/web/src/components/usage/UsageLimitsPooled.tsx`            | M      | Keep pooled usage display helpers private to the Usage page                                         |
+| `apps/web/src/fork/primaryBotVisibility.ts`                      | A      | Tracks the environments whose top-level bot is hidden                                               |
+| `apps/web/src/projectScripts.ts`                                 | M      | Keep project script shortcuts and settings without the workspace panel                              |
+| `apps/web/src/rightPanelLayout.ts`                               | M      | Remove the obsolete workspace panel presentation mode                                               |
+| `apps/web/src/sidebarProjectGrouping.ts`                         | M      | Keep project selection internal to repository targeting                                             |
+| `apps/web/src/threadRepositoryPinsStore.ts`                      | D      | Remove controls and data used only by the workspace panel                                           |
+| `apps/web/src/components/CommandPaletteThreadItems.tsx`          | M      | Exclude hidden top-level bots from command palette thread and message search                        |
 
 ### Shared packages
 
@@ -695,7 +695,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `packages/client-runtime/src/state/threadGroups.ts`                      | M      | Group pickers leave out bots                                                                    |
 | `packages/client-runtime/src/state/threadShell.ts`                       | M      | Bots stay grouped while Thread groups is off                                                    |
 | `packages/contracts/src/orchestrationV2.ts`                              | M      | `bot` flag on a thread group, a bot's open questions and page, and when a thread moved under it |
-| `packages/shared/src/fork/threadBots.ts`                                 | A      | What a bot is, how lists arrange bots, and which stamps only the server changes                 |
+| `packages/shared/src/fork/threadBots.ts`                                 | A      | What a bot is, bot ordering, worker parent-bot lookup, and server-owned stamps                  |
 | `packages/contracts/src/index.ts`                                        | M      | Exports threadWake.ts                                                                           |
 | `packages/contracts/src/scheduledTask.ts`                                | M      | A stored one-time task can carry an agent's wake; the listed schema is frozen                   |
 | `packages/contracts/src/threadWake.ts`                                   | A      | What an agent's wake holds, and the `wake_me` input and result                                  |
@@ -723,7 +723,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `packages/client-runtime/src/threadGroupEditor.ts`                       | M      | Editing a bot's group keeps it a bot, with its instructions                                     |
 | `packages/shared/src/fork/botHighlight.ts`                               | A      | Reads a bot reply's Result: or Question: label and what it asks, for web and mobile             |
 | `packages/client-runtime/src/state/botOrder.ts`                          | A      | Where the person placed each bot, and the keys a move writes                                    |
-| `packages/client-runtime/src/state/botMark.ts`                           | A      | What a bot's row shows: blocking requests, its open questions, its unread reply, then activity  |
+| `packages/client-runtime/src/state/botMark.ts`                           | A      | Bot row marks, active-turn status labels, and waiting worker thread title helpers               |
 | `packages/shared/src/fork/botMoves.ts`                                   | A      | Which threads may move under which bot, for web and mobile                                      |
 | `packages/contracts/src/botNotifications.ts`                             | A      | Settings, page, question, presence, `page_user` and `close_question` schemas for bots           |
 | `packages/contracts/src/relay.ts`                                        | M      | Adds the endpoint for bots' pushes and `alert` on a published thread                            |
@@ -738,7 +738,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `packages/client-runtime/src/userMessage.ts`                             | M      | A message from another app shows its own words, not the header its bridge gave the bot          |
 | `packages/contracts/src/botChat.ts`                                      | A      | What a message in a bot's conversation carries, and the inputs of the bot chat tools            |
 | `packages/provider-core/src/server/handoffBudget.ts`                     | M      | Copies the agent never got stay out of its handoff                                              |
-| `packages/shared/src/fork/botChat.ts`                                    | A      | Bot messages and replies, with compaction dividers in the flat chat                             |
+| `packages/shared/src/fork/botChat.ts`                                    | A      | Bot messages, replies, compaction dividers, and single-mark active-turn/worker status           |
 | `packages/client-runtime/src/state/threadList.ts`                        | M      | Show working bot threads first, including pinned and snoozed work                               |
 | `packages/shared/src/keybindings.ts`                                     | M      | Remove the workspace panel shortcut and retain the standard new-chat command                    |
 | `packages/shared/src/usageLimits.ts`                                     | M      | Keep the shared usage calculation internal after removing the panel                             |

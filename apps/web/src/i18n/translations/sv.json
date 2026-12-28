@@ -3606,6 +3606,7 @@
   "b20c254fc4f4c948": "Kör en subagent",
   "70e182db5b885c48": "Väntar på ett kommando",
   "fa2df246a03a7c18": "Kör ett kommando",
+  "aa518442e712cd3d": "Delegerar en underuppgift",
   "026237597d7cf82d": "Väntar på en övervakare",
   "40dd065b753f5977": "Kör en övervakare",
   "e108919aa88baf5d": "Väntar på en bakgrundsuppgift",
@@ -5614,6 +5615,9 @@
     ]
   ],
   "946012c2d263ccd3": "Tänker",
+  "3101d82c3f867428": "Läser filer",
+  "e22183d8ec5178aa": "Redigerar filer",
+  "8ce187f7e3241f74": "Söker",
   "e9425ec49c42b470": "Tanke",
   "547f96861c267f10": "Läste fil",
   "7e2c9d593ebbeb07": [["path"], " +", ["count"], " till"],
@@ -6579,6 +6583,8 @@
   "8199deb7ae65312b": "Överordnad tråd",
   "0e6e50ef4a7327bf": "Steg i arbetsflödeskörningen",
   "dbd3febb5f3e109a": "Öppna körning",
+  "4e11749d477daa23": "Startad av",
+  "8d7f717587d4fea0": "Öppna bot",
   "687716a9a272fdbc": ["Kunde inte ladda ned ", ["name"]],
   "42c2b330d1501e1d": "Bilagan är inte tillgänglig.",
   "e4213495c52a2956": "Det gick inte att avbryta den aktuella omgången.",
@@ -8530,7 +8536,27 @@
   "95f022c48452dc26": "Okänt borttagningsfel i IndexedDB",
   "209af684ae725118": "Okänt markörfel i IndexedDB",
   "3d972ff4e82a7a4a": "Skrivbordsappens säkra lagring är inte tillgänglig i den här systemkontexten.",
-  "5416f2a1863a0bed": "Väntar på en tråd den startade",
+  "98f320b3ed0538ec": "Väntar på en tråd den startade",
+  "d662b0aecf05ae9d": [
+    "Väntar på ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " +",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " till"
+  ],
+  "9d892d8b20bb7879": [
+    "Väntar på ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "1b7c524fccf06537": "Behöver dig",
   "201ec95b9bcd4859": ["Instruktioner för ", ["bot"]],
   "fa8f95c395c173c3": "Lägg till ett projekt att starta en bot i",
@@ -19144,7 +19170,6 @@
   "6a994710fa6038b8": "Aviseringar i appen",
   "34e6a30e96e3a25c": "Projektgruppering",
   "c1ad7ceaf68ebad5": "Projektordning",
-  "557a6e22489fb58d": "Avsnittet Arbetar",
   "c848e84ddf8a10e1": "Arkivera inaktiva trådar automatiskt",
   "388f38e8ab00ab3f": "Behåll trådar med en PR",
   "e51c6054153ffd0e": "Arkivera mergade trådar automatiskt",
@@ -19189,7 +19214,6 @@
   "d3fcfd3978110b84": "Återställ projektgruppering till standard",
   "dc07aa37cbf0c321": "Projektgruppering",
   "2d56fec612cd7754": "Återställ projektordning till standard",
-  "a5169b903d6a9126": "Återställ avsnittet Arbetar till standard",
   "3ab816eed991790d": "Bekräftelser",
   "4eb6ec087020ac5a": "Återställ bekräftelse vid lossning till standard",
   "9bbc5272ef9e9c14": "Bekräfta lossning av trådar",
@@ -19319,9 +19343,8 @@
   "3476687eaa175b32": "Nightly",
   "0dde92a0e2d0258a": "Senaste",
   "12e3dc09786b2676": "Visa en toast när en bot behöver dig medan den här appen har fokus, och även för andra trådar när alla trådar får avisera dig.",
-  "83ca942c7163904f": "Slå ihop matchande repon från olika miljöer.",
-  "609da998ca13521e": "Ordningen på projekt i sidofältets projektväljare och kommandopaletten.",
-  "b4c541137a76b351": "Fäll in arbetande och övervakande trådar i avsnittet Arbetar. De återvänder överst i inkorgen när de behöver dig. Det enkla sidofältet i Labs har inget avsnitt Arbetar.",
+  "2a658467e1d601b3": "Slå ihop matchande repon från olika miljöer i projektinställningarna och kommandopaletten.",
+  "2b2d371481540d24": "Ordningen på projekt i kommandopaletten och projektgrupper.",
   "e815f49e5abedcfd": "Fråga innan en tråd lossas från avsnittet för fästa trådar.",
   "84f3d2cefc8d2a74": "Fråga innan en tråd och dess chatthistorik tas bort.",
   "ca169211b232a6c4": "Fråga innan terminaler stängs och deras processer stoppas.",
@@ -21284,7 +21307,6 @@
   "0b5b4ad3390c93c1": "bot avisering push larm brådskande telefon mobil nivå",
   "2c572a287b2f573b": "bot avisering tysta tyst stör ej push larm",
   "fb77b84e8784b0e5": "bot avisering integritet låsskärm push text",
-  "cac7d70a0cd22347": "dölj fäll ihop pågående bevakning trådar inkorg sidofält hylla",
   "743dda5e37bdd614": "beta mappar projektträd klassiskt sidofält",
   "43eeee8c6cc810b8": "beta enkelt sidofält mapprader flera rader gren pull request detaljer",
   "87826b0c9c56666e": "dölj verktygsanrop kommandon redigeringar sökningar arbetslogg aktivitet tyst chatt zen bara slutliga svar",

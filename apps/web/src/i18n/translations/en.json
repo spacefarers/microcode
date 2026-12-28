@@ -3550,6 +3550,7 @@
   "b20c254fc4f4c948": "Running a subagent",
   "70e182db5b885c48": "Waiting on a command",
   "fa2df246a03a7c18": "Running a command",
+  "aa518442e712cd3d": "Delegating a child task",
   "026237597d7cf82d": "Waiting on a monitor",
   "40dd065b753f5977": "Running a monitor",
   "e108919aa88baf5d": "Waiting on a background task",
@@ -5544,6 +5545,9 @@
     ]
   ],
   "946012c2d263ccd3": "Thinking",
+  "3101d82c3f867428": "Reading files",
+  "e22183d8ec5178aa": "Editing files",
+  "8ce187f7e3241f74": "Searching",
   "e9425ec49c42b470": "Thought",
   "547f96861c267f10": "Read file",
   "7e2c9d593ebbeb07": [["path"], " +", ["count"], " more"],
@@ -6506,6 +6510,8 @@
   "8199deb7ae65312b": "Parent thread",
   "0e6e50ef4a7327bf": "Step of the workflow run",
   "dbd3febb5f3e109a": "Open run",
+  "4e11749d477daa23": "Started by",
+  "8d7f717587d4fea0": "Open bot",
   "687716a9a272fdbc": ["Could not download ", ["name"]],
   "42c2b330d1501e1d": "The attachment is unavailable.",
   "e4213495c52a2956": "Failed to interrupt the current turn.",
@@ -8433,7 +8439,27 @@
   "95f022c48452dc26": "Unknown IndexedDB remove error",
   "209af684ae725118": "Unknown IndexedDB cursor error",
   "3d972ff4e82a7a4a": "Desktop secure storage is unavailable in this system context.",
-  "5416f2a1863a0bed": "Waiting for a thread it started",
+  "98f320b3ed0538ec": "Waiting for a thread it started",
+  "d662b0aecf05ae9d": [
+    "Waiting for ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " +",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " more"
+  ],
+  "9d892d8b20bb7879": [
+    "Waiting for ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "1b7c524fccf06537": "Needs you",
   "201ec95b9bcd4859": ["Instructions for ", ["bot"]],
   "fa8f95c395c173c3": "Add a project to start a bot in",
@@ -19035,7 +19061,6 @@
   "6a994710fa6038b8": "In-app notifications",
   "34e6a30e96e3a25c": "Project Grouping",
   "c1ad7ceaf68ebad5": "Project order",
-  "557a6e22489fb58d": "Working section",
   "c848e84ddf8a10e1": "Auto-archive inactive threads",
   "388f38e8ab00ab3f": "Keep threads with a PR",
   "e51c6054153ffd0e": "Auto-archive merged threads",
@@ -19080,7 +19105,6 @@
   "d3fcfd3978110b84": "Reset project grouping to default",
   "dc07aa37cbf0c321": "Project grouping",
   "2d56fec612cd7754": "Reset project order to default",
-  "a5169b903d6a9126": "Reset working section to default",
   "3ab816eed991790d": "Confirmations",
   "4eb6ec087020ac5a": "Reset unpin confirmation to default",
   "9bbc5272ef9e9c14": "Confirm thread unpinning",
@@ -19210,9 +19234,8 @@
   "3476687eaa175b32": "Nightly",
   "0dde92a0e2d0258a": "Latest",
   "12e3dc09786b2676": "Show a toast when a bot needs you while this app has focus, and for other threads when every thread may notify you.",
-  "83ca942c7163904f": "Combine matching repositories across environments.",
-  "609da998ca13521e": "Order of projects in the sidebar project picker and command palette.",
-  "b4c541137a76b351": "Fold working and monitoring threads into a Working section. They return to the top of the inbox when they need you. The boring sidebar in Labs has no Working section.",
+  "2a658467e1d601b3": "Combine matching repositories across environments in project settings and the command palette.",
+  "2b2d371481540d24": "Order of projects in the command palette and project groups.",
   "e815f49e5abedcfd": "Ask before unpinning a thread from the pinned section.",
   "84f3d2cefc8d2a74": "Ask before deleting a thread and its chat history.",
   "ca169211b232a6c4": "Ask before closing terminals and stopping their running processes.",
@@ -21139,7 +21162,6 @@
   "0b5b4ad3390c93c1": "bot notification push page urgent phone level",
   "2c572a287b2f573b": "bot notification silence quiet do not disturb push page",
   "fb77b84e8784b0e5": "bot notification privacy lock screen push text",
-  "cac7d70a0cd22347": "hide fold running monitoring threads inbox sidebar shelf",
   "743dda5e37bdd614": "beta folders project tree classic sidebar",
   "43eeee8c6cc810b8": "beta boring sidebar folder rows multiline branch pull request details",
   "87826b0c9c56666e": "hide tool calls commands edits searches work log activity quiet chat zen final answers only",

@@ -8121,6 +8121,9 @@
   "8faa4d870b9d92cd": "Interrompu",
   "50961c67ff831d25": "Annulé",
   "ca61934875e62c42": "Démarrage",
+  "3101d82c3f867428": "Lecture de fichiers",
+  "e22183d8ec5178aa": "Modification de fichiers",
+  "8ce187f7e3241f74": "Recherche",
   "4124c529476df32b": [["label"], " ", ["elapsed"]],
   "afb937fdab286709": [["label"], " en ", ["elapsed"]],
   "2e3539a242bc0579": "sous-agent",
@@ -8176,6 +8179,7 @@
   "b20c254fc4f4c948": "Exécution d’un sous-agent",
   "70e182db5b885c48": "En attente d’une commande",
   "fa2df246a03a7c18": "Exécution d’une commande",
+  "aa518442e712cd3d": "Délégation d’une tâche enfant",
   "026237597d7cf82d": "En attente d’un moniteur",
   "40dd065b753f5977": "Exécution d’un moniteur",
   "e108919aa88baf5d": "En attente d’une tâche en arrière-plan",
@@ -10729,7 +10733,7 @@
     ["feature"],
     " ne sont disponibles que dans l’app de bureau."
   ],
-  "5416f2a1863a0bed": "En attente d’un fil qu’il a lancé",
+  "9387a8ef7971f6fa": ["Lancé par ", ["title"]],
   "4b4347a583a51a97": "Attend ta réponse",
   "0ac4469a7b43683d": "Déplacer vers un bot",
   "93809983349e46d3": "Sortir du bot",
@@ -12744,6 +12748,27 @@
   "f857fb59247dda45": "Déplacer ce fil vers une autre machine ?",
   "6b2743e5e1d65c18": "Seule une personne autorisée à exécuter des agents sur cette machine peut le déplacer ou refuser.",
   "8ecb601325fea12b": ["Ouvrir ", ["title"]],
+  "98f320b3ed0538ec": "En attente d’un fil qu’il a lancé",
+  "d662b0aecf05ae9d": [
+    "En attente de ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " +",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " autres"
+  ],
+  "9d892d8b20bb7879": [
+    "En attente de ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "d9209e3f3cade31a": ["Recharger ", ["title"]],
   "12f0890f800baa7a": "Page indisponible",
   "481373fbd4042755": "Seule une session qui gère les accès ici peut répondre.",

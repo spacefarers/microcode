@@ -3672,6 +3672,7 @@
   "b20c254fc4f4c948": "Führt einen Subagenten aus",
   "70e182db5b885c48": "Wartet auf einen Befehl",
   "fa2df246a03a7c18": "Führt einen Befehl aus",
+  "aa518442e712cd3d": "Delegiert eine Unteraufgabe",
   "026237597d7cf82d": "Wartet auf einen Monitor",
   "40dd065b753f5977": "Führt einen Monitor aus",
   "e108919aa88baf5d": "Wartet auf eine Hintergrundaufgabe",
@@ -5704,6 +5705,9 @@
     ]
   ],
   "946012c2d263ccd3": "Denkt nach",
+  "3101d82c3f867428": "Liest Dateien",
+  "e22183d8ec5178aa": "Bearbeitet Dateien",
+  "8ce187f7e3241f74": "Sucht",
   "e9425ec49c42b470": "Gedanke",
   "547f96861c267f10": "Datei gelesen",
   "7e2c9d593ebbeb07": [["path"], " +", ["count"], " weitere"],
@@ -6709,6 +6713,8 @@
   "8199deb7ae65312b": "Übergeordneter Thread",
   "0e6e50ef4a7327bf": "Schritt der Workflow-Ausführung",
   "dbd3febb5f3e109a": "Ausführung öffnen",
+  "4e11749d477daa23": "Gestartet von",
+  "8d7f717587d4fea0": "Bot öffnen",
   "687716a9a272fdbc": [["name"], " konnte nicht heruntergeladen werden"],
   "42c2b330d1501e1d": "Der Anhang ist nicht verfügbar.",
   "e4213495c52a2956": "Die aktuelle Runde konnte nicht unterbrochen werden.",
@@ -8638,7 +8644,27 @@
   "95f022c48452dc26": "Unbekannter IndexedDB-Fehler beim Entfernen",
   "209af684ae725118": "Unbekannter IndexedDB-Cursorfehler",
   "3d972ff4e82a7a4a": "Der sichere Desktop-Speicher ist in diesem Systemkontext nicht verfügbar.",
-  "5416f2a1863a0bed": "Wartet auf einen Thread, den er gestartet hat",
+  "98f320b3ed0538ec": "Wartet auf einen Thread, den er gestartet hat",
+  "d662b0aecf05ae9d": [
+    "Wartet auf ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " +",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " weitere"
+  ],
+  "9d892d8b20bb7879": [
+    "Wartet auf ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "1b7c524fccf06537": "Braucht dich",
   "201ec95b9bcd4859": ["Anweisungen für ", ["bot"]],
   "fa8f95c395c173c3": "Füge ein Projekt hinzu, um einen Bot zu starten",
@@ -19307,7 +19333,6 @@
   "6a994710fa6038b8": "In-App-Benachrichtigungen",
   "34e6a30e96e3a25c": "Projektgruppierung",
   "c1ad7ceaf68ebad5": "Projektreihenfolge",
-  "557a6e22489fb58d": "Bereich „In Arbeit“",
   "c848e84ddf8a10e1": "Inaktive Threads automatisch archivieren",
   "388f38e8ab00ab3f": "Threads mit PR behalten",
   "e51c6054153ffd0e": "Gemergte Threads automatisch archivieren",
@@ -19352,7 +19377,6 @@
   "d3fcfd3978110b84": "Projektgruppierung auf Standard zurücksetzen",
   "dc07aa37cbf0c321": "Projektgruppierung",
   "2d56fec612cd7754": "Projektreihenfolge auf Standard zurücksetzen",
-  "a5169b903d6a9126": "Bereich „In Arbeit“ auf Standard zurücksetzen",
   "3ab816eed991790d": "Bestätigungen",
   "4eb6ec087020ac5a": "Bestätigung beim Loslösen auf Standard zurücksetzen",
   "9bbc5272ef9e9c14": "Loslösen von Threads bestätigen",
@@ -19482,9 +19506,8 @@
   "3476687eaa175b32": "Nightly",
   "0dde92a0e2d0258a": "Neueste",
   "12e3dc09786b2676": "Einen Toast anzeigen, wenn ein Bot dich braucht, während diese App den Fokus hat, und auch für andere Threads, wenn alle Threads dich benachrichtigen dürfen.",
-  "83ca942c7163904f": "Gleiche Repositorys aus verschiedenen Umgebungen zusammenfassen.",
-  "609da998ca13521e": "Reihenfolge der Projekte in der Projektauswahl der Seitenleiste und in der Befehlspalette.",
-  "b4c541137a76b351": "Laufende und überwachende Threads im Bereich „In Arbeit“ bündeln. Sie rücken im Posteingang wieder nach oben, sobald sie dich brauchen. Die schlichte Seitenleiste unter Labs hat keinen Bereich „In Arbeit“.",
+  "2a658467e1d601b3": "Gleiche Repositorys aus verschiedenen Umgebungen in den Projekteinstellungen und der Befehlspalette zusammenfassen.",
+  "2b2d371481540d24": "Reihenfolge der Projekte in der Befehlspalette und in Projektgruppen.",
   "e815f49e5abedcfd": "Vor dem Loslösen eines Threads aus dem Bereich „Angeheftet“ nachfragen.",
   "84f3d2cefc8d2a74": "Vor dem Löschen eines Threads samt Chatverlauf nachfragen.",
   "ca169211b232a6c4": "Nachfragen, bevor Terminals geschlossen und ihre laufenden Prozesse gestoppt werden.",
@@ -21460,7 +21483,6 @@
   "0b5b4ad3390c93c1": "bot benachrichtigung push alarm dringend smartphone handy stufe",
   "2c572a287b2f573b": "bot benachrichtigung stummschalten stumm ruhe nicht stören push alarm",
   "fb77b84e8784b0e5": "bot benachrichtigung datenschutz sperrbildschirm push text",
-  "cac7d70a0cd22347": "ausblenden einklappen laufende überwachende threads posteingang seitenleiste in arbeit ablage",
   "743dda5e37bdd614": "beta ordner projektbaum klassische seitenleiste",
   "43eeee8c6cc810b8": "beta schlichte seitenleiste ordner zeilen mehrzeilig branch pull request details",
   "87826b0c9c56666e": "tool-aufrufe ausblenden befehle bearbeitungen suchen arbeitsprotokoll aktivität ruhiger chat zen nur endgültige antworten",

@@ -1,23 +1,41 @@
 import { useAtomValue } from "@effect/atom-react";
-import { runningThreads } from "@t3tools/client-runtime/state/bot-mark";
-import { resolveThreadConnectionStatus } from "@t3tools/client-runtime/state/models";
+import {
+  botWorkActivityLabel,
+  MAX_BOT_WAITING_LINKS,
+  parseBotWaitingThreads,
+  runningThreads,
+  serializeBotWaitingThreads,
+} from "@t3tools/client-runtime/state/bot-mark";
+import {
+  type EnvironmentThreadShell,
+  resolveThreadConnectionStatus,
+} from "@t3tools/client-runtime/state/models";
 import type { ThreadFeedMessage } from "@t3tools/client-runtime/work-log/thread-feed";
 import type {
+  EnvironmentId,
   MessageId,
   OrchestrationV2ProjectedTurnItem,
   ScopedThreadRef,
 } from "@t3tools/contracts";
 import { botWork, type BotWork, flatBotChat, workByNewest } from "@t3tools/shared/fork/botChat";
 import { isBotConversation } from "@t3tools/shared/fork/botHighlight";
+import {
+  botParentChat,
+  botThreadTitle,
+  isBotGroup,
+  isPrimaryBot,
+} from "@t3tools/shared/fork/threadBots";
 import { Atom } from "effect/reactivity";
-import { useGT } from "gt-react-native";
-import { createContext, use, useEffect, useState } from "react";
+import { T, useGT, useMessages, Var } from "gt-react-native";
+import { createContext, Fragment, use, useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
 
+import type { AppBarMenuItem } from "../components/ui/AppBar.types";
 import { SymbolView } from "../components/ui/AppSymbol";
 import { AppText as Text } from "../components/ui/AppText";
 import type { ThreadStatusLineModel } from "../features/threads/thread-context-divider";
 import type { ThreadContentPresentation } from "../features/threads/threadContentPresentation";
+import { useOpenLinkedThread } from "../features/threads/useOpenLinkedThread";
 import { cn } from "../lib/cn";
 import { tryOpenWebLink } from "../lib/openExternalUrl";
 import { scopedThreadKey } from "../lib/scopedEntities";
@@ -30,6 +48,7 @@ import {
 import { useQuietThreadStructure } from "../state/use-thread-detail";
 import { botActivityShownAtom } from "./botActivity";
 import { questionLineKey } from "./botQuestions";
+import { hiddenPrimaryBotEnvironmentIdsAtom } from "./botThreads";
 import { ThreadActivityRing } from "./ThreadActivityRing";
 
 type Rows = ReadonlyArray<OrchestrationV2ProjectedTurnItem>;
@@ -46,6 +65,7 @@ type History = {
 type Chat = {
   /** What still goes on, by the message it shows under. */
   readonly work: ReadonlyMap<string, BotWork>;
+  readonly environmentId: EnvironmentId;
 };
 export const BotChatContext = createContext<Chat | null>(null);
 
@@ -97,7 +117,7 @@ export function useBotChatRows(
           }),
         )
       : new Map<string, BotWork>();
-  return { chat: { work }, rows };
+  return { chat: { work, environmentId: ref.environmentId }, rows };
 }
 
 const messageIdOf = (row: Rows[number] | undefined): MessageId | null =>
@@ -149,14 +169,13 @@ export const contentOfChat = (
     ? { kind: "loading" }
     : content;
 
-/** Where a message came from, and whether the bot is still on it, under the message. */
+/** Where a message came from, under the message. */
 export function BotMessageFooter(props: { readonly message: ThreadFeedMessage; end?: boolean }) {
   const chat = use(BotChatContext);
   const { message } = props;
-  const work = chat?.work.get(message.id);
   const { source } = message.chat ?? {};
   const place = source?.place ?? (source?.url === undefined ? undefined : source.app);
-  if (chat === null || (!place && !work)) return null;
+  if (chat === null || !place) return null;
   const url = source?.url;
   return (
     <View
@@ -165,7 +184,7 @@ export function BotMessageFooter(props: { readonly message: ThreadFeedMessage; e
         props.end ? "mt-1 justify-end pr-1" : "mt-1.5",
       )}
     >
-      {place === undefined ? null : url === undefined ? (
+      {url === undefined ? (
         <Text numberOfLines={1} className="shrink text-xs text-foreground-muted">
           {place}
         </Text>
@@ -181,19 +200,97 @@ export function BotMessageFooter(props: { readonly message: ThreadFeedMessage; e
           </Text>
         </Pressable>
       )}
-      {work ? <WorkMark work={work} /> : null}
     </View>
   );
 }
 
-function WorkMark({ work }: { readonly work: BotWork }) {
-  const gt = useGT();
+/** Left-aligned active-turn status and clickable worker links below a bot-chat message. */
+export function BotWorkStatus(props: { readonly message: ThreadFeedMessage; end?: boolean }) {
+  const chat = use(BotChatContext);
+  const work = chat?.work.get(props.message.id);
+  if (chat === null || work === undefined) return null;
+  return work.state === "working" ? (
+    <WorkingMark work={work} end={props.end} />
+  ) : (
+    <WaitingMark work={work} environmentId={chat.environmentId} end={props.end} />
+  );
+}
+
+function WorkingMark({
+  work,
+  end,
+}: {
+  readonly work: Extract<BotWork, { state: "working" }>;
+  readonly end?: boolean | undefined;
+}) {
+  const m = useMessages();
+  const label = botWorkActivityLabel(work.activity, m);
   return (
     <View
       accessible
-      accessibilityLabel={work === "working" ? gt`Working` : gt`Waiting for a thread it started`}
+      accessibilityRole="text"
+      accessibilityLabel={label}
+      className={cn("w-full flex-row items-center gap-1.5", end ? "mt-1.5 pl-0.5" : "mt-1.5")}
     >
-      <ThreadActivityRing state={work} colorClassName="text-foreground-muted" />
+      <ThreadActivityRing state="working" colorClassName="text-foreground-muted" />
+      <Text numberOfLines={1} className="min-w-0 shrink text-xs text-foreground-muted">
+        {label}
+      </Text>
+    </View>
+  );
+}
+
+function WaitingMark({
+  work,
+  environmentId,
+  end,
+}: {
+  readonly work: Extract<BotWork, { state: "waiting" }>;
+  readonly environmentId: EnvironmentId;
+  readonly end?: boolean | undefined;
+}) {
+  const gt = useGT();
+  const openLinkedThread = useOpenLinkedThread();
+  const serialized = useAtomValue(environmentThreadShells.quietThreadShellsAtom, (threads) =>
+    serializeBotWaitingThreads(threads, environmentId, work.threads),
+  );
+  const resolved = parseBotWaitingThreads(serialized);
+  const shown = resolved.slice(0, MAX_BOT_WAITING_LINKS);
+  const overflow = resolved.length - shown.length;
+  const untitledLabel = gt`Untitled thread`;
+  const links = shown.map((worker, index) => (
+    <Fragment key={worker.id}>
+      {index > 0 ? ", " : null}
+      <Text
+        accessibilityRole="link"
+        onPress={() =>
+          openLinkedThread({
+            environmentId: String(environmentId),
+            threadId: String(worker.id),
+          })
+        }
+        className="font-t3-medium text-xs text-foreground-muted underline"
+      >
+        {worker.title || untitledLabel}
+      </Text>
+    </Fragment>
+  ));
+  return (
+    <View className={cn("w-full flex-row items-center gap-1.5", end ? "mt-1.5 pl-0.5" : "mt-1.5")}>
+      <ThreadActivityRing state="waiting" colorClassName="text-foreground-muted" />
+      <Text className="min-w-0 flex-1 text-xs text-foreground-muted">
+        {shown.length === 0 ? (
+          <T>Waiting for a thread it started</T>
+        ) : overflow > 0 ? (
+          <T>
+            Waiting for <Var>{links}</Var> +<Var>{overflow}</Var> more
+          </T>
+        ) : (
+          <T>
+            Waiting for <Var>{links}</Var>
+          </T>
+        )}
+      </Text>
     </View>
   );
 }
@@ -230,4 +327,40 @@ export function BotSourceMark(props: {
       </Text>
     </View>
   );
+}
+
+/**
+ * Names a bot-launched worker's owning bot in its header and adds an "Open <bot>" title menu item
+ * when that bot chat is loaded, non-deleted, visible, and on the same environment.
+ */
+export function useBotParent(thread: EnvironmentThreadShell | null): {
+  readonly label: string;
+  readonly openParentItem: AppBarMenuItem;
+} | null {
+  const gt = useGT();
+  const openLinkedThread = useOpenLinkedThread();
+  const hiddenPrimaryEnvs = useAtomValue(hiddenPrimaryBotEnvironmentIdsAtom);
+  const serialized = useAtomValue(environmentThreadShells.quietThreadShellsAtom, (threads) => {
+    if (thread === null || !isBotGroup(thread.group) || thread.group.launched !== true) return "";
+    const parent = botParentChat(thread, threads);
+    if (parent === undefined) return "";
+    return `${parent.id}\0${isPrimaryBot(parent.group) ? "1" : "0"}\0${botThreadTitle(parent)}`;
+  });
+  if (thread === null || serialized === "") return null;
+  const [parentId, primary, ...rest] = serialized.split("\0");
+  if (!parentId || (primary === "1" && hiddenPrimaryEnvs.has(thread.environmentId))) return null;
+  const title = rest.join("\0");
+  return {
+    label: gt`Started by ${{ title }}`,
+    openParentItem: {
+      id: "open-bot-parent",
+      title: gt`Open ${{ title }}`,
+      icon: "arrow.uturn.backward",
+      onPress: () =>
+        openLinkedThread({
+          environmentId: String(thread.environmentId),
+          threadId: parentId,
+        }),
+    },
+  };
 }

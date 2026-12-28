@@ -3631,6 +3631,7 @@
   "b20c254fc4f4c948": "Ejecutando un subagente",
   "70e182db5b885c48": "Esperando a un comando",
   "fa2df246a03a7c18": "Ejecutando un comando",
+  "aa518442e712cd3d": "Delegando una tarea hija",
   "026237597d7cf82d": "Esperando a un monitor",
   "40dd065b753f5977": "Ejecutando un monitor",
   "e108919aa88baf5d": "Esperando a una tarea en segundo plano",
@@ -5643,6 +5644,9 @@
     ]
   ],
   "946012c2d263ccd3": "Pensando",
+  "3101d82c3f867428": "Leyendo archivos",
+  "e22183d8ec5178aa": "Editando archivos",
+  "8ce187f7e3241f74": "Buscando",
   "e9425ec49c42b470": "Razonamiento",
   "547f96861c267f10": "Archivo leído",
   "7e2c9d593ebbeb07": [["path"], " y ", ["count"], " más"],
@@ -6635,6 +6639,8 @@
   "8199deb7ae65312b": "Hilo principal",
   "0e6e50ef4a7327bf": "Paso de la ejecución del flujo de trabajo",
   "dbd3febb5f3e109a": "Abrir ejecución",
+  "4e11749d477daa23": "Iniciado por",
+  "8d7f717587d4fea0": "Abrir bot",
   "687716a9a272fdbc": ["No se pudo descargar ", ["name"]],
   "42c2b330d1501e1d": "El adjunto no está disponible.",
   "e4213495c52a2956": "No se pudo interrumpir el turno actual.",
@@ -8581,7 +8587,27 @@
   "95f022c48452dc26": "Error de eliminación desconocido de IndexedDB",
   "209af684ae725118": "Error de cursor desconocido de IndexedDB",
   "3d972ff4e82a7a4a": "El almacenamiento seguro del escritorio no está disponible en este contexto del sistema.",
-  "5416f2a1863a0bed": "Esperando un hilo que inició",
+  "98f320b3ed0538ec": "Esperando un hilo que inició",
+  "d662b0aecf05ae9d": [
+    "Esperando a ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " +",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " más"
+  ],
+  "9d892d8b20bb7879": [
+    "Esperando a ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "1b7c524fccf06537": "Te necesita",
   "201ec95b9bcd4859": ["Instrucciones para ", ["bot"]],
   "fa8f95c395c173c3": "Añade un proyecto para iniciar un bot",
@@ -19251,7 +19277,6 @@
   "6a994710fa6038b8": "Notificaciones en la app",
   "34e6a30e96e3a25c": "Agrupación de proyectos",
   "c1ad7ceaf68ebad5": "Orden de proyectos",
-  "557a6e22489fb58d": "Sección En curso",
   "c848e84ddf8a10e1": "Archivar automáticamente los hilos inactivos",
   "388f38e8ab00ab3f": "Mantener los hilos con PR",
   "e51c6054153ffd0e": "Archivar automáticamente los hilos fusionados",
@@ -19296,7 +19321,6 @@
   "d3fcfd3978110b84": "Restablecer la agrupación de proyectos al valor predeterminado",
   "dc07aa37cbf0c321": "Agrupación de proyectos",
   "2d56fec612cd7754": "Restablecer el orden de proyectos al valor predeterminado",
-  "a5169b903d6a9126": "Restablecer la sección En curso al valor predeterminado",
   "3ab816eed991790d": "Confirmaciones",
   "4eb6ec087020ac5a": "Restablecer la confirmación al desfijar al valor predeterminado",
   "9bbc5272ef9e9c14": "Confirmar al desfijar hilos",
@@ -19426,9 +19450,8 @@
   "3476687eaa175b32": "Nightly",
   "0dde92a0e2d0258a": "Última",
   "12e3dc09786b2676": "Muestra un aviso cuando un bot te necesita mientras la app está en primer plano, y de los demás hilos si todos los hilos pueden avisarte.",
-  "83ca942c7163904f": "Combina los repositorios coincidentes de distintos entornos.",
-  "609da998ca13521e": "Orden de los proyectos en el selector de la barra lateral y en la paleta de comandos.",
-  "b4c541137a76b351": "Agrupa los hilos activos y en seguimiento en la sección En curso. Vuelven arriba de la bandeja de entrada cuando te necesitan. La barra lateral simple (en Experimentos) no tiene sección En curso.",
+  "2a658467e1d601b3": "Combina los repositorios coincidentes de distintos entornos en los ajustes del proyecto y en la paleta de comandos.",
+  "2b2d371481540d24": "Orden de los proyectos en la paleta de comandos y en los grupos de proyectos.",
   "e815f49e5abedcfd": "Pregunta antes de desfijar un hilo de la sección de fijados.",
   "84f3d2cefc8d2a74": "Pregunta antes de eliminar un hilo y su historial de chat.",
   "ca169211b232a6c4": "Pregunta antes de cerrar terminales y detener sus procesos en ejecución.",
@@ -21381,7 +21404,6 @@
   "0b5b4ad3390c93c1": "bot notificación push alarma urgente teléfono nivel",
   "2c572a287b2f573b": "bot notificación silenciar silencio no molestar push alarma",
   "fb77b84e8784b0e5": "bot notificación privacidad pantalla de bloqueo push texto",
-  "cac7d70a0cd22347": "ocultar agrupar en ejecución seguimiento hilos bandeja de entrada barra lateral estante en curso",
   "743dda5e37bdd614": "beta carpetas proyecto árbol barra lateral clásica",
   "43eeee8c6cc810b8": "beta barra lateral simple boring sidebar filas de carpetas multilínea rama pull request detalles",
   "87826b0c9c56666e": "ocultar llamadas a herramientas comandos ediciones búsquedas registro de trabajo actividad chat silencioso zen solo respuestas finales",
