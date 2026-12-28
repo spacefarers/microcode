@@ -135,8 +135,10 @@ import {
 } from "@t3tools/client-runtime/state/project-grouping";
 import {
   buildSidebarProjectPickerEntries,
+  projectGroupsSpanEnvironments,
   resolveSidebarProjectScope,
   filterSidebarProjectScopeKeysByEnvironment,
+  resolveSidebarProjectScopeKey,
   getSidebarProjectSettingsKey,
   type SidebarProjectSnapshot,
 } from "../sidebarProjectGrouping";
@@ -164,6 +166,7 @@ import {
   useEnvironmentIdentities,
   useConnectedEnvironmentIds,
   useEnvironmentMachines,
+  usePrimaryEnvironmentId,
 } from "../state/environments";
 import {
   readThreadShell,
@@ -282,6 +285,7 @@ import { isSidebarUtilityPage } from "./sidebar/mainAppLocation";
 import { onNavigationBlocked } from "../lib/navigationBlockers";
 import { restoreFocusOnThreadReenter } from "../lib/terminalFocus";
 import { SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
+import { SidebarProjectScopeMenu } from "./sidebar/SidebarProjectScopeMenu";
 import {
   composerDraftHasUserContent,
   DraftId,
@@ -420,6 +424,7 @@ const REVEAL_ROW_CLASS_NAME =
   "flex h-9 w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-left text-sm text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground aria-disabled:cursor-default";
 const SETTLED_SHELF_EXPANDED_KEY = "t3code:sidebar:settled-expanded";
 const SNOOZED_SHELF_EXPANDED_KEY = "t3code:sidebar:snoozed-expanded";
+const WORKING_SHELF_EXPANDED_KEY = "t3code:sidebar:working-expanded";
 
 const inboxReturns = createInboxReturnTracker();
 
@@ -559,7 +564,8 @@ function useSidebarThreads(input: {
   } = input;
   const shelfRouteThreadKey = routeRowThreadKey === departingThreadKey ? null : routeRowThreadKey;
   // Folders already separate the work, so boring mode has no Working shelf.
-  const workingShelfEnabled = true; // microcode: working threads always lead the list
+  const workingShelfEnabled =
+    useClientSettings((s) => s.sidebarWorkingShelfEnabled) && folderGroups === null;
   const inboxReturnsVersion = useSyncExternalStore(
     inboxReturns.subscribe,
     inboxReturns.getSnapshot,
@@ -576,10 +582,14 @@ function useSidebarThreads(input: {
     false,
     Schema.Boolean,
   );
+  const [workingShelfExpanded, setWorkingShelfExpanded] = useLocalStorage(
+    WORKING_SHELF_EXPANDED_KEY,
+    true, // microcode: Working starts open
+    Schema.Boolean,
+  );
   // Shared with the old per-project sidebar, so folders keep their open state.
   const projectExpandedById = useUiStateStore((store) => store.projectExpandedById);
   const setProjectExpanded = useUiStateStore((store) => store.setProjectExpanded);
-  const workingShelfExpanded = true; // microcode
   const [showAllFolderKeys, setShowAllFolderKeys] = useState<ReadonlySet<string>>(() => new Set());
   const [settledTail, setSettledTail] = useState({
     scopeKey: projectScopeKey,
@@ -715,6 +725,7 @@ function useSidebarThreads(input: {
     snoozedShelfExpanded,
     toggleSnoozedShelf: () => setSnoozedShelfExpanded((value) => !value),
     workingShelfExpanded,
+    toggleWorkingShelf: () => setWorkingShelfExpanded((value) => !value),
     projectFolders,
     toggleProjectFolder: (group: SidebarProjectSnapshot) => {
       const keys = sidebarFolderExpansionKeys(group);
@@ -1113,6 +1124,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const newThreadContext = useHandleNewThread();
   // Row callbacks capture only the handler; the rest of the context changes with the route.
   const { handleNewThread } = newThreadContext;
+  const primaryEnvironmentId = usePrimaryEnvironmentId();
   const clearSelection = useThreadSelectionStore((s) => s.clearSelection);
   const toggleThreadSelection = useThreadSelectionStore((s) => s.toggleThread);
   const rangeSelectTo = useThreadSelectionStore((s) => s.rangeSelectTo);
@@ -1283,7 +1295,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     routeKey: routeRevealKey,
     routeKeyInPlace,
     isSearching: !showThreadList,
-    scopedProjectKeys: null,
+    scopedProjectKeys: chosenScopeProjectKeys,
     delegatedUnderParent,
     // An unsent draft's key names no thread, so it never scans the list.
     findThread: (key) =>
@@ -1309,6 +1321,20 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       sidebarProjectScopeKeys: [...keys],
     });
   });
+  const toggleProjectScopeKey = useStableCallback((key: string) =>
+    setProjectScopeKeys(
+      projectScopeKeys.includes(key)
+        ? persistedProjectScopeKeys.filter(
+            (candidate) =>
+              resolveSidebarProjectScopeKey({
+                groups: projectGroups,
+                key: candidate,
+                settings: projectGroupingSettings,
+              }) !== key,
+          )
+        : [...persistedProjectScopeKeys, key],
+    ),
+  );
   // The widened scope outlives the reveal, so it is written back to the persisted
   // scope. Route changes arrive from history, links and the palette, and only this
   // component holds the project groups that decide a widening, so no single
@@ -1327,11 +1353,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const departRouteThread = (threadKey: string) => setDepartingThreadKey(threadKey);
   const stayOnRouteThread = (threadKey: string) =>
     setDepartingThreadKey((current) => (current === threadKey ? null : current));
+  const showProjectEnvironments = projectGroupsSpanEnvironments(projectGroups);
   const rowLayout = resolveSidebarRowLayout(storedRowLayout);
   const scopedProjectGroups = revealWidensScope ? [] : chosenProjectGroups;
   const scopedProjectRefs = scopedProjectGroups.flatMap((project) => project.memberProjectRefs);
-  const scopedProjectKeys =
-    chosenScopeProjectKeys && revealWidensScope ? null : chosenScopeProjectKeys; // microcode: show all projects in one thread list
+  const scopedProjectKeys = revealWidensScope ? null : chosenScopeProjectKeys;
   const searchEnvironmentLabels =
     environmentLabelById.size > 1
       ? Object.fromEntries(
@@ -1469,6 +1495,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     snoozedShelfExpanded,
     toggleSnoozedShelf,
     workingShelfExpanded,
+    toggleWorkingShelf,
     projectFolders,
     toggleProjectFolder,
     toggleProjectFolderShowAll,
@@ -1484,15 +1511,20 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     activeKeys,
   } = useSidebarThreads({
     projectScopeKey,
-    scopedProjectKeys: null,
+    scopedProjectKeys,
     serverConfigs,
     connectedEnvironmentIds,
     optimisticDrop,
     threads: listedThreads,
-    delegatedUnderParent: new Set<string>(),
+    delegatedUnderParent,
     routeRowThreadKey,
     departingThreadKey,
-    folderGroups: null, // microcode
+    folderGroups: boringSidebarEnabled
+      ? scopedProjectGroups.length === 0
+        ? // An archived project keeps a folder for its active threads, below the rest.
+          [...scopeGroups, ...projectGroups.filter((project) => project.archived)]
+        : scopedProjectGroups
+      : null,
     keepEmptyFolders: (group) =>
       scopedProjectGroups.length > 0 || (group.pinned && !group.archived),
   });
@@ -2533,6 +2565,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     const items: SidebarListItem[] = [];
     // microcode: Working lists first
     if (workingThreads.length > 0) {
+      items.push({ kind: "marker", marker: "working-header" });
       items.push(...rowsOf(visibleWorkingThreads, "working"));
     }
     items.push({ kind: "marker", marker: "pinned-header" });
@@ -3797,13 +3830,32 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             }}
           >
             <SidebarThreadHeader
-              hasProjects={false}
-              projectScope={null}
+              hasProjects={projects.length > 0 || excludedIds.length > 0}
+              projectScope={
+                <SidebarProjectScopeMenu
+                  environments={environments}
+                  excludedEnvironmentIds={excludedEnvironmentIds}
+                  onChangeEnvironmentFilter={changeEnvironmentFilter}
+                  scopeGroups={scopeGroups}
+                  scopedProjectGroups={scopedProjectGroups}
+                  projectScopeKeys={projectScopeKeys}
+                  showProjectEnvironments={showProjectEnvironments}
+                  primaryEnvironmentId={primaryEnvironmentId}
+                  environmentMachineById={environmentMachineById}
+                  keybindings={keybindings}
+                  onSetProjectScopeKeys={setProjectScopeKeys}
+                  onToggleProjectScopeKey={toggleProjectScopeKey}
+                  onOpenProjectSettings={openProjectSettings}
+                  onOpenAddProject={openAddProjectCommandPalette}
+                />
+              }
               onNewThread={handleNewThreadClick}
               newThreadDisabled={projects.length === 0}
               newThreadShortcutLabel={newThreadShortcutLabel}
               newThreadInProjectShortcutLabel={newThreadInProjectShortcutLabel}
-              showNewThreadInProjectHint={false}
+              showNewThreadInProjectHint={
+                !canReuseCurrentProject || scopedProjectGroups.length === 1
+              }
               searchInputRef={threadSearchInputRef}
               searchQuery={threadSearchQuery}
               onSearchQueryChange={changeThreadSearch}
@@ -4434,6 +4486,20 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                     dragTargetSection !== "active"))
                               }
                               isDropTarget={dragTargetSection === "active"}
+                            />,
+                          );
+                          break;
+                        case "working-header":
+                          items.push(
+                            <SidebarSectionHeader
+                              key="working-shelf-header"
+                              marker="working-header"
+                              label={gt({ context: "sidebar section" })`Working`}
+                              count={workingThreads.length}
+                              toggle={{
+                                expanded: workingShelfExpanded,
+                                onToggle: toggleWorkingShelf,
+                              }}
                             />,
                           );
                           break;

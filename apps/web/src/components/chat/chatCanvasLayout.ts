@@ -1,4 +1,3 @@
-// microcode: Keep the find bar and preview clear of each other
 import {
   clampPreviewMiniPlayerPosition,
   PREVIEW_MINI_PLAYER_MIN_SIZE,
@@ -16,7 +15,7 @@ export interface ChatCanvasPreview {
 }
 
 const GAP = 12;
-const DETAILS_CARD_CLEARANCE = 32;
+export const DETAILS_CARD_CLEARANCE = 32;
 
 export function resolveChatCanvasLayout({
   container,

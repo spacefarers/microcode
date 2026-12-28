@@ -1,4 +1,3 @@
-// microcode: Use the shared chat layout without a workspace panel
 import { useAtomValue } from "@effect/atom-react";
 import {
   type KeybindingCommand,
@@ -71,6 +70,7 @@ const HTML_RENDER_SHORTCUT_COMMANDS: ReadonlySet<KeybindingCommand> = new Set([
   "sidebar.toggle",
   "rightPanel.toggle",
   "rightPanel.toggleMaximized",
+  "threadPanel.toggle",
   "terminal.toggle",
   "preview.toggle",
   "navigation.back",

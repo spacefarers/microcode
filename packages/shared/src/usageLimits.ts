@@ -1,4 +1,3 @@
-// microcode: Keep the shared usage calculation internal after removing the panel
 import {
   type EnvironmentId,
   type ModelSelection,
@@ -1082,7 +1081,7 @@ export function withUsageLimitsCommands(
 }
 
 /** The hubs an instance sends its requests through: those whose address is its endpoint. */
-function instanceHubs(
+export function instanceHubs(
   provider: ServerProvider,
   sources: UsageLimitSourceSnapshots,
 ): UsageLimitSourceSnapshots {

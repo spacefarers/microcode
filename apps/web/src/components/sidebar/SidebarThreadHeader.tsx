@@ -1,4 +1,3 @@
-// microcode: Keep the search and new-chat actions without the project menu
 import { useGT } from "gt-react";
 import { SearchIcon, SquarePenIcon, XIcon } from "lucide-react";
 import {
@@ -131,7 +130,7 @@ export function SidebarThreadHeader({
   );
 }
 
-function SidebarHeaderIconButton({
+export function SidebarHeaderIconButton({
   label,
   tooltip = label,
   className,
