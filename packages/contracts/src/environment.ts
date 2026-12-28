@@ -251,8 +251,6 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   cloudVoiceTranscription: Schema.optionalKey(Schema.Boolean),
   /** microcode: the voice stream accepts `cloudProvider`; older servers drop it and transcribe locally. */
   cloudVoiceStreaming: Schema.optionalKey(Schema.Boolean),
-  /** microcode: `POST /api/voice/calls` answers a WebRTC offer with a voice call. */
-  voiceCalls: Schema.optionalKey(Schema.Boolean),
   /** microcode: honors `botNotifications` and answers the `bots.*` methods. */
   botNotifications: Schema.optionalKey(Schema.Boolean),
   /** microcode: keeps reply threads in bots' conversations. */
