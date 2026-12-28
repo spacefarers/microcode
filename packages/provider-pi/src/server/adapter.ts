@@ -59,7 +59,7 @@ import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderS
 import { parsePiCompactCommand, type PiCompactCommand } from "./commands.ts";
 import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
-import { buildBotInstructions } from "@t3tools/provider-core/server/botInstructions"; // microcode
+import { buildThreadCustomInstructions } from "@t3tools/provider-core/server/threadCustomInstructions"; // microcode
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
 import {
@@ -92,7 +92,7 @@ import {
   PI_FILE_CHANGE_TOOLS,
   PI_T3_COMPACTION_EXTENSION_SOURCE,
   PI_T3_SUGGESTION_GUARD_EXTENSION_SOURCE,
-  T3_BOT_INSTRUCTIONS_ENV, // microcode
+  T3_THREAD_INSTRUCTIONS_ENV, // microcode
   T3_KEEPS_SCHEDULING_ENV, // microcode
   T3_PI_CACHE_SESSION_ID_ENV,
   PI_T3_COMPACTION_POINT_COMMAND,
@@ -509,7 +509,10 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
               ...options.environment,
               ...ProviderAdapter.runtimePolicyEnvironment(input.runtimePolicy),
               T3CODE_THREAD_ID: input.threadId,
-              [T3_BOT_INSTRUCTIONS_ENV]: buildBotInstructions(input.runtimePolicy.bot), // microcode
+              [T3_THREAD_INSTRUCTIONS_ENV]: buildThreadCustomInstructions(
+                input.runtimePolicy.customInstructions,
+                input.runtimePolicy.customInstructionsUpdatedBy,
+              ), // microcode
               [T3_KEEPS_SCHEDULING_ENV]: input.runtimePolicy.keepsScheduling === true ? "1" : "", // microcode
             },
             mcpSession,

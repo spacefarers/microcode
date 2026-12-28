@@ -14,8 +14,6 @@ import { INDEFINITE_SNOOZE_UNTIL } from "@t3tools/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { botDetails, isBotGroup } from "@t3tools/shared/fork/threadBots"; // microcode
-import { agentGroupMove, refuseBotSelf } from "../../../fork/botThreadMoves.ts"; // microcode
 import { modelSelectionCommandType } from "@t3tools/shared/model";
 import { topOfPinnedRunOrderKey } from "@t3tools/shared/pinOrderKey";
 
@@ -510,7 +508,6 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
   t3_thread_organize: writesThread((input) =>
     Effect.gen(function* () {
       const { threads, projection, caller } = yield* readThread(input.threadId);
-      yield* refuseBotSelf(threads, projection.thread.id, input.action); // microcode
       const common = { commandId: yield* newCommandId(), threadId: projection.thread.id };
       if (input.action === "settle" || input.action === "archive") {
         // microcode: thread Archive is Settle, so archive is an alias
@@ -557,15 +554,7 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
       const { threads, projection } = yield* readThread(input.threadId);
       const common = { commandId: yield* newCommandId(), threadId: projection.thread.id };
       const current = projection.thread.group ?? null;
-      // microcode: an agent moves a thread under a bot in one step (botThreadMoves.ts)
-      const toBot = yield* agentGroupMove(threads, projection.thread, input.action, input.group);
-      if (toBot !== undefined) {
-        const moved = yield* threads
-          .dispatch({ ...common, type: "thread.group.set", group: toBot, expectedGroup: current })
-          .pipe(Effect.mapError(dispatchFailure));
-        return { sequence: moved.sequence };
-      }
-      if (!isBotGroup(input.group ?? projection.thread.group)) yield* threadGroupsOn; // microcode
+      yield* threadGroupsOn;
       if (input.action === "group" && !input.group) {
         return yield* new OrchestratorMcpFailure({
           code: "invalid_request",
@@ -581,15 +570,13 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
       }
       const icon =
         input.group?.icon ?? (current?.id === input.group?.id ? current?.icon : undefined);
-      // microcode: a caller that names a thread's own bot again leaves its instructions alone
-      const kept = current?.bot && current.id === input.group?.id ? botDetails(current) : {};
       const result = yield* threads
         .dispatch(
           input.action === "group" && input.group
             ? {
                 ...common,
                 type: "thread.group.set",
-                group: { ...kept, ...input.group, ...(icon ? { icon } : {}) },
+                group: { ...input.group, ...(icon ? { icon } : {}) },
                 expectedGroup: current,
               }
             : { ...common, type: "thread.group.set", group: null },

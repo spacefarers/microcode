@@ -34,13 +34,10 @@ import { useV2ItemSupport } from "../../state/v2ItemSupport";
 import { TimelineRowCtx, TimelineRowActivityCtx, type TimelineRow } from "./timelineRowContext";
 import { MESSAGE_HEADING_LEVEL, MessageAuthorHeading } from "./TimelineRowParts";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import { BotMessageFooter, useInBotChat } from "../../fork/BotChat"; // microcode
-import { BotHighlightLabel, botHighlightClass, useBotHighlight } from "../../fork/BotHighlight"; // microcode
 
 export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" }> }) {
   const ctx = use(TimelineRowCtx);
   const gt = useGT();
-  const inBotChat = useInBotChat(); // microcode
   // The timeline holds a streaming message's row while only its text grows.
   const liveText = useAssistantMessageText(
     row.message.streaming ? ctx.threadRef : null,
@@ -49,26 +46,19 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
   const text = liveText ?? row.message.text;
   const readAloudId = `${ctx.routeThreadKey}:${row.message.id}`;
   const emptyResponse = !row.message.streaming && text.trim().length === 0;
-  // microcode: in a bot's conversation an open question stands out
-  const shown = useBotHighlight(
-    ctx.threadRef,
-    emptyResponse && !row.suppressEmptyResponse ? gt`(empty response)` : text,
-    row.message, // microcode
-  );
-  const messageText = shown.text; // microcode
+  const messageText = emptyResponse && !row.suppressEmptyResponse ? gt`(empty response)` : text;
 
   return (
     <>
-      <div className={cn("relative min-w-0 px-1 py-0.5", botHighlightClass(shown))}>
+      <div className="relative min-w-0 px-1 py-0.5">
         <MessageAuthorHeading>T3 Code</MessageAuthorHeading>
-        <BotHighlightLabel shown={shown} /> {/* microcode */}
         <div
           data-thread-find-text="true"
           ref={readAloudHighlightRoot(readAloudId)}
           onMouseMove={(event) => hoverReadAloudWord(readAloudId, event.nativeEvent)}
           onMouseLeave={() => clearReadAloudHover(readAloudId)}
           onClick={(event) => {
-            const reading = jumpReadAloudOnClick(readAloudId, messageText, event.nativeEvent); // microcode
+            const reading = jumpReadAloudOnClick(readAloudId, text, event.nativeEvent);
             if (reading)
               void reading.then(() => toastReadAloudError(readAloudId, gt`Could not read aloud`));
           }}
@@ -120,7 +110,6 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
             />
           </AssistantCitationSource>
         </div>
-        <BotMessageFooter message={row.message} /> {/* microcode */}
         {!row.showAssistantMeta &&
         !row.assistantMetaBelow &&
         row.projectedItem?.item.status === "interrupted" ? (
@@ -130,7 +119,7 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
         ) : null}
         {row.showAssistantMeta ? (
           <AssistantMessageMeta
-            className={cn("mt-1.5", inBotChat && "-mb-3")} // microcode
+            className="mt-1.5"
             projectedItem={row.projectedItem}
             message={row.message}
             showCopyButton={row.showAssistantCopyButton}

@@ -22,8 +22,6 @@ import {
   type OrchestratorMcpThreadStatus,
   type OrchestratorMcpThreadTimelineItem,
 } from "@t3tools/contracts";
-import { BOT_MESSAGE_PREFIX } from "@t3tools/shared/fork/botChat"; // microcode
-import { isQuietText } from "@t3tools/shared/fork/botHighlight"; // microcode
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Console from "effect/Console";
 import * as Context from "effect/Context";
@@ -325,9 +323,7 @@ export const withThreadTools = Effect.fn("cli.thread.withThreadTools")(function*
 });
 
 // microcode: exported for `bot mirror`
-export const readMessageArgument = Effect.fn("cli.thread.readMessage")(function* (
-  argument: string,
-) {
+const readMessageArgument = Effect.fn("cli.thread.readMessage")(function* (argument: string) {
   const text =
     argument === "-"
       ? yield* Stdio.Stdio.pipe(
@@ -723,13 +719,7 @@ const runResultText = Effect.fn("cli.thread.runResultText")(function* (
     (candidate) =>
       candidate.runId === runId && candidate.type === type && !isWithdrawnReply(candidate),
   );
-  // microcode: a bot that sends its answers ends its turn with a word nobody should read
-  const sent = replies.filter(({ messageId }) => messageId?.startsWith(BOT_MESSAGE_PREFIX));
-  if (sent.length > 0)
-    return (yield* Effect.forEach(sent, (item) => readFullText(tools, threadId, item))).join(
-      "\n\n",
-    );
-  const item = replies.findLast(({ text }) => !isQuietText(text ?? "")); // microcode
+  const item = replies.at(-1);
   return item === undefined ? null : yield* readFullText(tools, threadId, item);
 });
 
@@ -759,7 +749,7 @@ type WaitOutcome =
  * send's own.
  */
 // microcode: exported for `bot mirror`
-export const threadIsIdle = Effect.fn("cli.thread.threadIsIdle")(function* (
+const threadIsIdle = Effect.fn("cli.thread.threadIsIdle")(function* (
   tools: ThreadTools,
   threadId: ThreadId,
 ) {
@@ -1073,7 +1063,7 @@ export const jsonFlag = Flag.Boolean("json").pipe(
   Flag.withDefault(false),
 );
 // microcode: exported for `bot mirror`
-export const waitFlag = Flag.Boolean("wait").pipe(
+const waitFlag = Flag.Boolean("wait").pipe(
   Flag.withDescription(
     "Wait for the agent to finish and print its reply. Exits 1 if the run fails and 2 if it waits for an answer.",
   ),
@@ -1297,7 +1287,7 @@ function messageAnswer(
  * message answers the question instead, as the app's composer does.
  */
 // microcode: exported for `bot mirror`
-export const answerPendingQuestion = Effect.fn("cli.thread.answerPendingQuestion")(function* (
+const answerPendingQuestion = Effect.fn("cli.thread.answerPendingQuestion")(function* (
   tools: ThreadTools,
   threadId: ThreadId,
   message: string,

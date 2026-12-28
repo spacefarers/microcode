@@ -2,7 +2,7 @@ import type { AgentFeedbackMode } from "@t3tools/contracts";
 // microcode: feedback names the fork and is saved locally, never sent to a team.
 import { CLI_COMMAND, PRODUCT_NAME } from "@t3tools/shared/productIdentity";
 
-import { buildBotInstructions } from "./botInstructions.ts"; // microcode
+import { buildThreadCustomInstructions } from "./threadCustomInstructions.ts"; // microcode
 import type { ProviderAdapterRuntimePolicy } from "./ProviderAdapter.ts";
 
 /** Omit feedback instructions when the tool is disabled. */
@@ -30,7 +30,10 @@ export function buildRuntimeInstructions(runtime: {
   readonly pullRequestLinking?: boolean;
   /** Adds the folder list of a multi-folder thread. */
   readonly runtimePolicy?:
-    | Pick<ProviderAdapterRuntimePolicy, "cwd" | "workspace" | "bot">
+    | Pick<
+        ProviderAdapterRuntimePolicy,
+        "cwd" | "workspace" | "customInstructions" | "customInstructionsUpdatedBy"
+      >
     | undefined;
 }): string {
   const harness = toSingleLine(runtime.harness);
@@ -50,11 +53,14 @@ export function buildRuntimeInstructions(runtime: {
     runtime.pullRequestLinking === false
       ? runtimeInfo
       : `${runtimeInfo}\n\n${PULL_REQUEST_LINKING_INSTRUCTIONS}`;
-  const bot = buildBotInstructions(runtime.runtimePolicy?.bot); // microcode
+  const customInstructions = buildThreadCustomInstructions(
+    runtime.runtimePolicy?.customInstructions,
+    runtime.runtimePolicy?.customInstructionsUpdatedBy,
+  ); // microcode
   return [
     linked + feedback,
     ...(workspace === "" ? [] : [workspace]),
-    ...(bot === "" ? [] : [bot]), // microcode
+    ...(customInstructions === "" ? [] : [customInstructions]), // microcode
   ].join("\n\n");
 }
 

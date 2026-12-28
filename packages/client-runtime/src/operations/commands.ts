@@ -159,6 +159,10 @@ export type MarkThreadUnreadInput = ThreadCommandInput;
 export interface UpdateThreadMetadataInput extends ThreadCommandInput {
   readonly limitRecovery?: import("@t3tools/contracts").OrchestrationV2LimitRecoveryUpdate | null;
   readonly title?: string;
+  readonly customInstructions?: string | null; // microcode
+  readonly expectedCustomInstructionsVersion?: number; // microcode
+  readonly expectedCustomInstructions?: string | null; // microcode
+  readonly customInstructionsUpdatedBy?: "user" | "agent"; // microcode
   readonly modelSelection?: ModelSelection;
   readonly branch?: string | null;
   readonly worktreePath?: string | null;
@@ -238,8 +242,6 @@ export interface StartThreadTurnInput extends ThreadCommandInput {
   readonly dispatchMode?: "auto" | "queue" | "steer" | "restart" | "start";
   /** Start a new provider session; needs the server's `freshContext` capability. */
   readonly freshContext?: boolean;
-  /** microcode: the reply thread of a bot's conversation it goes in; needs `botChat`. */
-  readonly chat?: { readonly replyTo: MessageId } | undefined;
   /** Defaults to true. Callers with their own retry queue opt out so a dead socket fails fast. */
   readonly resendAfterSocketLoss?: boolean;
 }
@@ -803,21 +805,6 @@ export const markThreadUnread = Effect.fn("EnvironmentCommands.markThreadUnread"
   });
 });
 
-// microcode
-export interface ReadMessageInput extends ThreadCommandInput {
-  readonly messageId: MessageId;
-}
-export const readMessage = Effect.fn("EnvironmentCommands.readMessage")(function* (
-  input: ReadMessageInput,
-) {
-  return yield* dispatch({
-    type: "message.read",
-    commandId: yield* allocateCommandId(input),
-    threadId: input.threadId,
-    messageId: input.messageId,
-  });
-});
-
 export const updateThreadMetadata = Effect.fn("EnvironmentCommands.updateThreadMetadata")(
   function* (input: UpdateThreadMetadataInput) {
     const commandId = yield* allocateCommandId(input);
@@ -828,7 +815,8 @@ export const updateThreadMetadata = Effect.fn("EnvironmentCommands.updateThreadM
       input.worktreePath !== undefined ||
       input.regenerateTitle !== undefined ||
       input.linkedPullRequest !== undefined ||
-      input.limitRecovery !== undefined
+      input.limitRecovery !== undefined ||
+      input.customInstructions !== undefined
     ) {
       result = yield* dispatch({
         type: "thread.metadata.update",
@@ -843,6 +831,18 @@ export const updateThreadMetadata = Effect.fn("EnvironmentCommands.updateThreadM
         ...(input.linkedPullRequest === undefined
           ? {}
           : { linkedPullRequest: input.linkedPullRequest }),
+        ...(input.customInstructions === undefined
+          ? {}
+          : { customInstructions: input.customInstructions }), // microcode
+        ...(input.expectedCustomInstructionsVersion === undefined
+          ? {}
+          : { expectedCustomInstructionsVersion: input.expectedCustomInstructionsVersion }),
+        ...(input.expectedCustomInstructions === undefined
+          ? {}
+          : { expectedCustomInstructions: input.expectedCustomInstructions }),
+        ...(input.customInstructionsUpdatedBy === undefined
+          ? {}
+          : { customInstructionsUpdatedBy: input.customInstructionsUpdatedBy }),
       });
     }
     if (input.modelSelection !== undefined) {
@@ -1013,7 +1013,6 @@ export const startThreadTurn = Effect.fn("EnvironmentCommands.startThreadTurn")(
           ? {}
           : { sourcePlanRef: input.sourceProposedPlan }),
         ...(input.freshContext ? { freshContext: true } : {}),
-        ...(input.chat === undefined ? {} : { chat: input.chat }), // microcode
         dispatchMode: { type: "start_immediately" },
       },
       resend,
@@ -1044,7 +1043,6 @@ export const startThreadTurn = Effect.fn("EnvironmentCommands.startThreadTurn")(
         ? {}
         : { sourcePlanRef: input.sourceProposedPlan }),
       ...(input.freshContext ? { freshContext: true } : {}),
-      ...(input.chat === undefined ? {} : { chat: input.chat }), // microcode
       ...(requestedMode !== "queue" ? { deliveryIntent: requestedMode } : {}),
       dispatchMode,
     },

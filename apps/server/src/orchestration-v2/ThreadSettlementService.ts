@@ -33,7 +33,6 @@ import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient"; // microcode
 import { threadsWaitingToWake } from "../fork/threadWakes.ts"; // microcode
-import { idleBotArchiveDue, usesBotArchivePolicy } from "../fork/idleBotArchive.ts"; // microcode
 
 import * as GitManager from "../git/GitManager.ts";
 import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
@@ -260,7 +259,7 @@ export function worktreeUsedByOtherThread(
   threadId: ThreadId,
   worktree: {
     readonly threads: ReadonlyArray<
-      Pick<OrchestrationV2ThreadShell, "id" | "settledOverride" | "lineage" | "idleArchived">
+      Pick<OrchestrationV2ThreadShell, "id" | "settledOverride" | "lineage">
     >;
     readonly archivedThreads: ReadonlyArray<Pick<OrchestrationV2ThreadShell, "id">>;
   },
@@ -269,9 +268,8 @@ export function worktreeUsedByOtherThread(
   return worktree.threads.some(
     (other) =>
       other.id !== threadId &&
-      (other.idleArchived === true || // microcode: an idle archive keeps its shared checkout
-        (other.settledOverride !== "settled" &&
-          (other.lineage.parentThreadId === null || !ids.has(other.lineage.parentThreadId)))),
+      other.settledOverride !== "settled" &&
+      (other.lineage.parentThreadId === null || !ids.has(other.lineage.parentThreadId)),
   );
 }
 
@@ -406,7 +404,6 @@ export const make = Effect.gen(function* () {
   // A run seen completing, kept only until the thread's next targeted sweep. A quiet check settles
   // its thread then or never, so a guard lifted later or a restart does not settle it.
   const completedRunIds = new Map<ThreadId, RunId>();
-  let idleBotSweepAt: DateTime.Utc | null = null; // microcode
 
   const sweep = Effect.fn("ThreadSettlementServiceV2.sweep")(function* (
     mergedPullRequest: PullRequestService.PullRequestMergeEvent | null,
@@ -428,52 +425,12 @@ export const make = Effect.gen(function* () {
     let projectShells = threadId === undefined ? yield* projectStore.listShells() : [];
     const now = yield* DateTime.now;
     const nowMs = DateTime.toEpochMillis(now);
-    // microcode: honor the existing inactivity setting and use the non-destructive bot path.
-    if (
-      threadId === undefined &&
-      mergedPullRequest === null &&
-      (idleBotSweepAt === null ||
-        !DateTime.isLessThan(now, DateTime.add(idleBotSweepAt, { hours: 1 })))
-    ) {
-      idleBotSweepAt = now;
-      yield* Effect.forEach(
-        threads.filter(
-          (thread) =>
-            !waitingToWake.has(thread.id) &&
-            idleBotArchiveDue(
-              thread,
-              now,
-              resolveProjectSettings(settings, thread.projectId).settings
-                .sidebarAutoSettleAfterDays,
-            ),
-        ),
-        Effect.fnUntraced(function* (thread) {
-          if (yield* terminals.hasActiveSubprocess({ threadId: thread.id })) return;
-          const uuid = yield* random.uuidV4();
-          yield* orchestrator
-            .dispatch({
-              type: "thread.auto-settle",
-              commandId: CommandId.make(`server:idle-bot-archive:${thread.id}:${uuid}`),
-              threadId: thread.id,
-              snapshotAt: thread.updatedAt,
-              idleBot: true,
-            })
-            .pipe(
-              Effect.catchCause((cause) =>
-                Effect.logWarning("Idle bot archive was deferred", { threadId: thread.id, cause }),
-              ),
-            );
-        }),
-        { concurrency: 4, discard: true },
-      );
-    }
     for (const [key, readAtMs] of quietOpenReadAt) {
       if (nowMs - readAtMs >= QUIET_SYNC_INTERVAL_MS) quietOpenReadAt.delete(key);
     }
     // Merge events resweep all candidates because unlinked threads settle through branch lookup.
     const candidates = threads.filter(
       (thread) =>
-        !usesBotArchivePolicy(thread) && // microcode: Bot chats and work have their own archive policy
         (automaticSettlementEnabled || settlesWithoutTimer(thread)) &&
         !waitingToWake.has(thread.id) && // microcode
         isAutoSettlementCandidate(thread, nowMs),

@@ -1,4 +1,3 @@
-import { BotCreateTool } from "../../../fork/botCreate.ts"; // microcode
 import { McpAttachmentInput } from "../attachment/input.ts";
 import {
   clampedPositiveInt,
@@ -181,6 +180,9 @@ const ThreadLaunchTool = Tool.make("t3_thread_launch", {
     ),
     title: TrimmedNonEmptyString,
     generateTitle: Schema.optional(Schema.Boolean),
+    customInstructions: Schema.optional(
+      Schema.NullOr(Schema.String.check(Schema.isMaxLength(16_000))),
+    ), // microcode
     modelSelection: Schema.optional(OrchestratorMcpModelSelection),
     runtimeMode: Schema.optional(RuntimeMode),
     interactionMode: Schema.optional(ProviderInteractionMode),
@@ -259,7 +261,6 @@ const ThreadImportTool = Tool.make("t3_thread_import", {
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.linkedCallersOnly);
 
 export const ProjectToolkit = Toolkit.make(
-  BotCreateTool, // microcode
   ThreadLaunchTool,
   ThreadImportTool,
   ProjectListTool,

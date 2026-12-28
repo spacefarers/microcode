@@ -38,7 +38,6 @@ import { AdvancedSettings } from "./AdvancedSettings";
 import { PanelAnimationsPreview } from "./PanelAnimationsPreview";
 import { TypographySection } from "./TypographySettings";
 import { ThreadDetailsItemsRow } from "./ThreadDetailsItemsRow";
-import { TeammateSettings } from "../../fork/TeammateSettings"; // microcode
 import { SidebarRowLayoutRow } from "./SidebarRowLayoutRow";
 
 const ENVIRONMENT_IDENTIFICATION_LABELS: Record<EnvironmentIdentificationMode, string> = {
@@ -224,6 +223,7 @@ export function AppearanceSettingsPanel() {
             </div>
           }
         />
+
         <SettingsRow
           {...searchableSetting("setting-glass-opacity")}
           description={gt`Higher values make menus, dialogs, and the composer more solid.`}
@@ -269,6 +269,7 @@ export function AppearanceSettingsPanel() {
             </div>
           }
         />
+
         <SettingsRow
           {...searchableSetting("shared-panel-width")}
           description={gt`Use one right panel width in every thread. When off, each thread keeps its own width.`}
@@ -290,6 +291,7 @@ export function AppearanceSettingsPanel() {
             />
           }
         />
+
         <SettingsRow
           {...searchableSetting("chat-width")}
           description={gt`Set how wide messages and the composer can grow on large screens.`}
@@ -363,7 +365,6 @@ export function AppearanceSettingsPanel() {
           }
         />
         <ThreadDetailsItemsRow />
-        <TeammateSettings /> {/* microcode */}
         <SidebarRowLayoutRow />
         <SettingsRow
           {...searchableSetting("effort-display")}

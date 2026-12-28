@@ -12,8 +12,6 @@ import {
   rankMessageMatches,
 } from "@t3tools/shared/paletteSearch";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
-import { isHiddenPrimaryBot } from "@t3tools/shared/fork/threadBots"; // microcode
-import { hiddenPrimaryBotEnvironmentIdsAtom } from "../fork/primaryBotVisibility"; // microcode
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigate } from "@tanstack/react-router";
 import { Atom } from "effect/reactivity";
@@ -154,11 +152,7 @@ function useThreadActionItems(input: {
   const { activeThread, runThread } = input;
   const messages = useMessages();
   const gt = useGT();
-  const allThreads = usePaletteThreadShells();
-  const hiddenPrimaryEnvs = useAtomValue(hiddenPrimaryBotEnvironmentIdsAtom); // microcode
-  const threads = allThreads.filter(
-    (thread) => !isHiddenPrimaryBot(thread, hiddenPrimaryEnvs.has(thread.environmentId)),
-  ); // microcode
+  const threads = usePaletteThreadShells();
   const { projectEnvironmentLocationById } = useEnvironmentLookups();
   const providerEntryByEnvironmentAndInstanceId = useAtomValue(
     providerEntryByEnvironmentAndInstanceIdAtom,

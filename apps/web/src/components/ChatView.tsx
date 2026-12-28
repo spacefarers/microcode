@@ -475,12 +475,7 @@ import { pastedSecretReferenceFiles } from "@t3tools/client-runtime/secret-reque
 import { useDraftEnvironmentRouting } from "./chat/useDraftEnvironmentRouting";
 import { branchMismatchBannerItem, extensionStatusBannerItem } from "./chat/ThreadActivityBanners";
 import { ThreadNow, ThreadNowLine, ThreadSyncStatus } from "./chat/ThreadNow"; // microcode: ThreadNowLine
-import { useBotChatFooter, useBotParentLink } from "../fork/BotChat"; // microcode
 import { useThreadWake } from "../fork/useThreadWake"; // microcode
-import { EarlierBotQuestions, useEarlierBotQuestions } from "../fork/BotQuestions"; // microcode
-import { useBotMessageJump } from "../fork/botMessageJump"; // microcode
-import { OpenSecretCards } from "../fork/OpenSecretCards"; // microcode
-import { useOpenSecretCards } from "../fork/useOpenSecretCards"; // microcode
 import { LiveTaskSteps, liveTaskList } from "../fork/LiveTaskSteps"; // microcode
 import { threadRuntimeIsActive, type ThreadStructure } from "@t3tools/client-runtime/state/shell";
 import { resolveUnstartedThreadModelSelection } from "@t3tools/client-runtime/state/unstarted-thread-model";
@@ -839,9 +834,7 @@ export default function ChatView(props: ChatViewProps) {
     locationCitation,
     citationActivation,
   );
-  const botMessageJump = useBotMessageJump(routeThreadDetailRef); // microcode
-  const effectiveCitationRequest = citationRequest ?? botMessageJump; // microcode
-  const citationHistory = useCitedHistory(effectiveCitationRequest);
+  const citationHistory = useCitedHistory(citationRequest);
   const { resolvedTheme } = useTheme();
   const composerRuntimeMode = useComposerDraftStore(
     (store) => store.getComposerDraft(composerDraftTarget)?.runtimeMode ?? null,
@@ -1176,7 +1169,6 @@ export default function ChatView(props: ChatViewProps) {
   const sideChatParentRef =
     contextThreadId === null ? null : scopeThreadRef(environmentId, contextThreadId);
   const sideChatParentTitle = useQuietThreadShellSelector(sideChatParentRef, selectShellTitle);
-  const botParentLink = useBotParentLink(serverThread ?? null); // microcode
   const parentThreadLink = (() => {
     if (sideChatParentRef !== null) {
       const title = sideChatParentTitle ?? gt`Parent thread`;
@@ -1232,19 +1224,6 @@ export default function ChatView(props: ChatViewProps) {
         },
       };
     }
-    // microcode: bot-launched worker threads link back to their owning bot chat
-    if (botParentLink !== null) {
-      return {
-        title: botParentLink.title,
-        relation: { label: gt`Started by`, actionLabel: gt`Open bot` },
-        open: (): void => {
-          void navigate({
-            to: "/$environmentId/$threadId",
-            params: buildThreadRouteParams(botParentLink.ref),
-          });
-        },
-      };
-    }
     if (delegatedFrom === null || delegatedFromRef === null) return null;
     const parentRef = delegatedFromRef;
     return {
@@ -1270,12 +1249,7 @@ export default function ChatView(props: ChatViewProps) {
           threadId: parentSubagentThreadRef.threadId,
           title: parentSubagentTitle ?? gt`Parent thread`,
         }
-      : botParentLink !== null // microcode: breadcrumb back to owning bot
-        ? {
-            threadId: botParentLink.ref.threadId,
-            title: botParentLink.title,
-          }
-        : null;
+      : null;
   const { threadError, sessionDismissal: threadErrorSessionDismissal } = resolveThreadErrorBanner({
     isServerThread,
     localServerError,
@@ -2460,14 +2434,16 @@ export default function ChatView(props: ChatViewProps) {
   );
   // Selects only the mode, so canvas resizes rerender the chat view only when the
   // card switches presentation.
-  const threadPanelPresentation = useStore(chatCanvasStore, (state) =>
-    resolveChatCanvasModel({
-      measurements: selectCanvasMeasurements(state, rightPanelOpen),
-      detailsCardMeasurement: state.detailsCardMeasurement,
-      threadRef: detailsCardThread,
-      preview: canvasPreview,
-      detailsCardInlineOpen: threadPanelInlineOpen,
-    }).detailsCardMode,
+  const threadPanelPresentation = useStore(
+    chatCanvasStore,
+    (state) =>
+      resolveChatCanvasModel({
+        measurements: selectCanvasMeasurements(state, rightPanelOpen),
+        detailsCardMeasurement: state.detailsCardMeasurement,
+        threadRef: detailsCardThread,
+        preview: canvasPreview,
+        detailsCardInlineOpen: threadPanelInlineOpen,
+      }).detailsCardMode,
   );
   const threadPanelOpen = useRightPanelStore((state) =>
     selectThreadPanelOpen(
@@ -3978,24 +3954,12 @@ export default function ChatView(props: ChatViewProps) {
   // The end of the timeline holds the thread's present and next turns: what it is doing now,
   // its lifecycle status, guest messages awaiting you, then your queued messages.
   // microcode: the agent's steps, live under the working line
-  const botChatView = useBotChatFooter(isServerThread ? activeThreadRef : null);
-  const liveSteps = botChatView
-    ? null
-    : liveTaskList(findLatestTaskList(serverProjection), {
-        id: activeLatestRun?.runId ?? null,
-        isWorking,
-      });
+  const liveSteps = liveTaskList(findLatestTaskList(serverProjection), {
+    id: activeLatestRun?.runId ?? null,
+    isWorking,
+  });
   const wakeNow = useThreadWake(environmentId, isServerThread ? activeThreadRef : null); // microcode
-  // microcode: a bot's open questions that are not its last message and not being answered now
-  const earlierQuestions = useEarlierBotQuestions(
-    isServerThread ? activeThreadRef : null,
-    botChatView ? botChatView.lastMessageId : serverProjection?.messages.at(-1)?.id,
-    optimisticUserMessages,
-  );
-  const openSecrets = useOpenSecretCards(isServerThread ? activeThreadRef : null); // microcode
   const timelineFooter =
-    openSecrets.length === 0 && // microcode
-    earlierQuestions.length === 0 && // microcode
     liveSteps === null && // microcode
     wakeNow === null && // microcode
     !hasThreadNow &&
@@ -4008,22 +3972,8 @@ export default function ChatView(props: ChatViewProps) {
       <>
         {pendingHandoff}
         {liveSteps ? <LiveTaskSteps plan={liveSteps} /> : null}
-        <ThreadNow
-          key={routeThreadKey}
-          attention={attentionNow}
-          work={
-            botChatView && !workNow?.id.startsWith("run-stop:") ? null : workNow
-            /* microcode: keep Stopping visible in bot chats */
-          }
-          goal={goalNow}
-        />
+        <ThreadNow key={routeThreadKey} attention={attentionNow} work={workNow} goal={goalNow} />
         {wakeNow ? <ThreadNowLine item={wakeNow} /> : null /* microcode */}
-        {earlierQuestions.length > 0 && activeThreadRef /* microcode */ ? (
-          <EarlierBotQuestions threadRef={activeThreadRef} questions={earlierQuestions} />
-        ) : null}
-        {openSecrets.length > 0 /* microcode */ ? (
-          <OpenSecretCards environmentId={environmentId} cards={openSecrets} />
-        ) : null}
         {threadStatusLine}
         {pendingGuestMessageCount > 0 && isServerThread && activeThread ? (
           <GuestPendingMessages
@@ -4288,6 +4238,7 @@ export default function ChatView(props: ChatViewProps) {
                 ? { onOpenProjectSettings: handleOpenDraftProjectSettingsStable }
                 : {})}
               {...(threadFindEnabled ? { onFindInThread: openThreadFindStable } : {})}
+              hasCustomInstructions={activeThreadShell?.hasCustomInstructions === true} // microcode
             />
           </header>
         )}
@@ -4353,7 +4304,7 @@ export default function ChatView(props: ChatViewProps) {
                   activeThreadKey={activeThreadKey}
                   syncing={threadSyncPhase !== null}
                   detailLoading={threadDetailLoading}
-                  citationRequest={effectiveCitationRequest} // microcode: includes bot question jumps
+                  citationRequest={citationRequest}
                   citationHistory={citationHistory}
                   onCiteAssistantText={citeAssistantTextStable}
                   getShortcutContext={getShortcutContextStable}

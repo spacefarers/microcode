@@ -157,7 +157,6 @@ import * as CheckpointDiffQuery from "./checkpointing/CheckpointDiffQuery.ts";
 import * as CheckpointStore from "./checkpointing/CheckpointStore.ts";
 import * as NativeChildWorkQuery from "./orchestration-v2/NativeChildWorkQuery.ts";
 import * as ServerConfig from "./config.ts";
-import * as BotNotifications from "./fork/botNotifications.ts"; // microcode
 import * as EnvironmentTheme from "./environmentTheme.ts";
 import * as HomeWidgets from "./homeWidgets.ts";
 import * as Keybindings from "./keybindings.ts";
@@ -3402,7 +3401,6 @@ const layerWsRpc = (
         const issueTrackers = yield* IssueTrackerConnections.IssueTrackerConnections;
         const reviewGuides = yield* PullRequestReviewGuideService.PullRequestReviewGuideService;
         const pullRequestSync = yield* PullRequestSyncReactor.PullRequestSyncReactor;
-        const botNotifications = yield* BotNotifications.BotNotifications; // microcode
         const deviceService = yield* DeviceService.DeviceService;
         const orchestrationEngine = yield* Orchestrator.OrchestratorV2;
         const random = yield* SecureRandom.SecureRandom;
@@ -4502,12 +4500,10 @@ const layerWsRpc = (
             ),
           [WS_METHODS.pullRequestsRerunChecks]: (input) =>
             withPullRequestViewer(input, pullRequests.rerunChecks(input)),
-          // microcode
-          [WS_METHODS.botsReportPresence]: (computer) => botNotifications.reportPresence(computer),
-          [WS_METHODS.botsAcknowledgePage]: ({ threadId, at }) =>
-            botNotifications.acknowledge(threadId, at),
-          [WS_METHODS.botsDismissQuestions]: ({ threadId, questions }) =>
-            botNotifications.dismissQuestions(threadId, questions),
+          // microcode: harmless void no-op compat handlers for .40-.47 clients connected during rollout.
+          [WS_METHODS.botsReportPresence]: () => Effect.void,
+          [WS_METHODS.botsAcknowledgePage]: () => Effect.void,
+          [WS_METHODS.botsDismissQuestions]: () => Effect.void,
           [WS_METHODS.pullRequestsUpdateComment]: (input) =>
             withPullRequestViewer(input, pullRequests.updateComment(input)),
           [WS_METHODS.pullRequestsSubmitReview]: (input) =>

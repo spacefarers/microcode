@@ -102,10 +102,6 @@ import * as ThreadMetadataMcpService from "./ThreadMetadataMcpService.ts";
 import * as McpSessionRegistry from "./McpSessionRegistry.ts";
 import * as PreviewAutomationBroker from "./PreviewAutomationBroker.ts";
 import * as OrchestratorHandlers from "./toolkits/orchestrator/handlers.ts";
-import * as BotChatMode from "../fork/botChatMode.ts"; // microcode
-import * as BotChatTools from "../fork/botChatTools.ts"; // microcode
-import * as CloseQuestion from "../fork/closeQuestion.ts"; // microcode
-import * as PageUser from "../fork/pageUser.ts"; // microcode
 import * as RetireAutomations from "../fork/retireAutomations.ts"; // microcode
 import { OrchestratorToolkit } from "./toolkits/orchestrator/tools.ts";
 import * as PreviewHandlers from "./toolkits/preview/handlers.ts";
@@ -136,8 +132,6 @@ import { HtmlPreviewTool, HtmlPreviewToolkit, HtmlRenderToolkit } from "./toolki
 import { MCP_HTTP_PATH } from "../httpCors.ts";
 import { requestUrl } from "../requestUrl.ts";
 import { routineSpan } from "@t3tools/shared/observability";
-import { isPrimaryBot } from "@t3tools/shared/fork/threadBots"; // microcode
-import { isBotConversation } from "@t3tools/shared/fork/botHighlight"; // microcode
 
 const mcpResourceMetadataUrl = (request: HttpServerRequest.HttpServerRequest) =>
   requestUrl(request).pipe(
@@ -380,18 +374,6 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
       ),
     );
   };
-  const isBotChatOn = yield* BotChatMode.readIsOn; // microcode
-  // microcode: one indexed read
-  const lookupBotConversation = (threadId: ThreadId | undefined) =>
-    threadId === undefined || Option.isNone(projections)
-      ? Effect.succeed({ botConversation: false, primaryBot: false })
-      : projections.value.getThreadShell(threadId).pipe(
-          Effect.map((thread) => ({
-            botConversation: isBotConversation(thread?.group),
-            primaryBot: isPrimaryBot(thread?.group) && !thread?.linkOrigin,
-          })),
-          Effect.orElseSucceed(() => ({ botConversation: false, primaryBot: false })),
-        );
   const keepsScheduling = yield* RetireAutomations.makeKeepsScheduling; // microcode
   const lookupScope = yield* Effect.scope;
   // Every request reads it, and a remote added mid-thread shows the tools within a minute.
@@ -497,7 +479,6 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
     const forge =
       limited.thread === undefined ? undefined : yield* lookupForge(limited.thread.threadId);
     const toolExposure = parseMcpToolExposureMode(request.headers[MCP_TOOL_EXPOSURE_HEADER]);
-    const { botConversation, primaryBot } = yield* lookupBotConversation(limited.thread?.threadId); // microcode
     return {
       ...limited,
       questionCursor:
@@ -507,11 +488,7 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
       linkedEnvironments: linksDisabled === undefined,
       agentFeedback,
       workflows,
-      // microcode: a bot's conversation sorts threads under it with Thread groups off too
-      threadGroups: threadGroups || botConversation,
-      botConversation, // microcode
-      primaryBot, // microcode
-      botChat: botConversation && isBotChatOn(limited.thread?.threadId), // microcode
+      threadGroups,
       // microcode
       keepsScheduling:
         limited.thread !== undefined && (yield* keepsScheduling(limited.thread.threadId)),
@@ -1157,7 +1134,6 @@ const registerHtmlPreview = Effect.fn("McpHttpServer.registerHtmlPreview")(funct
 const HANDOFF_TOOLS: ReadonlySet<string> = new Set([
   "delegate_task",
   "create_threads",
-  "bot_create", // microcode
   "t3_thread_launch",
   "t3_thread_send",
   "t3_thread_send_attachments",
@@ -1663,23 +1639,6 @@ const layerWorkflowToolkit = servedToolkitRegistration(WorkflowToolkit, Workflow
 
 export const layerMessageToolkit = servedToolkitRegistration(MessageToolkit, MessageHandlers.layer);
 
-// microcode
-export const layerPageUserToolkit = servedToolkitRegistration(
-  PageUser.PageUserToolkit,
-  PageUser.layer,
-);
-// microcode
-export const layerCloseQuestionToolkit = servedToolkitRegistration(
-  CloseQuestion.CloseQuestionToolkit,
-  CloseQuestion.layer,
-);
-
-// microcode
-const layerBotChatToolkit = Layer.mergeAll(
-  servedToolkitRegistration(BotChatTools.BotChatToolkit, BotChatTools.layer),
-  servedToolkitRegistration(BotChatTools.BotMirrorToolkit, BotChatTools.layerMirror),
-);
-
 const layerWorktreeToolkitRegistration = servedToolkitRegistration(
   WorktreeToolkit,
   WorktreeHandlers.layer,
@@ -1802,9 +1761,6 @@ export const layerTools = Layer.mergeAll(
   layerDeviceToolkit,
   layerHtmlToolkit,
   layerMessageToolkit,
-  layerPageUserToolkit, // microcode
-  layerCloseQuestionToolkit, // microcode
-  layerBotChatToolkit, // microcode
 );
 
 const enabledWhenFallbackClient = {

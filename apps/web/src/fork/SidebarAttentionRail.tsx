@@ -8,7 +8,7 @@ import {
 import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { useGT } from "gt-react";
-import { CircleHelpIcon, KeyRoundIcon, SirenIcon } from "lucide-react";
+import { KeyRoundIcon } from "lucide-react";
 
 import { resolveThreadLastVisitedAt } from "../components/Sidebar.logic";
 import { TopStatusIcon } from "../components/sidebar/SidebarThreadRow";
@@ -18,21 +18,15 @@ import { cn } from "../lib/utils";
 import { environmentThreadShells } from "../state/threads";
 import { revealThreadPopout } from "../threadPopoutStore";
 import { useUiStateStore } from "../uiStateStore";
-import { requestBotMessageJump } from "./botMessageJump";
-import { hiddenPrimaryBotEnvironmentIdsAtom } from "./primaryBotVisibility";
 
 const OPEN_KEY = "microcode:sidebar-attention-rail-open:v1";
 
 function attentionKindLabel(gt: ReturnType<typeof useGT>, kind: AttentionRailKind): string {
   switch (kind) {
-    case "page":
-      return gt({ context: "attention rail kind: urgent bot page" })`Page`;
     case "approval":
       return gt({ context: "attention rail kind: tool permission approval" })`Approval`;
     case "secret":
       return gt({ context: "attention rail kind: secret or login request" })`Secret`;
-    case "question":
-      return gt({ context: "attention rail kind: open bot question" })`Question`;
     case "input":
       return gt({ context: "attention rail kind: agent input prompt" })`Input`;
     case "request":
@@ -46,14 +40,10 @@ function attentionKindLabel(gt: ReturnType<typeof useGT>, kind: AttentionRailKin
 
 function AttentionKindIcon({ kind }: { readonly kind: AttentionRailKind }) {
   switch (kind) {
-    case "page":
-      return <SirenIcon aria-hidden className="size-3.5 shrink-0 text-destructive-foreground" />;
     case "approval":
       return <TopStatusIcon icon="approval" className="text-warning-foreground" />;
     case "secret":
       return <KeyRoundIcon aria-hidden className="size-3.5 shrink-0 text-primary" />;
-    case "question":
-      return <CircleHelpIcon aria-hidden className="size-3.5 shrink-0 text-primary" />;
     case "input":
       return <TopStatusIcon icon="input" className="text-primary" />;
     case "request":
@@ -123,7 +113,6 @@ export function SidebarAttentionRail(props: {
 }) {
   const gt = useGT();
   const threads = useAtomValue(environmentThreadShells.navigationThreadShellsAtom);
-  const hiddenPrimaryEnvs = useAtomValue(hiddenPrimaryBotEnvironmentIdsAtom);
   const visited = useUiStateStore((state) => state.threadLastVisitedAtById);
   const [open, setOpen] = useLocalStorage(OPEN_KEY, true, Schema.Boolean);
 
@@ -137,7 +126,6 @@ export function SidebarAttentionRail(props: {
         visited[scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id))],
       ),
     now: props.now,
-    hiddenPrimaryEnvironmentIds: hiddenPrimaryEnvs,
     excludedEnvironmentIds: props.excludedEnvironmentIds,
   });
 
@@ -152,7 +140,6 @@ export function SidebarAttentionRail(props: {
 
   const activate = (item: AttentionRailItem) => {
     const ref = scopeThreadRef(item.thread.environmentId, item.thread.id);
-    if (item.messageId !== null) requestBotMessageJump(ref, item.messageId);
     if (!revealThreadPopout(ref)) props.onOpen(ref);
   };
 

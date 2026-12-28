@@ -251,10 +251,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   cloudVoiceTranscription: Schema.optionalKey(Schema.Boolean),
   /** microcode: the voice stream accepts `cloudProvider`; older servers drop it and transcribe locally. */
   cloudVoiceStreaming: Schema.optionalKey(Schema.Boolean),
-  /** microcode: honors `botNotifications` and answers the `bots.*` methods. */
-  botNotifications: Schema.optionalKey(Schema.Boolean),
-  /** microcode: keeps reply threads in bots' conversations. */
-  botChat: Schema.optionalKey(Schema.Boolean),
+  /** microcode: supports per-thread `customInstructions` on thread.metadata.update and MCP. */
+  threadCustomInstructions: Schema.optionalKey(Schema.Boolean),
   /** Server reads 16-bit PCM voice uploads; older servers read only Float32 and reject them. */
   voicePcm16: Schema.optionalKey(Schema.Boolean),
   /**

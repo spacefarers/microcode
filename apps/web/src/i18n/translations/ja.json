@@ -3346,7 +3346,6 @@
   "b20c254fc4f4c948": "サブエージェントを実行中",
   "70e182db5b885c48": "コマンドを待っています",
   "fa2df246a03a7c18": "コマンドを実行中",
-  "aa518442e712cd3d": "子タスクを委任中",
   "026237597d7cf82d": "モニターを待っています",
   "40dd065b753f5977": "モニターを実行中",
   "e108919aa88baf5d": "バックグラウンドタスクを待っています",
@@ -3604,11 +3603,6 @@
   "f5fc4bc69775b43d": "接続されている環境からプロジェクトが報告されませんでした。",
   "2451a27fb2dd15e8": "スレッドはまだありません",
   "7c2012f984145017": "接続されているプロジェクトのいずれかで新しいコーディングランタイムを開始するには、タスクを作成してください。",
-  "3cd5e0eda3d30364": "通話に接続できませんでした。もう一度お試しください。",
-  "48c29989c33b1d1e": "通話の接続が切れました。",
-  "cc3435582686e882": "このデバイスでは通話を開始できませんでした。",
-  "bbf1e045601e9ce6": "通話を開始できませんでした。",
-  "3c501caa1056ef35": "通話するにはマイクへのアクセスを許可してください。",
   "693b52d94887fcc3": "音声入力にはマイクへのアクセスが必要です。ブラウザーまたはシステムの設定でアクセスを許可してから、もう一度お試しください。",
   "32797e6594b78e39": "音声の文字起こしがまだ終わっていません。しばらくしてからもう一度お試しください。",
   "e0296e22375fb2af": "この言語では音声の文字起こしを利用できません。",
@@ -5331,9 +5325,6 @@
     ]
   ],
   "946012c2d263ccd3": "思考中",
-  "3101d82c3f867428": "ファイルを読み取り中",
-  "e22183d8ec5178aa": "ファイルを編集中",
-  "8ce187f7e3241f74": "検索中",
   "e9425ec49c42b470": "思考",
   "547f96861c267f10": "ファイルを読み取りました",
   "7e2c9d593ebbeb07": [["path"], " 他 ", ["count"], " 件"],
@@ -6291,8 +6282,6 @@
   "8199deb7ae65312b": "親スレッド",
   "0e6e50ef4a7327bf": "ワークフロー実行のステップ",
   "dbd3febb5f3e109a": "実行を開く",
-  "4e11749d477daa23": "開始元",
-  "8d7f717587d4fea0": "ボットを開く",
   "687716a9a272fdbc": [["name"], " をダウンロードできませんでした"],
   "42c2b330d1501e1d": "添付ファイルを利用できません。",
   "e4213495c52a2956": "現在のターンを中断できませんでした。",
@@ -6365,9 +6354,9 @@
   "5fc39e81d8249875": "環境",
   "a20baba0c6f9c47f": "環境を接続",
   "5480cdeb9795f7a1": "プロジェクトを追加できる接続済みの環境がありません",
+  "7d2aeda58811aa1f": "Thread instructions…",
   "abd95723403df0ca": [["project"], " で新しいスレッド"],
   "7ad1ff3a368cfe88": "新しいスレッドの作成先...",
-  "63942690eadf6c90": "新しいボット…",
   "571ffaa4bc0b1432": "プロジェクトなしで新しいスレッド",
   "9a9813c9ac981d18": "問題をトリアージ",
   "e11e974339bb75ad": "エージェントが T3 Code の問題を調査し、Issue の作成を手伝います",
@@ -6709,6 +6698,7 @@
   "1dee05196915a0c0": "ミニ PC",
   "e72aa4c8d6e56a06": "ワークステーション",
   "02f954df6654aca8": "最新の変更をプルしています...",
+  "d200c02e56cb9211": "Starting source control action...",
   "ee305820609daa52": [
     [
       "term",
@@ -6812,10 +6802,160 @@
   ],
   "6078e9c80c32167c": "ref を同期",
   "351b04db6c0f7bf3": "プル",
+  "8d21a36c50817d28": "Commit & push to default ref?",
+  "af57c02fba4796eb": [
+    "This action will commit and push changes on \"",
+    ["branch"],
+    "\". You can continue on this ref or create a feature ref and run the same action there."
+  ],
+  "5f4980dd0a7a9aaf": "Push to default ref?",
+  "732da04597899d56": [
+    "This action will push local commits on \"",
+    ["branch"],
+    "\". You can continue on this ref or create a feature ref and run the same action there."
+  ],
+  "50530ad975161ce8": [
+    "Commit, push & create ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "MR",
+        "other": "PR"
+      }
+    ],
+    " from default ref?"
+  ],
+  "a4f25ab910bc2f7d": [
+    "This action will commit, push, and create a ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ],
+    " on \"",
+    ["branch"],
+    "\". You can continue on this ref or create a feature ref and run the same action there."
+  ],
+  "18592efd7024bc8e": [
+    "Commit, push & create ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "MR",
+        "other": "PR"
+      }
+    ]
+  ],
+  "65af7e4aff7b9ddf": [
+    "Push & create ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "MR",
+        "other": "PR"
+      }
+    ],
+    " from default ref?"
+  ],
+  "69977e7278a417ed": [
+    "This action will push local commits and create a ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ],
+    " on \"",
+    ["branch"],
+    "\". You can continue on this ref or create a feature ref and run the same action there."
+  ],
+  "4baef1042216985d": [
+    "There are no changes to commit, so a feature branch can't be named. Create a branch yourself or continue on ",
+    ["branch"],
+    "."
+  ],
+  "84dcdb4105742ccf": [
+    "This action doesn't commit your changes, so a feature branch can't be named. Create a branch yourself or continue on ",
+    ["branch"],
+    "."
+  ],
+  "78506b3d25672be9": "Provider status unavailable. Open Settings -> Source control & issues and rescan.",
+  "3dba95e1ca31e303": [
+    ["provider"],
+    " is not authenticated. Open Settings -> Source control & issues for setup guidance."
+  ],
+  "3166aac59e03e6b1": "Commit changes",
+  "0d2abe793e7a4c71": "Review and confirm your commit. Leave the message blank to auto-generate one.",
   "c1899370994a56c8": "プロバイダー",
+  "5278f972c1aa05e9": "Repository",
+  "138b1600461284c3": "Summary",
+  "7ac14f06dcc632f3": "Pick where to host it, then point us at a repo to push to.",
   "f1a92226021b1db2": "プライベート",
+  "e0b62c22a23eb272": "Only invited people",
+  "02c77a172072fe25": "Public",
+  "a0dc27c18dc306af": "Anyone on the web",
+  "3c61027aa279aa3a": "Repository published",
+  "ff0d4c73e81f7e0e": "Repository created",
+  "f307cbaa3fb7f248": [["branch"], " is now live on ", ["provider"], "."],
+  "61628abb64ba45de": [
+    "Remote \"",
+    ["remote"],
+    "\" is set up. Make a commit and push it to share your code."
+  ],
+  "5a73088ccb8d2596": ["vs ", ["ref"]],
   "9ca614fdc51fd59d": "この接続ではソース管理を変更できません。",
+  "dd20b2bcee55a644": "This action is currently unavailable.",
+  "b9fa6a610a905851": "Action failed",
+  "8036f22bc1ae4863": [
+    "Created ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "MR",
+        "other": "PR"
+      }
+    ]
+  ],
+  "a5dfa0d399b56a1b": "Pull failed",
+  "3e45feb875ee8e83": "Pulled",
+  "629d11d746318d75": "Already up to date",
+  "c4349d7feb8bdf24": ["Updated ", ["ref"], " from ", ["upstream"]],
+  "c8c340250b01324a": ["Updated ", ["ref"], " from upstream"],
+  "bb7f9afc193947ad": [["ref"], " is already synchronized."],
+  "a2387337845d97a8": "Editor opening is unavailable.",
   "f82a455291991916": "ファイルを開けません",
+  "6a79152ed8331ff2": "Git initialization failed",
+  "e6283a02e2eee449": [
+    "Detached HEAD: create and check out a branch to enable push and ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ],
+    " actions."
+  ],
+  "dd0d376a9100cb49": ["Git actions for ", ["name"]],
+  "2baafdd458681dbe": "Git actions",
+  "ef55448144914e38": "Git action options",
   "e0903285cf8e1655": [
     {
       "i": 1,
@@ -6823,8 +6963,22 @@
     },
     " で開く"
   ],
+  "029dbda77aea8039": "Publish result unavailable.",
+  "768644e21dec2838": "Done",
   "77b5f98f1f9a4ca7": "次へ",
+  "5148c9a30e4a5260": "Publishing...",
+  "59bb4331e9a8536d": "Publish",
+  "f22254f79a6d8ae3": "Publish repository...",
+  "895e269833827873": "Behind upstream. Pull/rebase first.",
+  "f1f3d81d2a97f0ed": "Initializing...",
+  "463a465f7da99e88": "Initialize Git",
+  "f138b297bd462725": "Git action options",
+  "2f138fe15b316411": "Loading totals",
+  "52a49c91029053f0": "Folder",
+  "49ab62abc64e7594": "Default branch",
   "105f99a4e5b6c362": "ファイル",
+  "72c74536ea4cbbb4": "Done",
+  "b0d6a54da63aa886": "Edit",
   "cfb1a85746fe42a4": "スターを付けています…",
   "567b7f461cf778d0": "スターをありがとうございます!",
   "db949852ac5b4c41": "T3 Code の成長の大きな助けになります。",
@@ -6931,10 +7085,18 @@
   "e201f553d62bbf4f": [["name"], " のピン留めを解除"],
   "6f912b1f808787d4": [["name"], " をピン留め"],
   "6e30afb274560bad": [["action"], " (", ["shortcut"], ")"],
+  "f1dbe77128fab63a": ["Failed to import ", ["name"], "."],
   "4cd9e3c9e76dcc21": "アクションをインポートできませんでした。",
+  "3988622e7c9694b3": "Import",
   "3245c3d5a462059a": [["name"], " を編集"],
+  "4c40c9be772c27e6": "Add project script",
   "f551cf1d56d50a62": "アクションを追加",
   "eff1bc5c16169972": "プロジェクトスクリプト",
+  "f008cbebd1e81691": ["Run ", ["name"]],
+  "5c78d121fdf9e908": "Pair this client again with permission to run terminal commands.",
+  "cbb2708b99542877": "Script actions",
+  "6df768015a79947c": "Project actions",
+  "6eca3de3fc47c4cc": "Choose project action",
   "09f14bc819313528": [
     {
       "i": 1,
@@ -6942,6 +7104,17 @@
     },
     " から"
   ],
+  "ca25a5a511f44f1f": [
+    "Run ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "93fa9502d3486944": "Project actions",
+  "4951ced799fd3053": "Add project action…",
+  "58ed621df434a204": "Script actions",
+  "b61178c878fa19de": "Actions",
   "497de5948b2f22db": [["provider"], " を更新しました: ", ["version"]],
   "85abacfc1b8d1398": [["provider"], " を更新しました"],
   "2fd03f62620acaab": "新しいセッションでは更新されたプロバイダーが使用されます。",
@@ -7388,6 +7561,7 @@
   "a23adc330fb9a3a3": "表示を減らす",
   "1c8202dc72ed807c": "ピン留め済み",
   "3b9253caa570fffe": "アクティブ",
+  "abfca5724188e907": "Working",
   "738ac7479292dfc6": "スヌーズ中",
   "a26035c7579d6519": "アーカイブ済み",
   "3fa8f2db539948b2": "読み込み中",
@@ -7974,12 +8148,8 @@
   "c5fc2d75a8e09dbd": "パス",
   "e33e526a47f7ef55": "ブランチ",
   "ab5f392a477e78d2": "下書きを破棄",
-  "c481c54a8fbf7b1d": "ボットへの指示",
-  "cd841add2ef467f5": "アクティビティを非表示",
-  "6a49c22382097a03": "アクティビティを表示",
-  "0ac4469a7b43683d": "ボットへ移動",
-  "93809983349e46d3": "ボットから外す",
-  "7ae7628f353590f5": "ボットにする",
+  "5f46366b2f5aeb80": "Edit instructions…",
+  "05ce37037dee6171": "Instructions…",
   "4764ea56fa675e1b": "スレッド内を検索",
   "b0ee53f27b5d15c8": [["branch"], " で新しいスレッド"],
   "b57c98da94af259e": "スレッドのピン留めを解除",
@@ -8096,49 +8266,6 @@
   "95f022c48452dc26": "不明な IndexedDB 削除エラー",
   "209af684ae725118": "不明な IndexedDB カーソルエラー",
   "3d972ff4e82a7a4a": "このシステムのコンテキストではデスクトップのセキュアストレージを利用できません。",
-  "98f320b3ed0538ec": "開始したスレッドを待っています",
-  "d662b0aecf05ae9d": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ほか ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    " 件を待っています"
-  ],
-  "9d892d8b20bb7879": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " を待っています"
-  ],
-  "201ec95b9bcd4859": [["bot"], ": 指示"],
-  "fa8f95c395c173c3": "ボットを始めるプロジェクトを追加してください",
-  "22bce906cfb793b2": "新しいボット",
-  "70c4276eea57cad1": "ボット名",
-  "8aa1ca5072f29b62": "このボットの用途（任意）",
-  "415b630709663c28": "作成",
-  "a06a7da4fe839526": ["ボット ", ["name"], " を開始します"],
-  "0339c023f7de0f3d": "このボットの役割を書きます。作業は自動で専用スレッドに任せます。",
-  "83f4d34150d8a687": "ボットは、作業を自分のスレッドに任せる会話です。それらのスレッドはあなたのものとは別に「ボット」に表示されます。最初のメッセージでボットが始まります。",
-  "3ee461156a513bbc": "アプリ内のみ",
-  "eb4b4bdfec9dbb03": "プッシュ通知",
-  "7af728cc69d7f5c0": "プッシュ通知、緊急時は呼び出し",
-  "476c2ce6bdd93cb5": "ボットのみ",
-  "2b28aa6d0e5fd860": "すべてのスレッド",
-  "580cad10f46d4ae4": "オフ",
-  "f0cd94593cb36847": "1 時間",
-  "88665d2d2a41648f": "明日の朝まで",
-  "421fd6d9a9f99e21": "自分でオンに戻すまで",
-  "569796ca2e9db910": "Downloads",
-  "06c377502812747b": "音声通話を開始",
-  "706bb5028cfc3e64": "通話中です",
-  "0c60ab1c2c9dbca1": "発信中…",
-  "56ec8371c9ce4957": "通話を終了しています…",
   "fc37d0dc21caa8aa": [
     [
       "count",
@@ -8188,16 +8315,6 @@
       }
     ],
     "を破棄しました"
-  ],
-  "d097ecc016e2569f": [
-    [
-      "count",
-      "plural",
-      {
-        "other": [["count"], " 件のスレッド"]
-      }
-    ],
-    "を移動しました"
   ],
   "0571a101175a0207": [
     [
@@ -8249,16 +8366,6 @@
     ],
     "の破棄を元に戻しました"
   ],
-  "182ac2cf61860047": [
-    [
-      "count",
-      "plural",
-      {
-        "other": [["count"], " 件のスレッド"]
-      }
-    ],
-    "の移動を取り消しました"
-  ],
   "5c08b15651d839e7": [["shortcut"], " で元に戻す"],
   "c9d86f68f5e2e61f": "元に戻す",
   "5516c7d05e9e9565": [["summary"], "、", ["label"]],
@@ -8297,37 +8404,6 @@
   "44b60fcd0e8fdf12": "この接続には選択した環境の設定を変更する権限がありません。",
   "db677cfa3d1defb8": ["この接続には ", ["environments"], " の設定を変更する権限がありません。"],
   "8df2dbefb38f01e9": "設定は保存されませんでした",
-  "7923903edbe223aa": "Top-level bot",
-  "5f37f5ad1d587714": "Hides the top-level bot from the sidebar, shortcuts, and search. It keeps running in the background so Slack and other external messages can still reach it.",
-  "bcc38dfe0420e0ed": "Reset top-level bot visibility to default",
-  "383e1e7af203b496": [["bot"], " からの通知"],
-  "2078c1475f073527": "対応が必要なとき",
-  "3879089d8f8298a0": ["デフォルト (", ["level"], ")"],
-  "a2108c69492946de": "このボットをミュート",
-  "9a533df953e36798": "プッシュ通知は、コンピューターから離れている間だけ届きます。呼び出しは回答するまで繰り返されます。",
-  "79c9da716889a602": [["bot"], " が今すぐ回答を必要としています"],
-  "0d585d1fe46a74db": [["time"], " までに回答がない場合"],
-  "65b38a2ae0e907c8": [["bot"], " への回答"],
-  "a7a134dc8f88fe27": "回答を入力",
-  "62107b7c84f10fef": [
-    [
-      "more",
-      "plural",
-      {
-        "other": ["ほか ", ["more"], " 件のボットが待っています"]
-      }
-    ]
-  ],
-  "245baf8787cd3ddb": "開く",
-  "2865fd41f9070086": "了解",
-  "0fd668abff8878a9": "送信",
-  "9896f1cb326bc328": "今必要な理由",
-  "88775e85f8c5debd": "回答を送信できませんでした",
-  "b7d8d7865cf78206": "呼び出しを止められませんでした",
-  "b7210f834869fb13": "質問を閉じられませんでした",
-  "69c3fb88c5a40106": ["質問を閉じる: ", ["text"]],
-  "d60ae1842e777a09": "まだあなたの回答を待っている質問",
-  "94ab1d42019b3b46": ["Jump to open question: ", ["text"]],
   "98fbae839ccbf26f": [["label"], " に保存できませんでした: ", ["error"]],
   "b17960a16cc445b4": "保存に失敗しました。再接続してから、もう一度保存してください。",
   "80d6f348b2263cd0": "一部の環境で設定を保存しました",
@@ -9234,6 +9310,27 @@
   "e8077c880effb48e": "クリックしてアカウントを非表示",
   "6df4c22a9ae17336": "使用量を管理",
   "afdcf9a76edcdcff": [["additions"], " 行追加、", ["deletions"], " 行削除"],
+  "8f4547d7366e4b98": "(detached HEAD)",
+  "3e3cc42a6d8bb601": "Include all files",
+  "0e45d94d1401d20c": ["(", ["selected"], " of ", ["total"], ")"],
+  "303ee22b55e168c0": ["Include ", ["path"]],
+  "89a3fea6475d9385": ["Open ", ["path"], " in editor"],
+  "b8d3d9ed62bb71cf": "Leave empty to auto-generate",
+  "63a7449d504a9ef5": "Run action on default branch?",
+  "2c9f15303f6643dd": "Provider",
+  "662ee5f0f9e31760": "Visibility",
+  "18c4c0ec6803e392": "Advanced",
+  "3c6d1caef66f3135": "Remote",
+  "3309a41a16389eaa": "Protocol",
+  "52f7c129588fb5af": [
+    "Publishing repository to ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "..."
+  ],
+  "1f1233e893f475ff": "Publish failed",
   "4c363d865e9f082e": "プロジェクトを選択",
   "348af08b0abfeedd": "プロジェクトを追加",
   "1bbfd30a652f7e0f": "またはプロジェクトなしで開始",
@@ -9524,6 +9621,13 @@
     }
   ],
   "9bbecec926c3b695": "再試行",
+  "f780864e3218484a": "none",
+  "df6dad594cd78417": "Excluded",
+  "983426d3b3735ae3": "Commit message (optional)",
+  "bc8c52fd255ea8d0": "Commit on new branch",
+  "0bafdf01b3799538": "Commit",
+  "2d786f6466f42ba1": "Abort",
+  "809d74fd98dd8b0f": "Check out feature branch & continue",
   "de5331276861cb54": "メッセージをコピー",
   "4e61e6a74e395adc": [
     [
@@ -9632,6 +9736,9 @@
   ],
   "d951cb8c12ccd52e": "プログラムから開く…",
   "88c91fd12cf0f7d7": "エディターを選択",
+  "cdda050d769e26c1": "Toggle thread details panel",
+  "635f510f4af6bde9": ["Toggle thread details (", ["shortcut"], ")"],
+  "5dbd0ec36daececc": "Toggle thread details",
   "767a05d136c8f38e": ["ターミナルドロワーの切り替え (", ["shortcut"], ")"],
   "9d058a18b3bf4322": "ターミナルドロワーの切り替え",
   "69605e01d600b453": "ターミナルドロワーを利用できません",
@@ -9909,8 +10016,14 @@
     }
   ],
   "6cfcdea92cfd773f": "バージョン管理",
+  "913eaa8bec3d6292": "To pick up a block, press Space or Enter. Use the arrow keys to move it, Space or Enter to drop it, and Escape to cancel.",
   "aef65e1ba59f67a4": [["item"], " を持ち上げました。"],
+  "ac28bbb4be426483": [["item"], " is back in its place."],
+  "c35917685da189ed": [["item"], " is over ", ["target"], "."],
   "bc4f9e0dbf9ed78b": [["item"], " を元に戻しました。"],
+  "0e88ab9f5175886c": ["Dropped ", ["item"], " at ", ["target"], "."],
+  "01c4c228140e4c4d": ["Move ", ["name"]],
+  "3ed9c97f8d57c3ee": "Thread details",
   "43c5fbd02c6f330a": "表示を減らす",
   "28d123ab4d64cf98": [
     "さらに ",
@@ -9931,7 +10044,49 @@
     ]
   ],
   "0d10fae8b000d03a": ["担当者：", ["names"]],
+  "42f634397f3960aa": "Show in thread details",
   "e3738ef0423ddfe7": "デフォルトにリセット",
+  "378baf0052fef265": [
+    ["free"],
+    " free across ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " disk"],
+        "other": [["count"], " disks"]
+      }
+    ]
+  ],
+  "0ac46648469c172c": [["used"], " / ", ["total"], " used (", ["percent"], "%)"],
+  "dad537d19fd2b20d": [["free"], " free of ", ["total"]],
+  "db135655b9ec1f23": [["percent"], "% used · 1 disk · ", ["name"]],
+  "5e392fe6184a9cfd": [["percent"], "% used"],
+  "6e3c8364346c2462": ["Almost out of disk space · ", ["free"], " free"],
+  "dc7dde9e5aa8c55e": "Agents fail once the disk is full. Free space or remove unused worktrees.",
+  "58a95270c996a4c9": ["Running low on disk space · ", ["free"], " free"],
+  "8c4d63afc3ec27fc": "Running low on disk space",
+  "6db1a671fe0d556c": "Machine load",
+  "a249c54a2e2de3b4": "CPU",
+  "9086c514bf648d6b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " CPU"],
+        "other": [["count"], " CPUs"]
+      }
+    ]
+  ],
+  "74e11fa4858279e7": "Memory",
+  "1c528b5b00db717f": [["available"], " available"],
+  "2a38ecc77815d9a8": "Agents keep waiting while the system frees up memory.",
+  "b4d3e3d43fd03323": "Disk",
+  "41301931ddd142c7": [["used"], " of ", ["total"], " used, ", ["free"], " free"],
+  "1e8399e4f616e26d": "Disk I/O",
+  "e8b1eff0331c7115": "High wait time",
+  "4c87b38125336ea7": "Elevated wait time",
+  "8ab1235557b08956": "Choose what to show",
   "15166c1be00d83be": "利用不可",
   "f3e7ef7251a8e6f4": "入力欄に追加しました",
   "14f9582ca9470f21": "タスクは入力欄にあります。内容を確認してから送信してください。",
@@ -10105,6 +10260,13 @@
   ],
   "159ddd0d146a0f22": "監視中: チェックの完了、コメントの追加、ブランチの競合が発生するとエージェントが起動します。クリックすると停止します。",
   "1cbc8b5db51b4c77": "マージ",
+  "4cfac1a091aae90a": "All done",
+  "89ff0ce41685e2e8": ["Collapse tasks, ", ["done"], " of ", ["total"], " completed"],
+  "fded5ecafb4a8e2c": ["Expand tasks, ", ["done"], " of ", ["total"], " completed"],
+  "b00acc791a8e0a29": "Ahead of pace",
+  "552e139c0166cffe": "On pace",
+  "e9a32d3bc6c4b17d": "Under pace",
+  "0424f7ef1bbd30f8": "Limits",
   "9f6da3c4955bdd3a": "未着手",
   "8e87a705b94895b2": "実行中",
   "923f23c203c37117": "タスク",
@@ -10117,9 +10279,19 @@
       }
     ]
   ],
-  "a99248abe1c60a04": "ボット",
   "0f31682a17c49180": [["used"], "% 使用"],
+  "dd447f5d45485234": [["usedTokens"], " tokens used"],
+  "a082cfba804653ff": ["Context: ", ["used"], "% used"],
+  "c881c77ced4aa81e": ["Context: ", ["usedTokens"], " tokens used"],
+  "e284d76bb8a2f715": [["used"], " of ", ["max"], " tokens"],
+  "f706aecb14cff5d5": ["Input: ", ["tokens"], ", ", ["cached"], " cached"],
+  "4dfea773d58f15a8": ["Input: ", ["tokens"]],
+  "a9de1f058a7e1f55": ["Output: ", ["tokens"]],
   "95937b8d260b6a03": ["期間の残り ", ["timeLeft"], "%"],
+  "f6729ad1815600e9": ["+", ["percent"], "% in ", ["duration"], " · ", ["time"]],
+  "faee49a94a7f52f7": ["Resets in ", ["duration"], " · ", ["time"]],
+  "cc79e9adf707d227": ["From ", ["sources"]],
+  "ca834f7ebabb9f37": [["label"], ": ", ["used"], "% used across ", ["accounts"], " accounts"],
   "fb9a968239b0bfc2": [["label"], ": ", ["value"]],
   "3484ce88f43275a5": "管理者へのリクエストをコピーする際にクリップボード API を利用できませんでした。",
   "2009fe299751c846": "管理者へのリクエストをクリップボードにコピーできませんでした。",
@@ -10243,7 +10415,18 @@
   ],
   "3237699bd13dd4bb": "サブエージェントを停止",
   "075398ac562d74b0": "エージェントのセッションを切断",
+  "dc702d4d869058ac": ["Could not add ", ["name"]],
+  "e1aa7836151aae97": ["Repository ", ["name"]],
+  "7972b771c0723991": "Not a Git repository",
+  "8731715f1dd2fde8": "Detached HEAD",
+  "b4f7b1026cc9d789": "Loading repositories...",
+  "649cf2b56d20bc6c": "Repositories appear here once this thread changes them.",
+  "712008dc3d24f18f": "This thread has no repository worktrees yet.",
   "97979066245a093e": ["さらに ", ["count"], " 件表示"],
+  "04abeda4a56d909d": "Other repositories...",
+  "320889a026aa8c2a": ["Adding a worktree of ", ["name"], "..."],
+  "e89974d6fdbe5552": "Remove from this thread",
+  "562eeedc0de805fe": "No other repositories",
   "261dc1d79b08bab9": ["ポート ", ["port"], " を転送できませんでした"],
   "b59db11faa0ed7ac": "プレビューを開けません",
   "db2ab9179ba7afa9": "サーバーを停止できませんでした",
@@ -10724,6 +10907,14 @@
     ["mode"],
     "」に制限されています。"
   ],
+  "d7cb45af5c78b157": "Local checkout or worktree",
+  "4a5b2fa42b4f00e5": "Branch and pull request",
+  "aa3c0b142e86e0b7": "Changes",
+  "89b47ad6c14843e3": "Servers",
+  "bc3eb65b3b8e1dd9": "Lineage",
+  "ae019410a77801db": "Agent tasks",
+  "8adb8d5bf0dd8021": "Machine load",
+  "65ffeb57c792abf4": "Lineage and side chats",
   "be81ceabbb653b72": [["label"], " を編集中"],
   "0f8f5455c3cd666f": [["label"], " を作成しました"],
   "e33b2780c2056117": [["label"], " を編集しました"],
@@ -10990,6 +11181,11 @@
   "1000b45bd0874a08": "リポジトリを取り込むには再試行してください。",
   "64a465553433ba09": "プロジェクトを削除",
   "403ea72058c9e917": "再試行",
+  "0b4734029bbd1829": "The script was deleted, but its keyboard shortcut could not be removed because permission changed.",
+  "547d15c444d601ac": "The script was saved, but this connection can no longer change keyboard shortcuts.",
+  "ba23dd67ab86b83e": ["Deleted action \"", ["name"], "\""],
+  "a2a2f8a1295648e2": "Unknown",
+  "5fb57d41f6b19fc6": "Could not delete action",
   "a58c31c2faf929f3": "スクリプトが見つかりません。",
   "05b14f6bb2f60a86": "このプルリクエストに使用できるアクティブなプロジェクトがありません。",
   "cdb30c93e57d9abc": "このメッセージの準備中に下書きが変更されました。内容を確認して、もう一度保存してください。",
@@ -11518,22 +11714,7 @@
   "d4891938718928e2": "カレンダー",
   "64e05c99a5b244fa": "リマインダー",
   "737973f21881169b": "位置情報",
-  "b259a9a491fe0d39": "Clipboard",
   "09c824c2dfe2fb8c": "通知",
-  "c658c30c9b59fceb": "Local network",
-  "0385a0e43c67ed1f": "Connection is secure · Site settings",
-  "68192fe32dbd0f3b": "Local server · Site settings",
-  "edce21c0ff2b33a6": "Not secure (HTTP) · Site settings",
-  "a4620bf76d66be52": "Allow",
-  "a72a526f49d22921": "Block",
-  "f8962773eb6a6afc": "Ask",
-  "96bca92909a8e6e4": ["Revoke ", ["protocol"]],
-  "7b1d59a5ba48a47f": "Connection is secure (HTTPS)",
-  "50dbef072bab8725": "Local loopback connection",
-  "a7cd21c0141d6968": "Connection is not secure (HTTP)",
-  "c07458ff47e1b952": "Allowed external apps",
-  "209030e6bcf7783a": "Client certificate",
-  "d3c9b4c0ec17b1fa": "Clear cookies & site data",
   "c4ef799443971ddd": "モーション",
   "da8bd88d16c6e986": "メディアライブラリ",
   "8e95ce5ae72c41cc": "Face ID",
@@ -11926,21 +12107,6 @@
   "bfba63059dc42ac4": "ファイルが見つかりません。",
   "5ff3b8e8a94eeef4": "戻る",
   "21737fd15a710fa9": "ファイルを開く",
-  "b2d60f014612be1c": "Show in folder",
-  "ff2f08f109e87add": "Downloads",
-  "4f113bb0bc732b3d": "Clear",
-  "e4cadc6a8a6245da": "Remove bookmark",
-  "ff345db579b42ef8": "Bookmark this page",
-  "5eb1c35ab0b4a2e0": "Bookmarks & History",
-  "f8746fa8b71739b4": "Search bookmarks…",
-  "7f75da9af7710ffe": "Search history…",
-  "5273aff274c9c3cf": "Search bookmarks",
-  "dd005af8e2614f06": "Search history",
-  "584765446773cc38": "Remove from history",
-  "283f5c40cec3fbd5": "Bookmarks",
-  "1634284963571239": "History",
-  "33c5ef3646cb4f02": "No bookmarks yet. Click the star in the address bar to save a page.",
-  "7171bc770424fdd9": "No browsing history.",
   "25a3381da355603a": "ファイルを検索…",
   "12e0b17270235916": "ファイルを検索するにはプロジェクトを開いてください。",
   "6717e2e8af697d48": "画像のデコードがキャンセルされました。",
@@ -12726,7 +12892,6 @@
   "be1e716fc1201e27": "進む",
   "e1bb8dd93a8c2c91": "停止",
   "7c20e6c6352ddf03": "検索または URL を入力",
-  "baeb9a9365639213": "Address bar suggestions",
   "c9fc09daec3f3771": "注釈をキャンセル",
   "555e4395693d7abe": "プレビューに注釈を付ける",
   "1d7481202d464a63": "注釈をキャンセル (Esc)",
@@ -12758,10 +12923,6 @@
   "9a4b206f464e2a69": "ページ内を検索",
   "ca25cfeda6c731f5": "強制再読み込み",
   "7632e576bfdde552": "DevTools を開く",
-  "0baf42e4e793f8b8": "Print…",
-  "f29317594bcc3915": "Save page as…",
-  "ea659cc83fb857b0": "View page source",
-  "d8fbfc7e87926f92": "Bookmarks & History",
   "a1f05362e8741905": "外観",
   "b9bc0e4256a4f6a5": "ズーム",
   "c3f240817daeb15f": [
@@ -16749,19 +16910,10 @@
   "a8db80235fa5f820": "保持するスキップされた実行をデフォルトに戻す",
   "b02798098387a77e": "保持するスキップされた実行",
   "bb45f1f3e73b1a88": "混在",
-  "8f061692e703803d": [["time"], " まで"],
-  "07f38998e1cfce77": "Show top-level bot",
   "c08f29aa0ebf4977": "Hide top-level bot",
-  "7b9dea2487feb33d": "ボットの通知",
-  "faf7f9575d48834c": "プッシュ通知やアラートを送信できる対象です。その他のスレッドの状態は、引き続きアプリに表示されます。",
-  "6c1e1f296d525109": "通知の送信元をデフォルトにリセット",
   "6f3616e0896ab2c3": "通知の送信元",
-  "532470e753438a15": "ボットが対応を必要とするときに、どこまで通知してよいかを設定します。プッシュ通知は、コンピューターから離れている間だけ届きます。呼び出しは回答するまで繰り返されます。ボットごとの設定は、そのボットのメニューで変更できます。",
-  "9071d4113f7175e2": "ボットからの通知方法をデフォルトにリセット",
   "9c0cf2a9430d485d": "ボットからの通知方法",
-  "1fa494756fc26764": "緊急の呼び出しも含め、すべてのボットの通知を止めます。ボットからの質問は引き続きアプリに表示されます。",
   "7dc80ee6ee5d13b6": "すべてのボットをミュート",
-  "b2c2a80ec0c5d77e": "プッシュ通知には、ボットが回答を必要としていることだけが表示され、質問の内容は表示されません。",
   "7ee386eade466cc2": "プッシュ通知の詳細を非表示",
   "8c876bf61f962449": "対応しているプロバイダーでは、ターンの後、空の入力欄に次のメッセージの予測を表示します。Web とデスクトップでは Tab、モバイルではスペースで使用します。毎回、プランでキャッシュされたリクエストが 1 つ追加されます。開いているスレッドに変更を反映するには再起動が必要な場合があります。",
   "ab8c13ed56c1c28b": "次のプロンプトを提案",
@@ -17039,7 +17191,7 @@
       "c": "詳細"
     }
   ],
-  "f68217a2e4b73b44": "ボットが対応を必要とするときにシステム通知を表示します。すべてのスレッドに通知を許可している場合は、その他のスレッドでも表示します。T3 Code を開いている間、このデバイスに適用されます。",
+  "b98758fde5f1896b": "System alerts when a thread finishes, fails, or needs input or approval. Applies to this device while T3 Code is open.",
   "8f3543ce0f2efc8f": "通知には、HTTPS で接続した対応ブラウザーかデスクトップアプリが必要です。「サウンドのみ」は引き続き使用できます。",
   "ef17f1556922239b": "このブラウザーでは通知を利用できません。「サウンドのみ」は引き続き使用できます。",
   "9ee6f063bf6f5ed6": "ブラウザーまたはシステムの設定で通知を許可してから、このオプションをもう一度選択してください。「サウンドのみ」は引き続き使用できます。",
@@ -17952,61 +18104,7 @@
   "b0526919863fa87e": "スケジュールタスクを更新できませんでした",
   "93efe2d31392f93f": "一時停止中",
   "1c4e8f979f5fe1f0": "待機中",
-  "8ad0cf5c2c5841ed": "音声通話",
-  "077f9ec884e17e9e": "マイクのミュートを解除",
-  "7777229329a92acb": "マイクをミュート",
-  "cc542f625db37f50": "通話を終了",
   "502983478314c6e2": "再開しました",
-  "fb9076bf2ea3acf8": [["bot"], " から質問があります"],
-  "7c48331157b55c6d": "通知…",
-  "b1fc079e065e4b28": "上部にピン留め",
-  "b3b87fb870e58948": "ピン留めを解除",
-  "2a8a775041a05483": "既読にする",
-  "a4e48fab94a32822": [
-    [
-      "count",
-      "plural",
-      {
-        "one": "未回答の質問",
-        "other": [["count"], " 件の未回答の質問"]
-      }
-    ],
-    "を閉じる"
-  ],
-  "f5d712c21ab93a66": [
-    [
-      "count",
-      "plural",
-      {
-        "one": "完了したスレッドをアーカイブ",
-        "other": ["完了したスレッド", ["count"], "件をアーカイブ"]
-      }
-    ]
-  ],
-  "bc55ac26b7b282bf": "ボットをアーカイブ",
-  "cbf2598196f8629e": "ボットのアーカイブを解除",
-  "040a4ac328760d5f": "通常のグループにする",
-  "0e3830a74f58654a": "ボットを削除…",
-  "51f33aa0345c7e30": "ボットをピン留めできませんでした",
-  "a36f5267a3f51dbc": "ボットのピン留めを解除できませんでした",
-  "49b51d5956dfd2eb": "ボットをアーカイブできませんでした",
-  "d3b6643f72071e2c": "ボットのアーカイブを解除できませんでした",
-  "28e1e0f4e813baf8": ["ボット「", ["name"], "」を削除しますか？"],
-  "026fda8b92a490d4": [
-    [
-      "count",
-      "plural",
-      {
-        "one": "そのスレッドと会話履歴が完全に削除されます。",
-        "other": ["その", ["count"], "件のスレッドと会話履歴が完全に削除されます。"]
-      }
-    ]
-  ],
-  "19fe56364dd593ce": "ボット自身の会話は別のボットに参加できません",
-  "c4479850b4b4e57f": "そのボットは別のマシンで動いています",
-  "b04a9e262402bac6": "ここには移動できません",
-  "0ced55dcdb234818": "スレッドを移動できませんでした",
-  "103fd3ec5688e8b4": "移動を取り消せませんでした",
   "4b0cbe5f7ce240c3": "マージコミットで今すぐマージし、ブランチルールを回避します。必須のチェックとレビューはスキップされます。",
   "f7c883ebc57cb940": "今すぐスカッシュしてマージし、ブランチルールを回避します。必須のチェックとレビューはスキップされます。",
   "a5435caf703630bf": "今すぐリベースしてマージし、ブランチルールを回避します。必須のチェックとレビューはスキップされます。",
@@ -18028,7 +18126,6 @@
   "22131f57c4fa650a": ["前回の起動に失敗しました。", ["time"], "後に再試行します"],
   "ed874161df3496d9": "起動予定は一時停止中",
   "1778cf8dc1c984ec": "エージェントは次の起動を決めずに終了しました",
-  "38526f785f2637d9": "通話を開始するには、この環境に再接続してください。",
   "9eef6c4b1c023fee": [["title"], " を有効にする"],
   "8e922e5211799412": [["title"], " の操作"],
   "8b56e0605e19e3dc": "スケジュール実行",
@@ -18553,7 +18650,7 @@
   "7c0512387c3a42ea": "安定版",
   "3476687eaa175b32": "Nightly",
   "0dde92a0e2d0258a": "最新",
-  "12e3dc09786b2676": "このアプリがフォーカスされているときに、ボットが対応を必要とするとトースト通知を表示します。すべてのスレッドに通知を許可している場合は、その他のスレッドでも表示します。",
+  "9678652d81e298aa": "Show a toast for thread notifications while this app has focus.",
   "2a658467e1d601b3": "プロジェクト設定とコマンドパレットで、環境をまたいで同じリポジトリをまとめて表示します。",
   "2b2d371481540d24": "コマンドパレットとプロジェクトグループでの表示順です。",
   "e815f49e5abedcfd": "スレッドのピン留めを解除する前に確認します。",
@@ -19614,17 +19711,20 @@
   "9ed792fb64e9cf0b": "ログを読み込み中…",
   "26ea1bc60a71e117": "Waiting on you",
   "901bd08b24cb1230": "Waiting on you",
-  "6799236cb91979da": "Page",
   "53aaf6d143ef75dd": "Approval",
   "a2ea07ca4522a9ef": "Secret",
-  "b1e626079c47faff": "Question",
   "905a5cdbc2154af5": "Input",
   "d439eca8407711d3": "Request",
   "ca7253d40732456a": "Limited",
   "bb5a399eb4e6e948": "Failed",
-  "5dc9da122ffbeac6": "ボットを並べ替えられませんでした",
-  "7ea15bff8ab7533c": "質問があります",
-  "7fc9807b077b8804": "未読",
+  "ba3d126798e3e775": "Update server to edit thread instructions",
+  "d95ef607bd34c37c": "This server does not support per-thread custom instructions yet.",
+  "2b81b746b5fc7a6b": "Could not save instructions",
+  "d1ac9ce459ff33cf": "Thread instructions",
+  "c06fb23703ee2994": "Standing guidance for this thread. Both you and this thread's agent can update it.",
+  "c10743579dfe1b16": "Update this server to save per-thread custom instructions.",
+  "203a4947133d8e49": "Add durable preferences, responsibilities, key paths, or recurring rules…",
+  "3ec5fb24a1d31358": "Clear",
   "0faf99576edf98ea": "テキスト生成を追加",
   "cb48e98d00817f82": "コーディングエージェントを起動せずに、スレッドのタイトル、コミットメッセージ、その他の短いテキストを作成します。API キーはこの環境に保存されます。",
   "cb36fd455e309749": "サービス",
@@ -19981,6 +20081,9 @@
   "ca8b75a7d7d7ce7e": "テーマを複製",
   "f2043e87a10cb831": "テーマを編集",
   "595bdeefcdc9bf31": "テーマファイルをエクスポート",
+  "fa7d4ad3c25e571f": "Choose what the thread details card shows. On the card, right-click for this list or drag an item to move it.",
+  "924e03e2b25540c1": "Reset thread details to default",
+  "6376ba05eace0f70": ["Thread details: ", ["enabled"], " of ", ["total"], " on"],
   "101fae6e491fcc9e": "新規作成・再生成するスレッドタイトルのプロンプトに追加されます。",
   "c8d5543577ecec87": "スレッドタイトルの指示をデフォルトにリセット",
   "4a1a459e284d0d3e": "タイトルは数語にしてください。主な話題を先頭にしてください。",
@@ -20182,7 +20285,7 @@
   "dc6f407ba5e69d41": "モデルのメモリ使用",
   "eeb001ea5e6cefc8": "モデルをアンロードできませんでした",
   "ab732b0fa2fbcd09": "ストリーミング文字起こし",
-  "1a546c1fdcc2abe1": "録音しながら文字起こしを行い、結果を素早く得て入力欄にリアルタイムで語句を表示します。文字起こしが遅れる場合はオフにして停止後に処理してください。",
+  "79223fd2dc2e037f": "Transcribe while recording. Either way, the draft updates after you stop. Turn off to transcribe after stopping, which may help when transcription falls behind.",
   "8fa4062d32019264": "このモデルはネイティブのストリーミングに対応していません。",
   "4bf3d831ca39ec14": "ハードウェア",
   "35ed9ff75aeec07f": "「自動」では、環境に GPU があればそれを使用します。",
@@ -20265,9 +20368,6 @@
   "4aff6a945816a99f": "指定した表記で書く名前や用語です。このデバイスに保存されます。",
   "745975a3581da25c": "文字起こしを整形",
   "5d9225bd1bc83965": "デフォルトではオフです。文字起こしと周辺の下書きテキストを整形モデルに送信します。音声は送信しません。",
-  "0cae4ab011c53fe4": "話している間に語句を入力欄へ表示します。「視差効果を減らす」が有効な間はオフになります。",
-  "0cc53695bcff124c": "ストリーミング対応モデルで話している間に語句を入力欄へ表示します。",
-  "3144dd9484d7bb4c": "音声入力中に語句を表示",
   "0e41d5b23fff4d46": "指示",
   "ce53e96e7b145637": "整形のための独自の指示。",
   "0c21176a74dca79a": "句読点、数字、リスト、話し言葉での訂正を修正します。",
@@ -20492,6 +20592,9 @@
   "621bd3cfb98d4ac9": "赤 緑 青 オレンジ 追加 削除 変更 件数 パレット 色覚 colorblind",
   "a85e5014889a9732": "幅 全幅 列 レイアウト メッセージ 入力欄 モニター wide width",
   "43641551d79f7e37": "幅 全幅 インライン ページ レンダリング グラフ ダッシュボード アーティファクト 中央 wide width",
+  "817c75fd131771b6": "customize show hide panel card environment editor scripts branch pull request git changes servers automations lineage usage limits 5 hour weekly quota tokens context window",
+  "3887a2e3c750051d": "Teammate view",
+  "58d8c539f6f16a4c": "bots sidebar projects classic threads",
   "b5c67211f1634ede": "カスタマイズ レイアウト サイドバー スレッド 行 カード ブランチ ワークツリー 環境 マシン プロジェクト プルリクエスト イシュー ターミナル エージェント 非表示 移動",
   "a9c3ac6e1ee4a822": "推論レベル 思考 バー グラフ 単語 ラベル レベル 入力欄 reasoning effort",
   "d588ba32a73e7116": "LaTeX TeX KaTeX 数式 方程式 Markdown latex math",
@@ -20541,7 +20644,6 @@
   "dcbb63960222cddf": "音声 VAD Silero ポーズ ノイズ vad",
   "69b0b58c2f98cecc": "音声 文字起こし 言いよどみ えー あの クリーンアップ filler",
   "f9c66e42006b8ced": "文字起こし 仕上げ クリーンアップ プロバイダー プロンプト 後処理 polish",
-  "14f4960f2f8c29d8": "話している間に語句を入力欄へ表示 ストリーミング ライブ 文字起こし プレビュー",
   "38657e412d1087e0": "音声 STT ダウンロード Whisper Parakeet Canary Moonshine 精度 速度 ベンチマーク 言語 model",
   "9bd6e73a2b1ac6a1": "文字起こしのハードウェアとモデルのアンロード",
   "e2b3e1ffabd297cf": "音声 STT 詳細 GPU CPU アクセラレーション メモリ アンロード アイドル gpu",
@@ -20754,6 +20856,7 @@
   ],
   "edb38fdc9f7c97fa": "未送信の下書き",
   "90a349d827d1dcf5": "下書きを破棄",
+  "6595ad358d877e28": "Filter environments",
   "849be05c37ee95a4": "フォルダーのドロップにはデスクトップアプリが必要です",
   "02851d34961b46f1": "ブラウザーはフォルダーのパスを共有しません。「プロジェクトを追加」でフォルダーを選択してください。",
   "559c03ba240f117f": "このコンピューターのサーバーはまだ接続されていません",
@@ -20845,7 +20948,6 @@
   "f2c2d92538d121a6": "失敗",
   "615d2fdc0a93bb24": "再開",
   "3289313a9cc92802": "完了",
-  "e7216984f39779e8": "ボットにする",
   "915c92ecde05b381": "保留中",
   "231c9f85d96ddef0": ["課題 ", ["key"], ": ", ["title"], "、", ["state"]],
   "aa39617918698ec0": [
@@ -20936,16 +21038,6 @@
       {
         "=1": "破棄、",
         "other": ["破棄 ", ["count"], " 件、"]
-      }
-    ]
-  ],
-  "d5bca7e6f5971a0d": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "移動済み、",
-        "other": [["count"], " 件移動済み、"]
       }
     ]
   ],
@@ -21395,9 +21487,13 @@
   "82f94ffdb2c10992": "リセットクレジットを使用しますか？",
   "2ddc8e12899a5f25": "クレジットを使用",
   "41f3328940bf1211": ["アカウント ", ["initials"]],
+  "8e3bdf76bd97ef90": "Signed-in accounts",
   "21fbd82ecb2862c7": "プラン",
   "542b6cc324265cb6": "経由",
   "b542cf2e60ab1a0a": "残り",
+  "4dd4656ecbf1e048": "Set up",
+  "f70dcd91536eb023": "Context window",
+  "000eb0d8ff801e9b": "Context",
   "d842db45f35ec58e": "リセット",
   "e686e0ac1986b577": "均等なペース",
   "9915572f1f5d2fac": ["現時点で残り ", ["timeLeft"], "%"],
@@ -21505,6 +21601,9 @@
       }
     ]
   ],
+  "2a75a0477e58f02c": ["Projects: ", ["projects"]],
+  "055d31a92a3431ab": [["projects"], " · ", ["environments"]],
+  "a39800db88f2d5c6": ["Project settings for ", ["project"]],
   "05df841368f3c7ec": "一部の環境で使用量を報告できませんでした",
   "d66fb5526257009b": "スキャン中…",
   "9e0cde6ba449c59f": "準備完了",
@@ -22548,6 +22647,9 @@
   "8df7cab528d61531": "使用済み",
   "e0baa87d79ec7ed5": [["label"], ": ", ["used"], "% 使用済み、", ["resetsIn"]],
   "ce5c14971ba74aae": [["label"], ": ", ["used"], "% 使用済み"],
+  "bdcef6cf8a531442": [["label"], ": ", ["left"], "% left across ", ["accounts"], " accounts"],
+  "b2623d5adf5b4887": [["label"], ": ", ["left"], "% left"],
+  "97e259062514b692": [["left"], "% left"],
   "cdf3d054142d3cdc": [
     ["label"],
     ": ",

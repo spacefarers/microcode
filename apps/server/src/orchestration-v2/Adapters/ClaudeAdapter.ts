@@ -262,9 +262,8 @@ import {
   T3_CODE_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH,
   t3CodeOrchestrationInstructions,
 } from "@t3tools/provider-core/server/orchestrationInstructions";
-import { buildBotInstructions } from "@t3tools/provider-core/server/botInstructions"; // microcode
+import { buildThreadCustomInstructions } from "@t3tools/provider-core/server/threadCustomInstructions"; // microcode
 import { makeSteerMove, type SteerMove, steersMoveWork } from "../../fork/steerMoves.ts"; // microcode
-import { botAsksInMessage } from "../../fork/botAsksInMessage.ts"; // microcode
 import { buildRuntimeInstructions } from "@t3tools/provider-core/server/runtimeInstructions";
 import {
   mcpToolPresentation,
@@ -2696,7 +2695,8 @@ export function makeClaudeQueryOptions(input: {
   readonly cwd: string | null;
   /** The thread's other folders: listed in the system prompt and granted as directories. */
   readonly workspace?: ProviderAdapter.ProviderAdapterRuntimePolicy["workspace"];
-  readonly bot?: ProviderAdapter.ProviderAdapterRuntimePolicy["bot"]; // microcode
+  readonly customInstructions?: string | undefined; // microcode
+  readonly customInstructionsUpdatedBy?: "user" | "agent" | undefined; // microcode
   readonly keepsScheduling?: boolean | undefined; // microcode
   readonly attachmentsDir?: string;
   readonly settings?: ClaudeSettings;
@@ -2762,9 +2762,9 @@ export function makeClaudeQueryOptions(input: {
     input.settings === undefined ? [] : claudeLaunchArgPluginDirectories(input.settings.launchArgs);
   // A bare --plugin-dir still reaches Claude, which reports the missing path.
   if (launchArgPluginDir === null) extraArgs["plugin-dir"] = null;
-  // microcode: Claude Code 2.1.260+ resumes a conversation with the system prompt it began with, so
-  // a thread that became a bot, or whose instructions changed, would never see the new text.
-  if (input.bot !== undefined) extraArgs["system-prompt-snapshot"] ??= "off";
+  // microcode: Claude Code 2.1.260+ resumes with the initial system prompt snapshot; disable it
+  // for threads with customInstructions so user edits reach existing resumed Claude threads (S5).
+  if (input.customInstructions !== undefined) extraArgs["system-prompt-snapshot"] ??= "off";
   const threadIdentity: ClaudeAgentSdkThreadIdentity = input.resume
     ? { resume: input.nativeThreadId }
     : { sessionId: input.nativeThreadId };
@@ -2890,9 +2890,8 @@ export function makeClaudeQueryOptions(input: {
             ? ""
             : t3CodeOrchestrationInstructions({
                 widgetRouting: input.homeWidgetsAvailable === true,
-                // microcode: only a bot's prompt is rendered again on resume. Any other conversation
-                // keeps its recorded one until it is compacted, and then takes the text sent here.
-                keepsScheduling: input.bot !== undefined && input.keepsScheduling,
+                // microcode: only threads with system-prompt-snapshot off re-render on resume.
+                keepsScheduling: input.customInstructions !== undefined && input.keepsScheduling,
               }) +
               CLAUDE_BACKGROUND_WAIT_INSTRUCTIONS +
               CLAUDE_SEND_TO_USER_INSTRUCTIONS +
@@ -2901,8 +2900,15 @@ export function makeClaudeQueryOptions(input: {
                 ? `\n${T3_CODE_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH}\n`
                 : "")),
         ...launchAppendSystemPrompt,
-        // microcode: last, because it overrides rules in the sections before it
-        ...(input.bot === undefined ? [] : [buildBotInstructions(input.bot)]),
+        // microcode: last, so earlier system prompt prefix stays cacheable
+        ...(input.customInstructions === undefined
+          ? []
+          : [
+              buildThreadCustomInstructions(
+                input.customInstructions,
+                input.customInstructionsUpdatedBy,
+              ),
+            ]),
       ].join("\n\n"),
     },
     ...(deviceInstructions || browserInstructions || input.onStop !== undefined
@@ -4264,11 +4270,11 @@ export function claudeEffectiveQueryPolicyKey(
   },
   // Folders are fixed when a query starts, so a changed list needs a new one.
   workspace?: ProviderAdapter.ProviderAdapterRuntimePolicy["workspace"],
-  bot?: ProviderAdapter.ProviderAdapterRuntimePolicy["bot"], // microcode: fixed at start too
+  customInstructions?: string, // microcode: keyed so user edits reopen the process
 ): string {
   return JSON.stringify({
     workspace,
-    bot, // microcode
+    customInstructions, // microcode
     environment: mcpOverrides.environmentKey ?? "[]",
     runtimePolicy: claudeRuntimeQueryPolicyKey({
       ...queryPolicy,
@@ -14757,15 +14763,6 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             }
           }
 
-          // microcode: a question must not hold up a bot. The resume dialog is no tool call.
-          const botAsks = botAsksInMessage(context.input.runtimePolicy);
-          if (toolName === "AskUserQuestion" && startToolCall && botAsks !== null)
-            return {
-              behavior: "deny",
-              message: botAsks,
-              toolUseID: callbackOptions.toolUseID,
-            } satisfies PermissionResult;
-
           if (toolName === "AskUserQuestion") {
             const questions = claudeUserInputQuestions(nativeToolInput);
             const artifacts = yield* buildApprovalRequestArtifacts({
@@ -15494,7 +15491,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             queryPolicy,
             { ...mcpOverrides, environmentKey },
             turnInput.runtimePolicy.workspace,
-            turnInput.runtimePolicy.bot, // microcode
+            turnInput.runtimePolicy.customInstructions, // microcode
           );
           const queryPolicyKeyWithoutWorkspace = claudeEffectiveQueryPolicyKey(queryPolicy, {
             ...mcpOverrides,
@@ -15528,13 +15525,16 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           }
           // A changed folder list alone must not end background work, including a finished task
           // whose notification has not arrived yet; a later process picks the folders up.
+          // microcode: delay agent self-edits on a warm Claude process to protect prompt cache;
+          // apply user edits immediately (unless background work or wakes are active).
           const queryPolicyKey =
             existing !== null &&
             existing.nativeThreadId === nativeThreadId &&
             !existing.stopping &&
             existing.queryPolicyKey !== openedQueryPolicyKey &&
             existing.queryPolicyKeyWithoutWorkspace === queryPolicyKeyWithoutWorkspace &&
-            ((yield* liveProcessRunsBackgroundWork(existing)) ||
+            (turnInput.runtimePolicy.customInstructionsUpdatedBy === "agent" ||
+              (yield* liveProcessRunsBackgroundWork(existing)) ||
               (yield* owedWakeTasksForNativeThread(nativeThreadId)).length > 0)
               ? existing.queryPolicyKey
               : openedQueryPolicyKey;
@@ -15739,9 +15739,17 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             ...(turnInput.runtimePolicy.workspace === undefined
               ? {}
               : { workspace: turnInput.runtimePolicy.workspace }),
-            ...(turnInput.runtimePolicy.bot === undefined
+            ...(turnInput.runtimePolicy.customInstructions === undefined
               ? {}
-              : { bot: turnInput.runtimePolicy.bot }), // microcode
+              : {
+                  customInstructions: turnInput.runtimePolicy.customInstructions,
+                  ...(turnInput.runtimePolicy.customInstructionsUpdatedBy === undefined
+                    ? {}
+                    : {
+                        customInstructionsUpdatedBy:
+                          turnInput.runtimePolicy.customInstructionsUpdatedBy,
+                      }),
+                }), // microcode
             keepsScheduling: turnInput.runtimePolicy.keepsScheduling, // microcode
             attachmentsDir,
             settings: adapterOptions.settings,

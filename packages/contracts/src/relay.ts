@@ -28,10 +28,8 @@ import {
   RelayHostRequestRateLimitedError,
   RelayListHostRequestsResponse,
 } from "./relayHostRequests.ts";
-import { RelayBotsGroup } from "./relayBots.ts"; // microcode
 
 export * from "./relayHostRequests.ts";
-export * from "./relayBots.ts"; // microcode
 
 export const RelayAgentAwarenessPlatform = Schema.Literals(["ios", "android"]);
 export type RelayAgentAwarenessPlatform = typeof RelayAgentAwarenessPlatform.Type;
@@ -1458,7 +1456,6 @@ export const RelayApi = HttpApi.make("RelayApi")
     RelayHooksGroup,
     RelayMobileTelemetryGroup,
     RelayAccountWebhooksGroup,
-    RelayBotsGroup.middleware(RelayEnvironmentAuth), // microcode
   )
   .annotate(OpenApi.Title, "T3 Code Relay API")
   .annotate(OpenApi.Version, "1.0.0")

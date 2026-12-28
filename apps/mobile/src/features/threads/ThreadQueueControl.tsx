@@ -1,5 +1,4 @@
 // microcode: product-name fallback from the identity module.
-import { BotSourceMark } from "../../fork/BotChat"; // microcode
 import { wokenNote } from "@t3tools/shared/fork/threadWake"; // microcode
 import { PRODUCT_NAME } from "@t3tools/shared/productIdentity";
 import { type StaticScreenProps, useNavigation } from "@react-navigation/native";
@@ -415,8 +414,6 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
                       {message ? (
                         <QueuedRunSender environmentId={target.environmentId} message={message} />
                       ) : null}
-                      {message ? <BotSourceMark message={message} plain /> : null}
-                      {/* microcode: the app it came from */}
                       <Text
                         className={
                           controls.isEditing

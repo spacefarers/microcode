@@ -1,7 +1,5 @@
 import * as Notifications from "expo-notifications";
 
-import { restoreUnsentReply } from "../../fork/botNotificationRuntime"; // microcode
-import { botPushData, openAtBotQuestion } from "../../fork/botNotifications"; // microcode
 import { whenRootNavigationReady } from "../../lib/rootNavigation";
 import { consumeAndroidLaunchIntent } from "../../native/androidLaunchIntent";
 import { setAndroidThreadOnScreen } from "./androidNotifications";
@@ -26,26 +24,12 @@ export function installAgentNotificationNavigation(navigate: (href: string) => v
   let disposed = false;
   const handledResponseIds = new Set<string>();
   Notifications.setNotificationHandler({
-    handleNotification: (notification) => {
-      // microcode: an answered question also leaves the list
-      const push = botPushData(notification.request);
-      if (push?.kind === "answered")
-        void Notifications.dismissNotificationAsync(push.notificationId).catch(() => {});
-      return Promise.resolve(foregroundNotificationBehavior(notification, deepLinkOnScreen));
-    },
+    handleNotification: (notification) =>
+      Promise.resolve(foregroundNotificationBehavior(notification, deepLinkOnScreen)),
   });
 
   const handleResponse = (response: Notifications.NotificationResponse): void => {
-    routeAgentNotificationResponseOnce({
-      handledResponseIds,
-      response,
-      // microcode: opens at the question, and a tap on "Reply not sent" also brings the words back
-      navigate: (href) => {
-        navigate(href);
-        openAtBotQuestion(response.notification.request.content.data);
-        void restoreUnsentReply(response.notification.request.content.data);
-      },
-    });
+    routeAgentNotificationResponseOnce({ handledResponseIds, response, navigate });
   };
   const subscription = Notifications.addNotificationResponseReceivedListener(handleResponse);
   void consumeLastAgentNotificationResponse({

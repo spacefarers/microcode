@@ -35,7 +35,6 @@ import {
   forkSideChat,
   forkThreadFromRun,
   markThreadUnread,
-  readMessage, // microcode
   mergeThreadBack,
   promoteQueuedRun,
   reorderQueuedRun,
@@ -276,7 +275,6 @@ export function createThreadEnvironmentAtoms<R, E>(
     reorderActive: threadCommand("reorder-active", reorderActiveThread),
     visit: threadCommand("visit", visitThread),
     markUnread: threadCommand("mark-unread", markThreadUnread),
-    readMessage: threadCommand("read-message", readMessage), // microcode
     updateMetadata: threadCommand("update-metadata", updateThreadMetadata),
     linkPullRequest: threadCommand("link-pull-request", linkThreadPullRequest),
     unlinkPullRequest: threadCommand("unlink-pull-request", unlinkThreadPullRequest),

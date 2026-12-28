@@ -6,7 +6,6 @@ import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 
-import { isBotGroup, launchedByBot } from "@t3tools/shared/fork/threadBots"; // microcode
 import { canShareGroup, newGroupFor } from "../orchestration-v2/threadGroups.ts";
 import type * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import type { McpInvocationScope } from "./McpInvocationContext.ts";
@@ -92,18 +91,6 @@ const leaveBatch = (threads: Threads, parentId: ThreadId, batch: Batch) =>
     );
   });
 
-/** microcode: the bot whose thread or subagent `parentId` is, or null. */
-export const botLaunching = (threads: Threads, parentId: ThreadId) =>
-  threads.getThreadShell(parentId).pipe(
-    Effect.flatMap((parent) =>
-      threads.getThreadShell(
-        parent !== null && !canShareGroup(parent) ? parent.lineage.rootThreadId : parentId,
-      ),
-    ),
-    Effect.map((owner) => (isBotGroup(owner?.group) ? owner.group : null)),
-    Effect.orElseSucceed(() => null),
-  );
-
 /**
  * Groups a thread that `parentId` just launched, while Thread groups is on. An ungrouped parent
  * joins a new group first, so racing launches share it, and leaves it if no thread joins.
@@ -117,9 +104,6 @@ export const groupSpawnedThread = Effect.fn("SpawnGroup.groupSpawnedThread")(fun
   joinChild: (group: ThreadGroup) => Effect.Effect<unknown, E, R>,
   once?: string,
 ) {
-  // microcode: what a bot or its subagents launch stays under the bot, with Thread groups off too
-  const bot = yield* botLaunching(threads, parentId);
-  if (bot !== null) return yield* joinChild(launchedByBot(bot)).pipe(Effect.ignore);
   if (scope.threadGroups !== true) return;
   yield* Effect.acquireUseRelease(
     enterBatch(parentId),

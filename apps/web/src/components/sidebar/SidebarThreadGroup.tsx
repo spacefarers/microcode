@@ -19,7 +19,6 @@ import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import * as Schema from "effect/Schema";
 import { useLayoutEffect, useState } from "react";
-import { TurnIntoBotMenuItem } from "../../fork/TurnIntoBotMenuItem"; // microcode
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { useDeadlinePassed } from "../../hooks/useDeadline";
 import { observeResize } from "~/lib/observeResize";
@@ -595,7 +594,6 @@ export function SidebarThreadGroup(props: {
             <UngroupIcon />
             <T>Ungroup threads</T>
           </MenuItem>
-          <TurnIntoBotMenuItem group={group} disabled={!props.canEdit} /> {/* microcode */}
         </MenuPopup>
       </Menu>
     </li>

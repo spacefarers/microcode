@@ -9,10 +9,8 @@ import * as DatabaseStorage from "./persistence/DatabaseStorage.ts";
 import * as StorageCleanup from "./storageCleanup.ts";
 import * as PullRequestSyncReactor from "./orchestration-v2/PullRequestSyncReactor.ts";
 import * as PullRequestWatchReactor from "./orchestration-v2/PullRequestWatchReactor.ts";
-import * as AgentAlerts from "./fork/agentAlerts.ts"; // microcode
-import * as BotChatMode from "./fork/botChatMode.ts"; // microcode
-import * as BotNotifications from "./fork/botNotifications.ts"; // microcode
-import * as Bots from "./fork/bots.ts"; // microcode
+import * as MigrateBotsToThreads from "./fork/migrateBotsToThreads.ts"; // microcode
+import * as ThreadReports from "./fork/threadReports.ts"; // microcode
 import * as DelegatedTaskQuestionReactor from "./orchestration-v2/DelegatedTaskQuestionReactor.ts";
 import * as MilestoneHub from "./milestones/MilestoneHub.ts";
 import * as OrchestrationMilestones from "./milestones/OrchestrationMilestones.ts";
@@ -802,7 +800,7 @@ const layerServerRestart = Layer.effect(
 );
 
 const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
-  AgentAwarenessRelay.layer.pipe(Layer.provide(AgentAlerts.layer)), // microcode
+  AgentAwarenessRelay.layer,
   ProviderHostPathWatcher.layer.pipe(Layer.provide(layerDesktopTelemetryReceiver)),
   HeldHooksWaker.layer,
   layerThreadSettlementWorker,
@@ -844,16 +842,9 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
       yield* service.start();
     }),
   ).pipe(Layer.provide(DelegatedTaskQuestionReactor.layer), Layer.provide(ProjectionStoreV2.layer)),
-  // microcode
-  Layer.effectDiscard(Bots.startReports).pipe(
-    Layer.provide(ProjectionStoreV2.layer),
-    Layer.provide(BotChatMode.layer),
-  ),
-  // microcode
-  BotNotifications.layer.pipe(
-    Layer.provide(ProjectionStoreV2.layer),
-    Layer.provide(layerScheduledTaskWebhookOrigin),
-  ),
+  // microcode: universal report-back + one-time bot-to-thread migration (DB-receipt idempotent)
+  ThreadReports.layer.pipe(Layer.provide(ProjectionStoreV2.layer)),
+  MigrateBotsToThreads.layer.pipe(Layer.provide(ProjectionStoreV2.layer)),
   Layer.effectDiscard(
     Effect.gen(function* () {
       yield* (yield* OrchestrationMilestones.OrchestrationMilestones).start();
@@ -1055,7 +1046,6 @@ const layerMakeRoutes = Layer.mergeAll(
     Layer.provide(ProviderAdapterRegistry.layerFromProviderInstanceRegistry),
     Layer.provide(McpOAuth.layerMcpClientAuthenticator),
     Layer.provide(ProjectionStoreV2.layer),
-    Layer.provide(BotChatMode.layer), // microcode
   ),
   // Follows delegated tasks running in linked environments, including after a restart.
   Layer.effectDiscard(

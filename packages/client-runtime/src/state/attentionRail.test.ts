@@ -1,10 +1,4 @@
-import { EnvironmentId, MessageId, RuntimeRequestId, ThreadId } from "@t3tools/contracts";
-import {
-  botGroup,
-  launchedByBot,
-  PRIMARY_BOT_NAME,
-  withBotQuestions,
-} from "@t3tools/shared/fork/threadBots";
+import { EnvironmentId, RuntimeRequestId, ThreadId } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -81,44 +75,25 @@ describe("selectAttentionRailItems", () => {
     ).toEqual([]);
   });
 
-  it("surfaces and ranks blocked/stalled items: page, approval, secret, question, input, limited, unseen failure", () => {
-    const pageBot = makeShell("bot-page", {
-      group: {
-        ...botGroup("Ops Bot")!,
-        page: {
-          at: AFTER,
-          question: "Approve prod cutover?",
-          why: "Maintenance window closes in 10m",
-          ifNoAnswer: "Hold cutover",
-          answerBy: FUTURE,
-        },
-      },
-    });
-    const approvalThread = makeShell("worker-approval", {
+  it("surfaces and ranks the 6 universal blocked/stalled states", () => {
+    const approvalThread = makeShell("approval", {
       title: "eval-runner-04",
-      group: launchedByBot(botGroup("Eval Bot")!),
       hasPendingApprovals: true,
     });
-    const secretBot = makeShell("bot-secret", {
-      group: withBotQuestions(botGroup("Deploy Bot")!, [
-        {
-          at: AFTER,
-          messageId: MessageId.make("card-1"),
-          text: "Secret card: TOGETHER_API_KEY",
-          card: { label: "TOGETHER_API_KEY", reason: "Needed to resume training sweep" },
+    const secretThread = makeShell("secret", {
+      title: "Deploy key",
+      hasPendingUserInput: true,
+      pendingUserInputAt: AFTER,
+      source: {
+        pendingRuntimeRequest: {
+          id: RuntimeRequestId.make("req-secret"),
+          kind: "user_input",
+          userOnly: true,
+          createdAt: DateTime.makeUnsafe(AFTER),
         },
-      ]),
+      } as unknown as EnvironmentThreadShell["source"],
     });
-    const questionBot = makeShell("bot-question", {
-      group: withBotQuestions(botGroup("Eval Bot")!, [
-        {
-          at: AFTER,
-          messageId: MessageId.make("msg-q1"),
-          text: "Before Steps 3-4: should we enable 3d inactivity auto-archive?",
-        },
-      ]),
-    });
-    const inputThread = makeShell("thread-input", {
+    const inputThread = makeShell("input", {
       title: "Migration script",
       hasPendingUserInput: true,
       pendingUserInputAt: AFTER,
@@ -130,7 +105,11 @@ describe("selectAttentionRailItems", () => {
         },
       } as unknown as EnvironmentThreadShell["source"],
     });
-    const limitedThread = makeShell("thread-limited", {
+    const requestThread = makeShell("request", {
+      title: "Guest ask",
+      pendingGuestMessageCount: 1,
+    });
+    const limitedThread = makeShell("limited", {
       title: "Long refactor",
       runtime: {
         status: "failed",
@@ -140,7 +119,7 @@ describe("selectAttentionRailItems", () => {
       } as never,
       latestRun: { status: "failed", completedAt: AFTER } as never,
     });
-    const failedThread = makeShell("thread-failed", {
+    const failedThread = makeShell("failed", {
       title: "Broken build",
       runtime: {
         status: "failed",
@@ -155,32 +134,26 @@ describe("selectAttentionRailItems", () => {
       threads: [
         failedThread,
         limitedThread,
+        requestThread,
         inputThread,
-        questionBot,
-        secretBot,
+        secretThread,
         approvalThread,
-        pageBot,
       ],
       lastVisitedAtOf: (t) => t.lastVisitedAt,
       now: NOW,
     });
 
-    expect(result.map((item) => [item.kind, item.title, item.messageId])).toEqual([
-      ["page", "Ops Bot", null],
-      ["approval", "Eval Bot · eval-runner-04", null],
-      ["secret", "Deploy Bot", null],
-      ["question", "Eval Bot", MessageId.make("msg-q1")],
-      ["input", "Migration script", null],
-      ["limited", "Long refactor", null],
-      ["failed", "Broken build", null],
+    expect(result.map((item) => [item.kind, item.title])).toEqual([
+      ["approval", "eval-runner-04"],
+      ["secret", "Deploy key"],
+      ["input", "Migration script"],
+      ["request", "Guest ask"],
+      ["limited", "Long refactor"],
+      ["failed", "Broken build"],
     ]);
-    expect(result[2]?.preview).toBe("TOGETHER_API_KEY: Needed to resume training sweep");
-    expect(result[3]?.preview).toBe(
-      "Before Steps 3-4: should we enable 3d inactivity auto-archive?",
-    );
   });
 
-  it("excludes settled, archived, snoozed, hidden primary bot, and filtered-out environments", () => {
+  it("excludes settled, archived, snoozed, and filtered-out environments", () => {
     const settled = makeShell("settled", {
       settledOverride: "settled",
       hasPendingApprovals: true,
@@ -195,11 +168,6 @@ describe("selectAttentionRailItems", () => {
       runtime: { status: "failed", lastErrorClass: "usage_limit", updatedAt: BEFORE } as never,
       latestRun: { status: "failed", completedAt: BEFORE } as never,
     });
-    const hiddenPrimary = makeShell("primary", {
-      group: withBotQuestions(botGroup(PRIMARY_BOT_NAME)!, [
-        { at: AFTER, messageId: MessageId.make("mq"), text: "Ping?" },
-      ]),
-    });
     const otherEnv = makeShell("other-env", {
       environmentId: EnvironmentId.make("env-2"),
       hasPendingApprovals: true,
@@ -207,10 +175,9 @@ describe("selectAttentionRailItems", () => {
 
     expect(
       selectAttentionRailItems({
-        threads: [settled, archived, snoozedLimited, hiddenPrimary, otherEnv],
+        threads: [settled, archived, snoozedLimited, otherEnv],
         lastVisitedAtOf: (t) => t.lastVisitedAt,
         now: NOW,
-        hiddenPrimaryEnvironmentIds: new Set([EnvironmentId.make("env-1")]),
         excludedEnvironmentIds: new Set([EnvironmentId.make("env-2")]),
       }),
     ).toEqual([]);

@@ -1,6 +1,4 @@
 import { makeAssistantStreamingFilter } from "./assistantStreaming.ts";
-import * as BotChatMode from "../fork/botChatMode.ts"; // microcode
-import { isClosingWord } from "../fork/botClosingWord.ts"; // microcode
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import {
   isDelegatedAppThread,
@@ -804,7 +802,6 @@ export const layer: Layer.Layer<
     const launches = yield* DelegateLaunches.DelegateLaunches;
     const checkpointService = yield* CheckpointService.CheckpointServiceV2;
     const viewers = yield* ThreadViewers;
-    const isBotChatOn = yield* BotChatMode.readIsOn; // microcode
     const eventSink = yield* EventSink.EventSinkV2;
     const idAllocator = yield* IdAllocator.IdAllocatorV2;
     const providerEventIngestor = yield* ProviderEventIngestor.ProviderEventIngestorV2;
@@ -2210,11 +2207,7 @@ export const layer: Layer.Layer<
             if (hold) return yield* scheduleIdleFlush;
           }
           let storedEventCount = 0;
-          // microcode: the word a bot ends its turn with is not stored
-          const deliveredEvent =
-            isBotChatOn(input.run.threadId) && isClosingWord(event, input.run.threadId)
-              ? null
-              : assistantStreaming.filter(event, now);
+          const deliveredEvent = assistantStreaming.filter(event, now);
           const startedRootTurn =
             event.type === "provider_turn.updated" &&
             event.providerTurn.runAttemptId === input.attempt.id &&

@@ -14,7 +14,6 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 import { EnvironmentId } from "@t3tools/contracts";
 import { RelayApi, type RelayHookDeliveryProofPayload } from "@t3tools/contracts/relay";
-import { BOT_REPLY_HOOK } from "@t3tools/shared/fork/botPush"; // microcode
 import {
   normalizeRelayIssuer,
   RELAY_HOOK_DELIVERY_HEADER,
@@ -361,8 +360,7 @@ const make = Effect.gen(function* () {
     };
     // Keep offline outcomes on the enclosing relay.hooks.forward span.
     const holdOrFail = Effect.fnUntraced(function* (status: 503 | 504, error: string) {
-      // microcode: a held answer could reach the bot after it gave up, and the phone would not say so
-      if (!endpoint.holdWhileOffline || parsed.hookId === BOT_REPLY_HOOK) {
+      if (!endpoint.holdWhileOffline) {
         yield* outcome(error);
         return errorResponse(status, error);
       }

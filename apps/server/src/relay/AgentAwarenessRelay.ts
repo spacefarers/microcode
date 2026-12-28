@@ -44,7 +44,6 @@ import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as HttpApiClient from "effect/http-api/HttpApiClient";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
-import { AgentAlerts } from "../fork/agentAlerts.ts"; // microcode
 import {
   AGENT_ACTIVITY_PENDING_REMOVALS_SECRET,
   isAgentActivityPublishingEnabledValue,
@@ -461,7 +460,6 @@ export const makeWithSource = Effect.fn("AgentAwarenessRelay.makeWithSource")(fu
   const secrets = yield* ServerSecretStore.ServerSecretStore;
   const serverEnvironment = yield* ServerEnvironment.ServerEnvironmentIdentity;
   const random = yield* SecureRandom.SecureRandom;
-  const mayAlert = yield* AgentAlerts; // microcode
   const signingKey = yield* EnvironmentSigningKey;
   const scope = yield* Effect.scope;
   const startedAt = (yield* DateTime.now).epochMilliseconds;
@@ -801,7 +799,7 @@ export const makeWithSource = Effect.fn("AgentAwarenessRelay.makeWithSource")(fu
         yield* setPendingRemoval(threadId, true);
         yield* publishState({
           projectId: unsettled.projectId,
-          state: (yield* mayAlert(threadShell)) ? completion : { ...completion, alert: false }, // microcode
+          state: completion,
           reason: unsettled.reason,
         }).pipe(withRelayClientTracing);
         heldCompletions.delete(threadId);
@@ -854,8 +852,7 @@ export const makeWithSource = Effect.fn("AgentAwarenessRelay.makeWithSource")(fu
         : projectedState;
     yield* publishState({
       projectId: snapshot.projectId,
-      // microcode: outside the publish identity, so changing the setting republishes nothing
-      state: state === null || (yield* mayAlert(threadShell)) ? state : { ...state, alert: false },
+      state,
       reason: snapshot.reason,
     }).pipe(withRelayClientTracing);
     if (state !== null && childWait !== null) {

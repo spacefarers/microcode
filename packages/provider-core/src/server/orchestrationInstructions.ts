@@ -194,8 +194,11 @@ function isT3RuntimeBlock(text: string): boolean {
     "<workspace_folders>",
     "</workspace_folders>",
   );
-  // microcode: a bot's instructions end the block
-  return afterFolders !== null && skipSection(afterFolders, "<bot>", "</bot>") === "";
+  // microcode: per-thread standing instructions end the block
+  return (
+    afterFolders !== null &&
+    skipSection(afterFolders, "<thread_instructions>", "</thread_instructions>") === ""
+  );
 }
 
 /** Whether text opens like T3's prompt envelope, before its end has been seen. */

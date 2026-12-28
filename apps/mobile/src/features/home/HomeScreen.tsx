@@ -1,8 +1,4 @@
-import { steadyBotThreadShellsAtom } from "../../state/threads"; // microcode
-import { isBotChat, isHiddenPrimaryBot } from "@t3tools/shared/fork/threadBots"; // microcode
-import { hiddenPrimaryBotEnvironmentIdsAtom } from "../../fork/botThreads"; // microcode
 import { HomeAttentionRail } from "../../fork/HomeAttentionRail"; // microcode
-import { HomeBots } from "../../fork/HomeBots"; // microcode
 import { WorkingSectionEnd } from "../../fork/ThreadActivityRing"; // microcode
 import {
   RefreshableEmptyList,
@@ -613,17 +609,8 @@ export function HomeScreen(props: HomeScreenProps) {
     actions: props.bulkActions,
     onBeforeEnterSelection: () => openSwipeableRef.current?.close(),
   });
-  const hiddenPrimaryEnvs = useAtomValue(hiddenPrimaryBotEnvironmentIdsAtom); // microcode
-  const hasBots = useAtomValue(steadyBotThreadShellsAtom, (rows) =>
-    rows.some(
-      (thread) =>
-        isBotChat(thread) &&
-        !isHiddenPrimaryBot(thread, hiddenPrimaryEnvs.has(thread.environmentId)),
-    ),
-  ); // microcode
   const homeListItems = insertThreadListShelfSpacer(threadListItems);
   const hasAnyThreads =
-    hasBots ||
     props.threads.some((thread) => thread.archivedAt === null) ||
     props.pendingTasks.length > 0 ||
     threadListLayout.settledCount > 0 ||
@@ -1043,17 +1030,13 @@ export function HomeScreen(props: HomeScreenProps) {
         />
       ) : null}
       {hasSearchQuery ? null : (
-        <>
-          {/* microcode: quiet attention rail sits above Bots; 0px when empty */}
-          <HomeAttentionRail
-            now={now}
-            environmentId={props.selectedEnvironmentId}
-            selectedThreadKey={selectedThreadKey}
-            compact={sidebarSurface}
-            onOpen={props.onSelectThread}
-          />
-          <HomeBots onOpen={props.onSelectThread} />
-        </>
+        <HomeAttentionRail
+          now={now}
+          environmentId={props.selectedEnvironmentId}
+          selectedThreadKey={selectedThreadKey}
+          compact={sidebarSurface}
+          onOpen={props.onSelectThread}
+        />
       )}
     </>
   );

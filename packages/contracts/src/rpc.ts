@@ -261,12 +261,6 @@ import {
   PullRequestRerunChecksInput,
 } from "./pullRequestCheckActions.ts"; // microcode
 import {
-  AcknowledgeBotPageInput,
-  BotQuestionsError,
-  ComputerPresence,
-  DismissBotQuestionsInput,
-} from "./botNotifications.ts"; // microcode
-import {
   PullRequestActionInput,
   PullRequestActivity,
   PullRequestArtifacts,
@@ -1396,20 +1390,20 @@ const WsServerReportClientActivityRpc = Rpc.make(WS_METHODS.serverReportClientAc
   error: EnvironmentAuthorizationError,
 });
 
-// microcode: who is at a computer, and "Got it" on a bot's page
+// microcode: harmless void no-op compat RPCs so .40-.47 clients connected during rollout never error.
 const WsBotsReportPresenceRpc = Rpc.make(WS_METHODS.botsReportPresence, {
-  payload: ComputerPresence,
+  payload: Schema.Unknown,
   error: EnvironmentAuthorizationError,
 });
 
 const WsBotsAcknowledgePageRpc = Rpc.make(WS_METHODS.botsAcknowledgePage, {
-  payload: AcknowledgeBotPageInput,
+  payload: Schema.Unknown,
   error: EnvironmentAuthorizationError,
 });
 
 const WsBotsDismissQuestionsRpc = Rpc.make(WS_METHODS.botsDismissQuestions, {
-  payload: DismissBotQuestionsInput,
-  error: Schema.Union([BotQuestionsError, EnvironmentAuthorizationError]),
+  payload: Schema.Unknown,
+  error: EnvironmentAuthorizationError,
 });
 
 const PullRequestRpcError = Schema.Union([

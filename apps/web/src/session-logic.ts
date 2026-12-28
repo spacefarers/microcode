@@ -699,6 +699,8 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
       continue;
     }
     if (item.type === "user_message" || item.type === "assistant_message") {
+      // microcode: hide delivered Slack copies & deleted legacy bot-chat rows so messages never duplicate
+      if (item.chat?.copyOf !== undefined || item.chat?.deletedAt !== undefined) continue;
       const message: ChatMessage = {
         id: item.messageId,
         role: item.type === "user_message" ? "user" : "assistant",

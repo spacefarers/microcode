@@ -13,7 +13,6 @@ import {
   ProviderInteractionMode,
   RuntimeMode,
   ThreadId,
-  type ThreadGroup,
 } from "@t3tools/contracts";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as NetService from "@t3tools/shared/Net";
@@ -1451,8 +1450,7 @@ it.effect("offers agent feedback tools only while the setting is on, to every cl
           arguments: { kind: "bug", subject: "", expected: "a", actual: "b", workaround: "" },
         });
 
-      expect((yield* settings.getSettings).agentFeedback.mode).toBe("off"); // microcode: off by default
-      yield* settings.updateSettings({ agentFeedback: { mode: "on-request" } });
+      expect((yield* settings.getSettings).agentFeedback.mode).toBe("on-request");
       expect(yield* found).toEqual(expect.arrayContaining(["t3_feedback"]));
       for (const token of [agentToken, "cliToken"]) {
         expect(yield* listed(token)).toEqual(["t3_feedback"]);
@@ -1567,106 +1565,6 @@ it.effect(
         expect(
           noForgeTools.filter((name) => name.startsWith("pull_request_") || name.startsWith("ci_")),
         ).toEqual([]);
-      }),
-    ).pipe(Effect.provide(NodeHttpServer.layerTest)),
-);
-
-// microcode: Thread groups off by default; a bot's conversation still sorts threads under it.
-it.effect(
-  "offers a bot's conversation the group tool and a page to the user, and no other thread",
-  () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const registryContext = yield* Layer.build(layerSessionRegistry);
-        const registry = Context.get(registryContext, McpSessionRegistry.McpSessionRegistry);
-        const supportContext = yield* Layer.build(
-          makeLayerPullRequestsSupport("t3-mcp-bot-groups-", () => Effect.succeed(false)),
-        );
-        const eventSink = Context.get(supportContext, EventSink.EventSinkV2);
-        const issueFor = (name: string, group?: ThreadGroup) =>
-          Effect.gen(function* () {
-            const tid = ThreadId.make(`thread-${name}`);
-            yield* eventSink.write({
-              events: [
-                {
-                  id: EventId.make(`seed:${tid}`),
-                  type: "thread.created",
-                  threadId: tid,
-                  occurredAt: DateTime.makeUnsafe(0),
-                  payload: {
-                    ...McpToolAccessTestkit.idleThreadProjection({
-                      ...McpToolAccessTestkit.liveThreadShell(tid),
-                      projectId: ProjectId.make("project-bot-groups"),
-                    }).thread,
-                    ...(group ? { group } : {}),
-                  },
-                },
-              ],
-            });
-            const issued = yield* registry.issue({
-              threadId: tid,
-              providerInstanceId: ProviderInstanceId.make("codex"),
-              capabilities: new Set(["orchestration"]),
-            });
-            return issued.config.authorizationHeader.slice("Bearer ".length);
-          });
-        const bot = { id: "bot-acme", name: "Acme", bot: true } as const;
-        const tokens = {
-          plain: yield* issueFor("plain"),
-          bot: yield* issueFor("bot", bot),
-          launched: yield* issueFor("launched", { ...bot, launched: true }),
-        };
-        const serverLayer = McpHttpServer.layerMcpTransport(
-          Layer.mergeAll(
-            McpHttpServer.layerThreadToolkit,
-            McpHttpServer.layerPageUserToolkit,
-            McpHttpServer.layerCloseQuestionToolkit,
-          ),
-        ).pipe(
-          Layer.provide(Layer.succeedContext(registryContext)),
-          Layer.provide(Layer.succeedContext(supportContext)),
-        );
-        yield* HttpRouter.serve(serverLayer, { disableListenLog: true, disableLogger: true }).pipe(
-          Layer.build,
-        );
-        const httpClient = yield* HttpClient.HttpClient;
-        const listedTools = (token: string) =>
-          Effect.gen(function* () {
-            const headers = {
-              accept: "application/json, text/event-stream",
-              authorization: `Bearer ${token}`,
-            };
-            const initialize = yield* httpClient.post("/mcp", {
-              headers,
-              body: HttpBody.text(
-                `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"probe","version":"1.0.0"}}}`,
-                "application/json",
-              ),
-            });
-            const listed = yield* httpClient.post("/mcp", {
-              headers: {
-                ...headers,
-                "mcp-session-id": initialize.headers["mcp-session-id"]!,
-                "mcp-protocol-version": "2025-06-18",
-              },
-              body: HttpBody.text(
-                `{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}`,
-                "application/json",
-              ),
-            });
-            const body = (yield* listed.json) as {
-              readonly result: { readonly tools: ReadonlyArray<{ readonly name: string }> };
-            };
-            return body.result.tools.map((tool) => tool.name);
-          });
-        const plain = yield* listedTools(tokens.plain);
-        expect(plain).toContain("t3_thread_organize");
-        expect(plain).not.toContain("t3_thread_group");
-        expect(yield* listedTools(tokens.launched)).toEqual(plain);
-        const botTools = yield* listedTools(tokens.bot);
-        const own = ["t3_thread_group", "page_user", "close_question"];
-        expect(botTools.filter((name) => own.includes(name))).toEqual(own);
-        expect(botTools.filter((name) => !own.includes(name))).toEqual(plain);
       }),
     ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
