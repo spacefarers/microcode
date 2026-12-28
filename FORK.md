@@ -13,6 +13,7 @@ This repository is Microcode, a private fork of [T3 Code](https://github.com/pin
 - **Workflows.** Only `.github/workflows/fork-*.yml`, on GitHub-hosted runners.
 - **Ledger.** Every file that differs from upstream has a row below. After a change, run `fork/update-ledger.sh`, replace each `TODO` with a one-line reason, and run `fork/check-fork.sh`.
 - **Syncing.** Use `fork/sync-upstream.sh`. Merge sync PRs with a merge commit, never squash or rebase, or the next sync conflicts everywhere.
+- **Mobile (Nitro trial).** `apps/mobile` is the only iOS client Microcode builds and ships (`fork-ios.yml`); `apps/mobile-nitro` is frozen for Microcode feature work (overriding `AGENTS.md`'s rule to update both mobile clients). Leave existing Nitro files alone — do not delete or revert them — and touch `apps/mobile-nitro` only when required to keep `vp run check`, `vp run knip:check`, `vp run i18n:check`, or `fork/check-fork.sh` passing.
 - **Coexistence.** Never touch an installed T3 Code: `~/.t3`, `t3code.service`, `~/.local/bin/t3`.
 
 ## Fork tooling

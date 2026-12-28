@@ -38,13 +38,13 @@ Go to <https://app.microcode.yangm.tech> and sign in with the same account. Ever
 
 ### 5. Desktop app (optional)
 
-Each release includes a Linux x64 AppImage. Download it from `https://app.microcode.yangm.tech/releases/v<version>/` (for example `v0.1.17-microcode.1`) or from the GitHub release, then run it:
+Each release includes an Apple Silicon macOS `.dmg` and a Linux x64 `.AppImage` and `.deb`. Download them from `https://app.microcode.yangm.tech/releases/desktop/` or from the GitHub release. On macOS, open the `.dmg` and drag Microcode to Applications; on Linux:
 
 ```bash
 chmod +x Microcode-*.AppImage && ./Microcode-*.AppImage
 ```
 
-The desktop app can also run a server of its own and bundles the `microcode` command. There are no macOS or Windows builds yet; build them from source. The desktop app does not update itself yet.
+The desktop app can also run a server of its own, bundles the `microcode` command, and updates itself from the release mirror. There is no Windows build; build from source or use WSL.
 
 ### 6. iPhone app (TestFlight)
 
@@ -62,9 +62,9 @@ To ask a quick question without adding it to a thread, pull the conversation up 
 
 ### Updating
 
-- **Server:** `microcode update --github-token "$(gh auth token)"` finds and installs the newest release. Finding it reads the private GitHub repository, so it needs a token; or name the version, `microcode update 0.1.17-microcode.1`, which needs none. The background service updates too, and the command asks before restarting (`--yes` skips the question).
+- **Server:** `microcode update` reads the release mirror and installs the newest release with no GitHub token needed (or name a specific version, `microcode update 0.1.17-microcode.1`). Pass `--github-token "$(gh auth token)"` only for preview builds or to query the private GitHub repository directly. The background service updates too, and the command asks before restarting (`--yes` skips the question).
 - **Web app:** Each release replaces it; reload the page.
-- **Desktop app:** Download the new AppImage and replace the old one.
+- **Desktop app:** Updates itself from the release mirror (`https://app.microcode.yangm.tech/releases/desktop/`), or download the latest `.dmg`, `.AppImage`, or `.deb` there.
 - **iPhone:** TestFlight offers each release build.
 
 Releases are tagged `v<upstream version>-microcode.<n>`. The full user guide is in [`docs/user`](./docs/user/README.md).
@@ -155,6 +155,7 @@ Repository settings the workflows read (Settings, then Secrets and variables, th
 | `MICROCODE_DEPLOY_SSH_KEY`                                                                      | secret             | Private key for that user; without it the mirror step is skipped                                            |
 | `MICROCODE_DEPLOY_KNOWN_HOSTS`                                                                  | variable           | Optional `known_hosts` lines for that host (`ssh-keyscan <host>`); without it the first key seen is trusted |
 | `IOS_DISTRIBUTION_P12`, `IOS_DISTRIBUTION_P12_PASSWORD`                                         | secret             | TestFlight signing certificate (see `fork-ios.yml`); without it the TestFlight job is skipped               |
+| `CSC_LINK`, `CSC_KEY_PASSWORD`, `MACOS_PROVISIONING_PROFILE`                                    | secret             | macOS Developer ID signing certificate and provisioning profile (see `fork-release.yml`)                    |
 | `APPLE_API_KEY`, `APPLE_API_KEY_ID`, `APPLE_API_ISSUER`                                         | secret             | App Store Connect API key for TestFlight profiles and uploads, and macOS notarization                       |
 | `APPLE_TEAM_ID`                                                                                 | variable           | Apple team that signs the TestFlight build and the macOS app                                                |
 | `FORK_SYNC_TOKEN`                                                                               | secret             | Optional; see Syncing with upstream                                                                         |
