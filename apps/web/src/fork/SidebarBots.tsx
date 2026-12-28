@@ -42,7 +42,7 @@ import { useRef, useState } from "react";
 import { PlusIcon } from "lucide-react";
 import * as Schema from "effect/Schema";
 
-import { hiddenPrimaryBotEnvironmentIdsAtom } from "./openPrimaryBot";
+import { hiddenPrimaryBotEnvironmentIdsAtom } from "./primaryBotVisibility";
 import { openNewBot } from "./BotInstructionsDialog";
 import { useBotMenu } from "./botMenu";
 import { ThreadGroupIcon } from "../components/ProjectFavicon";

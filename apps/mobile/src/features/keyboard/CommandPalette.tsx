@@ -1,4 +1,4 @@
-import { isHiddenPrimaryBot, isPrimaryBot } from "@t3tools/shared/fork/threadBots"; // microcode
+import { isHiddenPrimaryBot } from "@t3tools/shared/fork/threadBots"; // microcode
 import { hiddenPrimaryBotEnvironmentIdsAtom } from "../../fork/botThreads"; // microcode
 import { LegendList, type LegendListRef } from "@legendapp/list/react-native";
 import { useAtomValue } from "@effect/atom-react";
@@ -439,28 +439,7 @@ export function CommandPalette(props: {
     const activeProject = activeThread
       ? projectByKey.get(scopedProjectKey(activeThread.environmentId, activeThread.projectId))
       : null;
-    const bot = threads.find(
-      (thread) =>
-        thread.group?.bot &&
-        !thread.group.launched &&
-        isPrimaryBot(thread.group) &&
-        !thread.linkOrigin &&
-        !thread.archivedAt &&
-        thread.settledOverride !== "settled",
-    );
-    if (bot) {
-      actions.unshift({
-        key: "newThread",
-        kind: "action",
-        title: bot.group!.name,
-        searchTerms: ["new task", "chat", "create"],
-        run: () =>
-          selectDetail({
-            name: "Thread",
-            params: { environmentId: String(bot.environmentId), threadId: String(bot.id) },
-          }),
-      });
-    } else if (activeProject) {
+    if (activeProject) {
       actions.unshift({
         key: "newThread",
         kind: "action",

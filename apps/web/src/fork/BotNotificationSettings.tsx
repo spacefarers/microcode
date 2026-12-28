@@ -58,7 +58,7 @@ import { readEnvironmentScope } from "../state/session";
 import { useAtomCommand } from "../state/use-atom-command";
 import { formatUpcomingTimestamp } from "../timestampFormat";
 import { botNotificationSettingsAtom } from "./botAlerts";
-import { hiddenPrimaryBotEnvironmentIdsAtom } from "./openPrimaryBot";
+import { hiddenPrimaryBotEnvironmentIdsAtom } from "./primaryBotVisibility";
 
 const DEFAULTS = DEFAULT_SERVER_SETTINGS.botNotifications;
 

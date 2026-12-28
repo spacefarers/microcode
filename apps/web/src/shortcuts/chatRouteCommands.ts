@@ -40,7 +40,6 @@ import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../termina
 import { useThreadSelectionStore } from "../threadSelectionStore";
 import { resolveThreadRouteTarget } from "../threadRoutes";
 import { useUiStateStore } from "../uiStateStore";
-import { openPrimaryBot } from "../fork/openPrimaryBot"; // microcode
 import { type CommandHandler, registerCommands, registerMenuAction } from "./dispatcher";
 
 const CHAT_ROUTE_ID = "/_chat";
@@ -126,8 +125,7 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): () 
     event.stopPropagation();
   };
 
-  const startNewLocal = (event: KeyboardEvent, context = readThreadContext()) => {
-    claim(event);
+  const startNewLocal = (context = readThreadContext()) => {
     // With no current or open project, such as when every project is archived, pick one.
     void startNewThreadFromContext(context).then((started) => {
       if (!started) openCommandPalette({ open: "new-thread-in" });
@@ -143,10 +141,53 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): () 
       if (environmentId && canOperatePreview(environmentId)) dispatchPreviewAction(action);
     };
 
-  const removeMenu = registerMenuAction("new-thread", () => openPrimaryBot(router)); // microcode
+  // microcode: Desktop File → New thread uses the same project selection as the keyboard.
+  const startNewThread = () => {
+    const { sidebarExcludedEnvironmentIds, sidebarProjectScopeKeys } = useUiStateStore.getState();
+    const excludedEnvironmentIds = new Set(sidebarExcludedEnvironmentIds);
+    const groups = readProjectGroups(excludedEnvironmentIds);
+    const settings = getClientSettings();
+    const scopeKeys = resolveSidebarProjectScopeKeys({
+      groups,
+      keys: sidebarProjectScopeKeys,
+      settings: selectProjectGroupingSettings(settings),
+    });
+    const threadContext = readThreadContext();
+    const viewed = threadContext.activeThread ?? threadContext.activeDraftThread;
+    const visibleGroups = pickableProjectGroups(groups);
+    const hasEnvironmentFilter = excludedEnvironmentIds.size > 0;
+    const scopedProjectRef = resolveScopedNewThreadProjectRef({
+      shiftKey: false,
+      scopedProjectGroups:
+        hasEnvironmentFilter && visibleGroups.length === 1
+          ? visibleGroups
+          : settings.boringSidebarEnabled
+            ? []
+            : visibleGroups.filter((group) => scopeKeys.includes(group.projectKey)),
+      viewed,
+    });
+    if (scopedProjectRef) {
+      void handleNewThread(scopedProjectRef);
+      return;
+    }
+    if (
+      !shouldCreateNewThreadInCurrentProject(
+        viewed ?? threadContext.defaultProjectRef, // microcode
+        excludedEnvironmentIds,
+      )
+    ) {
+      openCommandPalette({ open: "new-thread-in" });
+      return;
+    }
+    startNewLocal(threadContext);
+  };
+  const removeMenu = registerMenuAction("new-thread", startNewThread);
   const removeCommands = registerCommands(
     {
-      "chat.newLocal": startNewLocal,
+      "chat.newLocal": (event) => {
+        claim(event);
+        startNewLocal();
+      },
       "chat.newWithoutProject": (event) => {
         const { activeThread, activeDraftThread } = readThreadContext();
         const environmentId = scratch.scratchEnvironmentId(
@@ -157,47 +198,8 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): () 
         void scratch.startScratchThread(environmentId);
       },
       "chat.new": (event) => {
-        if (openPrimaryBot(router)) return claim(event); // microcode
-        const { sidebarExcludedEnvironmentIds, sidebarProjectScopeKeys } =
-          useUiStateStore.getState();
-        const excludedEnvironmentIds = new Set(sidebarExcludedEnvironmentIds);
-        const groups = readProjectGroups(excludedEnvironmentIds);
-        const settings = getClientSettings();
-        const scopeKeys = resolveSidebarProjectScopeKeys({
-          groups,
-          keys: sidebarProjectScopeKeys,
-          settings: selectProjectGroupingSettings(settings),
-        });
-        const threadContext = readThreadContext();
-        const viewed = threadContext.activeThread ?? threadContext.activeDraftThread;
-        const visibleGroups = pickableProjectGroups(groups);
-        const hasEnvironmentFilter = excludedEnvironmentIds.size > 0;
-        const scopedProjectRef = resolveScopedNewThreadProjectRef({
-          shiftKey: false,
-          scopedProjectGroups:
-            hasEnvironmentFilter && visibleGroups.length === 1
-              ? visibleGroups
-              : settings.boringSidebarEnabled
-                ? []
-                : visibleGroups.filter((group) => scopeKeys.includes(group.projectKey)),
-          viewed,
-        });
-        if (scopedProjectRef) {
-          claim(event);
-          void handleNewThread(scopedProjectRef);
-          return;
-        }
-        if (
-          !shouldCreateNewThreadInCurrentProject(
-            viewed ?? threadContext.defaultProjectRef, // microcode
-            excludedEnvironmentIds,
-          )
-        ) {
-          claim(event);
-          openCommandPalette({ open: "new-thread-in" });
-          return;
-        }
-        startNewLocal(event, threadContext);
+        claim(event);
+        startNewThread();
       },
       "preview.toggle": (event) => {
         claim(event);

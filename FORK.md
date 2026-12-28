@@ -454,7 +454,6 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/mobile/src/fork/useOpenSecretCards.ts`                                                                                                               | A      | Which secret cards a bot has open                                                          |
 | `apps/mobile/src/fork/BotChat.tsx`                                                                                                                         | A      | A bot's conversation as one flat chat: rows, its work, the app a message came from         |
 | `apps/mobile/src/fork/botActivity.ts`                                                                                                                      | A      | Which bots show the work behind their messages                                             |
-| `apps/mobile/src/features/keyboard/HardwareKeyboardCommandProvider.tsx`                                                                                    | M      | Open the existing primary bot from the new-chat shortcut                                   |
 | `apps/mobile/src/fork/foregroundInterval.ts`                                                                                                               | A      | AppState-aware foreground interval and timeout helpers for mobile polling and clocks       |
 | `apps/mobile/src/fork/foregroundTimers.ts`                                                                                                                 | A      | Pure AppState-aware timer scheduler backing foregroundInterval.ts and its unit tests       |
 | `apps/mobile/src/components/RelativeTime.tsx`                                                                                                              | M      | Pause per-row relative-time timers when backgrounded or off-screen                         |
@@ -548,7 +547,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | ---------------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------- |
 | `apps/web/src/components/Sidebar.logic.ts`                       | M      | New thread reuses the current or last-used project instead of opening the picker                  |
 | `apps/web/src/components/clerk/MobileClientsUserProfilePage.tsx` | M      | Hide the Live Activities status badge on iOS devices while keeping push and Android               |
-| `apps/web/src/shortcuts/chatRouteCommands.ts`                    | M      | New thread reuses the current or last-used project instead of opening the picker                  |
+| `apps/web/src/shortcuts/chatRouteCommands.ts`                    | M      | New thread reuses the current or last-used project, including from the desktop menu               |
 | `apps/web/src/components/ComposerPromptEditorTiptap.tsx`         | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands    |
 | `apps/web/src/components/chat/ChatComposer.tsx`                  | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands    |
 | `apps/web/src/components/settings/VoiceSettingsPanel.tsx`        | M      | Streaming switch for OpenAI, and the live words switch (upstream branch)                          |
@@ -600,7 +599,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/web/src/fork/pullRequestBypassMerge.ts`                    | A      | When to offer an admin merge past branch rules, and its confirmation                              |
 | `apps/web/src/fork/TurnIntoBotMenuItem.tsx`                      | A      | Turn into bot on a group heading, the reverse of Make a regular group                             |
 | `apps/web/src/fork/botMenu.ts`                                   | A      | A bot's right-click menu: rename, instructions, pin, archive, group, delete                       |
-| `apps/web/src/components/CommandPalette.tsx`                     | M      | Lists "New bot…"                                                                                  |
+| `apps/web/src/components/CommandPalette.tsx`                     | M      | Offers bot creation and visibility settings alongside normal new-thread actions                   |
 | `apps/web/src/components/chat/DraftHeroHeadline.tsx`             | M      | A new bot's draft says its first message starts the bot                                           |
 | `apps/web/src/lib/draftThreadGroup.ts`                           | M      | A new bot's draft starts the bot even with Thread groups off                                      |
 | `apps/web/src/components/chat/TimelineAssistantRows.tsx`         | M      | Shows a bot's highlighted replies through BotHighlight.tsx                                        |
@@ -669,10 +668,9 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/web/src/components/ui/popover.tsx`                         | M      | Use the find bar width for its popover                                                            |
 | `apps/web/src/components/usage/UsageAccessDialog.tsx`            | M      | Keep usage access on the Usage page after removing the panel                                      |
 | `apps/web/src/components/usage/UsageLimitsPooled.tsx`            | M      | Keep pooled usage display helpers private to the Usage page                                       |
-| `apps/web/src/fork/openPrimaryBot.ts`                            | A      | Navigate to the existing primary bot and focus its composer                                       |
+| `apps/web/src/fork/primaryBotVisibility.ts`                      | A      | Tracks the environments whose top-level bot is hidden                                             |
 | `apps/web/src/projectScripts.ts`                                 | M      | Keep project script shortcuts and settings without the workspace panel                            |
 | `apps/web/src/rightPanelLayout.ts`                               | M      | Remove the obsolete workspace panel presentation mode                                             |
-| `apps/web/src/routes/_chat.index.tsx`                            | M      | Open the primary bot on the chat landing page when available                                      |
 | `apps/web/src/sidebarProjectGrouping.ts`                         | M      | Keep project selection internal to repository targeting                                           |
 | `apps/web/src/threadRepositoryPinsStore.ts`                      | D      | Remove controls and data used only by the workspace panel                                         |
 | `apps/web/src/components/CommandPaletteThreadItems.tsx`          | M      | Exclude hidden top-level bots from command palette thread and message search                      |
@@ -796,29 +794,28 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 
 ### Mobile (Nitro trial)
 
-| Path                                                                          | Change | Reason                                                                     |
-| ----------------------------------------------------------------------------- | ------ | -------------------------------------------------------------------------- |
-| `apps/mobile-nitro/src/features/settings/environmentUpdate.ts`                | M      | Nitro trial: finds the newest release on the fork's mirror                 |
-| `apps/mobile-nitro/src/features/home/HomeScreen.tsx`                          | M      | Nitro trial: Working section lists first; pull to refresh                  |
-| `apps/mobile-nitro/src/connection/platform.ts`                                | M      | Nitro trial: a pull to refresh wakes the connections                       |
-| `apps/mobile-nitro/src/fork/threadListRefresh.ts`                             | A      | Nitro trial: pull to refresh for the thread list                           |
-| `apps/mobile-nitro/ios/T3Intents/T3AppShortcuts.swift`                        | M      | Nitro trial: no Run Task shortcut                                          |
-| `apps/mobile-nitro/src/features/intents/intentsRuntime.ts`                    | M      | Nitro trial: offers iOS no scheduled tasks                                 |
-| `apps/mobile-nitro/src/features/thread/QueueSheet.tsx`                        | M      | Nitro trial: a queued wake reads as a wake                                 |
-| `apps/mobile-nitro/src/features/thread/Timeline.tsx`                          | M      | Shows wakes and compaction commands as dividers                            |
-| `apps/mobile-nitro/src/features/keyboard/HardwareKeyboardCommandProvider.tsx` | M      | Open the existing primary bot from the new-chat shortcut                   |
-| `apps/mobile-nitro/src/features/thread/ThreadScreen.tsx`                      | M      | Native bot chat, flat work list, and animated compaction                   |
-| `apps/mobile-nitro/src/state/threads.ts`                                      | M      | Track environments whose top-level bot is hidden from the UI               |
-| `apps/mobile-nitro/src/fork/foregroundInterval.ts`                            | A      | Nitro trial: AppState-aware foreground interval helper                     |
-| `apps/mobile-nitro/src/fork/foregroundTimers.ts`                              | A      | Nitro trial: pure foreground interval scheduler backing foregroundInterval |
-| `apps/mobile-nitro/src/features/pull-requests/PullRequestScreen.tsx`          | M      | Nitro trial: pause PR check polling while backgrounded                     |
-| `apps/mobile-nitro/src/features/pull-requests/guide/useReviewGuide.ts`        | M      | Nitro trial: pause 5s review-guide polling while backgrounded              |
-| `apps/mobile-nitro/src/features/settings/ScheduledTasksScreen.tsx`            | M      | Nitro trial: pause 60s scheduled-tasks clock while backgrounded            |
-| `apps/mobile-nitro/src/features/settings/VoiceScreens.tsx`                    | M      | Nitro trial: pause 1s speech-model download polling while backgrounded     |
-| `apps/mobile-nitro/ios/ReactNitro/Info.plist`                                 | M      | Nitro trial: remove `NSSupportsLiveActivities*` keys                       |
-| `apps/mobile-nitro/ios/ReactNitroWidgets/ReactNitroWidgetsBundle.swift`       | M      | Nitro trial: unregister `AgentActivityLiveActivity`, keep widgets          |
-| `apps/mobile-nitro/src/features/notifications/pushRegistration.ts`            | M      | Nitro trial: disable iOS Live Activity arming/registration, keep widget    |
-| `apps/mobile-nitro/src/features/settings/NotificationsScreen.tsx`             | M      | Nitro trial: hide Live Activity controls on iOS, keep Android              |
+| Path                                                                    | Change | Reason                                                                     |
+| ----------------------------------------------------------------------- | ------ | -------------------------------------------------------------------------- |
+| `apps/mobile-nitro/src/features/settings/environmentUpdate.ts`          | M      | Nitro trial: finds the newest release on the fork's mirror                 |
+| `apps/mobile-nitro/src/features/home/HomeScreen.tsx`                    | M      | Nitro trial: Working section lists first; pull to refresh                  |
+| `apps/mobile-nitro/src/connection/platform.ts`                          | M      | Nitro trial: a pull to refresh wakes the connections                       |
+| `apps/mobile-nitro/src/fork/threadListRefresh.ts`                       | A      | Nitro trial: pull to refresh for the thread list                           |
+| `apps/mobile-nitro/ios/T3Intents/T3AppShortcuts.swift`                  | M      | Nitro trial: no Run Task shortcut                                          |
+| `apps/mobile-nitro/src/features/intents/intentsRuntime.ts`              | M      | Nitro trial: offers iOS no scheduled tasks                                 |
+| `apps/mobile-nitro/src/features/thread/QueueSheet.tsx`                  | M      | Nitro trial: a queued wake reads as a wake                                 |
+| `apps/mobile-nitro/src/features/thread/Timeline.tsx`                    | M      | Shows wakes and compaction commands as dividers                            |
+| `apps/mobile-nitro/src/features/thread/ThreadScreen.tsx`                | M      | Native bot chat, flat work list, and animated compaction                   |
+| `apps/mobile-nitro/src/state/threads.ts`                                | M      | Track environments whose top-level bot is hidden from the UI               |
+| `apps/mobile-nitro/src/fork/foregroundInterval.ts`                      | A      | Nitro trial: AppState-aware foreground interval helper                     |
+| `apps/mobile-nitro/src/fork/foregroundTimers.ts`                        | A      | Nitro trial: pure foreground interval scheduler backing foregroundInterval |
+| `apps/mobile-nitro/src/features/pull-requests/PullRequestScreen.tsx`    | M      | Nitro trial: pause PR check polling while backgrounded                     |
+| `apps/mobile-nitro/src/features/pull-requests/guide/useReviewGuide.ts`  | M      | Nitro trial: pause 5s review-guide polling while backgrounded              |
+| `apps/mobile-nitro/src/features/settings/ScheduledTasksScreen.tsx`      | M      | Nitro trial: pause 60s scheduled-tasks clock while backgrounded            |
+| `apps/mobile-nitro/src/features/settings/VoiceScreens.tsx`              | M      | Nitro trial: pause 1s speech-model download polling while backgrounded     |
+| `apps/mobile-nitro/ios/ReactNitro/Info.plist`                           | M      | Nitro trial: remove `NSSupportsLiveActivities*` keys                       |
+| `apps/mobile-nitro/ios/ReactNitroWidgets/ReactNitroWidgetsBundle.swift` | M      | Nitro trial: unregister `AgentActivityLiveActivity`, keep widgets          |
+| `apps/mobile-nitro/src/features/notifications/pushRegistration.ts`      | M      | Nitro trial: disable iOS Live Activity arming/registration, keep widget    |
+| `apps/mobile-nitro/src/features/settings/NotificationsScreen.tsx`       | M      | Nitro trial: hide Live Activity controls on iOS, keep Android              |
 
 ### Build-time rebrand and checks
 

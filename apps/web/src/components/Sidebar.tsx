@@ -12,10 +12,9 @@ import {
 import { discardComposerDraft } from "../lib/discardComposerDraft";
 import { requestCustomSnooze } from "./customSnoozeDialogStore";
 import { isBotMainThread, openBotInstructions } from "../fork/BotInstructionsDialog"; // microcode
-import { openPrimaryBot } from "../fork/openPrimaryBot"; // microcode
 import { botToggle, SidebarBots, threadsOutsideBots, useSidebarBots } from "../fork/SidebarBots"; // microcode
 import { isHiddenPrimaryBot } from "@t3tools/shared/fork/threadBots"; // microcode
-import { hiddenPrimaryBotEnvironmentIdsAtom } from "../fork/openPrimaryBot"; // microcode
+import { hiddenPrimaryBotEnvironmentIdsAtom } from "../fork/primaryBotVisibility"; // microcode
 import {
   botDropAt,
   botMenuTargets,
@@ -3730,7 +3729,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     excludedEnvironmentIds,
   );
   const handleNewThreadClick = (event?: ReactMouseEvent) => {
-    if (openPrimaryBot(router)) return; // microcode
     const scopedProjectRef = resolveScopedNewThreadProjectRef({
       shiftKey: event?.shiftKey ?? false,
       scopedProjectGroups:
@@ -3801,7 +3799,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               hasProjects={false}
               projectScope={null}
               onNewThread={handleNewThreadClick}
-              newThreadDisabled={!sidebarBots.primary && projects.length === 0}
+              newThreadDisabled={projects.length === 0}
               newThreadShortcutLabel={newThreadShortcutLabel}
               newThreadInProjectShortcutLabel={newThreadInProjectShortcutLabel}
               showNewThreadInProjectHint={false}

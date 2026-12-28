@@ -114,11 +114,8 @@ import { isDesktopLocalConnectionTarget } from "../connection/desktopLocal";
 import { useDesktopLocalBootstraps } from "../connection/useDesktopLocalBootstraps";
 import { usePrimaryBotVisibilityPaletteItem } from "../fork/BotNotificationSettings"; // microcode
 import { isHiddenPrimaryBot } from "@t3tools/shared/fork/threadBots"; // microcode
-import {
-  hiddenPrimaryBotEnvironmentIdsAtom,
-  openPrimaryBot,
-  primaryBot,
-} from "../fork/openPrimaryBot"; // microcode
+import { hiddenPrimaryBotEnvironmentIdsAtom } from "../fork/primaryBotVisibility"; // microcode
+import { dispatchMenuAction } from "../shortcuts/dispatcher"; // microcode
 import { useHandleNewThread } from "../hooks/useHandleNewThread";
 import { useActiveCopyReferenceTarget } from "../hooks/useActiveCopyReferenceTarget";
 import { configuredHostedAppUrl } from "../hostedPairing";
@@ -1611,25 +1608,11 @@ function OpenCommandPaletteDialog(props: {
 
   const actionItems: Array<CommandPaletteActionItem | CommandPaletteSubmenuItem> = [];
 
-  const primary = primaryBot(hiddenPrimaryEnvs); // microcode
   const togglePrimaryBotItem = usePrimaryBotVisibilityPaletteItem(
     router,
     activeThread ?? null,
     ITEM_ICON_CLASS,
   ); // microcode
-  if (primary) {
-    actionItems.push({
-      kind: "action",
-      value: "action:primary-bot",
-      title: primary.group!.name,
-      searchTerms: ["new thread", "chat"],
-      icon: <SquarePenIcon className={ITEM_ICON_CLASS} />,
-      shortcutCommand: "chat.new",
-      run: async () => {
-        openPrimaryBot(router);
-      },
-    });
-  }
   if (projects.length > 0) {
     const activeProjectTitle =
       projectPickerEntries.find((entry) => entry.isPreferred)?.group.displayName ??
@@ -3269,10 +3252,13 @@ function OpenCommandPaletteDialog(props: {
       (command === "chat.new" ||
         command === "chat.newLocal" ||
         command === "chat.newWithoutProject");
-    if (isNewThread && command === "chat.new" && openPrimaryBot(router)) {
+    // microcode: Use the same new-thread route when the palette owns the shortcut.
+    if (isNewThread && command === "chat.new") {
+      (event as typeof event & { preventBaseUIHandler?: () => void }).preventBaseUIHandler?.();
       event.preventDefault();
       event.stopPropagation();
       setOpen(false);
+      dispatchMenuAction("new-thread");
       return;
     }
     const matchingItem =

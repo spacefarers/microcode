@@ -61,7 +61,7 @@ import {
   withBotQuestion,
 } from "../fork/botAlerts"; // microcode
 import { isHiddenPrimaryBot } from "@t3tools/shared/fork/threadBots"; // microcode
-import { hiddenPrimaryBotEnvironmentIdsAtom } from "../fork/openPrimaryBot"; // microcode
+import { hiddenPrimaryBotEnvironmentIdsAtom } from "../fork/primaryBotVisibility"; // microcode
 import { serverEnvironment } from "../state/server"; // microcode
 
 interface NotificationState extends ThreadNotificationObservation {
