@@ -19,7 +19,6 @@ import type { PreparedConnection } from "@t3tools/client-runtime/connection";
 import {
   AuthFilesystemReadScope,
   AuthSettingsWriteScope,
-  isCloudSpeechStreamProvider,
   CLOUD_SPEECH_LABELS,
   CloudSpeechProvider,
   DEFAULT_OPENROUTER_TRANSCRIPTION_MODEL,
@@ -85,10 +84,6 @@ import {
   useCleanupGrant,
   useRawAudioChoice,
 } from "../../speech/voiceConsent";
-import {
-  useLiveVoicePreviewPreference,
-  usePrefersReducedMotion,
-} from "../../speech/voiceLivePreview";
 import { updateClientSettings, useClientSettings } from "../../hooks/useSettings";
 import { runEnvironmentSpeech } from "../../speech/runEnvironmentSpeech";
 import {
@@ -888,32 +883,6 @@ function SpeechModelMemoryRow({
 }
 
 /** Engine controls for the environment that runs the local model. */
-function StreamingTranscriptionRow({ supported }: { supported: boolean }) {
-  const setting = useSearchableSetting();
-  const gt = useGT();
-  const { speechStreaming } = useClientSettings();
-  return (
-    <SettingsRow
-      {...setting("speech-streaming")}
-      title={gt`Streaming transcription`}
-      devicePreference
-      description={
-        supported
-          ? gt`Transcribe while recording for faster results and live words in the composer. Turn off to transcribe after stopping, which may help when transcription falls behind.`
-          : gt`This model doesn’t support native streaming.`
-      }
-      control={
-        <Switch
-          aria-label={gt`Streaming transcription`}
-          disabled={!supported}
-          checked={speechStreaming}
-          onCheckedChange={(checked) => void updateClientSettings({ speechStreaming: checked })}
-        />
-      }
-    />
-  );
-}
-
 function SpeechEngineRows({
   prepared,
   catalog,
@@ -924,12 +893,30 @@ function SpeechEngineRows({
   const messages = useMessages();
   const setting = useSearchableSetting();
   const gt = useGT();
+  const settings = useClientSettings();
   const { run, controlsDisabled, status } = catalog;
   if (!status?.supported) return null;
   const supported = status;
   return (
     <>
-      <StreamingTranscriptionRow supported={supported.supportsStreaming} />
+      <SettingsRow
+        {...setting("speech-streaming")}
+        title={gt`Streaming transcription`}
+        devicePreference
+        description={
+          supported.supportsStreaming
+            ? gt`Transcribe while recording. Either way, the draft updates after you stop. Turn off to transcribe after stopping, which may help when transcription falls behind.`
+            : gt`This model doesn’t support native streaming.`
+        }
+        control={
+          <Switch
+            aria-label={gt`Streaming transcription`}
+            disabled={!supported.supportsStreaming}
+            checked={settings.speechStreaming}
+            onCheckedChange={(checked) => void updateClientSettings({ speechStreaming: checked })}
+          />
+        }
+      />
       <SettingsRow
         {...setting("speech-hardware")}
         title={gt`Hardware`}
@@ -1442,8 +1429,6 @@ function TranscriptionTest(props: {
 
 export function VoiceSettingsPanel() {
   const [rawAudio, setRawAudio] = useRawAudioChoice();
-  const [liveVoicePreview, setLiveVoicePreview] = useLiveVoicePreviewPreference();
-  const prefersReducedMotion = usePrefersReducedMotion();
   const messages = useMessages();
   const setting = useSearchableSetting();
   const gt = useGT();
@@ -1863,23 +1848,6 @@ export function VoiceSettingsPanel() {
           }
         />
         <SettingsRow
-          {...setting("voice-live-preview")}
-          devicePreference
-          description={
-            prefersReducedMotion
-              ? gt`Show words in the composer as you speak. Off while Reduce Motion is enabled.`
-              : gt`Show words in the composer as you speak with a streaming model.`
-          }
-          control={
-            <Switch
-              aria-label={gt`Show words while dictating`}
-              disabled={prefersReducedMotion}
-              checked={liveVoicePreview && !prefersReducedMotion}
-              onCheckedChange={setLiveVoicePreview}
-            />
-          }
-        />
-        <SettingsRow
           {...setting("voice-raw-audio")}
           devicePreference
           description={gt`Attach a recording instead of transcribing it when the model supports audio.`}
@@ -2041,10 +2009,6 @@ export function VoiceSettingsPanel() {
                 />
               }
             />
-            {/* microcode: cloud providers that stream share the local engine's switch */}
-            {isCloudSpeechStreamProvider(destination.cloudProvider) ? (
-              <StreamingTranscriptionRow supported />
-            ) : null}
             {prepared ? <SpeechEngineRows prepared={prepared} catalog={catalog} /> : null}
           </AdvancedGroup>
           {prepared && modelStatus ? (
