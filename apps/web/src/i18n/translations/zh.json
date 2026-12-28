@@ -19297,6 +19297,7 @@
   "c10743579dfe1b16": "Update this server to save per-thread custom instructions.",
   "203a4947133d8e49": "Add durable preferences, responsibilities, key paths, or recurring rules…",
   "3ec5fb24a1d31358": "Clear",
+  "1ec1fbab2dfe454f": "Loading thread instructions…",
   "0faf99576edf98ea": "添加文本生成器",
   "cb48e98d00817f82": "无需启动编程智能体即可撰写会话标题、提交信息等短文本。你的 API 密钥存储在此环境中。",
   "cb36fd455e309749": "服务",

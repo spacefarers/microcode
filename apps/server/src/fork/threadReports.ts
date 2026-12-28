@@ -31,6 +31,7 @@ const RESULT_MAX_CHARS = 4_000;
 /** Limits how many hops a report may travel across threads so loops terminate. */
 const CHAIN_MAX = 4;
 const REPORT_MESSAGE_PREFIX = "message:thread-report:";
+const LEGACY_REPORT_MESSAGE_PREFIX = "message:bot-report:";
 /** On restart, replay owed reports finished within this window. */
 const MISSED_REPORT_HOURS = 24;
 
@@ -143,7 +144,8 @@ const makeThreadReports = Effect.gen(function* () {
       if (compaction) return { compaction: true, asked: false, senders: [] as ThreadId[] };
       const reportsAbout = messages.flatMap((message) => {
         const source = message.notification?.source;
-        return message.id.startsWith(REPORT_MESSAGE_PREFIX) &&
+        return (message.id.startsWith(REPORT_MESSAGE_PREFIX) ||
+          message.id.startsWith(LEGACY_REPORT_MESSAGE_PREFIX)) &&
           source?.kind === "system" &&
           source.launchedThreadId !== undefined
           ? [source.launchedThreadId]
@@ -367,8 +369,8 @@ const makeThreadReports = Effect.gen(function* () {
   );
 
   /**
-   * Bounded startup catch-up: query SQL directly for messages carrying `notifySenderOnCompletion`
-   * or `senderThreadId` that ran within the lookback window instead of scanning all threads.
+   * Bounded startup catch-up: narrow to recently updated active threads with recently completed
+   * runs first, then check whether any user message on that thread opted into report-back.
    */
   const reportMissed = Effect.gen(function* () {
     const sinceIso = DateTime.formatIso(
@@ -377,22 +379,30 @@ const makeThreadReports = Effect.gen(function* () {
       ),
     );
     const candidateThreads = yield* sql<{ readonly threadId: ThreadId }>`
-      SELECT DISTINCT message.thread_id AS "threadId"
-      FROM orchestration_v2_projection_messages AS message
+      SELECT DISTINCT thread.thread_id AS "threadId"
+      FROM orchestration_v2_projection_threads AS thread
       JOIN orchestration_v2_projection_runs AS run
-        ON run.thread_id = message.thread_id
-      WHERE message.role = 'user'
-        AND json_extract(message.payload_json, '$.senderThreadId') IS NOT NULL
-        AND json_extract(run.payload_json, '$.completedAt') >= ${sinceIso}
-        AND (
-          json_extract(message.payload_json, '$.notifySenderOnCompletion') = 1
-          OR EXISTS (
-            SELECT 1
-            FROM orchestration_v2_projection_threads AS sender
-            WHERE sender.thread_id = json_extract(message.payload_json, '$.senderThreadId')
-              AND json_extract(sender.payload_json, '$.group.bot') = 1
-              AND COALESCE(json_extract(sender.payload_json, '$.group.launched'), 0) != 1
-          )
+        ON run.thread_id = thread.thread_id
+        AND run.completed_at >= ${sinceIso}
+      WHERE thread.deleted_at IS NULL
+        AND thread.archived_at IS NULL
+        AND thread.updated_at >= ${sinceIso}
+        AND EXISTS (
+          SELECT 1
+          FROM orchestration_v2_projection_messages AS message
+          WHERE message.thread_id = thread.thread_id
+            AND message.role = 'user'
+            AND json_extract(message.payload_json, '$.senderThreadId') IS NOT NULL
+            AND (
+              json_extract(message.payload_json, '$.notifySenderOnCompletion') = 1
+              OR EXISTS (
+                SELECT 1
+                FROM orchestration_v2_projection_threads AS sender
+                WHERE sender.thread_id = json_extract(message.payload_json, '$.senderThreadId')
+                  AND json_extract(sender.payload_json, '$.group.bot') = 1
+                  AND COALESCE(json_extract(sender.payload_json, '$.group.launched'), 0) != 1
+              )
+            )
         )
       LIMIT 200
     `;
@@ -418,22 +428,20 @@ export const layer = Layer.effectDiscard(
   Effect.gen(function* () {
     const engine = yield* Orchestrator.OrchestratorV2;
     const reports = yield* makeThreadReports;
+    // Subscribe before startup catch-up and fork per event so slow wake polls never stall the stream.
     yield* forkParked(
-      reports.reportMissed.pipe(
-        Effect.andThen(
-          engine.streamDomainEvents.pipe(
-            Stream.runForEach((event) => {
-              if (event.type === "run.updated") {
-                return reports.report(event.threadId, event.payload);
-              }
-              if (event.type === "runtime-request.updated" && event.payload.status === "pending") {
-                return reports.reportQuestion(event.threadId, event.payload.id);
-              }
-              return Effect.void;
-            }),
-          ),
-        ),
+      Stream.runForEach(engine.streamDomainEvents, (event) => {
+        if (event.type === "run.updated" && ENDED.has(event.payload.status)) {
+          return Effect.forkChild(reports.report(event.threadId, event.payload));
+        }
+        if (event.type === "runtime-request.updated" && event.payload.status === "pending") {
+          return Effect.forkChild(reports.reportQuestion(event.threadId, event.payload.id));
+        }
+        return Effect.void;
+      }).pipe(
+        Effect.catchCause((cause) => Effect.logWarning("Thread report stream failed", { cause })),
       ),
     );
+    yield* forkParked(reports.reportMissed);
   }),
 );

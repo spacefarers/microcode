@@ -23,24 +23,15 @@ export type ThreadInstructionsSheetProps = StaticScreenProps<{
   readonly threadId: string;
 }>;
 
-/**
- * Mobile sheet for viewing/editing any thread's standing `customInstructions`.
- * Loads full text from the thread detail projection (never from ThreadShell).
- */
-export function ThreadInstructionsSheet({ route }: ThreadInstructionsSheetProps) {
+function ThreadInstructionsForm(props: {
+  readonly threadRef: ReturnType<typeof scopeThreadRef>;
+  readonly initialText: string;
+  readonly initialVersion: number;
+  readonly supported: boolean;
+}) {
   const gt = useGT();
   const navigation = useNavigation();
-  const ref = scopeThreadRef(
-    EnvironmentId.make(route.params.environmentId),
-    ThreadId.make(route.params.threadId),
-  );
-  const detail = useAtomValue(environmentThreadDetails.quietThreadAtom(ref));
-  const serverConfig = useAtomValue(serverEnvironment.configValueAtom(ref.environmentId));
-  const supported = serverConfig?.environment.capabilities.threadCustomInstructions === true;
-  const thread = detail?.projection.thread ?? null;
-  const initialText = thread?.customInstructions ?? "";
-  const initialVersion = thread?.customInstructionsVersion ?? 0;
-  const [text, setText] = useState(initialText);
+  const [text, setText] = useState(props.initialText);
   const [saving, setSaving] = useState(false);
   const [errorText, setErrorText] = useState<string | null>(null);
   const updateMetadata = useAtomCommand(threadEnvironment.updateMetadata, {
@@ -48,7 +39,7 @@ export function ThreadInstructionsSheet({ route }: ThreadInstructionsSheetProps)
   });
 
   const save = async (next: string | null) => {
-    if (!supported) {
+    if (!props.supported) {
       setErrorText(gt`Update this server to save per-thread custom instructions.`);
       return;
     }
@@ -56,11 +47,11 @@ export function ThreadInstructionsSheet({ route }: ThreadInstructionsSheetProps)
     setErrorText(null);
     try {
       const result = await updateMetadata({
-        environmentId: ref.environmentId,
+        environmentId: props.threadRef.environmentId,
         input: {
-          threadId: ref.threadId,
+          threadId: props.threadRef.threadId,
           customInstructions: next,
-          expectedCustomInstructionsVersion: initialVersion,
+          expectedCustomInstructionsVersion: props.initialVersion,
           customInstructionsUpdatedBy: "user",
         },
       });
@@ -86,7 +77,7 @@ export function ThreadInstructionsSheet({ route }: ThreadInstructionsSheetProps)
           confirm={{
             label: gt`Save`,
             onPress: () => void save(text.trim() === "" ? null : text),
-            disabled: saving || thread === null || !supported,
+            disabled: saving || !props.supported,
             loading: saving,
           }}
         />
@@ -96,7 +87,7 @@ export function ThreadInstructionsSheet({ route }: ThreadInstructionsSheetProps)
         <AppText className="text-sm text-foreground-muted">
           {gt`Standing guidance for this thread. Both you and this thread's agent can update it.`}
         </AppText>
-        {!supported ? (
+        {!props.supported ? (
           <AppText className="text-xs text-warning-foreground">
             {gt`Update this server to save per-thread custom instructions.`}
           </AppText>
@@ -110,7 +101,7 @@ export function ThreadInstructionsSheet({ route }: ThreadInstructionsSheetProps)
           value={text}
           onChangeText={setText}
           placeholder={gt`Add durable preferences, responsibilities, key paths, or recurring rules…`}
-          editable={!saving && thread !== null}
+          editable={!saving}
           className="min-h-40 rounded-lg border border-border bg-input px-3 py-2.5 text-sm text-foreground"
           style={{ textAlignVertical: "top" }}
         />
@@ -119,15 +110,58 @@ export function ThreadInstructionsSheet({ route }: ThreadInstructionsSheetProps)
             {text.length} / {THREAD_CUSTOM_INSTRUCTIONS_MAX_LENGTH}
           </AppText>
         ) : null}
-        {initialText !== "" ? (
+        {props.initialText !== "" ? (
           <Button
             label={gt`Clear`}
             tone="text"
-            disabled={saving || !supported}
+            disabled={saving || !props.supported}
             onPress={() => void save(null)}
           />
         ) : null}
       </View>
     </FitSheet>
+  );
+}
+
+/**
+ * Mobile sheet for viewing/editing any thread's standing `customInstructions`.
+ * Loads full text from the thread detail projection (never from ThreadShell) and mounts the form
+ * only once loaded so initial input state never locks to an empty string.
+ */
+export function ThreadInstructionsSheet({ route }: ThreadInstructionsSheetProps) {
+  const gt = useGT();
+  const navigation = useNavigation();
+  const ref = scopeThreadRef(
+    EnvironmentId.make(route.params.environmentId),
+    ThreadId.make(route.params.threadId),
+  );
+  const detail = useAtomValue(environmentThreadDetails.quietThreadAtom(ref));
+  const serverConfig = useAtomValue(serverEnvironment.configValueAtom(ref.environmentId));
+  const supported = serverConfig?.environment.capabilities.threadCustomInstructions === true;
+  const thread = detail?.projection.thread ?? null;
+
+  if (thread === null) {
+    return (
+      <FitSheet
+        header={<SheetHeader title={gt`Instructions`} onCancel={() => navigation.goBack()} />}
+      >
+        <View className="pb-4">
+          <AppText className="text-sm text-foreground-muted">
+            {gt`Loading thread instructions…`}
+          </AppText>
+        </View>
+      </FitSheet>
+    );
+  }
+
+  const version = thread.customInstructionsVersion ?? 0;
+  return (
+    <ThreadInstructionsForm
+      key={`${ref.environmentId}:${ref.threadId}:${version}`}
+      threadRef={ref}
+      initialText={thread.customInstructions ?? ""}
+      initialVersion={version}
+      supported={supported}
+    />
   );
 }

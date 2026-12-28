@@ -4,6 +4,7 @@ import {
   type ThreadGroup,
   type ThreadId,
 } from "@t3tools/contracts";
+import { topOfPinnedRunOrderKey } from "@t3tools/shared/pinOrderKey";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -101,7 +102,14 @@ const migrateBotsToThreads = Effect.gen(function* () {
         : a.threadId.localeCompare(b.threadId),
   );
 
-  for (const { threadId } of ordered) {
+  const existingIndex = yield* projections
+    .listActiveShellIndex()
+    .pipe(Effect.orElseSucceed(() => null));
+  const pinnedKeys: Array<string | null | undefined> =
+    existingIndex?.flatMap((entry) => (entry.pinnedAt == null ? [] : [entry.pinOrderKey])) ?? [];
+
+  // Pin in reverse priority order so Mini Michael lands at the very top of Pinned.
+  for (const { threadId } of [...ordered].reverse()) {
     const thread = yield* projections.getThread(threadId);
     if (
       thread === null ||
@@ -113,6 +121,20 @@ const migrateBotsToThreads = Effect.gen(function* () {
     ) {
       continue;
     }
+
+    const instructionsCommandId = CommandId.make(
+      `microcode:migrate-bots:instructions:${thread.id}`,
+    );
+    const alreadyMigrated = yield* sql<{ readonly commandId: string }>`
+      SELECT command_id AS "commandId"
+      FROM orchestration_v2_command_receipts
+      WHERE command_id = ${instructionsCommandId}
+      LIMIT 1
+    `.pipe(
+      Effect.map((found) => found.length > 0),
+      Effect.orElseSucceed(() => false),
+    );
+    if (alreadyMigrated) continue;
 
     const notesPath = path.join(
       stateDir,
@@ -129,7 +151,7 @@ const migrateBotsToThreads = Effect.gen(function* () {
     yield* orchestrator
       .dispatch({
         type: "thread.metadata.update",
-        commandId: CommandId.make(`microcode:migrate-bots:instructions:${thread.id}`),
+        commandId: instructionsCommandId,
         threadId: thread.id,
         customInstructions,
         customInstructionsUpdatedBy: "user",
@@ -140,12 +162,15 @@ const migrateBotsToThreads = Effect.gen(function* () {
         ),
       );
 
-    if (thread.pinnedAt === null) {
+    if (thread.pinnedAt == null) {
+      const orderKey = topOfPinnedRunOrderKey(pinnedKeys) ?? undefined;
+      if (orderKey !== undefined) pinnedKeys.push(orderKey);
       yield* orchestrator
         .dispatch({
           type: "thread.pin",
           commandId: CommandId.make(`microcode:migrate-bots:pin:${thread.id}`),
           threadId: thread.id,
+          ...(orderKey === undefined ? {} : { orderKey }),
         })
         .pipe(
           Effect.catchCause((cause) =>

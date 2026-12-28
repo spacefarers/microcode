@@ -20,7 +20,6 @@ import {
 } from "../components/ui/dialog";
 import { Textarea } from "../components/ui/textarea";
 import { toastManager } from "../components/ui/toast";
-import { appAtomRegistry } from "../rpc/atomRegistry";
 import { serverEnvironment } from "../state/server";
 import { environmentThreadDetails, threadEnvironment } from "../state/threads";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
@@ -41,21 +40,14 @@ export function openThreadInstructions(ref: ScopedThreadRef): void {
   useThreadInstructionsDialogStore.getState().open(ref);
 }
 
-/**
- * Loads full `customInstructions` from the thread detail projection (never from ThreadShell) and
- * saves updates via `thread.metadata.update` with optimistic version checking.
- */
-function ThreadInstructionsEditor(props: { readonly threadRef: ScopedThreadRef }) {
+function ThreadInstructionsForm(props: {
+  readonly threadRef: ScopedThreadRef;
+  readonly initialText: string;
+  readonly initialVersion: number;
+  readonly supported: boolean;
+}) {
   const gt = useGT();
-  const detail = useAtomValue(environmentThreadDetails.quietThreadAtom(props.threadRef));
-  const config = appAtomRegistry.get(
-    serverEnvironment.configValueAtom(props.threadRef.environmentId),
-  );
-  const supported = config?.environment.capabilities.threadCustomInstructions === true;
-  const thread = detail?.projection.thread ?? null;
-  const initialText = thread?.customInstructions ?? "";
-  const initialVersion = thread?.customInstructionsVersion ?? 0;
-  const [text, setText] = useState(initialText);
+  const [text, setText] = useState(props.initialText);
   const [saving, setSaving] = useState(false);
   const updateMetadata = useOrchestrationCommand(threadEnvironment.updateMetadata, {
     reportFailure: false,
@@ -64,7 +56,7 @@ function ThreadInstructionsEditor(props: { readonly threadRef: ScopedThreadRef }
   const close = () => useThreadInstructionsDialogStore.getState().close();
 
   const save = async (next: string | null) => {
-    if (!supported) {
+    if (!props.supported) {
       toastManager.add({
         type: "warning",
         title: gt`Update server to edit thread instructions`,
@@ -79,7 +71,7 @@ function ThreadInstructionsEditor(props: { readonly threadRef: ScopedThreadRef }
         input: {
           threadId: props.threadRef.threadId,
           customInstructions: next,
-          expectedCustomInstructionsVersion: initialVersion,
+          expectedCustomInstructionsVersion: props.initialVersion,
           customInstructionsUpdatedBy: "user",
         },
       });
@@ -109,7 +101,7 @@ function ThreadInstructionsEditor(props: { readonly threadRef: ScopedThreadRef }
       </DialogHeader>
       <DialogPanel>
         <div className="flex flex-col gap-2">
-          {!supported ? (
+          {!props.supported ? (
             <p className="text-xs text-warning-foreground">
               {gt`Update this server to save per-thread custom instructions.`}
             </p>
@@ -120,7 +112,7 @@ function ThreadInstructionsEditor(props: { readonly threadRef: ScopedThreadRef }
             value={text}
             onChange={(event) => setText(event.target.value)}
             placeholder={gt`Add durable preferences, responsibilities, key paths, or recurring rules…`}
-            disabled={saving || thread === null}
+            disabled={saving}
             autoFocus
           />
           {text.length > 2_000 ? (
@@ -131,11 +123,11 @@ function ThreadInstructionsEditor(props: { readonly threadRef: ScopedThreadRef }
         </div>
       </DialogPanel>
       <DialogFooter>
-        {initialText !== "" ? (
+        {props.initialText !== "" ? (
           <Button
             variant="ghost"
             onClick={() => void save(null)}
-            disabled={saving || !supported}
+            disabled={saving || !props.supported}
             className="me-auto"
           >
             {gt`Clear`}
@@ -146,12 +138,52 @@ function ThreadInstructionsEditor(props: { readonly threadRef: ScopedThreadRef }
         </Button>
         <Button
           onClick={() => void save(text.trim() === "" ? null : text)}
-          disabled={saving || thread === null || !supported}
+          disabled={saving || !props.supported}
         >
           {gt`Save`}
         </Button>
       </DialogFooter>
     </DialogPopup>
+  );
+}
+
+/**
+ * Loads full `customInstructions` from the thread detail projection (never from ThreadShell) and
+ * mounts the form only once loaded so initial textarea state never locks to an empty string.
+ */
+function ThreadInstructionsEditor(props: { readonly threadRef: ScopedThreadRef }) {
+  const gt = useGT();
+  const detail = useAtomValue(environmentThreadDetails.quietThreadAtom(props.threadRef));
+  const config = useAtomValue(serverEnvironment.configValueAtom(props.threadRef.environmentId));
+  const supported = config?.environment.capabilities.threadCustomInstructions === true;
+  const thread = detail?.projection.thread ?? null;
+  const close = () => useThreadInstructionsDialogStore.getState().close();
+
+  if (thread === null) {
+    return (
+      <DialogPopup>
+        <DialogHeader>
+          <DialogTitle>{gt`Thread instructions`}</DialogTitle>
+          <DialogDescription>{gt`Loading thread instructions…`}</DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button variant="outline" onClick={close}>
+            {gt`Cancel`}
+          </Button>
+        </DialogFooter>
+      </DialogPopup>
+    );
+  }
+
+  const version = thread.customInstructionsVersion ?? 0;
+  return (
+    <ThreadInstructionsForm
+      key={`${props.threadRef.environmentId}:${props.threadRef.threadId}:${version}`}
+      threadRef={props.threadRef}
+      initialText={thread.customInstructions ?? ""}
+      initialVersion={version}
+      supported={supported}
+    />
   );
 }
 

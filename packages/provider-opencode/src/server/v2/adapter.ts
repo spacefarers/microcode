@@ -326,6 +326,8 @@ interface ThreadState {
   /** The user's MCP servers OpenCode may hold for this thread, kept until a removal succeeds. */
   userMcp: Array<{ readonly name: string; readonly directory: string }>;
   instructions: string | undefined;
+  /** microcode: base instructions without customInstructions, so agent self-edits never block model/effort updates. */
+  baseInstructions: string | undefined;
 }
 
 type TurnTerminal =
@@ -1034,6 +1036,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
       mcp: undefined,
       userMcp: [],
       instructions: undefined,
+      baseInstructions: undefined, // microcode
     });
 
     const rootOf = (state: ThreadState): ThreadState => {
@@ -4975,29 +4978,39 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
         }
       }
       yield* prepareUserMcp(state, turnInput.threadId, directory, mcpSession);
-      const instructions = [
-        buildRuntimeInstructions({
-          agentFeedback: mcpAvailable ? (turnInput.agentFeedback ?? "off") : "off",
-          harness: "OpenCode",
-          model: turnInput.modelSelection.model,
-          reasoningEffort: variant,
-          runtimePolicy: turnInput.runtimePolicy,
-        }),
-        t3OrchestrationSystemPrompt(
-          mcpAvailable,
-          mcpSession?.capabilities?.has("device") === true,
-          mcpSession?.capabilities?.has("preview") === true,
-          turnInput.runtimePolicy.keepsScheduling, // microcode
-        ),
-        mcpAvailable
-          ? 'To wait for a background shell you started (tests, a build), call `t3_background_wait` with `taskIds: ["<shellId>"]` before you end your turn. If it ends only after the user acts, such as approving a sign-in link you sent, also pass `needsUserAction: true`. Do not mark work you leave running, or PRs.'
-          : undefined,
-      ]
-        .filter((part) => part !== undefined && part.length > 0)
-        .join("\n\n");
-      // microcode: delay agent self-edits to customInstructions on warm OpenCode sessions to protect prompt cache.
+      const buildInstructions = (runtimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy) =>
+        [
+          buildRuntimeInstructions({
+            agentFeedback: mcpAvailable ? (turnInput.agentFeedback ?? "off") : "off",
+            harness: "OpenCode",
+            model: turnInput.modelSelection.model,
+            reasoningEffort: variant,
+            runtimePolicy,
+          }),
+          t3OrchestrationSystemPrompt(
+            mcpAvailable,
+            mcpSession?.capabilities?.has("device") === true,
+            mcpSession?.capabilities?.has("preview") === true,
+            runtimePolicy.keepsScheduling, // microcode
+          ),
+          mcpAvailable
+            ? 'To wait for a background shell you started (tests, a build), call `t3_background_wait` with `taskIds: ["<shellId>"]` before you end your turn. If it ends only after the user acts, such as approving a sign-in link you sent, also pass `needsUserAction: true`. Do not mark work you leave running, or PRs.'
+            : undefined,
+        ]
+          .filter((part) => part !== undefined && part.length > 0)
+          .join("\n\n");
+      const instructions = buildInstructions(turnInput.runtimePolicy);
+      const {
+        customInstructions: _ignoredCustom,
+        customInstructionsVersion: _ignoredVersion,
+        customInstructionsUpdatedBy: _ignoredBy,
+        ...policyWithoutCustom
+      } = turnInput.runtimePolicy;
+      const baseInstructions = buildInstructions(policyWithoutCustom); // microcode
+      // microcode: delay agent self-edits when ONLY customInstructions changed on a warm session.
       const deferAgentSelfEdit =
         state.instructions !== undefined &&
+        state.baseInstructions === baseInstructions &&
         turnInput.runtimePolicy.customInstructionsUpdatedBy === "agent";
       if (!deferAgentSelfEdit && instructions !== state.instructions) {
         yield* client.session.instructions.entry.put({
@@ -5006,6 +5019,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
           value: instructions,
         });
         state.instructions = instructions;
+        state.baseInstructions = baseInstructions; // microcode
       }
     });
 

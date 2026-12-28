@@ -2696,6 +2696,7 @@ export function makeClaudeQueryOptions(input: {
   /** The thread's other folders: listed in the system prompt and granted as directories. */
   readonly workspace?: ProviderAdapter.ProviderAdapterRuntimePolicy["workspace"];
   readonly customInstructions?: string | undefined; // microcode
+  readonly customInstructionsVersion?: number | undefined; // microcode
   readonly customInstructionsUpdatedBy?: "user" | "agent" | undefined; // microcode
   readonly keepsScheduling?: boolean | undefined; // microcode
   readonly attachmentsDir?: string;
@@ -2763,8 +2764,10 @@ export function makeClaudeQueryOptions(input: {
   // A bare --plugin-dir still reaches Claude, which reports the missing path.
   if (launchArgPluginDir === null) extraArgs["plugin-dir"] = null;
   // microcode: Claude Code 2.1.260+ resumes with the initial system prompt snapshot; disable it
-  // for threads with customInstructions so user edits reach existing resumed Claude threads (S5).
-  if (input.customInstructions !== undefined) extraArgs["system-prompt-snapshot"] ??= "off";
+  // whenever customInstructions are set or were ever edited/cleared so resumed threads reflect changes (S5).
+  const hasCustomInstructionsHistory =
+    input.customInstructions !== undefined || (input.customInstructionsVersion ?? 0) > 0;
+  if (hasCustomInstructionsHistory) extraArgs["system-prompt-snapshot"] ??= "off";
   const threadIdentity: ClaudeAgentSdkThreadIdentity = input.resume
     ? { resume: input.nativeThreadId }
     : { sessionId: input.nativeThreadId };
@@ -2891,7 +2894,7 @@ export function makeClaudeQueryOptions(input: {
             : t3CodeOrchestrationInstructions({
                 widgetRouting: input.homeWidgetsAvailable === true,
                 // microcode: only threads with system-prompt-snapshot off re-render on resume.
-                keepsScheduling: input.customInstructions !== undefined && input.keepsScheduling,
+                keepsScheduling: hasCustomInstructionsHistory && input.keepsScheduling,
               }) +
               CLAUDE_BACKGROUND_WAIT_INSTRUCTIONS +
               CLAUDE_SEND_TO_USER_INSTRUCTIONS +
@@ -5994,6 +5997,7 @@ interface ClaudeLiveQueryContext {
   readonly query: ClaudeAgentSdkQuerySession;
   readonly queryPolicyKey: string;
   readonly queryPolicyKeyWithoutWorkspace: string;
+  readonly queryPolicyKeyWithoutCustomInstructions: string; // microcode
   selection: CompiledClaudeModelSelection;
   // A model change made during a turn; applied when the turn settles, before a wake can start.
   pendingSelection: CompiledClaudeModelSelection | undefined;
@@ -15497,6 +15501,11 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             ...mcpOverrides,
             environmentKey,
           });
+          const queryPolicyKeyWithoutCustomInstructions = claudeEffectiveQueryPolicyKey(
+            queryPolicy,
+            { ...mcpOverrides, environmentKey },
+            turnInput.runtimePolicy.workspace,
+          ); // microcode
           const resumeSessionAt = yield* getNativeConversationHeadId(turnInput.providerThread);
           const existing = yield* Ref.get(queryContext);
           // Continuations keep the live process regardless of selection; one the process can
@@ -15525,17 +15534,21 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           }
           // A changed folder list alone must not end background work, including a finished task
           // whose notification has not arrived yet; a later process picks the folders up.
-          // microcode: delay agent self-edits on a warm Claude process to protect prompt cache;
-          // apply user edits immediately (unless background work or wakes are active).
+          // microcode: delay agent self-edits to customInstructions on a warm Claude process to
+          // protect prompt cache; apply user edits and workspace changes immediately when idle.
+          const deferAgentInstructionEdit =
+            turnInput.runtimePolicy.customInstructionsUpdatedBy === "agent" &&
+            existing?.queryPolicyKeyWithoutCustomInstructions ===
+              queryPolicyKeyWithoutCustomInstructions;
           const queryPolicyKey =
             existing !== null &&
             existing.nativeThreadId === nativeThreadId &&
             !existing.stopping &&
             existing.queryPolicyKey !== openedQueryPolicyKey &&
-            existing.queryPolicyKeyWithoutWorkspace === queryPolicyKeyWithoutWorkspace &&
-            (turnInput.runtimePolicy.customInstructionsUpdatedBy === "agent" ||
-              (yield* liveProcessRunsBackgroundWork(existing)) ||
-              (yield* owedWakeTasksForNativeThread(nativeThreadId)).length > 0)
+            (deferAgentInstructionEdit ||
+              (existing.queryPolicyKeyWithoutWorkspace === queryPolicyKeyWithoutWorkspace &&
+                ((yield* liveProcessRunsBackgroundWork(existing)) ||
+                  (yield* owedWakeTasksForNativeThread(nativeThreadId)).length > 0)))
               ? existing.queryPolicyKey
               : openedQueryPolicyKey;
           let replaceStaleProcess = false;
@@ -15741,14 +15754,14 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               : { workspace: turnInput.runtimePolicy.workspace }),
             ...(turnInput.runtimePolicy.customInstructions === undefined
               ? {}
+              : { customInstructions: turnInput.runtimePolicy.customInstructions }), // microcode
+            ...(turnInput.runtimePolicy.customInstructionsVersion === undefined
+              ? {}
+              : { customInstructionsVersion: turnInput.runtimePolicy.customInstructionsVersion }), // microcode
+            ...(turnInput.runtimePolicy.customInstructionsUpdatedBy === undefined
+              ? {}
               : {
-                  customInstructions: turnInput.runtimePolicy.customInstructions,
-                  ...(turnInput.runtimePolicy.customInstructionsUpdatedBy === undefined
-                    ? {}
-                    : {
-                        customInstructionsUpdatedBy:
-                          turnInput.runtimePolicy.customInstructionsUpdatedBy,
-                      }),
+                  customInstructionsUpdatedBy: turnInput.runtimePolicy.customInstructionsUpdatedBy,
                 }), // microcode
             keepsScheduling: turnInput.runtimePolicy.keepsScheduling, // microcode
             attachmentsDir,
@@ -15877,6 +15890,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             query: querySession,
             queryPolicyKey: openedQueryPolicyKey,
             queryPolicyKeyWithoutWorkspace,
+            queryPolicyKeyWithoutCustomInstructions, // microcode
             selection: compiledSelection,
             pendingSelection: undefined,
             program,
