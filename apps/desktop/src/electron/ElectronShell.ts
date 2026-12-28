@@ -11,7 +11,6 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
 import * as Electron from "electron";
-import { openInExternalBrowser } from "../fork/externalBrowser.ts"; // microcode
 
 // Remote editor deep links and local editor file links must reach the OS handler.
 const SAFE_WEB_PROTOCOLS = new Set(["http:", "https:"]);
@@ -91,13 +90,10 @@ export const make = ElectronShell.of({
       onNone: () => Effect.succeed(false),
       onSome: (externalUrl) =>
         Effect.promise(() =>
-          // microcode: avoid looping back into Microcode when it is the macOS default browser.
-          SAFE_WEB_PROTOCOLS.has(new URL(externalUrl).protocol)
-            ? openInExternalBrowser(externalUrl)
-            : Electron.shell.openExternal(externalUrl).then(
-                () => true,
-                () => false,
-              ),
+          Electron.shell.openExternal(externalUrl).then(
+            () => true,
+            () => false,
+          ),
         ),
     });
   }),

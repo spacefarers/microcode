@@ -367,10 +367,7 @@ export const make = Effect.gen(function* () {
         if (
           argv?.some(
             (value) =>
-              startProviderAuthHandoff(value) ||
-              resumeProviderAuth(value) ||
-              openWebLink(value) || // microcode: route http(s) launch args on Linux/Windows
-              openAppLink(value),
+              startProviderAuthHandoff(value) || resumeProviderAuth(value) || openAppLink(value),
           )
         )
           return;

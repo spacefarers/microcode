@@ -16,16 +16,8 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as SynchronizedRef from "effect/SynchronizedRef";
 
-import { noteCapture } from "../fork/capturingTabs.ts"; // microcode
 import * as ElectronApp from "../electron/ElectronApp.ts";
 import * as ElectronDialog from "../electron/ElectronDialog.ts";
-import {
-  chromeLowEntropyClientHints,
-  installChromeParityAppHandlers,
-  installPreviewDisplayMediaHandler,
-  registerPreviewSession,
-  sitePermissionsStore,
-} from "../fork/chromeParitySession.ts"; // microcode
 import { m } from "../i18n/messages.ts";
 import { resolveSpellCheckerLanguages } from "../window/SpellCheckerLanguages.ts";
 
@@ -44,13 +36,8 @@ const ALLOWED_PREVIEW_PERMISSIONS: ReadonlySet<string> = new Set([
   "pointerLock",
   // Loopback requests already succeed in Electron 44; permission-aware sign-in widgets query first.
   "loopback-network",
-  // microcode: Chrome parity for embedded SSO iframes (Storage Access API) and media/audio apps.
-  "storage-access",
-  "top-level-storage-access",
-  "screen-wake-lock",
-  "speaker-selection",
-  "persistent-storage",
   // Deny local-fonts to untrusted previews: it exposes installed-font fingerprints and file bytes.
+  // Deny notifications: pages could impersonate T3 Code; app notifications use the default session.
 ]);
 
 const NEVER_EXTERNAL_PROTOCOLS: ReadonlySet<string> = new Set([
@@ -81,14 +68,26 @@ const externalProtocolPromptUrl = (rawUrl: string | undefined): string | null =>
 // rejects this browser as embedded after the email step. The Electron User-Agent gets the lite flow.
 const isGoogleSignInUrl = (url: string): boolean => url.startsWith("https://accounts.google.com/");
 
+const GREASE_CHARS = [" ", "(", ":", "-", ".", "/", ")", ";", "=", "?", "_"];
+const GREASE_VERSIONS = ["8", "99", "24"];
+
 /**
- * The low-entropy User-Agent client hints the renderer sends on fetches.
- * microcode: includes the Google Chrome brand so sites do not treat desktop tabs as unbranded Chromium.
+ * The low-entropy User-Agent client hints the renderer sends on fetches. Mirrors Chromium's
+ * GenerateBrandVersionList with no embedder brand, as Electron builds it.
  */
 export const lowEntropyClientHints = (
   chromeVersion: string,
   platform: NodeJS.Platform,
-): Record<string, string> => chromeLowEntropyClientHints(chromeVersion, platform); // microcode
+): Record<string, string> => {
+  const major = Number.parseInt(chromeVersion, 10);
+  const grease = `"Not${GREASE_CHARS[major % 11]}A${GREASE_CHARS[(major + 1) % 11]}Brand";v="${GREASE_VERSIONS[major % 3]}"`;
+  const chromium = `"Chromium";v="${major}"`;
+  return {
+    "sec-ch-ua": major % 2 === 0 ? `${grease}, ${chromium}` : `${chromium}, ${grease}`,
+    "sec-ch-ua-mobile": "?0",
+    "sec-ch-ua-platform": `"${platform === "darwin" ? "macOS" : platform === "win32" ? "Windows" : "Linux"}"`,
+  };
+};
 
 /** Chrome's reduced User-Agent on this engine: Electron's own without its app and `Electron/` tokens. */
 export const chromeUserAgent = (nativeUserAgent: string, chromeVersion: string): string =>
@@ -375,9 +374,8 @@ export const make = Effect.gen(function* BrowserSessionMake() {
       readonly buttons: readonly [allow: string, deny: string];
       readonly message: string;
       readonly detail?: string;
-      readonly checkboxLabel?: string; // microcode
     },
-    callback: (answer: boolean | undefined, checkboxChecked?: boolean) => void, // microcode
+    callback: (answer: boolean | undefined) => void,
   ): void => {
     if (permissionPromptOpen || requester?.isDestroyed()) {
       callback(undefined);
@@ -387,14 +385,11 @@ export const make = Effect.gen(function* BrowserSessionMake() {
     const dismiss = new AbortController();
     const abandon = () => dismiss.abort();
     requester?.once("destroyed", abandon);
-    const settle = (answer: boolean | undefined, checkboxChecked?: boolean) =>
+    const settle = (answer: boolean | undefined) =>
       Effect.sync(() => {
         permissionPromptOpen = false;
         requester?.off("destroyed", abandon);
-        callback(
-          dismiss.signal.aborted || requester?.isDestroyed() ? undefined : answer,
-          checkboxChecked,
-        );
+        callback(dismiss.signal.aborted || requester?.isDestroyed() ? undefined : answer);
       });
     runFork(
       electronDialog
@@ -408,22 +403,13 @@ export const make = Effect.gen(function* BrowserSessionMake() {
             cancelId: 1,
             message: prompt.message,
             ...(prompt.detail === undefined ? {} : { detail: prompt.detail }),
-            ...(prompt.checkboxLabel === undefined
-              ? {}
-              : { checkboxLabel: prompt.checkboxLabel, checkboxChecked: false }), // microcode
           },
           platform === "win32" ? undefined : previewHostWindow(requester),
         )
         .pipe(
-          Effect.map(({ response, checkboxChecked }) => ({
-            answer: response === 0,
-            checkboxChecked,
-          })),
-          Effect.orElseSucceed(() => ({
-            answer: undefined as boolean | undefined,
-            checkboxChecked: false,
-          })),
-          Effect.flatMap(({ answer, checkboxChecked }) => settle(answer, checkboxChecked)),
+          Effect.map(({ response }): boolean | undefined => response === 0),
+          Effect.orElseSucceed(() => undefined),
+          Effect.flatMap(settle),
           Effect.onInterrupt(() => settle(undefined)),
         ),
     );
@@ -433,23 +419,10 @@ export const make = Effect.gen(function* BrowserSessionMake() {
     requester: WebContents | null,
     rawUrl: string | undefined,
     callback: (granted: boolean) => void,
-    requestingUrl?: string, // microcode
   ): void => {
     const url = externalProtocolPromptUrl(rawUrl);
     if (url === null) {
       callback(false);
-      return;
-    }
-    // microcode: honor persisted "Always allow <origin> to open <protocol> links" decisions (e.g. Okta FastPass, Slack, Zoom).
-    const protocol = new URL(url).protocol;
-    const protocolName = protocol.slice(0, -1);
-    const origin = permissionOrigin(requestingUrl ?? requester?.getURL?.());
-    if (
-      origin !== null &&
-      requester?.session &&
-      sitePermissionsStore.isExternalProtocolAllowed(requester.session, origin, protocol)
-    ) {
-      callback(true);
       return;
     }
     promptPermission(
@@ -459,24 +432,12 @@ export const make = Effect.gen(function* BrowserSessionMake() {
           m(msg({ context: "button, opens a link in another app" })`Open`),
           m(msg("Cancel")),
         ],
-        message: m(msg`Open this ${{ protocol: protocolName }} link?`),
+        message: m(msg`Open this ${{ protocol: new URL(url).protocol.slice(0, -1) }} link?`),
         detail: m(msg`A page in the browser wants to open another application:
 
 ${{ url: truncateForPrompt(url) }}`),
-        ...(origin !== null && requester?.session
-          ? {
-              checkboxLabel: m(
-                msg`Always allow ${{ origin: truncateForPrompt(origin) }} to open ${{ protocol: protocolName }} links`,
-              ),
-            }
-          : {}),
       },
-      (answer, checkboxChecked) => {
-        if (answer === true && checkboxChecked === true && origin !== null && requester?.session) {
-          sitePermissionsStore.allowExternalProtocol(requester.session, origin, protocol);
-        }
-        callback(answer === true);
-      },
+      (answer) => callback(answer === true),
     );
   };
 
@@ -715,7 +676,6 @@ ${{ url: truncateForPrompt(url) }}`),
   /** Camera and microphone answers by Session; clearing a profile's cookies forgets them too. */
   const mediaConsentBySession = new WeakMap<Session, MediaConsent>();
   const forgetMediaDecisions = (browserSession: Session): void => {
-    sitePermissionsStore.clearAll(browserSession); // microcode
     const consent = mediaConsentBySession.get(browserSession);
     if (consent === undefined) return;
     consent.resets += 1;
@@ -764,10 +724,6 @@ ${{ url: truncateForPrompt(url) }}`),
             app.userAgentFallback = previewUserAgent;
           }
           const browserSession = session.fromPartition(partition);
-          // microcode: register preview session for HTTP auth, mTLS client certs, display-capture, and persistent site permissions.
-          registerPreviewSession(browserSession);
-          installChromeParityAppHandlers(platform);
-          installPreviewDisplayMediaHandler(browserSession, platform);
           // Each session has its own dictionaries; the app window's follow the OS the same way.
           if (platform !== "darwin") {
             const spellCheckerLanguages = resolveSpellCheckerLanguages(
@@ -778,37 +734,14 @@ ${{ url: truncateForPrompt(url) }}`),
             if (spellCheckerLanguages)
               browserSession.setSpellCheckerLanguages(spellCheckerLanguages);
           }
-          // microcode: persisted per-origin decisions for clipboard, location, notifications, and local network.
-          type OriginPermission =
-            | "clipboard-read"
-            | "geolocation"
-            | "notifications"
-            | "local-network"
-            | "local-network-access";
-          const isOriginPermission = (value: string): value is OriginPermission =>
-            value === "clipboard-read" ||
-            value === "geolocation" ||
-            value === "notifications" ||
-            value === "local-network" ||
-            value === "local-network-access";
-          const originPermissionMessage = (
-            permission: OriginPermission,
-            origin: string,
-          ): string => {
-            if (permission === "geolocation") {
-              return m(msg`${{ origin }} wants to know your location`);
-            }
-            if (permission === "clipboard-read") {
-              return m(msg`${{ origin }} wants to see text and images copied to the clipboard`);
-            }
-            if (permission === "notifications") {
-              return m(msg`${{ origin }} wants to show notifications`);
-            }
-            return m(msg`${{ origin }} wants to connect to devices on your local network`);
+          // Location and clipboard decisions are remembered separately for each origin.
+          const permissionDecisions = {
+            "clipboard-read": new Map<string, boolean>(),
+            geolocation: new Map<string, boolean>(),
           };
           const confirmOriginPermission = (
             requester: WebContents,
-            permission: OriginPermission,
+            permission: keyof typeof permissionDecisions,
             rawUrl: string | undefined,
             callback: (granted: boolean) => void,
           ): void => {
@@ -818,13 +751,10 @@ ${{ url: truncateForPrompt(url) }}`),
               callback(false);
               return;
             }
-            const remembered = sitePermissionsStore.getPermission(
-              browserSession,
-              origin,
-              permission,
-            );
+            const decisions = permissionDecisions[permission];
+            const remembered = decisions.get(origin);
             if (remembered !== undefined) {
-              callback(remembered === "allow");
+              callback(remembered);
               return;
             }
             promptPermission(
@@ -834,17 +764,15 @@ ${{ url: truncateForPrompt(url) }}`),
                   m(msg({ context: "button, grants a site permission" })`Allow`),
                   m(msg({ context: "button, denies a site permission" })`Block`),
                 ],
-                message: originPermissionMessage(permission, truncateForPrompt(origin)),
+                message:
+                  permission === "geolocation"
+                    ? m(msg`${{ origin: truncateForPrompt(origin) }} wants to know your location`)
+                    : m(
+                        msg`${{ origin: truncateForPrompt(origin) }} wants to see text and images copied to the clipboard`,
+                      ),
               },
               (answer) => {
-                if (answer !== undefined) {
-                  sitePermissionsStore.setPermission(
-                    browserSession,
-                    origin,
-                    permission,
-                    answer ? "allow" : "block",
-                  );
-                }
+                if (answer !== undefined) decisions.set(origin, answer);
                 callback(answer === true);
               },
             );
@@ -854,24 +782,6 @@ ${{ url: truncateForPrompt(url) }}`),
           mediaConsentBySession.set(browserSession, mediaConsent);
           const mediaDecisions = mediaConsent.decisions;
           const mediaKey = (origin: string, device: MediaDevice) => `${device} ${origin}`;
-          const readMediaDecision = (origin: string, device: MediaDevice): boolean | undefined => {
-            const persisted = sitePermissionsStore.getPermission(
-              browserSession,
-              origin,
-              `media:${device}`,
-            );
-            if (persisted !== undefined) return persisted === "allow";
-            return mediaDecisions.get(mediaKey(origin, device));
-          };
-          const writeMediaDecision = (origin: string, device: MediaDevice, allowed: boolean) => {
-            mediaDecisions.set(mediaKey(origin, device), allowed);
-            sitePermissionsStore.setPermission(
-              browserSession,
-              origin,
-              `media:${device}`,
-              allowed ? "allow" : "block",
-            );
-          };
           const confirmMedia = (
             requester: WebContents,
             rawUrl: string | undefined,
@@ -934,7 +844,9 @@ ${{ url: truncateForPrompt(url) }}`),
                 () => callback(false),
               );
             };
-            const remembered = devices.map((device) => readMediaDecision(origin, device));
+            const remembered = devices.map((device) =>
+              mediaDecisions.get(mediaKey(origin, device)),
+            );
             if (remembered.some((answer) => answer === false)) {
               callback(false);
               return;
@@ -944,7 +856,7 @@ ${{ url: truncateForPrompt(url) }}`),
               return;
             }
             const undecided = devices.filter(
-              (device) => readMediaDecision(origin, device) === undefined,
+              (device) => !mediaDecisions.has(mediaKey(origin, device)),
             );
             promptPermission(
               requester,
@@ -957,7 +869,8 @@ ${{ url: truncateForPrompt(url) }}`),
               },
               (answer) => {
                 if (answer !== undefined && !isStale()) {
-                  for (const device of undecided) writeMediaDecision(origin, device, answer);
+                  for (const device of undecided)
+                    mediaDecisions.set(mediaKey(origin, device), answer);
                 }
                 finish(answer === true);
               },
@@ -968,17 +881,16 @@ ${{ url: truncateForPrompt(url) }}`),
               if (permission === "openExternal") {
                 confirmOpenExternal(
                   webContents,
-                  details && "externalURL" in details ? details.externalURL : undefined,
+                  "externalURL" in details ? details.externalURL : undefined,
                   callback,
-                  details && "requestingUrl" in details ? details.requestingUrl : undefined,
                 );
                 return;
               }
-              if (isOriginPermission(permission)) {
+              if (permission === "clipboard-read" || permission === "geolocation") {
                 confirmOriginPermission(
                   webContents,
                   permission,
-                  details && "requestingUrl" in details ? details.requestingUrl : undefined,
+                  "requestingUrl" in details ? details.requestingUrl : undefined,
                   callback,
                 );
                 return;
@@ -986,15 +898,11 @@ ${{ url: truncateForPrompt(url) }}`),
               if (permission === "media") {
                 confirmMedia(
                   webContents,
-                  (details && "securityOrigin" in details ? details.securityOrigin : undefined) ??
-                    details?.requestingUrl,
-                  details && "mediaTypes" in details ? details.mediaTypes : undefined,
-                  noteCapture(webContents, callback), // microcode
+                  ("securityOrigin" in details ? details.securityOrigin : undefined) ??
+                    details.requestingUrl,
+                  "mediaTypes" in details ? details.mediaTypes : undefined,
+                  callback,
                 );
-                return;
-              }
-              if (permission === "display-capture") {
-                noteCapture(webContents, callback)(true); // microcode
                 return;
               }
               callback(ALLOWED_PREVIEW_PERMISSIONS.has(permission));
@@ -1002,11 +910,10 @@ ${{ url: truncateForPrompt(url) }}`),
           );
           browserSession.setPermissionCheckHandler(
             (_webContents, permission, requestingOrigin, details) => {
-              if (isOriginPermission(permission)) {
-                const origin = permissionOrigin(requestingOrigin);
+              if (permission === "clipboard-read" || permission === "geolocation") {
                 return (
-                  origin !== null &&
-                  sitePermissionsStore.getPermission(browserSession, origin, permission) === "allow"
+                  permissionDecisions[permission].get(permissionOrigin(requestingOrigin) ?? "") ===
+                  true
                 );
               }
               if (permission === "media") {
@@ -1015,7 +922,7 @@ ${{ url: truncateForPrompt(url) }}`),
                 return (
                   origin !== null &&
                   device !== null &&
-                  readMediaDecision(origin, device) === true &&
+                  mediaDecisions.get(mediaKey(origin, device)) === true &&
                   (platform !== "darwin" ||
                     systemPreferences.getMediaAccessStatus(device) === "granted")
                 );
@@ -1054,9 +961,7 @@ ${{ url: truncateForPrompt(url) }}`),
           }),
       }).pipe(
         Effect.flatMap((browserSession) =>
-          Effect.promise(() => sitePermissionsStore.attach(browserSession)).pipe(
-            // microcode
-            Effect.andThen(loadCertificateTrust(browserSession)),
+          loadCertificateTrust(browserSession).pipe(
             Effect.map((trust) => {
               certificateTrust.set(browserSession, trust);
               const next = new Map(sessions);
