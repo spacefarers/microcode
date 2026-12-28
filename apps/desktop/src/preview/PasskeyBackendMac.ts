@@ -15,7 +15,7 @@ const nativeOptions = async (context: PasskeyCeremonyContext) => ({
   webauthn: await import("electron-webauthn"),
   options: {
     currentOrigin: context.origin,
-    topFrameOrigin: context.topFrameOrigin, // microcode
+    topFrameOrigin: context.origin,
     nativeWindowHandle: context.nativeWindowHandle,
     isPublicSuffix,
   },

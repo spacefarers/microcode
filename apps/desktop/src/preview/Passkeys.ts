@@ -162,46 +162,31 @@ const make = Effect.gen(function* () {
         publicKey: { readonly timeout?: unknown } | undefined,
         ceremony: (context: PasskeyCeremonyContext) => Promise<PasskeyCeremonyResult>,
       ): Promise<PasskeyCeremonyResult> => {
-        // microcode: support main frame AND embedded SSO/IdP iframes whose top frame is this guest.
+        // Only the guest's main frame runs the bridge preload.
         const frame = event.senderFrame;
-        const isGuestFrame =
-          frame !== null && (frame === guest.mainFrame || frame.top === guest.mainFrame);
-        if (!isGuestFrame) return notAllowed;
-        // The page shares the preload's JS world; read committed origins before any await/navigation.
+        if (!frame || frame !== guest.mainFrame) return notAllowed;
+        // The page shares the preload's JS world; read the frame's committed origin before any await/navigation.
         const origin = frame.origin;
-        const topFrameOrigin = guest.mainFrame.origin;
-        if (
-          !isTrustworthyOrigin(origin) ||
-          !isTrustworthyOrigin(topFrameOrigin) ||
-          ceremonyPending ||
-          !guest.isFocused()
-        ) {
+        if (!isTrustworthyOrigin(origin) || ceremonyPending || !guest.isFocused()) {
           return notAllowed;
         }
         if (typeof publicKey !== "object" || publicKey === null) {
           return { success: false, error: "TypeError" };
         }
-        // Popup BrowserWindows own themselves (hostWebContents is null); fall back to guest itself.
-        const ownerContents = guest.hostWebContents ?? guest;
-        const host = BrowserWindow.fromWebContents(ownerContents);
+        const host = guest.hostWebContents
+          ? BrowserWindow.fromWebContents(guest.hostWebContents)
+          : null;
         if (!host || host.isDestroyed()) return notAllowed;
 
         ceremonyPending = true;
         try {
           const result = await withDeadline(
-            ceremony({
-              origin,
-              topFrameOrigin,
-              nativeWindowHandle: host.getNativeWindowHandle(),
-            }),
+            ceremony({ origin, nativeWindowHandle: host.getNativeWindowHandle() }),
             ceremonyDeadline(publicKey.timeout),
           );
           // A credential minted for a document that navigated away belongs to nobody.
           const sameDocument =
-            !frame.isDestroyed() &&
-            (frame === guest.mainFrame || frame.top === guest.mainFrame) &&
-            frame.origin === origin &&
-            guest.mainFrame.origin === topFrameOrigin;
+            !frame.isDestroyed() && frame === guest.mainFrame && frame.origin === origin;
           return sameDocument ? result : notAllowed;
         } catch {
           return notAllowed;
