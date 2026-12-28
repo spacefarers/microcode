@@ -74,11 +74,11 @@ export function ThreadListSelectionBar(props: {
     selectedCount > 0 && targetCount > 0 && targetCount < selectedCount;
 
   const settleLabel = isSubset(plan.settle.length)
-    ? m(msg`Archive (${{ count: plan.settle.length }})`) // microcode: Settle reads as Archive
-    : m(msg({ context: "verb, thread action" })`Archive`); // microcode
+    ? m(msg`Settle (${{ count: plan.settle.length }})`)
+    : m(msg({ context: "verb, thread action" })`Settle`);
   const unsettleLabel = isSubset(plan.unsettle.length)
-    ? m(msg`Unarchive (${{ count: plan.unsettle.length }})`) // microcode
-    : m(msg({ context: "verb, swipe action" })`Unarchive`); // microcode
+    ? m(msg`Un-settle (${{ count: plan.unsettle.length }})`)
+    : m(msg({ context: "verb, thread action" })`Un-settle`);
   const archiveLabel = isSubset(plan.archive.length)
     ? m(msg`Archive (${{ count: plan.archive.length }})`)
     : m(msg({ context: "verb, thread action" })`Archive`);
@@ -226,7 +226,9 @@ export function ThreadListSelectionBar(props: {
           },
         ]
       : []),
-    // microcode: no bulk thread Archive; Archive is the Settle action
+    ...(plan.primaryAction !== "archive" && plan.archive.length > 0
+      ? [{ id: "archive", title: archiveLabel, systemImage: "archivebox", group: "", on: false }]
+      : []),
     ...(plan.delete.length > 0
       ? [
           {

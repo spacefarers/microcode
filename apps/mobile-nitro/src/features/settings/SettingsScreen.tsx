@@ -1,5 +1,4 @@
 import { useAtomValue } from "@effect/atom-react";
-import { PRODUCT_NAME } from "@t3tools/shared/productIdentity"; // microcode
 import { msg, type Msg } from "gt-i18n";
 import { useMemo, useState } from "react";
 import { Platform } from "nitro-ui-core";
@@ -185,7 +184,7 @@ function settingsSections(input: {
         {
           id: "account",
           icon: "person.crop.circle",
-          title: m(msg`${{ product: PRODUCT_NAME }} Account`),
+          title: m(msg("T3 Account")),
           detail: input.accountLabel,
           disabled: !input.accountLoaded,
           terms: [
@@ -396,13 +395,23 @@ function settingsSections(input: {
             msg({ context: "settings search keyword" })`default permissions`,
             msg({ context: "settings search keyword" })`response streaming`,
             msg({ context: "settings search keyword" })`browser access`,
-            msg({ context: "settings search keyword" })`auto-archive`, // microcode: Settle reads as Archive
-            msg({ context: "settings search keyword" })`archived`, // microcode
             msg({ context: "settings search keyword" })`auto-settle`,
           ],
           open: serverPage("threads"),
         },
-        // microcode: no Scheduled tasks; agents wake themselves
+        {
+          id: "scheduled-tasks",
+          icon: "clock",
+          title: m(msg("Scheduled tasks")),
+          terms: [
+            msg({ context: "settings search keyword" })`automations`,
+            msg({ context: "settings search keyword" })`schedule`,
+            "cron",
+            msg({ context: "settings search keyword" })`recurring`,
+            msg({ context: "settings search keyword" })`webhook`,
+          ],
+          open: openPage("ScheduledTasks"),
+        },
         {
           id: "home-widgets",
           icon: "square.grid.2x2",
@@ -511,7 +520,17 @@ function settingsSections(input: {
           ],
           open: openPage("About"),
         },
-        // microcode: Settings → Archive removed with the thread archive
+        {
+          id: "archive",
+          icon: "archivebox",
+          title: m(msg("Archive")),
+          terms: [
+            msg({ context: "settings search keyword" })`archived`,
+            msg({ context: "settings search keyword" })`restore`,
+            msg({ context: "settings search keyword" })`unarchive`,
+          ],
+          open: openPage("Archive"),
+        },
       ],
     },
   ];

@@ -308,18 +308,15 @@ export function NotificationsScreen() {
           disabled={savingOnlyWhenNeeded}
           onChange={(value) => void onOnlyWhenNeededChange(value)}
         />
-        {isAndroid ? ( // microcode: iOS Live Activities are removed; keep Android ongoing notifications.
-          <ToggleRow
-            title={liveActivityTitle}
-            description={liveActivityDescription}
-            value={liveActivityChecked}
-            disabled={!accountLoaded || !preferencesLoaded || liveActivityUpdating}
-            onChange={(value) => void onLiveActivitiesChange(value)}
-          />
-        ) : null}
+        <ToggleRow
+          title={liveActivityTitle}
+          description={liveActivityDescription}
+          value={liveActivityChecked}
+          disabled={!accountLoaded || !preferencesLoaded || liveActivityUpdating}
+          onChange={(value) => void onLiveActivitiesChange(value)}
+        />
         {/* The switch reads off until this device registers, so it cannot turn a saved preference off. */}
-        {isAndroid && // microcode: iOS Live Activities are removed.
-        (!isSignedIn || !deviceRegistered) &&
+        {(!isSignedIn || !deviceRegistered) &&
         accountLoaded &&
         preferencesLoaded &&
         preferences.liveActivitiesEnabled ? (

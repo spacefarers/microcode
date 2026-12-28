@@ -18,7 +18,7 @@ type UndoNotice = {
 };
 
 const MESSAGES: Record<UndoNotice["action"], string> = {
-  Settled: msg("Archived thread"), // microcode: Settle reads as Archive
+  Settled: msg("Settled thread"),
   Snoozed: msg("Snoozed thread"),
   Unpinned: msg("Unpinned thread"),
 };
@@ -30,8 +30,8 @@ function noticeMessage(action: UndoNotice["action"], count: number): string {
       msg`${plural(
         { count },
         {
-          one: part`Archived ${{ count }} thread`, // microcode
-          other: part`Archived ${{ count }} threads`, // microcode
+          one: part`Settled ${{ count }} thread`,
+          other: part`Settled ${{ count }} threads`,
         },
       )}`,
     );

@@ -1,4 +1,3 @@
-import { isHiddenPrimaryBot } from "@t3tools/shared/fork/threadBots"; // microcode
 import { canShareWithGuest } from "@t3tools/client-runtime/state/guest-share";
 import { threadRuntimeCanArchive } from "@t3tools/client-runtime/state/models";
 import { threadCanChangeProject } from "@t3tools/client-runtime/state/peerLinks";
@@ -70,7 +69,6 @@ import { useThreadSearch } from "../../state/threadList.ts";
 import {
   environmentProjects,
   environmentThreadShells,
-  hiddenPrimaryBotEnvironmentIdsAtom, // microcode
   threadEnvironment,
 } from "../../state/threads.ts";
 import { Icon } from "../../ui/Icon.tsx";
@@ -297,15 +295,7 @@ function OpenCommandPaletteContent() {
   const activeRoute = useAtomValue(activeNavigationRouteAtom);
   const presentations = [...useAtomValue(environmentPresentations.presentationsAtom).values()];
   const projects = useAtomValue(environmentProjects.projectsAtom);
-  const rawThreads = useAtomValue(paletteThreadShellsAtom);
-  const hiddenPrimaryEnvs = useAtomValue(hiddenPrimaryBotEnvironmentIdsAtom); // microcode
-  const threads = useMemo(
-    () =>
-      rawThreads.filter(
-        (thread) => !isHiddenPrimaryBot(thread, hiddenPrimaryEnvs.has(thread.environmentId)),
-      ),
-    [rawThreads, hiddenPrimaryEnvs],
-  ); // microcode
+  const threads = useAtomValue(paletteThreadShellsAtom);
   const draft = useAtomValue(newChatDraftAtom);
   const boringSidebarEnabled = useAtomValue(preferencesAtom, (prefs) =>
     prefs.labsWarningAccepted ? prefs.boringSidebarEnabled : null,
@@ -452,6 +442,13 @@ function OpenCommandPaletteContent() {
         run: () => openAppLink({ kind: "settings", screen: { name: "Environments" } }),
       },
       {
+        key: "scheduledTasks",
+        kind: "action",
+        title: m(msg("Scheduled tasks")),
+        searchTerms: ["schedule", "automations", "recurring"],
+        run: () => openAppLink({ kind: "settings", screen: { name: "ScheduledTasks" } }),
+      },
+      {
         key: "homeWidgets",
         kind: "action",
         title: m(msg("Home Screen widgets")),
@@ -465,7 +462,13 @@ function OpenCommandPaletteContent() {
         searchTerms: ["limits", "accounts", "quota"],
         run: () => openAppLink({ kind: "usage" }),
       },
-      // microcode: Settings → Archive removed with the thread archive
+      {
+        key: "archive",
+        kind: "action",
+        title: m(msg("Archived threads")),
+        searchTerms: ["restore", "history"],
+        run: () => openAppLink({ kind: "settings", screen: { name: "Archive" } }),
+      },
     ];
 
     if (canToggleActiveInspector()) {

@@ -1,9 +1,3 @@
-import {
-  isBotChat,
-  isHiddenPrimaryBot,
-  listBots,
-  botThreadTitle,
-} from "@t3tools/shared/fork/threadBots"; // microcode
 import { useAtomValue } from "@effect/atom-react";
 import type {
   EnvironmentProject,
@@ -21,6 +15,7 @@ import {
   threadListLayoutTime,
   type ProjectFolderDot,
   type ThreadListGroupHeading,
+  type ThreadListProjectFolders,
   type ThreadListThreadRow,
 } from "@t3tools/client-runtime/state/thread-list";
 import { toggleThreadGroupCollapse } from "@t3tools/client-runtime/state/thread-groups";
@@ -53,11 +48,13 @@ import {
   workspaceConnectionStatusPresentation,
 } from "@t3tools/client-runtime/state/workspace";
 import {
+  buildBoringProjectFolderScopes,
   buildHomeProjectScopes,
   homeProjectIconFallbacksByKey,
   resolveHomeProjectFilterScope,
   resolveProjectFolderNewThreadProject,
   sortHomeProjectScopes,
+  toProjectFolderGroups,
   type HomeProjectScope,
 } from "@t3tools/client-runtime/state/home-project-scopes";
 import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
@@ -137,7 +134,6 @@ import { pendingThreadOrderAtom } from "../../state/threadOrder.ts";
 import {
   environmentProjects,
   environmentThreadShells,
-  hiddenPrimaryBotEnvironmentIdsAtom, // microcode
   steadyNavigationThreadShellsAtom,
   staleThreadRowEnvironmentIdsAtom,
   syncingThreadsEnvironmentIdsAtom,
@@ -196,7 +192,6 @@ import {
   type ThreadRowData,
 } from "./ThreadListRow.tsx";
 import { useSafeArea } from "../../ui/safeArea.ts";
-import { useThreadListRefreshControl } from "../../fork/threadListRefresh.ts"; // microcode
 
 type ShelfKind = "working" | "snoozed" | "settled";
 
@@ -632,18 +627,7 @@ function ChatsContent() {
     focused,
   );
   const launching = useAtomValueWhileVisible(launchingChatsAtom, focused);
-  const hiddenPrimaryEnvs = useAtomValueWhileVisible(hiddenPrimaryBotEnvironmentIdsAtom, focused); // microcode
-  const allThreads = useMemo(
-    () =>
-      withLaunchingThreads(shells, launching).filter(
-        (thread) => !isHiddenPrimaryBot(thread, hiddenPrimaryEnvs.has(thread.environmentId)),
-      ),
-    [shells, launching, hiddenPrimaryEnvs],
-  ); // microcode
-  const threads = useMemo(
-    () => (searching ? allThreads : allThreads.filter((thread) => !isBotChat(thread))),
-    [allThreads, searching],
-  );
+  const threads = useMemo(() => withLaunchingThreads(shells, launching), [shells, launching]);
   const activeDraftKey = useAtomValue(newChatDraftAtom, (draft) =>
     inSidebar && selectedSplitDetail?.name === "NewChat" && draft !== null
       ? `${draft.environmentId}:${draft.threadId}`
@@ -686,20 +670,6 @@ function ChatsContent() {
     )
       ? savedFilters.environmentId
       : "all";
-  // microcode: bot conversations lead the same native list, outside its work shelves.
-  const bots = useMemo(
-    () =>
-      searching
-        ? []
-        : listBots(
-            allThreads.filter(
-              (thread) =>
-                isBotChat(thread) &&
-                (environmentFilter === "all" || thread.environmentId === environmentFilter),
-            ),
-          ),
-    [allThreads, searching, environmentFilter],
-  );
   const projectGroupingMode = preferences.projectGroupingMode;
   const projectScopes = useMemo(
     () =>
@@ -726,7 +696,7 @@ function ChatsContent() {
     [projectScopes, threads],
   );
   const projectScope = resolveHomeProjectFilterScope(projectScopes, projects, {
-    selectedProjectKey: null,
+    selectedProjectKey: savedFilters.projectKey,
     projectGroupingMode,
   });
   const projectFilter = projectScope?.key ?? "all";
@@ -829,12 +799,35 @@ function ChatsContent() {
 
   const now = useThreadListNow(threads, focused);
   const layoutTime = threadListLayoutTime({ threads, now, searchQuery: query });
-  const workingShelfEnabled = true; // microcode
-  const boringSidebarEnabled = false; // microcode
+  const workingShelfEnabled = preferences.workingShelfEnabled;
+  const boringSidebarEnabled = preferences.boringSidebarEnabled;
   const activeReorderDisabled = workingShelfEnabled || boringSidebarEnabled;
-  const [, setShowAllFolderKeys] = useState<ReadonlySet<string>>(() => new Set());
-  const projectFolders = null;
-  const folderScopeByKey = useMemo(() => new Map<string, HomeProjectScope>(), []);
+  const [showAllFolderKeys, setShowAllFolderKeys] = useState<ReadonlySet<string>>(() => new Set());
+  const { projectFolders, folderScopeByKey } = useMemo(() => {
+    if (!boringSidebarEnabled) {
+      return { projectFolders: null, folderScopeByKey: new Map<string, HomeProjectScope>() };
+    }
+    const scopes = buildBoringProjectFolderScopes({
+      projectScopes,
+      threads,
+      filterScope: projectScope,
+    });
+    return {
+      folderScopeByKey: new Map(scopes.map((scope) => [scope.key, scope] as const)),
+      projectFolders: {
+        groups: toProjectFolderGroups(scopes, projectScope !== null),
+        collapsedKeys: new Set(preferences.threadListCollapsedProjectFolders),
+        showAllKeys: showAllFolderKeys,
+      } satisfies ThreadListProjectFolders,
+    };
+  }, [
+    boringSidebarEnabled,
+    projectScopes,
+    threads,
+    projectScope,
+    preferences.threadListCollapsedProjectFolders,
+    showAllFolderKeys,
+  ]);
   // A thread can stop working when the threads change, or when its exit grace expires.
   const inboxVersion = useSyncExternalStoreWhileVisible(
     threadListInboxReturns.subscribe,
@@ -882,6 +875,7 @@ function ChatsContent() {
     layoutTime,
   ]);
   const {
+    threadListWorkingShelfExpanded: workingShelfExpanded,
     threadListSnoozedShelfExpanded: snoozedShelfExpanded,
     threadListSettledShelfExpanded: settledShelfExpanded,
     threadListToggledGroups,
@@ -922,7 +916,6 @@ function ChatsContent() {
       ),
     [countUnloadedSettled, threads, olderSettledScopes],
   );
-  const workingShelfExpanded = true; // microcode
   const layout = useMemo(
     () =>
       buildThreadListItems({
@@ -993,27 +986,14 @@ function ChatsContent() {
   }, [allPendingTasks, environmentFilter, projectRefs, searchQuery]);
   const snoozeLabelNow = `${now.slice(0, 16)}:00.000Z`;
   const items = useMemo(
-    () => [
-      ...buildThreadListRowItems({
-        items: bots.map(({ main }) => ({
-          thread: { ...main, title: botThreadTitle(main) },
-          variant: "card" as const,
-          pinned: false,
-          snoozed: false,
-          wokeAt: null,
-          isLast: false,
-        })),
-        pendingTasks: [],
-        resolve: m,
-      }),
-      ...buildThreadListRowItems({
+    () =>
+      buildThreadListRowItems({
         items: layout.items,
         pendingTasks,
         projectFolders: layout.projectFolders,
         workingCount: layout.workingCount,
         workingShelfExpanded,
         workingShelfHeaderIndex: layout.workingShelfHeaderIndex,
-        workingShelfEndIndex: layout.workingShelfEndIndex, // microcode
         snoozedCount: layout.snoozedCount,
         snoozedShelfExpanded,
         snoozedShelfHeaderIndex: layout.snoozedShelfHeaderIndex,
@@ -1026,9 +1006,7 @@ function ChatsContent() {
         groupHeadings: layout.groupHeadings,
         resolve: m,
       }),
-    ],
     [
-      bots,
       layout,
       pendingTasks,
       workingShelfExpanded,
@@ -1376,7 +1354,6 @@ function ChatsContent() {
   useLayoutEffect(() => spacing?.subscribe(), [spacing]);
   const gap = spacing === null ? 0 : shelfGap;
   const renderers = spacing?.renderers ?? chatRenderers;
-  const refreshControl = useThreadListRefreshControl(); // microcode
   const chatsList = useMemo(
     () => (
       <List
@@ -1389,18 +1366,10 @@ function ChatsContent() {
           top: 0,
           bottom: listBottomPadding,
         }}
-        refreshControl={refreshControl} // microcode
         layout={{ flex: 1 }}
       />
     ),
-    [
-      rows,
-      renderers,
-      horizontalInsets.left,
-      horizontalInsets.right,
-      listBottomPadding,
-      refreshControl,
-    ],
+    [rows, renderers, horizontalInsets.left, horizontalInsets.right, listBottomPadding],
   );
 
   const hasAnyThreads =
@@ -1556,9 +1525,7 @@ function ChatsContent() {
     }
     const next: ListItem<Rows>[] = [...chips, ...listRows];
     if (gap > 0) {
-      const firstShelf = next.findIndex(
-        (row) => row.type === "shelf" && row.key !== "list-working-shelf", // microcode: Working lists first
-      );
+      const firstShelf = next.findIndex((row) => row.type === "shelf");
       if (firstShelf >= 0) {
         next.splice(firstShelf, 0, { type: "shelfGap", key: "shelf-gap", height: gap, data: null });
       }

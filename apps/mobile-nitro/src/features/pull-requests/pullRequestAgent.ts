@@ -219,7 +219,7 @@ export function usePullRequestAgent(params: PullRequestParams, pr: PullRequestDe
             title: thread.archivedAt
               ? mNow(msg`${{ title }} · Archived`)
               : thread.settled
-                ? mNow(msg`${{ title }} · Archived`) // microcode: Settle reads as Archive
+                ? mNow(msg`${{ title }} · Settled`)
                 : title,
           };
         }),

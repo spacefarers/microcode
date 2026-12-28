@@ -1,4 +1,3 @@
-import { isHiddenPrimaryBot } from "@t3tools/shared/fork/threadBots"; // microcode
 import { runAtomCommand, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { EnvironmentId, ProjectId, ScheduledTaskId, ThreadId } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
@@ -20,7 +19,6 @@ import {
   environmentProjects,
   environmentThreadDetails,
   environmentThreadShells,
-  hiddenPrimaryBotEnvironmentIdsAtom, // microcode
   sendMessage,
 } from "../../state/threads.ts";
 import { buildIntentCatalog, type IntentCatalogSource } from "./intentCatalog.ts";
@@ -31,17 +29,21 @@ type ThreadRef = { readonly environmentId: EnvironmentId; readonly threadId: Thr
 
 const catalogSourceAtom = Atom.make((get): IntentCatalogSource => {
   const labels = new Map<EnvironmentId, string>();
+  const scheduledTasks: Array<IntentCatalogSource["scheduledTasks"][number]> = [];
   for (const [environmentId, presentation] of get(environmentPresentations.presentationsAtom)) {
     labels.set(environmentId, presentation.entry.target.label);
+    if (presentation.connection.phase !== "connected") continue;
+    const tasks = get(serverEnvironment.scheduledTasksLive({ environmentId, input: {} }));
+    if (!AsyncResult.isSuccess(tasks)) continue;
+    for (const task of tasks.value.tasks) {
+      scheduledTasks.push({ environmentId, id: task.id, title: task.title });
+    }
   }
-  const hiddenPrimaryEnvs = get(hiddenPrimaryBotEnvironmentIdsAtom); // microcode
   return {
     labels,
-    threads: get(environmentThreadShells.threadShellsAtom).filter(
-      (thread) => !isHiddenPrimaryBot(thread, hiddenPrimaryEnvs.has(thread.environmentId)),
-    ), // microcode
+    threads: get(environmentThreadShells.threadShellsAtom),
     projects: get(environmentProjects.projectsAtom),
-    scheduledTasks: [], // microcode: agents wake themselves, so there is no task to run
+    scheduledTasks,
   };
 }).pipe(Atom.withLabel("nitro:intent-catalog-source"));
 

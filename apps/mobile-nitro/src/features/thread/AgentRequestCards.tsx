@@ -366,7 +366,7 @@ function PendingSecretRequest(props: {
   );
 }
 
-const FEEDBACK_TITLE = msg("Feedback report"); // microcode: reports stay local
+const FEEDBACK_TITLE = msg("Feedback for the T3 team");
 
 function FeedbackRequestCard(props: {
   readonly environmentId: EnvironmentId;
@@ -448,12 +448,12 @@ function PendingFeedbackRequest(props: {
     <Card>
       <View layout={{ gap: 4 }}>
         <Text fontSize={16} fontWeight="bold" color={theme.foreground}>
-          {m(msg("Save this report on this machine?")) /* microcode */}
+          {m(msg("Send this report to the T3 team?"))}
         </Text>
         <RequestNote>
           {m(
             msg(
-              "Reports are never sent anywhere. Nothing is saved unless you tap Save.", // microcode
+              "This is everything that leaves your machine. Nothing is sent unless you tap Send.",
             ),
           )}
         </RequestNote>
@@ -478,22 +478,18 @@ function PendingFeedbackRequest(props: {
         <RequestError message={error} />
       ) : !canAnswer ? (
         <RequestNote>
-          {
-            m(
-              msg("Only someone who can run agents on this machine can save or decline it."),
-            ) /* microcode */
-          }
+          {m(msg("Only someone who can run agents on this machine can send or decline it."))}
         </RequestNote>
       ) : null}
       <Button
-        label={m(msg("Save")) /* microcode */}
+        label={m(msg("Send"))}
         tone="primary"
         fullWidth
         disabled={disabled}
         onPress={() => void send("send")}
       />
       <Button
-        label={m(msg("Don't save")) /* microcode */}
+        label={m(msg("Don't send"))}
         tone="text"
         fullWidth
         disabled={disabled}

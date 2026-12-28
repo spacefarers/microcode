@@ -1,7 +1,5 @@
 import { promptLinkSearchFromQuery } from "../features/prompt-links/prompt-link-model.ts";
 import type { SourceControlProviderKind } from "@t3tools/contracts";
-import { DEFAULT_HOSTED_APP_URL } from "@t3tools/shared/connectAuth"; // microcode
-import { URL_SCHEME, URL_SCHEME_DEV, URL_SCHEME_PREVIEW } from "@t3tools/shared/productIdentity"; // microcode
 
 import type { ServerSettingsPage, SettingsRoutes } from "../routes.ts";
 
@@ -119,19 +117,9 @@ export type SettingsLinkScreen =
       >;
     };
 
-/** Custom schemes (`t3nitro`, `t3nitro-dev`, `microcode`, `microcode-dev`, `microcode-preview`) and hosted universal links. */
-// microcode: Microcode's schemes and hosted origin instead of T3 Code's.
-const APP_SCHEME = new RegExp(
-  `^(?:t3nitro(?:-dev)?|${[URL_SCHEME, URL_SCHEME_DEV, URL_SCHEME_PREVIEW].join("|")}):\\/*`,
-  "i",
-);
-const HOSTED_APP_ORIGIN = DEFAULT_HOSTED_APP_URL.replace(/\/+$/, "").toLowerCase();
-/** The path after the hosted origin, or `null` when `href` is not a hosted universal link. */
-function hostedLinkRest(href: string): string | null {
-  if (!href.toLowerCase().startsWith(HOSTED_APP_ORIGIN)) return null;
-  const rest = href.slice(HOSTED_APP_ORIGIN.length);
-  return rest === "" || /^[/?#]/.test(rest) ? rest.replace(/^\//, "") : null;
-}
+/** Custom schemes (`t3nitro`, `t3nitro-dev`, `t3code`, `t3code-dev`, `t3code-preview`) and hosted universal links. */
+const APP_SCHEME = /^(?:t3nitro(?:-dev)?|t3code(?:-dev|-preview)?):\/*/i;
+const HOSTED_UNIVERSAL_LINK = /^https:\/\/app\.t3\.codes(?:\/|$|\?|#)/i;
 const IGNORED_LIFECYCLE_LINK =
   /:\/\/(?:expo-development-client|expo-sharing|incoming-share)(?:\/|$|\?|#)/i;
 
@@ -157,7 +145,7 @@ const SETTINGS_PAGES: Readonly<Record<string, SettingsLinkScreen>> = {
   "source-control": { name: "ServerSettings", page: "source-control" },
   worktrees: { name: "ServerSettings", page: "worktrees" },
   maintenance: { name: "ServerSettings", page: "maintenance" },
-  "scheduled-tasks": { name: "ServerSettings", page: "threads" }, // microcode: agents wake themselves
+  "scheduled-tasks": { name: "ScheduledTasks" },
   "home-widgets": { name: "HomeWidgets" },
   project: { name: "Projects" },
   about: { name: "About" },
@@ -166,7 +154,7 @@ const SETTINGS_PAGES: Readonly<Record<string, SettingsLinkScreen>> = {
   "open-source-licenses": { name: "Licenses" },
   legal: { name: "Legal" },
   labs: { name: "Labs" },
-  archive: { name: "ServerSettings", page: "threads" }, // microcode: thread archive removed
+  archive: { name: "Archive" },
 };
 
 function decode(segment: string | undefined): string | null {
@@ -194,7 +182,7 @@ function withHost<A extends object>(link: A, host: string | null): A & { readonl
 }
 
 /**
- * The screen `href` opens: a `t3nitro://`, `microcode://`, or hosted app URL, or an
+ * The screen `href` opens: a `t3nitro://`, `t3code://`, or `https://app.t3.codes/...` URL, or an
  * app path such as a notification's `/threads/<environmentId>/<threadId>`. `null` for unsupported URLs.
  */
 export function parseAppLink(href: string): AppLink | null {
@@ -203,11 +191,10 @@ export function parseAppLink(href: string): AppLink | null {
   if (IGNORED_LIFECYCLE_LINK.test(routeOnly)) return null;
 
   let rest: string;
-  const hostedRest = hostedLinkRest(trimmed); // microcode
   if (APP_SCHEME.test(trimmed)) {
     rest = trimmed.replace(APP_SCHEME, "");
-  } else if (hostedRest !== null) {
-    rest = hostedRest; // microcode
+  } else if (HOSTED_UNIVERSAL_LINK.test(trimmed)) {
+    rest = trimmed.replace(/^https:\/\/app\.t3\.codes\/?/i, "");
   } else if (trimmed.startsWith("/") && !trimmed.startsWith("//")) {
     rest = trimmed.slice(1);
   } else {
@@ -347,8 +334,13 @@ export function parseAppLink(href: string): AppLink | null {
         segments[2] === "new" &&
         segments.length === 3
       ) {
-        // microcode: agents wake themselves; there is no task to create
-        return { kind: "settings", screen: { name: "ServerSettings", page: "threads" } };
+        const environmentId = query.get("environmentId")?.trim();
+        return {
+          kind: "settings",
+          screen: environmentId
+            ? { name: "ScheduledTaskNew", environmentId }
+            : { name: "ScheduledTaskNew" },
+        };
       }
       const page = segments[0] === "connections" ? "environment-new" : (segments[1] ?? "");
       // An own-key check, or `settings/constructor` would open a page named after Object's.

@@ -31,6 +31,11 @@ struct T3AppShortcuts: AppShortcutsProvider {
       shortTitle: "Check Agents",
       systemImageName: "circle.dashed"
     )
-    // microcode: no "Run Task"; agents wake themselves
+    AppShortcut(
+      intent: RunScheduledTaskIntent(),
+      phrases: ["Run \(\.$task) in \(.applicationName)"],
+      shortTitle: "Run Task",
+      systemImageName: "clock"
+    )
   }
 }

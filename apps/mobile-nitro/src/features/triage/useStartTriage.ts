@@ -1,5 +1,4 @@
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import { CLI_COMMAND as PRODUCT_CLI_COMMAND } from "@t3tools/shared/productIdentity"; // microcode
 import {
   isAtomCommandInterrupted,
   runAtomCommand,
@@ -19,7 +18,7 @@ import { appAtomRegistry } from "../../state/registry.ts";
 import { serverEnvironment } from "../../state/server.ts";
 import { copyText, showAlert } from "../../ui/uikit.ts";
 
-const CLI_COMMAND = `${PRODUCT_CLI_COMMAND} triage`; // microcode: no npm package
+const CLI_COMMAND = "npx t3 triage";
 
 function nitroClientMetadata(): AuthClientPresentationMetadata {
   const build = t3Platform().getAppBuild();
