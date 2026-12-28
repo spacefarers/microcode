@@ -39,7 +39,12 @@ export function threadNotificationTag(environmentId: EnvironmentId, threadId: Th
 let originalFavicon: HTMLLinkElement | undefined;
 let badgeFavicon: HTMLLinkElement | undefined;
 
-export function setNotificationBadge(count: number) {
+const badgeCounts = new Map<string, number>(); // microcode
+
+// microcode: threads and the teammate count their own, and the badge shows both
+export function setNotificationBadge(own: number, source: "threads" | "teammate" = "threads") {
+  badgeCounts.set(source, own);
+  const count = [...badgeCounts.values()].reduce((sum, one) => sum + one, 0);
   const bridge = window.desktopBridge;
   let image: string | null = null;
   if (count > 0 && (!bridge || bridge.getClientPlatform() === "win32")) {
