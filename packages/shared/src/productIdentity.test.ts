@@ -33,12 +33,11 @@ describe("productIdentity", () => {
     );
   });
 
-  it("keeps the iOS widgets' inlined deep-link scheme in step", () => {
-    for (const widget of ["AgentActivity.tsx", "AgentActivityWidget.tsx"]) {
-      const source = read(`apps/mobile/src/widgets/${widget}`);
-      assert.include(source, `\`${URL_SCHEME}://`);
-      assert.notInclude(source, "`t3code://");
-    }
+  it("keeps the iOS widget's inlined deep-link scheme in step", () => {
+    // AgentActivity.tsx is type-only after iOS Live Activities were removed.
+    const source = read("apps/mobile/src/widgets/AgentActivityWidget.tsx");
+    assert.include(source, `\`${URL_SCHEME}://`);
+    assert.notInclude(source, "`t3code://");
   });
 
   it("keeps Android notifications' inlined fallback scheme in step", () => {
