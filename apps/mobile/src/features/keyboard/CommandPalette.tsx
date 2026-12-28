@@ -1,5 +1,3 @@
-import { isHiddenPrimaryBot } from "@t3tools/shared/fork/threadBots"; // microcode
-import { hiddenPrimaryBotEnvironmentIdsAtom } from "../../fork/botThreads"; // microcode
 import { LegendList, type LegendListRef } from "@legendapp/list/react-native";
 import { useAtomValue } from "@effect/atom-react";
 import { uuidv4 } from "../../lib/uuid";
@@ -255,15 +253,7 @@ export function CommandPalette(props: {
   const runCommand = props.onCommand;
   const projects = useProjects();
   const sidebarOrderedProjects = useProjectsInSidebarOrder(projects);
-  const rawThreads = usePaletteThreadShells();
-  const hiddenPrimaryEnvs = useAtomValue(hiddenPrimaryBotEnvironmentIdsAtom); // microcode
-  const threads = useMemo(
-    () =>
-      rawThreads.filter(
-        (thread) => !isHiddenPrimaryBot(thread, hiddenPrimaryEnvs.has(thread.environmentId)),
-      ),
-    [rawThreads, hiddenPrimaryEnvs],
-  ); // microcode
+  const threads = usePaletteThreadShells();
   const activeThreadRef = parseActiveThreadPath(props.pathname);
   const activeThread = useQuietThreadShell(activeThreadRef);
   const visitThread = useAtomCommand(threadEnvironment.visit, { reportFailure: false });

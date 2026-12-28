@@ -2,7 +2,6 @@ import {
   DEFAULT_WAKE_CHECK_MINUTES,
   MAX_WAKE_AT_DAYS,
   MAX_WAKE_DAYS,
-  type MessageId,
   ScheduledTaskId,
   ScheduledTaskSchedule,
   ThreadId,
@@ -55,12 +54,6 @@ export const threadWakeId = (threadId: ThreadId) => ScheduledTaskId.make(threadW
 export const threadWakeOf = (schedule: ScheduledTaskSchedule): ThreadWake | undefined =>
   schedule.type === "once" ? schedule.wake : undefined;
 
-/** Files a wake with the messages it is about, so what the bot finds is answered there. */
-export const wakeChat = (schedule: ScheduledTaskSchedule) => {
-  const replyTo = threadWakeOf(schedule)?.replyTo;
-  return replyTo === undefined ? {} : { chat: { replyTo } };
-};
-
 /** Checks cost no tokens but still slow down, up to an hour apart, while they print the same. */
 export const checkDelayMinutes = (everyMinutes: number, quiet: number) =>
   Math.min(
@@ -91,7 +84,7 @@ const RETRY_NOTE =
 
 const REMINDER_LEAD = "Your last turn ended without a next wake, so nothing would wake you again.";
 
-export const reminderPrompt = (note: string) =>
+const reminderPrompt = (note: string) =>
   [
     REMINDER_LEAD,
     wakeNoteLine(note),
@@ -111,14 +104,12 @@ export interface ArmWakeInput {
     "projectId" | "modelSelection" | "runtimeMode" | "interactionMode"
   > & { readonly id: ThreadId };
   readonly wake: WakeMeInput;
-  readonly replyTo?: MessageId | undefined;
 }
 
 /** What stays the same when the server wakes an agent again for the same wait. */
-const sameWait = ({ note, quiet, replyTo }: ThreadWake) => ({
+const sameWait = ({ note, quiet }: ThreadWake) => ({
   note,
   quiet,
-  ...(replyTo === undefined ? {} : { replyTo }),
 });
 
 /** Threads whose agent sleeps until its next wake. Archiving one by itself would hide a job that goes on. */
@@ -276,7 +267,7 @@ export const makeThreadWakes = <E>(services: {
   });
 
   const arm = Effect.fn("ThreadWakes.arm")(function* (
-    { thread, wake, replyTo }: ArmWakeInput,
+    { thread, wake }: ArmWakeInput,
     service: {
       readonly existing: ScheduledTask | null;
       readonly upsert: (input: ScheduledTaskUpsertInput) => Effect.Effect<unknown, E>;
@@ -316,7 +307,7 @@ export const makeThreadWakes = <E>(services: {
     }
     const runAtIso = DateTime.formatIso(DateTime.makeUnsafe(runAt));
     const next: ThreadWake = {
-      ...sameWait({ note, quiet, replyTo }),
+      ...sameWait({ note, quiet }),
       ...(wake.check === undefined || first === undefined
         ? {}
         : {

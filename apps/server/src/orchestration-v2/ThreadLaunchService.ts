@@ -101,6 +101,7 @@ export interface ThreadLaunchInitialMessage {
   readonly messageId?: MessageId;
   readonly scheduledTaskId?: ScheduledTaskId;
   readonly senderThreadId?: ThreadId;
+  readonly notifySenderOnCompletion?: true; // microcode
   readonly linkedSender?: OrchestrationV2LinkedSender;
   readonly text: string;
   readonly attachments: ReadonlyArray<ChatAttachment>;
@@ -126,6 +127,9 @@ export interface ThreadLaunchInput {
   readonly toolOverrides?: ThreadToolOverrides;
   /** The group a new thread starts in. */
   readonly group?: ThreadGroup;
+  /** microcode: optional standing custom instructions for the new thread. */
+  readonly customInstructions?: string | null;
+  readonly customInstructionsUpdatedBy?: "user" | "agent";
   readonly workspaceStrategy: ThreadLaunchWorkspaceStrategy;
   readonly initialMessage?: ThreadLaunchInitialMessage;
   readonly importedNativeThread?: {
@@ -1671,6 +1675,9 @@ const make = Effect.gen(function* () {
               ...(input.initialMessage.senderThreadId === undefined
                 ? {}
                 : { senderThreadId: input.initialMessage.senderThreadId }),
+              ...(input.initialMessage.notifySenderOnCompletion === true
+                ? { notifySenderOnCompletion: true as const }
+                : {}), // microcode
               ...(input.initialMessage.linkedSender === undefined
                 ? {}
                 : { linkedSender: input.initialMessage.linkedSender }),
@@ -1706,6 +1713,12 @@ const make = Effect.gen(function* () {
                 : { reviewPullRequest: input.reviewPullRequest }),
               ...(input.toolOverrides === undefined ? {} : { toolOverrides: input.toolOverrides }),
               ...(input.group === undefined ? {} : { group: input.group }),
+              ...(input.customInstructions === undefined
+                ? {}
+                : { customInstructions: input.customInstructions }), // microcode
+              ...(input.customInstructionsUpdatedBy === undefined
+                ? {}
+                : { customInstructionsUpdatedBy: input.customInstructionsUpdatedBy }), // microcode
               ...(input.importedNativeThread === undefined
                 ? {}
                 : { importedNativeThread: input.importedNativeThread }),

@@ -1,5 +1,3 @@
-import { isNotificationTap } from "../../fork/botNotifications"; // microcode
-
 function dataFromNotificationResponse(response: unknown): Record<string, unknown> | null {
   if (typeof response !== "object" || response === null) {
     return null;
@@ -33,9 +31,7 @@ function identifierFromNotificationResponse(response: unknown): string | null {
     return null;
   }
   const identifier = (request as { readonly identifier?: unknown }).identifier;
-  // microcode: a push that replaces an earlier one keeps its identifier, so the date tells them apart
-  const { date } = notification as { readonly date?: unknown };
-  return typeof identifier === "string" ? `${identifier}@${String(date)}` : null;
+  return typeof identifier === "string" ? identifier : null;
 }
 
 function encodeThreadDeepLink(input: {
@@ -78,9 +74,11 @@ function normalizeThreadDeepLink(value: string): string | null {
 }
 
 export function threadDeepLinkOnScreen(pathname: string): string | null {
-  // microcode: a path can carry a query, and leaves the colons of an id as they are; a push encodes them
-  const match = /^\/threads\/[^/?#]+\/[^/?#]+(?=[/?#]|$)/.exec(pathname);
-  return match && normalizeThreadDeepLink(match[0]);
+  const match = /^\/threads\/([^/]+)\/([^/]+)(?:\/|$)/.exec(pathname);
+  if (!match?.[1] || !match[2]) {
+    return null;
+  }
+  return `/threads/${match[1]}/${match[2]}`;
 }
 
 export function extractAgentNotificationDeepLink(response: unknown): string | null {
@@ -106,7 +104,6 @@ export function routeAgentNotificationResponseOnce(input: {
   readonly response: unknown;
   readonly navigate: (deepLink: string) => void;
 }): void {
-  if (!isNotificationTap(input.response)) return; // microcode
   const responseId = identifierFromNotificationResponse(input.response);
   if (responseId && input.handledResponseIds.has(responseId)) {
     return;

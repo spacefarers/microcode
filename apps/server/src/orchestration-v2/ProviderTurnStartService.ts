@@ -45,8 +45,6 @@ import * as Semaphore from "effect/Semaphore";
 import * as Struct from "effect/Struct";
 import * as EffectAcpErrors from "effect-acp/errors";
 
-import { withChatNote } from "../fork/botChatNote.ts"; // microcode
-import { withOpenQuestions } from "../fork/openQuestionsNote.ts"; // microcode
 import * as ServerConfig from "../config.ts";
 import {
   CLAUDE_PROVIDER,
@@ -1868,14 +1866,7 @@ export const layer: Layer.Layer<
       // Part of the user text, so every way a turn starts carries it, after the user's own words.
       const userText =
         run.outputSchema === undefined || goalCommand || isProviderCommand(providerMessage)
-          ? // microcode: names a bot's open questions and the message's place in its conversation
-            yield* withChatNote(
-              projectionStore,
-              withOpenQuestions(promptText, providerMessage, projection.thread.group),
-              providerMessage,
-              projection.thread,
-              resolvedRuntimePolicy.bot?.chat === true,
-            )
+          ? promptText
           : `${promptText}\n\n${outputInstructions(run.outputSchema)}`;
       // A scheduled side session can leave the last visible answer outside the conversation we resume.
       // An undelivered send stays in the retry handoff until a prompt reaches the provider.

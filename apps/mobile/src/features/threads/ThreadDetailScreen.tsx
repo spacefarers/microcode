@@ -15,17 +15,6 @@ import { AsyncResult, Atom } from "effect/reactivity";
 import * as Dialog from "../../components/ui/Dialog";
 import { useThreadWake } from "../../fork/useThreadWake"; // microcode
 import { startForegroundInterval } from "../../fork/foregroundInterval"; // microcode
-import {
-  BotChatContext,
-  contentOfChat,
-  useBotChatRows,
-  useIsBotChat,
-  useMayLookBack,
-  withoutShownQuestion,
-} from "../../fork/BotChat"; // microcode
-import { useEarlierBotQuestions } from "../../fork/botQuestions"; // microcode
-import { OpenSecretCards } from "../../fork/BotSecretCards"; // microcode
-import { useOpenSecretCards } from "../../fork/useOpenSecretCards"; // microcode
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { mobilePreferencesAtom } from "../../state/preferences";
 import { parseThreadKey, threadKey } from "@t3tools/client-runtime/state/entities";
@@ -521,9 +510,7 @@ function ThreadTimelineFeed(
     !projectedMessages?.some((message) => message.id === pendingCreationMessage.messageId)
       ? [pendingThreadCreationMessage(pendingCreationMessage)]
       : [];
-  // microcode: a bot's conversation shows what was said
-  const { rows, chat } = useBotChatRows(feedProps.detailRef, timelineVisibleTurnItems);
-  const baseFeed = buildThreadFeed(rows, {
+  const baseFeed = buildThreadFeed(timelineVisibleTurnItems, {
     anchoredMessages: pendingCreation,
     attempts: structure?.projection.attempts,
     nodes: structure?.projection.nodes,
@@ -542,32 +529,7 @@ function ThreadTimelineFeed(
     pendingAcknowledgments,
     pendingCreation.length > 0 ? pendingCreationMessage : null,
   );
-  // microcode: a list of its own, which opens at the end, for each way to show the thread
-  return (
-    <BotChatContext value={chat}>
-      <ThreadFeed
-        key={chat === null ? "thread" : "chat"}
-        {...feedProps}
-        feed={feed}
-        {...(chat === null
-          ? {}
-          : {
-              conversation: true,
-              toolCallVisibility: "showAll" as const,
-              latestRun: null,
-              activeWorkStartedAt: null,
-              runlessWorkActive: false,
-              onOpenAgents: undefined,
-              statusLines: withoutShownQuestion(feedProps.statusLines, rows),
-              contentPresentation: contentOfChat(
-                feedProps.contentPresentation,
-                rows,
-                feedProps.historyControls,
-              ),
-            })}
-      />
-    </BotChatContext>
-  );
+  return <ThreadFeed {...feedProps} feed={feed} />;
 }
 
 // Anchors, the submitted message, follow state and pending scrolls belong to
@@ -1000,24 +962,9 @@ function ThreadDetailBody(
     };
   })();
   const wakeLine = useThreadWake(props.environmentId, props.selectedThread.id, lifecycleNow); // microcode
-  // microcode: a bot's open questions that are not its last message, and its open secret cards
-  const isBotChat = useIsBotChat(props.selectedThreadDetailRef);
-  const questionLines = useEarlierBotQuestions(
-    props.environmentId,
-    props.selectedThread.id,
-    props.selectedThreadDetailRef,
-    isBotChat,
-    props.queuedMessages, // microcode
-  );
-  const secretCards = useOpenSecretCards(props.environmentId, props.selectedThread.id);
-  // microcode: wakeLine and questionLines
-  const statusLines = [userActionLine, wakeLine, ...questionLines, lifecycleLine].filter(
-    (line) => line !== null,
-  );
+  const statusLines = [userActionLine, wakeLine, lifecycleLine].filter((line) => line !== null);
   // The turn still names an archived child; the agents sheet leaves it out.
-  // microcode: moved here, since a bot's conversation shows no work
-  const agentsSegment =
-    hasSubagents && !isBotChat ? resolveSubagentPillSegment(turnSubagents, messages) : null;
+  const agentsSegment = hasSubagents ? resolveSubagentPillSegment(turnSubagents, messages) : null;
   const goalPresentation =
     props.selectedThread.goal !== null && contentPresentationKind === "ready"
       ? presentProviderGoal(props.selectedThread.goal, props.activeThreadBusy, messages)
@@ -1181,12 +1128,10 @@ function ThreadDetailBody(
     (historyForJump.hasMoreHistory ||
       historyForJump.gaps.length > 0 ||
       historyForJump.hasDeferredTurnWork);
-  // microcode: a bot's new message may still be on its way
-  const mayLookBack = useMayLookBack(props.selectedThreadDetailRef, jumpMessageId);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- requests earlier history from the server until the jump target message loads, or ends the jump
   useEffect(() => {
     if (jumpMessageId === null || jumpMessageLoaded || contentPresentationKind !== "ready") return;
-    if (historyForJump?.loading || !mayLookBack) return; // microcode: mayLookBack
+    if (historyForJump?.loading) return;
     if (!jumpHistoryUnloaded || historyForJump?.error !== null) {
       finishThreadMessageJump(selectedThreadKey);
       return;
@@ -1194,7 +1139,6 @@ function ThreadDetailBody(
     loadEarlierForJump();
   }, [
     contentPresentationKind,
-    mayLookBack, // microcode
     historyForJump?.error,
     historyForJump?.loading,
     jumpHistoryUnloaded,
@@ -1889,23 +1833,9 @@ function ThreadDetailBody(
       : undefined,
     pendingHandoff: props.pendingHandoff,
     statusLines,
-    // microcode: also a bot's open secret cards
-    footer:
-      props.missingWorkspace || secretCards.length > 0 ? (
-        <>
-          <OpenSecretCards
-            environmentId={props.environmentId}
-            cards={secretCards}
-            iconColor={themeVariables["--color-icon-subtle"]}
-          />
-          {props.missingWorkspace ? (
-            <MissingWorkspaceCard
-              thread={props.selectedThread}
-              workspace={props.missingWorkspace}
-            />
-          ) : null}
-        </>
-      ) : null,
+    footer: props.missingWorkspace ? (
+      <MissingWorkspaceCard thread={props.selectedThread} workspace={props.missingWorkspace} />
+    ) : null,
     worktreeSetup: props.worktreeSetup,
     preparingWorktree:
       props.creationState?.kind === "preparing" &&

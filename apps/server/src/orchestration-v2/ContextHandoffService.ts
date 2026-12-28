@@ -1,4 +1,3 @@
-import { isKeptFromAgent } from "@t3tools/shared/fork/botChat"; // microcode
 import {
   type OrchestrationV2AppThread,
   OrchestrationV2ContextHandoff,
@@ -230,7 +229,13 @@ export const readForkHistoryItems = Effect.fn(
 });
 
 function summarizeDeltaItem(item: OrchestrationV2TurnItem): string | null {
-  if (isKeptFromAgent(item)) return null; // microcode
+  // microcode: skip mirrored/deleted legacy bot-chat rows in context handoffs
+  if (
+    (item.type === "user_message" || item.type === "assistant_message") &&
+    (item.chat?.mirrored === true || item.chat?.deletedAt !== undefined)
+  ) {
+    return null;
+  }
   switch (item.type) {
     case "user_message":
       return `- User: ${compactText(item.text)}`;
@@ -369,7 +374,13 @@ export const isSideChatContextHandoff = (handoff: OrchestrationV2ContextHandoff)
 
 function makeLegacyImportSummary(items: ReadonlyArray<OrchestrationV2TurnItem>): string {
   const sections = items.flatMap((item) => {
-    if (isKeptFromAgent(item)) return []; // microcode
+    // microcode: skip mirrored/deleted legacy bot-chat rows in context handoffs
+    if (
+      (item.type === "user_message" || item.type === "assistant_message") &&
+      (item.chat?.mirrored === true || item.chat?.deletedAt !== undefined)
+    ) {
+      return [];
+    }
     switch (item.type) {
       case "user_message":
         return [{ label: "User", body: item.text }];

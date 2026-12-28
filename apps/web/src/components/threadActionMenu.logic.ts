@@ -3,18 +3,13 @@ import type { SnoozePreset } from "@t3tools/client-runtime/state/thread-settled"
 import { mSource, msg } from "gt-react";
 
 import type { MessageResolver } from "../i18n/messages";
-import { BOT_MOVE_MENU_PREFIX } from "@t3tools/shared/fork/botMoves"; // microcode
 
 export type ThreadActionMenuId =
   | "find"
   | "popout"
   | "new-thread-on-branch"
   | "turn-into-project"
-  | "bot" // microcode
-  | "bot-instructions" // microcode
-  | "bot-activity" // microcode
-  | "bot-move" // microcode
-  | `${typeof BOT_MOVE_MENU_PREFIX}${string}` // microcode
+  | "instructions" // microcode
   | "project-settings"
   | "pin"
   | "unpin"
@@ -146,14 +141,8 @@ export interface ThreadActionMenuState {
   readonly canMoveWorkspace?: boolean;
   /** A No project thread with its own folder, on a server that can promote it. */
   readonly canTurnIntoProject?: boolean;
-  /** microcode: whether the thread lists under a bot. */
-  readonly isBot?: boolean;
-  /** microcode: the conversation a bot runs from, not a thread it started. */
-  readonly isBotMain?: boolean;
-  /** microcode: the bots the thread can move under. */
-  readonly botTargets?: ReadonlyArray<{ readonly id: string; readonly name: string }>;
-  /** microcode: its conversation shows the work behind it. */
-  readonly botActivity?: boolean;
+  /** microcode: whether the thread has standing custom instructions set. */
+  readonly hasCustomInstructions?: boolean;
   /** Only for the open thread's menu: elsewhere these shortcuts would act on another thread. */
   readonly shortcutLabel?: (command: KeybindingCommand) => string | null;
 }
@@ -178,7 +167,6 @@ export type SidebarThreadMenuState = Omit<
 export function threadActionRequiresOperate(action: ThreadActionMenuId): boolean {
   return ![
     "find",
-    "bot-activity", // microcode
     "organize",
     "hand-off",
     "popout",
@@ -220,46 +208,18 @@ export function isThreadTriageAction(action: string): boolean {
   );
 }
 
-// microcode
-function botMenuItems(
-  state: Pick<ThreadActionMenuState, "isBot" | "isBotMain" | "botTargets" | "botActivity">,
+// microcode: per-thread standing instructions action shown alongside Rename
+function instructionsMenuItem(
+  state: Pick<ThreadActionMenuState, "hasCustomInstructions">,
   resolve: MessageResolver,
-): ContextMenuItem<ThreadActionMenuId>[] {
-  if (state.isBot === undefined) return [];
-  return [
-    ...(state.isBotMain
-      ? [
-          {
-            id: "bot-instructions" as const,
-            label: resolve(msg("Bot instructions")),
-            icon: "bot",
-          },
-          {
-            id: "bot-activity" as const,
-            label: resolve(state.botActivity ? msg("Hide activity") : msg("Show activity")),
-            icon: "bot",
-          },
-        ]
-      : []),
-    ...(state.botTargets?.length
-      ? [
-          {
-            id: "bot-move" as const,
-            label: resolve(msg("Move to bot")),
-            icon: "bot",
-            children: state.botTargets.map((bot) => ({
-              id: `${BOT_MOVE_MENU_PREFIX}${bot.id}` as const,
-              label: bot.name,
-            })),
-          },
-        ]
-      : []),
-    {
-      id: "bot" as const,
-      label: state.isBot ? resolve(msg("Move out of bot")) : resolve(msg("Turn into bot")),
-      icon: "bot",
-    },
-  ];
+): ContextMenuItem<ThreadActionMenuId> {
+  return {
+    id: "instructions",
+    label: state.hasCustomInstructions
+      ? resolve(msg("Edit instructions…"))
+      : resolve(msg("Instructions…")),
+    icon: "file-text",
+  };
 }
 
 /** Lists the groups to join. With none to join, the entry opens the dialog for a new group. */
@@ -503,7 +463,7 @@ export function buildSidebarThreadMenuItems(
           },
         ]
       : []),
-    ...botMenuItems(state, resolve), // microcode
+    instructionsMenuItem(state, resolve), // microcode
   ];
   const handOff: ReadonlyArray<ContextMenuItem<ThreadActionMenuId>> = [
     ...(state.canContinueElsewhere
@@ -717,7 +677,7 @@ export function buildThreadActionMenuItems(
           },
         ]
       : []),
-    ...botMenuItems(state, resolve), // microcode
+    instructionsMenuItem(state, resolve), // microcode
     ...(state.supports.autoSettleOptOut
       ? [
           {

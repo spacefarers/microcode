@@ -549,18 +549,6 @@
       "types": "./src/state/threadStatus.ts",
       "default": "./src/state/threadStatus.ts"
     },
-    "./state/bot-order": {
-      "types": "./src/state/botOrder.ts",
-      "default": "./src/state/botOrder.ts"
-    },
-    "./state/bot-secret-card": {
-      "types": "./src/state/botSecretCard.ts",
-      "default": "./src/state/botSecretCard.ts"
-    },
-    "./state/bot-mark": {
-      "types": "./src/state/botMark.ts",
-      "default": "./src/state/botMark.ts"
-    },
     "./state/attention-rail": {
       "types": "./src/state/attentionRail.ts",
       "default": "./src/state/attentionRail.ts"

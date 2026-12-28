@@ -1,6 +1,5 @@
 import { resolveSidebarRowLayout, type SidebarRowLayout } from "../threadRowLayout.ts";
 import type { ProjectIconColor, ThreadGroup } from "@t3tools/contracts";
-import { isBotThread } from "@t3tools/shared/fork/threadBots"; // microcode
 import {
   legacyThreadPullRequestKey,
   resolveThreadCurrentPullRequestLink,
@@ -23,7 +22,7 @@ export function threadGroupIcons(threads: readonly Listed[]) {
 export function threadGroups<T extends Grouped>(threads: readonly T[]) {
   const groups = new Map<string, T[]>();
   for (const thread of threads) {
-    if (!thread.group || isBotThread(thread)) continue; // microcode: bot ownership is not a collapsible group
+    if (!thread.group) continue;
     const members = groups.get(thread.group.id);
     if (members) members.push(thread);
     else groups.set(thread.group.id, [thread]);
@@ -41,12 +40,10 @@ export function adjacentGroupMembers<T extends Grouped>(
   const groups = threadGroups(threads);
   if (groups.size === 0) return threads;
   if (groupsFirst)
-    return [...groups.values()]
-      .flat()
-      .concat(threads.filter((thread) => !thread.group || isBotThread(thread)));
+    return [...groups.values()].flat().concat(threads.filter((thread) => !thread.group));
   const result: T[] = [];
   for (const thread of threads) {
-    if (!thread.group || isBotThread(thread)) result.push(thread);
+    if (!thread.group) result.push(thread);
     else {
       const members = groups.get(thread.group.id);
       if (members) result.push(...members);
@@ -60,15 +57,11 @@ export function adjacentGroupMembers<T extends Grouped>(
 // those decisions stay per thread.
 export function placePinnedGroups<T extends Grouped>(pinned: T[], active: T[]) {
   const pinnedGroups = new Set<string>();
-  for (const thread of pinned)
-    if (thread.group && !isBotThread(thread)) pinnedGroups.add(thread.group.id);
+  for (const thread of pinned) if (thread.group) pinnedGroups.add(thread.group.id);
   if (pinnedGroups.size === 0) return;
   const stay: T[] = [];
   for (const thread of active.splice(0)) {
-    (thread.group && !isBotThread(thread) && pinnedGroups.has(thread.group.id)
-      ? pinned
-      : stay
-    ).push(thread);
+    (thread.group && pinnedGroups.has(thread.group.id) ? pinned : stay).push(thread);
   }
   active.push(...stay);
 }
@@ -267,7 +260,6 @@ type Listed = Grouped & {
 function listedThreadGroups(threads: readonly Listed[]): ThreadGroup[] {
   // A member that joined from an older client may lack the icon.
   return [...threadGroups(threads.filter((thread) => thread.archivedAt === null)).values()]
-    .filter((members) => !isBotThread(members[0]!)) // microcode: only a bot adds to a bot
     .filter((members) => members.some((thread) => thread.settledOverride !== "settled"))
     .map((members) => (members.find((thread) => thread.group?.icon) ?? members[0]!).group!)
     .sort((a, b) => a.name.localeCompare(b.name));

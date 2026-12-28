@@ -28,7 +28,6 @@ import { serverEnvironment } from "../../state/server";
 import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
 import { composerFileLinksToPlainText } from "@t3tools/shared/composerInlineTokens";
 import { memo, use, useState, type ReactNode } from "react";
-import { BotMessageFooter, BotSourceMark, useInBotChat } from "../../fork/BotChat"; // microcode
 import { animateSentMessage } from "./sendFlight"; // microcode
 import {
   createMessageAttachmentPreviewProjector,
@@ -1067,7 +1066,6 @@ function UserTimelineRow({
   // Touch shows actions all the time, and narrow lanes have no room beside the
   // bubble, so both keep the actions on their own line.
   const floatActions = row.groupedWithNext === true && !coarsePointer;
-  const inBotChat = useInBotChat(); // microcode
   const messageActions = (
     <div
       className={cn(
@@ -1130,7 +1128,6 @@ function UserTimelineRow({
           "flex justify-end",
           note ? "max-w-full shrink-0" : "w-full max-w-[80%] pe-1",
           floatActions && "@min-[37rem]:hidden",
-          inBotChat && "-mb-5", // microcode: the hidden actions leave no gap above the answer
           ACTIONS_REVEAL_CLASS_NAME,
         )}
       >
@@ -1222,7 +1219,6 @@ function UserTimelineRow({
             onToggle={() => setExpanded((value) => !value)}
           />
         ) : null}
-        <BotSourceMark message={row.message} /> {/* microcode */}
         {/* Find reads the DOM, so a folded message stays mounted but hidden while find is open. */}
         {!folded || expanded || ctx.findActive ? (
           <div className={cn(folded && FOLDED_BODY_CLIP_CLASS_NAME)}>
@@ -1382,7 +1378,6 @@ function UserTimelineRow({
           </div>
         ) : null}
       </div>
-      <BotMessageFooter message={row.message} end /> {/* microcode */}
       <UserMessageProjectedStatus row={row} />
       {note ? (
         <div className="flex w-full max-w-[80%] min-w-0 flex-wrap-reverse items-center justify-end gap-x-2 pe-1">

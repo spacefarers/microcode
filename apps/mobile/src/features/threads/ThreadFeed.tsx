@@ -432,8 +432,6 @@ import {
   THREAD_FEED_MAINTAIN_SCROLL_AT_END_THRESHOLD,
 } from "./threadFeedEndFollow";
 import { useMessageTimeFormatter } from "./useMessageTimeFormatter";
-import { BotHighlightLabel, botHighlightClassName, useBotHighlight } from "../../fork/BotHighlight"; // microcode
-import { BotMessageFooter, BotSourceMark, BotWorkStatus } from "../../fork/BotChat"; // microcode
 import { perfProbe, type PerfProbe } from "../development/perf-probe-hooks";
 
 // iOS interactive dismissal starts only once the finger reaches the keyboard, below the floating
@@ -565,8 +563,6 @@ export interface ThreadFeedProps {
   readonly onAttachPreviewFile?: AttachPreviewFile | undefined;
   /** microcode: the pull-past-the-end side chat gesture, fed from this list's scroll events. */
   readonly sideChatPull?: SideChatPullScrollHandlers;
-  /** microcode: the rows are a bot's conversation, without the work behind it. */
-  readonly conversation?: boolean;
 }
 
 const USER_MESSAGE_COPY_MENU_ACTIONS = [
@@ -2202,8 +2198,6 @@ const AssistantMessageRow = memo(function AssistantMessageRow(props: AssistantMe
       : EMPTY_ASSISTANT_MESSAGE_TEXT_ATOM,
   );
   const renderedText = liveText ?? message.text;
-  // microcode: a bot's open question stands out
-  const shown = useBotHighlight(props.environmentId, props.threadId, renderedText, message);
   if (renderedText.trim().length === 0 && attachments.length === 0) {
     return null;
   }
@@ -2217,15 +2211,13 @@ const AssistantMessageRow = memo(function AssistantMessageRow(props: AssistantMe
       className={cn(
         showAssistantMeta && !failedRun ? "mb-5 px-1" : "mb-1 px-1",
         hasWideBlock && "w-full",
-        botHighlightClassName(shown), // microcode
       )}
       {...(enterAnimated ? { entering: FadeIn.duration(220) } : {})}
     >
-      <BotHighlightLabel shown={shown} />
       {renderedText.trim().length > 0 ? (
         <MarkdownImageAvailableWidthContext value={props.markdownContentWidth}>
           <AssistantMarkdownContent
-            markdown={shown.text} // microcode
+            markdown={renderedText}
             environmentId={props.environmentId}
             citationSource={{ threadId: props.threadId, messageId: message.id }}
             onCiteAssistantText={props.onCiteAssistantText}
@@ -2246,7 +2238,6 @@ const AssistantMessageRow = memo(function AssistantMessageRow(props: AssistantMe
         onPressPreview={props.onPressPreview}
         onPlaybackStart={props.onPlaybackStart}
       />
-      <BotMessageFooter message={message} />
       {showAssistantMeta ? (
         <View className="mt-1 flex-row items-center gap-1">
           <CopyTextButton
@@ -2285,7 +2276,6 @@ const AssistantMessageRow = memo(function AssistantMessageRow(props: AssistantMe
           </Text>
         </View>
       ) : null}
-      <BotWorkStatus message={message} />
     </Animated.View>
   );
 
@@ -2354,7 +2344,6 @@ function renderFeedEntry(
     readonly userBubbleEntering: EntryExitAnimationFunction | undefined;
     readonly userBubbleStyle: ConsoleStyle["userBubble"] | undefined; // microcode
     readonly turnFoldRule: ConsoleStyle["turnFoldRule"] | undefined; // microcode
-    readonly conversation: boolean; // microcode
     readonly markdownStyles: MarkdownStyleSets;
     readonly reviewCommentColors: ReviewCommentColors;
     readonly reviewCommentBubbleWidth: number;
@@ -2707,9 +2696,7 @@ function renderFeedEntry(
     // Android does not reposition children after maxWidth clamps bubbles; definite width prevents wide-block overlap.
     const hasWideBlock = hasWideMarkdownBlock(renderedText, WIDE_MARKDOWN_BLOCK_OPTIONS);
     const showAssistantMeta =
-      (entry.terminalAssistant || props.conversation) && // microcode
-      message.runId !== props.unsettledTurnId &&
-      !message.streaming;
+      entry.terminalAssistant && message.runId !== props.unsettledTurnId && !message.streaming;
 
     if (isUser && props.workflowOpening?.messageId === message.id) {
       return (
@@ -3029,8 +3016,6 @@ function renderFeedEntry(
                       })}
                     </View>
                   ) : null}
-                  {/* microcode */}
-                  <BotSourceMark message={message} />
                   {renderedText.trim().length > 0 ? (
                     <MarkdownImageAvailableWidthContext value={bubbleContentMaxWidth}>
                       <CollapsibleUserMessageBody
@@ -3067,8 +3052,6 @@ function renderFeedEntry(
               ) : null}
             </Animated.View>
           ) : null}
-          {/* microcode */}
-          <BotMessageFooter message={message} end />
           {bubbleBodyVisible ? (
             <View className="mt-1 flex-row items-center justify-end gap-1 pr-0.5">
               {foldRowId !== null && senderRef ? (
@@ -3146,8 +3129,6 @@ function renderFeedEntry(
               ) : null}
             </View>
           ) : null}
-          {/* microcode */}
-          <BotWorkStatus message={message} end />
         </View>
       );
     }
@@ -3539,7 +3520,6 @@ function useThreadFeedPresentation(
         toolCallVisibility: props.toolCallVisibility ?? "showAll",
         revealedMessageId,
         windowsHost: props.windowsHost ?? false,
-        conversation: props.conversation ?? false, // microcode
       },
       messages,
       locale,
@@ -4595,21 +4575,11 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const presentedFeed = useMemo(
     () =>
       appendGuestPendingMessages(
-        // microcode: a conversation has no working lines
-        props.conversation
-          ? basePresentedFeed
-          : appendPendingTurn(basePresentedFeed, { zen: props.toolCallVisibility === "zen" }, m),
+        appendPendingTurn(basePresentedFeed, { zen: props.toolCallVisibility === "zen" }, m),
         guestShare,
         m,
       ),
-    [
-      appendPendingTurn,
-      basePresentedFeed,
-      props.conversation, // microcode
-      props.toolCallVisibility,
-      m,
-      guestShare,
-    ],
+    [appendPendingTurn, basePresentedFeed, props.toolCallVisibility, m, guestShare],
   );
   const pendingFoldMessageId =
     presentedFeed.findLast((entry) => entry.type === "pending-fold")?.messageId ?? null;
@@ -5427,7 +5397,6 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             sendDestination: props.sendDestination,
             userBubbleStyle, // microcode
             turnFoldRule, // microcode
-            conversation: props.conversation ?? false, // microcode
             markdownStyles,
             reviewCommentColors,
             reviewCommentBubbleWidth,

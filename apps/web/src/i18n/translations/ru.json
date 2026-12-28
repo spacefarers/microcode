@@ -4234,7 +4234,6 @@
   "b20c254fc4f4c948": "Работает субагент",
   "70e182db5b885c48": "Ожидание команды",
   "fa2df246a03a7c18": "Выполняется команда",
-  "aa518442e712cd3d": "Делегирование дочерней задачи",
   "026237597d7cf82d": "Ожидание монитора",
   "40dd065b753f5977": "Работает монитор",
   "e108919aa88baf5d": "Ожидание фоновой задачи",
@@ -4529,11 +4528,6 @@
   "f5fc4bc69775b43d": "Подключённое окружение не сообщило ни одного проекта.",
   "2451a27fb2dd15e8": "Тредов пока нет",
   "7c2012f984145017": "Создайте задачу, чтобы запустить новую среду программирования в одном из подключённых проектов.",
-  "3cd5e0eda3d30364": "Не удалось установить соединение. Повторите попытку.",
-  "48c29989c33b1d1e": "Соединение прервано.",
-  "cc3435582686e882": "Не удалось начать звонок на этом устройстве.",
-  "bbf1e045601e9ce6": "Не удалось начать звонок.",
-  "3c501caa1056ef35": "Разрешите доступ к микрофону, чтобы позвонить.",
   "693b52d94887fcc3": "Для голосового ввода нужен доступ к микрофону. Разрешите доступ в настройках браузера или системы и повторите попытку.",
   "32797e6594b78e39": "Расшифровка голоса ещё не завершена. Повторите чуть позже.",
   "e0296e22375fb2af": "Расшифровка голоса недоступна для этого языка.",
@@ -6283,9 +6277,6 @@
     ]
   ],
   "946012c2d263ccd3": "Думает",
-  "3101d82c3f867428": "Чтение файлов",
-  "e22183d8ec5178aa": "Редактирование файлов",
-  "8ce187f7e3241f74": "Поиск",
   "e9425ec49c42b470": "Размышление",
   "547f96861c267f10": "Прочитан файл",
   "7e2c9d593ebbeb07": [["path"], " и ещё ", ["count"]],
@@ -7308,8 +7299,6 @@
   "8199deb7ae65312b": "Родительский тред",
   "0e6e50ef4a7327bf": "Шаг запуска воркфлоу",
   "dbd3febb5f3e109a": "Открыть запуск",
-  "4e11749d477daa23": "Запущен ботом",
-  "8d7f717587d4fea0": "Открыть бота",
   "687716a9a272fdbc": ["Не удалось скачать ", ["name"]],
   "42c2b330d1501e1d": "Вложение недоступно.",
   "e4213495c52a2956": "Не удалось прервать текущий ход.",
@@ -7385,9 +7374,9 @@
   "5fc39e81d8249875": "Окружения",
   "a20baba0c6f9c47f": "Подключить окружение",
   "5480cdeb9795f7a1": "Нет подключённого окружения, в которое можно добавить проект",
+  "7d2aeda58811aa1f": "Thread instructions…",
   "abd95723403df0ca": ["Новый тред в ", ["project"]],
   "7ad1ff3a368cfe88": "Новый тред в...",
-  "63942690eadf6c90": "Новый бот…",
   "571ffaa4bc0b1432": "Новый тред без проекта",
   "9a9813c9ac981d18": "Разобрать проблему",
   "e11e974339bb75ad": "Агент изучит проблему с T3 Code и поможет создать issue",
@@ -7744,6 +7733,7 @@
   "1dee05196915a0c0": "Мини-ПК",
   "e72aa4c8d6e56a06": "Рабочая станция",
   "02f954df6654aca8": "Получение последних изменений...",
+  "d200c02e56cb9211": "Starting source control action...",
   "ee305820609daa52": [
     [
       "term",
@@ -7847,10 +7837,160 @@
   ],
   "6078e9c80c32167c": "Синхронизировать ссылку",
   "351b04db6c0f7bf3": "Pull",
+  "8d21a36c50817d28": "Commit & push to default ref?",
+  "af57c02fba4796eb": [
+    "This action will commit and push changes on \"",
+    ["branch"],
+    "\". You can continue on this ref or create a feature ref and run the same action there."
+  ],
+  "5f4980dd0a7a9aaf": "Push to default ref?",
+  "732da04597899d56": [
+    "This action will push local commits on \"",
+    ["branch"],
+    "\". You can continue on this ref or create a feature ref and run the same action there."
+  ],
+  "50530ad975161ce8": [
+    "Commit, push & create ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "MR",
+        "other": "PR"
+      }
+    ],
+    " from default ref?"
+  ],
+  "a4f25ab910bc2f7d": [
+    "This action will commit, push, and create a ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ],
+    " on \"",
+    ["branch"],
+    "\". You can continue on this ref or create a feature ref and run the same action there."
+  ],
+  "18592efd7024bc8e": [
+    "Commit, push & create ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "MR",
+        "other": "PR"
+      }
+    ]
+  ],
+  "65af7e4aff7b9ddf": [
+    "Push & create ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "MR",
+        "other": "PR"
+      }
+    ],
+    " from default ref?"
+  ],
+  "69977e7278a417ed": [
+    "This action will push local commits and create a ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ],
+    " on \"",
+    ["branch"],
+    "\". You can continue on this ref or create a feature ref and run the same action there."
+  ],
+  "4baef1042216985d": [
+    "There are no changes to commit, so a feature branch can't be named. Create a branch yourself or continue on ",
+    ["branch"],
+    "."
+  ],
+  "84dcdb4105742ccf": [
+    "This action doesn't commit your changes, so a feature branch can't be named. Create a branch yourself or continue on ",
+    ["branch"],
+    "."
+  ],
+  "78506b3d25672be9": "Provider status unavailable. Open Settings -> Source control & issues and rescan.",
+  "3dba95e1ca31e303": [
+    ["provider"],
+    " is not authenticated. Open Settings -> Source control & issues for setup guidance."
+  ],
+  "3166aac59e03e6b1": "Commit changes",
+  "0d2abe793e7a4c71": "Review and confirm your commit. Leave the message blank to auto-generate one.",
   "c1899370994a56c8": "Провайдер",
+  "5278f972c1aa05e9": "Repository",
+  "138b1600461284c3": "Summary",
+  "7ac14f06dcc632f3": "Pick where to host it, then point us at a repo to push to.",
   "f1a92226021b1db2": "Приватный",
+  "e0b62c22a23eb272": "Only invited people",
+  "02c77a172072fe25": "Public",
+  "a0dc27c18dc306af": "Anyone on the web",
+  "3c61027aa279aa3a": "Repository published",
+  "ff0d4c73e81f7e0e": "Repository created",
+  "f307cbaa3fb7f248": [["branch"], " is now live on ", ["provider"], "."],
+  "61628abb64ba45de": [
+    "Remote \"",
+    ["remote"],
+    "\" is set up. Make a commit and push it to share your code."
+  ],
+  "5a73088ccb8d2596": ["vs ", ["ref"]],
   "9ca614fdc51fd59d": "Это подключение не может изменять контроль версий.",
+  "dd20b2bcee55a644": "This action is currently unavailable.",
+  "b9fa6a610a905851": "Action failed",
+  "8036f22bc1ae4863": [
+    "Created ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "MR",
+        "other": "PR"
+      }
+    ]
+  ],
+  "a5dfa0d399b56a1b": "Pull failed",
+  "3e45feb875ee8e83": "Pulled",
+  "629d11d746318d75": "Already up to date",
+  "c4349d7feb8bdf24": ["Updated ", ["ref"], " from ", ["upstream"]],
+  "c8c340250b01324a": ["Updated ", ["ref"], " from upstream"],
+  "bb7f9afc193947ad": [["ref"], " is already synchronized."],
+  "a2387337845d97a8": "Editor opening is unavailable.",
   "f82a455291991916": "Не удалось открыть файл",
+  "6a79152ed8331ff2": "Git initialization failed",
+  "e6283a02e2eee449": [
+    "Detached HEAD: create and check out a branch to enable push and ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ],
+    " actions."
+  ],
+  "dd0d376a9100cb49": ["Git actions for ", ["name"]],
+  "2baafdd458681dbe": "Git actions",
+  "ef55448144914e38": "Git action options",
   "e0903285cf8e1655": [
     "Открыть на ",
     {
@@ -7858,8 +7998,22 @@
       "v": "v"
     }
   ],
+  "029dbda77aea8039": "Publish result unavailable.",
+  "768644e21dec2838": "Done",
   "77b5f98f1f9a4ca7": "Далее",
+  "5148c9a30e4a5260": "Publishing...",
+  "59bb4331e9a8536d": "Publish",
+  "f22254f79a6d8ae3": "Publish repository...",
+  "895e269833827873": "Behind upstream. Pull/rebase first.",
+  "f1f3d81d2a97f0ed": "Initializing...",
+  "463a465f7da99e88": "Initialize Git",
+  "f138b297bd462725": "Git action options",
+  "2f138fe15b316411": "Loading totals",
+  "52a49c91029053f0": "Folder",
+  "49ab62abc64e7594": "Default branch",
   "105f99a4e5b6c362": "Файлы",
+  "72c74536ea4cbbb4": "Done",
+  "b0d6a54da63aa886": "Edit",
   "cfb1a85746fe42a4": "Ставим звезду…",
   "567b7f461cf778d0": "Спасибо за звезду!",
   "db949852ac5b4c41": "Это правда помогает T3 Code расти.",
@@ -7981,10 +8135,18 @@
   "e201f553d62bbf4f": ["Открепить ", ["name"]],
   "6f912b1f808787d4": ["Закрепить ", ["name"]],
   "6e30afb274560bad": [["action"], " (", ["shortcut"], ")"],
+  "f1dbe77128fab63a": ["Failed to import ", ["name"], "."],
   "4cd9e3c9e76dcc21": "Не удалось импортировать действие.",
+  "3988622e7c9694b3": "Import",
   "3245c3d5a462059a": ["Изменить ", ["name"]],
+  "4c40c9be772c27e6": "Add project script",
   "f551cf1d56d50a62": "Добавить действие",
   "eff1bc5c16169972": "Скрипты проекта",
+  "f008cbebd1e81691": ["Run ", ["name"]],
+  "5c78d121fdf9e908": "Pair this client again with permission to run terminal commands.",
+  "cbb2708b99542877": "Script actions",
+  "6df768015a79947c": "Project actions",
+  "6eca3de3fc47c4cc": "Choose project action",
   "09f14bc819313528": [
     "Из ",
     {
@@ -7992,6 +8154,17 @@
       "v": "v"
     }
   ],
+  "ca25a5a511f44f1f": [
+    "Run ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "93fa9502d3486944": "Project actions",
+  "4951ced799fd3053": "Add project action…",
+  "58ed621df434a204": "Script actions",
+  "b61178c878fa19de": "Actions",
   "497de5948b2f22db": [["provider"], " обновлён: ", ["version"]],
   "85abacfc1b8d1398": [["provider"], " обновлён"],
   "2fd03f62620acaab": "Новые сеансы будут использовать обновлённого провайдера.",
@@ -8472,6 +8645,7 @@
   "a23adc330fb9a3a3": "Показать меньше",
   "1c8202dc72ed807c": "Закреплённые",
   "3b9253caa570fffe": "Активные",
+  "abfca5724188e907": "Working",
   "738ac7479292dfc6": "Отложенные",
   "a26035c7579d6519": "Архивные",
   "3fa8f2db539948b2": "Загрузка",
@@ -9316,12 +9490,8 @@
   "c5fc2d75a8e09dbd": "Путь",
   "e33e526a47f7ef55": "Ветку",
   "ab5f392a477e78d2": "Удалить черновик",
-  "c481c54a8fbf7b1d": "Инструкции для бота",
-  "cd841add2ef467f5": "Скрыть активность",
-  "6a49c22382097a03": "Показать активность",
-  "0ac4469a7b43683d": "Переместить в бота",
-  "93809983349e46d3": "Убрать из бота",
-  "7ae7628f353590f5": "Сделать ботом",
+  "5f46366b2f5aeb80": "Edit instructions…",
+  "05ce37037dee6171": "Instructions…",
   "4764ea56fa675e1b": "Найти в треде",
   "b0ee53f27b5d15c8": ["Новый тред в ", ["branch"]],
   "b57c98da94af259e": "Открепить тред",
@@ -9441,49 +9611,6 @@
   "95f022c48452dc26": "Неизвестная ошибка удаления IndexedDB",
   "209af684ae725118": "Неизвестная ошибка курсора IndexedDB",
   "3d972ff4e82a7a4a": "Защищённое хранилище десктопа недоступно в этом системном контексте.",
-  "98f320b3ed0538ec": "Ожидает запущенный им тред",
-  "d662b0aecf05ae9d": [
-    "Ожидает ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " и ещё ",
-    {
-      "i": 2,
-      "v": "v"
-    }
-  ],
-  "9d892d8b20bb7879": [
-    "Ожидает ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "201ec95b9bcd4859": ["Инструкции для ", ["bot"]],
-  "fa8f95c395c173c3": "Добавьте проект, чтобы запустить в нём бота",
-  "22bce906cfb793b2": "Новый бот",
-  "70c4276eea57cad1": "Имя бота",
-  "8aa1ca5072f29b62": "Для чего этот бот (необязательно)",
-  "415b630709663c28": "Создать",
-  "a06a7da4fe839526": ["Запускает бота ", ["name"]],
-  "0339c023f7de0f3d": "Для чего нужен этот бот. Работу он уже передаёт собственным тредам.",
-  "83f4d34150d8a687": "Бот — это разговор, который передаёт работу своим тредам. Они видны в разделе «Боты», отдельно от ваших. Первое сообщение запускает бота.",
-  "3ee461156a513bbc": "Только в приложении",
-  "eb4b4bdfec9dbb03": "Push",
-  "7af728cc69d7f5c0": "Push и тревога, если срочно",
-  "476c2ce6bdd93cb5": "Только боты",
-  "2b28aa6d0e5fd860": "Все треды",
-  "580cad10f46d4ae4": "Выкл.",
-  "f0cd94593cb36847": "На 1 час",
-  "88665d2d2a41648f": "До завтрашнего утра",
-  "421fd6d9a9f99e21": "Пока не включу снова",
-  "569796ca2e9db910": "Downloads",
-  "06c377502812747b": "Начать голосовой звонок",
-  "706bb5028cfc3e64": "Идёт звонок",
-  "0c60ab1c2c9dbca1": "Вызов…",
-  "56ec8371c9ce4957": "Завершение звонка…",
   "fc37d0dc21caa8aa": [
     "Разобрано: ",
     [
@@ -9546,19 +9673,6 @@
         "many": [["count"], " черновиков"],
         "one": [["count"], " черновик"],
         "other": [["count"], " черновика"]
-      }
-    ]
-  ],
-  "d097ecc016e2569f": [
-    "Перемещено: ",
-    [
-      "count",
-      "plural",
-      {
-        "few": [["count"], " треда"],
-        "many": [["count"], " тредов"],
-        "one": [["count"], " тред"],
-        "other": [["count"], " треда"]
       }
     ]
   ],
@@ -9627,19 +9741,6 @@
       }
     ]
   ],
-  "182ac2cf61860047": [
-    "Перемещение отменено: ",
-    [
-      "count",
-      "plural",
-      {
-        "few": [["count"], " треда"],
-        "many": [["count"], " тредов"],
-        "one": [["count"], " тред"],
-        "other": [["count"], " треда"]
-      }
-    ]
-  ],
   "5c08b15651d839e7": [["shortcut"], " — отменить"],
   "c9d86f68f5e2e61f": "Отменить",
   "5516c7d05e9e9565": [["summary"], ", ", ["label"]],
@@ -9682,40 +9783,6 @@
     "."
   ],
   "8df2dbefb38f01e9": "Настройка не сохранена",
-  "7923903edbe223aa": "Top-level bot",
-  "5f37f5ad1d587714": "Hides the top-level bot from the sidebar, shortcuts, and search. It keeps running in the background so Slack and other external messages can still reach it.",
-  "bcc38dfe0420e0ed": "Reset top-level bot visibility to default",
-  "383e1e7af203b496": ["Уведомления от бота ", ["bot"]],
-  "2078c1475f073527": "Когда боту нужен ваш ответ",
-  "3879089d8f8298a0": ["По умолчанию (", ["level"], ")"],
-  "a2108c69492946de": "Заглушить этого бота",
-  "9a533df953e36798": "Push-уведомления приходят, только когда вы не за компьютером. Тревога повторяется, пока вы не ответите.",
-  "79c9da716889a602": ["Боту ", ["bot"], " срочно нужен ответ"],
-  "0d585d1fe46a74db": ["Если не ответить до ", ["time"]],
-  "65b38a2ae0e907c8": ["Ваш ответ боту ", ["bot"]],
-  "a7a134dc8f88fe27": "Введите ответ",
-  "62107b7c84f10fef": [
-    [
-      "more",
-      "plural",
-      {
-        "few": ["Ждут ещё ", ["more"], " бота"],
-        "many": ["Ждут ещё ", ["more"], " ботов"],
-        "one": ["Ждёт ещё ", ["more"], " бот"],
-        "other": ["Ждут ещё ", ["more"], " бота"]
-      }
-    ]
-  ],
-  "245baf8787cd3ddb": "Открыть",
-  "2865fd41f9070086": "Понятно",
-  "0fd668abff8878a9": "Отправить",
-  "9896f1cb326bc328": "Почему сейчас",
-  "88775e85f8c5debd": "Не удалось отправить ваш ответ",
-  "b7d8d7865cf78206": "Не удалось заглушить сигнал",
-  "b7210f834869fb13": "Не удалось отклонить вопрос",
-  "69c3fb88c5a40106": ["Отклонить вопрос: ", ["text"]],
-  "d60ae1842e777a09": "Вопросы, которые всё ещё ждут вас",
-  "94ab1d42019b3b46": ["Jump to open question: ", ["text"]],
   "98fbae839ccbf26f": ["Не удалось сохранить на ", ["label"], ": ", ["error"]],
   "b17960a16cc445b4": "Не удалось сохранить. Переподключитесь и сохраните снова.",
   "80d6f348b2263cd0": "Настройка сохранена в некоторых окружениях",
@@ -10682,6 +10749,27 @@
   "e8077c880effb48e": "Нажмите, чтобы скрыть аккаунт",
   "6df4c22a9ae17336": "Управление использованием",
   "afdcf9a76edcdcff": ["Добавлено строк: ", ["additions"], ", удалено: ", ["deletions"]],
+  "8f4547d7366e4b98": "(detached HEAD)",
+  "3e3cc42a6d8bb601": "Include all files",
+  "0e45d94d1401d20c": ["(", ["selected"], " of ", ["total"], ")"],
+  "303ee22b55e168c0": ["Include ", ["path"]],
+  "89a3fea6475d9385": ["Open ", ["path"], " in editor"],
+  "b8d3d9ed62bb71cf": "Leave empty to auto-generate",
+  "63a7449d504a9ef5": "Run action on default branch?",
+  "2c9f15303f6643dd": "Provider",
+  "662ee5f0f9e31760": "Visibility",
+  "18c4c0ec6803e392": "Advanced",
+  "3c6d1caef66f3135": "Remote",
+  "3309a41a16389eaa": "Protocol",
+  "52f7c129588fb5af": [
+    "Publishing repository to ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "..."
+  ],
+  "1f1233e893f475ff": "Publish failed",
   "4c363d865e9f082e": "Выберите проект",
   "348af08b0abfeedd": "Добавьте проект",
   "1bbfd30a652f7e0f": "или начните без проекта",
@@ -10982,6 +11070,13 @@
     }
   ],
   "9bbecec926c3b695": "Повторить",
+  "f780864e3218484a": "none",
+  "df6dad594cd78417": "Excluded",
+  "983426d3b3735ae3": "Commit message (optional)",
+  "bc8c52fd255ea8d0": "Commit on new branch",
+  "0bafdf01b3799538": "Commit",
+  "2d786f6466f42ba1": "Abort",
+  "809d74fd98dd8b0f": "Check out feature branch & continue",
   "de5331276861cb54": "Копировать сообщение",
   "4e61e6a74e395adc": [
     [
@@ -11095,6 +11190,9 @@
   ],
   "d951cb8c12ccd52e": "Открыть в…",
   "88c91fd12cf0f7d7": "Выберите редактор",
+  "cdda050d769e26c1": "Toggle thread details panel",
+  "635f510f4af6bde9": ["Toggle thread details (", ["shortcut"], ")"],
+  "5dbd0ec36daececc": "Toggle thread details",
   "767a05d136c8f38e": ["Показать/скрыть панель терминала (", ["shortcut"], ")"],
   "9d058a18b3bf4322": "Показать/скрыть панель терминала",
   "69605e01d600b453": "Панель терминала недоступна",
@@ -11384,8 +11482,14 @@
     }
   ],
   "6cfcdea92cfd773f": "Контроль версий",
+  "913eaa8bec3d6292": "To pick up a block, press Space or Enter. Use the arrow keys to move it, Space or Enter to drop it, and Escape to cancel.",
   "aef65e1ba59f67a4": ["Элемент «", ["item"], "» взят."],
+  "ac28bbb4be426483": [["item"], " is back in its place."],
+  "c35917685da189ed": [["item"], " is over ", ["target"], "."],
   "bc4f9e0dbf9ed78b": ["Элемент «", ["item"], "» возвращён на место."],
+  "0e88ab9f5175886c": ["Dropped ", ["item"], " at ", ["target"], "."],
+  "01c4c228140e4c4d": ["Move ", ["name"]],
+  "3ed9c97f8d57c3ee": "Thread details",
   "43c5fbd02c6f330a": "Показать меньше",
   "28d123ab4d64cf98": [
     "Показать ещё ",
@@ -11408,7 +11512,49 @@
     ]
   ],
   "0d10fae8b000d03a": ["Исполнители: ", ["names"]],
+  "42f634397f3960aa": "Show in thread details",
   "e3738ef0423ddfe7": "Сбросить по умолчанию",
+  "378baf0052fef265": [
+    ["free"],
+    " free across ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " disk"],
+        "other": [["count"], " disks"]
+      }
+    ]
+  ],
+  "0ac46648469c172c": [["used"], " / ", ["total"], " used (", ["percent"], "%)"],
+  "dad537d19fd2b20d": [["free"], " free of ", ["total"]],
+  "db135655b9ec1f23": [["percent"], "% used · 1 disk · ", ["name"]],
+  "5e392fe6184a9cfd": [["percent"], "% used"],
+  "6e3c8364346c2462": ["Almost out of disk space · ", ["free"], " free"],
+  "dc7dde9e5aa8c55e": "Agents fail once the disk is full. Free space or remove unused worktrees.",
+  "58a95270c996a4c9": ["Running low on disk space · ", ["free"], " free"],
+  "8c4d63afc3ec27fc": "Running low on disk space",
+  "6db1a671fe0d556c": "Machine load",
+  "a249c54a2e2de3b4": "CPU",
+  "9086c514bf648d6b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " CPU"],
+        "other": [["count"], " CPUs"]
+      }
+    ]
+  ],
+  "74e11fa4858279e7": "Memory",
+  "1c528b5b00db717f": [["available"], " available"],
+  "2a38ecc77815d9a8": "Agents keep waiting while the system frees up memory.",
+  "b4d3e3d43fd03323": "Disk",
+  "41301931ddd142c7": [["used"], " of ", ["total"], " used, ", ["free"], " free"],
+  "1e8399e4f616e26d": "Disk I/O",
+  "e8b1eff0331c7115": "High wait time",
+  "4c87b38125336ea7": "Elevated wait time",
+  "8ab1235557b08956": "Choose what to show",
   "15166c1be00d83be": "Недоступно",
   "f3e7ef7251a8e6f4": "Добавлено в поле ввода",
   "14f9582ca9470f21": "Задача в поле ввода. Прочитайте её и отправьте.",
@@ -11556,6 +11702,13 @@
   ],
   "159ddd0d146a0f22": "Отслеживается: агент проснётся, когда завершатся проверки, кто-то оставит комментарий или в ветке появится конфликт. Нажмите, чтобы прекратить.",
   "1cbc8b5db51b4c77": "Слить",
+  "4cfac1a091aae90a": "All done",
+  "89ff0ce41685e2e8": ["Collapse tasks, ", ["done"], " of ", ["total"], " completed"],
+  "fded5ecafb4a8e2c": ["Expand tasks, ", ["done"], " of ", ["total"], " completed"],
+  "b00acc791a8e0a29": "Ahead of pace",
+  "552e139c0166cffe": "On pace",
+  "e9a32d3bc6c4b17d": "Under pace",
+  "0424f7ef1bbd30f8": "Limits",
   "9f6da3c4955bdd3a": "Не начато",
   "8e87a705b94895b2": "Выполняется",
   "923f23c203c37117": "Задачи",
@@ -11571,9 +11724,19 @@
       }
     ]
   ],
-  "a99248abe1c60a04": "Боты",
   "0f31682a17c49180": ["Использовано ", ["used"], "%"],
+  "dd447f5d45485234": [["usedTokens"], " tokens used"],
+  "a082cfba804653ff": ["Context: ", ["used"], "% used"],
+  "c881c77ced4aa81e": ["Context: ", ["usedTokens"], " tokens used"],
+  "e284d76bb8a2f715": [["used"], " of ", ["max"], " tokens"],
+  "f706aecb14cff5d5": ["Input: ", ["tokens"], ", ", ["cached"], " cached"],
+  "4dfea773d58f15a8": ["Input: ", ["tokens"]],
+  "a9de1f058a7e1f55": ["Output: ", ["tokens"]],
   "95937b8d260b6a03": ["От окна осталось ", ["timeLeft"], "%"],
+  "f6729ad1815600e9": ["+", ["percent"], "% in ", ["duration"], " · ", ["time"]],
+  "faee49a94a7f52f7": ["Resets in ", ["duration"], " · ", ["time"]],
+  "cc79e9adf707d227": ["From ", ["sources"]],
+  "ca834f7ebabb9f37": [["label"], ": ", ["used"], "% used across ", ["accounts"], " accounts"],
   "fb9a968239b0bfc2": [["label"], ": ", ["value"]],
   "3484ce88f43275a5": "API буфера обмена недоступен при копировании запроса администратору.",
   "2009fe299751c846": "Не удалось скопировать запрос администратору в буфер обмена.",
@@ -11704,7 +11867,18 @@
   ],
   "3237699bd13dd4bb": "Остановить субагента",
   "075398ac562d74b0": "Отключить сеанс агента",
+  "dc702d4d869058ac": ["Could not add ", ["name"]],
+  "e1aa7836151aae97": ["Repository ", ["name"]],
+  "7972b771c0723991": "Not a Git repository",
+  "8731715f1dd2fde8": "Detached HEAD",
+  "b4f7b1026cc9d789": "Loading repositories...",
+  "649cf2b56d20bc6c": "Repositories appear here once this thread changes them.",
+  "712008dc3d24f18f": "This thread has no repository worktrees yet.",
   "97979066245a093e": ["Показать ещё ", ["count"]],
+  "04abeda4a56d909d": "Other repositories...",
+  "320889a026aa8c2a": ["Adding a worktree of ", ["name"], "..."],
+  "e89974d6fdbe5552": "Remove from this thread",
+  "562eeedc0de805fe": "No other repositories",
   "261dc1d79b08bab9": ["Не удалось перенаправить порт ", ["port"]],
   "b59db11faa0ed7ac": "Не удалось открыть предпросмотр",
   "db2ab9179ba7afa9": "Не удалось остановить сервер",
@@ -12221,6 +12395,14 @@
   "782f53e41d8cb118": "Полный доступ",
   "6420d1b544e25bc0": "Разрешать команды и правки без запросов.",
   "f3e628efe079a3fc": [["organization"], " ограничивает треды режимом «", ["mode"], "»."],
+  "d7cb45af5c78b157": "Local checkout or worktree",
+  "4a5b2fa42b4f00e5": "Branch and pull request",
+  "aa3c0b142e86e0b7": "Changes",
+  "89b47ad6c14843e3": "Servers",
+  "bc3eb65b3b8e1dd9": "Lineage",
+  "ae019410a77801db": "Agent tasks",
+  "8adb8d5bf0dd8021": "Machine load",
+  "65ffeb57c792abf4": "Lineage and side chats",
   "be81ceabbb653b72": ["Редактирование ", ["label"]],
   "0f8f5455c3cd666f": ["Создан файл ", ["label"]],
   "e33b2780c2056117": ["Изменён файл ", ["label"]],
@@ -12538,6 +12720,11 @@
   "1000b45bd0874a08": "Повторите, чтобы получить репозиторий.",
   "64a465553433ba09": "Удалить проект",
   "403ea72058c9e917": "Повторить",
+  "0b4734029bbd1829": "The script was deleted, but its keyboard shortcut could not be removed because permission changed.",
+  "547d15c444d601ac": "The script was saved, but this connection can no longer change keyboard shortcuts.",
+  "ba23dd67ab86b83e": ["Deleted action \"", ["name"], "\""],
+  "a2a2f8a1295648e2": "Unknown",
+  "5fb57d41f6b19fc6": "Could not delete action",
   "a58c31c2faf929f3": "Скрипт не найден.",
   "05b14f6bb2f60a86": "Для этого пул-реквеста нет активного проекта.",
   "cdb30c93e57d9abc": "Черновик изменился во время подготовки сообщения. Проверьте его и сохраните снова.",
@@ -13063,22 +13250,7 @@
   "d4891938718928e2": "Календарь",
   "64e05c99a5b244fa": "Напоминания",
   "737973f21881169b": "Геопозиция",
-  "b259a9a491fe0d39": "Clipboard",
   "09c824c2dfe2fb8c": "Уведомления",
-  "c658c30c9b59fceb": "Local network",
-  "0385a0e43c67ed1f": "Connection is secure · Site settings",
-  "68192fe32dbd0f3b": "Local server · Site settings",
-  "edce21c0ff2b33a6": "Not secure (HTTP) · Site settings",
-  "a4620bf76d66be52": "Allow",
-  "a72a526f49d22921": "Block",
-  "f8962773eb6a6afc": "Ask",
-  "96bca92909a8e6e4": ["Revoke ", ["protocol"]],
-  "7b1d59a5ba48a47f": "Connection is secure (HTTPS)",
-  "50dbef072bab8725": "Local loopback connection",
-  "a7cd21c0141d6968": "Connection is not secure (HTTP)",
-  "c07458ff47e1b952": "Allowed external apps",
-  "209030e6bcf7783a": "Client certificate",
-  "d3c9b4c0ec17b1fa": "Clear cookies & site data",
   "c4ef799443971ddd": "Движение",
   "da8bd88d16c6e986": "Медиатека",
   "8e95ce5ae72c41cc": "Face ID",
@@ -13499,21 +13671,6 @@
   "bfba63059dc42ac4": "Файлы не найдены.",
   "5ff3b8e8a94eeef4": "Назад",
   "21737fd15a710fa9": "Открыть файл",
-  "b2d60f014612be1c": "Show in folder",
-  "ff2f08f109e87add": "Downloads",
-  "4f113bb0bc732b3d": "Clear",
-  "e4cadc6a8a6245da": "Remove bookmark",
-  "ff345db579b42ef8": "Bookmark this page",
-  "5eb1c35ab0b4a2e0": "Bookmarks & History",
-  "f8746fa8b71739b4": "Search bookmarks…",
-  "7f75da9af7710ffe": "Search history…",
-  "5273aff274c9c3cf": "Search bookmarks",
-  "dd005af8e2614f06": "Search history",
-  "584765446773cc38": "Remove from history",
-  "283f5c40cec3fbd5": "Bookmarks",
-  "1634284963571239": "History",
-  "33c5ef3646cb4f02": "No bookmarks yet. Click the star in the address bar to save a page.",
-  "7171bc770424fdd9": "No browsing history.",
   "25a3381da355603a": "Поиск файлов…",
   "12e0b17270235916": "Откройте проект, чтобы искать по его файлам.",
   "6717e2e8af697d48": "Декодирование изображения отменено.",
@@ -14357,7 +14514,6 @@
   "be1e716fc1201e27": "Вперёд",
   "e1bb8dd93a8c2c91": "Остановить",
   "7c20e6c6352ddf03": "Поиск или URL",
-  "baeb9a9365639213": "Address bar suggestions",
   "c9fc09daec3f3771": "Отменить аннотацию",
   "555e4395693d7abe": "Аннотировать предпросмотр",
   "1d7481202d464a63": "Отменить аннотацию (Esc)",
@@ -14389,10 +14545,6 @@
   "9a4b206f464e2a69": "Найти на странице",
   "ca25cfeda6c731f5": "Полная перезагрузка",
   "7632e576bfdde552": "Открыть DevTools",
-  "0baf42e4e793f8b8": "Print…",
-  "f29317594bcc3915": "Save page as…",
-  "ea659cc83fb857b0": "View page source",
-  "d8fbfc7e87926f92": "Bookmarks & History",
   "a1f05362e8741905": "Оформление",
   "b9bc0e4256a4f6a5": "Масштаб",
   "c3f240817daeb15f": [
@@ -18871,19 +19023,10 @@
   "a8db80235fa5f820": "Сбросить число хранимых пропущенных запусков",
   "b02798098387a77e": "Хранимые пропущенные запуски",
   "bb45f1f3e73b1a88": "Разные",
-  "8f061692e703803d": ["До ", ["time"]],
-  "07f38998e1cfce77": "Show top-level bot",
   "c08f29aa0ebf4977": "Hide top-level bot",
-  "7b9dea2487feb33d": "Уведомления ботов",
-  "faf7f9575d48834c": "Кто может отправлять push-уведомления и оповещения. Состояние остальных тредов по-прежнему видно в приложении.",
-  "6c1e1f296d525109": "Сбросить выбор, кто может вас уведомлять, к значению по умолчанию",
   "6f3616e0896ab2c3": "Кто может вас уведомлять",
-  "532470e753438a15": "Что может сделать бот, когда ему нужен ваш ответ. Push-уведомления приходят, только когда вы не за компьютером. Тревога повторяется, пока вы не ответите. Для отдельного бота это можно изменить в его меню.",
-  "9071d4113f7175e2": "Сбросить способ связи ботов с вами к значению по умолчанию",
   "9c0cf2a9430d485d": "Как боты связываются с вами",
-  "1fa494756fc26764": "Заглушает всех ботов, включая срочные тревоги. Их вопросы по-прежнему видны в приложении.",
   "7dc80ee6ee5d13b6": "Заглушить всех ботов",
-  "b2c2a80ec0c5d77e": "В push-уведомлениях говорится только, что боту нужен ответ, но не о чём он спросил.",
   "7ee386eade466cc2": "Скрывать подробности в push-уведомлениях",
   "8c876bf61f962449": "Показывать предполагаемое следующее сообщение в пустом поле ввода после хода, если провайдер это поддерживает. В вебе и на компьютере его вставляет Tab, на телефоне — пробел. Каждое — дополнительный кешированный запрос в рамках вашего плана. Открытым тредам может понадобиться перезапуск, чтобы применить изменение.",
   "ab8c13ed56c1c28b": "Предлагать следующий промпт",
@@ -19175,7 +19318,7 @@
       "c": "Подробнее"
     }
   ],
-  "f68217a2e4b73b44": "Системные оповещения, когда вы нужны боту, а если вас могут уведомлять все треды, то и для остальных тредов. Действует на этом устройстве, пока T3 Code открыт.",
+  "b98758fde5f1896b": "System alerts when a thread finishes, fails, or needs input or approval. Applies to this device while T3 Code is open.",
   "8f3543ce0f2efc8f": "Для уведомлений нужен поддерживаемый браузер с HTTPS или десктопное приложение. Режим «Только звук» по-прежнему доступен.",
   "ef17f1556922239b": "Уведомления недоступны в этом браузере. Режим «Только звук» по-прежнему доступен.",
   "9ee6f063bf6f5ed6": "Разрешите уведомления в настройках браузера или системы, затем снова выберите этот вариант. Режим «Только звук» по-прежнему доступен.",
@@ -20133,69 +20276,7 @@
   "b0526919863fa87e": "Не удалось обновить запланированную задачу",
   "93efe2d31392f93f": "Приостановлена",
   "1c4e8f979f5fe1f0": "Ожидает",
-  "8ad0cf5c2c5841ed": "Голосовой звонок",
-  "077f9ec884e17e9e": "Включить микрофон",
-  "7777229329a92acb": "Выключить микрофон",
-  "cc542f625db37f50": "Завершить звонок",
   "502983478314c6e2": "Агент проснулся",
-  "fb9076bf2ea3acf8": ["У бота ", ["bot"], " есть вопрос"],
-  "7c48331157b55c6d": "Уведомления…",
-  "b1fc079e065e4b28": "Закрепить вверху",
-  "b3b87fb870e58948": "Открепить",
-  "2a8a775041a05483": "Отметить как прочитанное",
-  "a4e48fab94a32822": [
-    "Отклонить ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " открытый вопрос"],
-        "few": [["count"], " открытых вопроса"],
-        "many": [["count"], " открытых вопросов"],
-        "other": [["count"], " открытого вопроса"]
-      }
-    ]
-  ],
-  "f5d712c21ab93a66": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Архивировать ", ["count"], " завершённый тред"],
-        "other": ["Архивировать ", ["count"], " завершённых треда"],
-        "few": ["Архивировать ", ["count"], " завершённых треда"],
-        "many": ["Архивировать ", ["count"], " завершённых тредов"]
-      }
-    ]
-  ],
-  "bc55ac26b7b282bf": "Архивировать бота",
-  "cbf2598196f8629e": "Вернуть бота из архива",
-  "040a4ac328760d5f": "Сделать обычной группой",
-  "0e3830a74f58654a": "Удалить бота…",
-  "51f33aa0345c7e30": "Не удалось закрепить бота",
-  "a36f5267a3f51dbc": "Не удалось открепить бота",
-  "49b51d5956dfd2eb": "Не удалось архивировать бота",
-  "d3b6643f72071e2c": "Не удалось вернуть бота из архива",
-  "28e1e0f4e813baf8": ["Удалить бота «", ["name"], "»?"],
-  "026fda8b92a490d4": [
-    "Это навсегда удалит ",
-    [
-      "count",
-      "plural",
-      {
-        "one": ["его ", ["count"], " тред"],
-        "other": ["его ", ["count"], " треда"],
-        "few": ["его ", ["count"], " треда"],
-        "many": ["его ", ["count"], " тредов"]
-      }
-    ],
-    " вместе с историей переписки."
-  ],
-  "19fe56364dd593ce": "Собственный разговор бота не может присоединиться к другому боту",
-  "c4479850b4b4e57f": "Этот бот работает на другом компьютере",
-  "b04a9e262402bac6": "Сюда переместить нельзя",
-  "0ced55dcdb234818": "Не удалось переместить треды",
-  "103fd3ec5688e8b4": "Не удалось отменить перемещение",
   "4b0cbe5f7ce240c3": "Слияние выполнится сейчас через коммит слияния в обход правил ветки, поэтому обязательные проверки и ревью будут пропущены.",
   "f7c883ebc57cb940": "Коммиты будут объединены и слиты сейчас в обход правил ветки, поэтому обязательные проверки и ревью будут пропущены.",
   "a5435caf703630bf": "Будет выполнен rebase и слияние сейчас в обход правил ветки, поэтому обязательные проверки и ревью будут пропущены.",
@@ -20217,7 +20298,6 @@
   "22131f57c4fa650a": ["Последнее пробуждение не удалось. Новая попытка через ", ["time"]],
   "ed874161df3496d9": "Пробуждение приостановлено",
   "1778cf8dc1c984ec": "Агент завершил работу без следующего пробуждения",
-  "38526f785f2637d9": "Чтобы позвонить, подключитесь к этой среде повторно.",
   "9eef6c4b1c023fee": ["Включить ", ["title"]],
   "8e922e5211799412": ["Действия для ", ["title"]],
   "8b56e0605e19e3dc": "Запланированный запуск",
@@ -20763,7 +20843,7 @@
   "7c0512387c3a42ea": "Стабильный",
   "3476687eaa175b32": "Nightly",
   "0dde92a0e2d0258a": "Последняя",
-  "12e3dc09786b2676": "Показывает всплывающее уведомление, когда вы нужны боту, пока приложение в фокусе, а если вас могут уведомлять все треды, то и для остальных тредов.",
+  "9678652d81e298aa": "Show a toast for thread notifications while this app has focus.",
   "2a658467e1d601b3": "Объединяет одинаковые репозитории из разных окружений в настройках проектов и палитре команд.",
   "2b2d371481540d24": "Порядок проектов в палитре команд и группах проектов.",
   "e815f49e5abedcfd": "Запрашивает подтверждение перед откреплением треда.",
@@ -21868,17 +21948,20 @@
   "9ed792fb64e9cf0b": "Загрузка лога…",
   "26ea1bc60a71e117": "Waiting on you",
   "901bd08b24cb1230": "Waiting on you",
-  "6799236cb91979da": "Page",
   "53aaf6d143ef75dd": "Approval",
   "a2ea07ca4522a9ef": "Secret",
-  "b1e626079c47faff": "Question",
   "905a5cdbc2154af5": "Input",
   "d439eca8407711d3": "Request",
   "ca7253d40732456a": "Limited",
   "bb5a399eb4e6e948": "Failed",
-  "5dc9da122ffbeac6": "Не удалось изменить порядок ботов",
-  "7ea15bff8ab7533c": "Задал вопрос",
-  "7fc9807b077b8804": "Не прочитано",
+  "ba3d126798e3e775": "Update server to edit thread instructions",
+  "d95ef607bd34c37c": "This server does not support per-thread custom instructions yet.",
+  "2b81b746b5fc7a6b": "Could not save instructions",
+  "d1ac9ce459ff33cf": "Thread instructions",
+  "c06fb23703ee2994": "Standing guidance for this thread. Both you and this thread's agent can update it.",
+  "c10743579dfe1b16": "Update this server to save per-thread custom instructions.",
+  "203a4947133d8e49": "Add durable preferences, responsibilities, key paths, or recurring rules…",
+  "3ec5fb24a1d31358": "Clear",
   "0faf99576edf98ea": "Добавить генератор текста",
   "cb48e98d00817f82": "Пишет заголовки тредов, сообщения коммитов и другие короткие тексты без запуска агента для программирования. Ваш API-ключ хранится в этом окружении.",
   "cb36fd455e309749": "Сервис",
@@ -22271,6 +22354,9 @@
   "ca8b75a7d7d7ce7e": "Дублировать тему",
   "f2043e87a10cb831": "Изменить тему",
   "595bdeefcdc9bf31": "Экспортировать файл темы",
+  "fa7d4ad3c25e571f": "Choose what the thread details card shows. On the card, right-click for this list or drag an item to move it.",
+  "924e03e2b25540c1": "Reset thread details to default",
+  "6376ba05eace0f70": ["Thread details: ", ["enabled"], " of ", ["total"], " on"],
   "101fae6e491fcc9e": "Добавляется к промпту для новых и перегенерированных заголовков тредов.",
   "c8d5543577ecec87": "Сбросить инструкции для заголовков тредов к значению по умолчанию",
   "4a1a459e284d0d3e": "Заголовки в несколько слов. Начинай с главной темы.",
@@ -22473,7 +22559,7 @@
   "dc6f407ba5e69d41": "Модель в памяти",
   "eeb001ea5e6cefc8": "Не удалось выгрузить модель",
   "ab732b0fa2fbcd09": "Потоковая расшифровка",
-  "1a546c1fdcc2abe1": "Расшифровывает речь во время записи для более быстрого результата и показа слов в поле ввода. Отключите, чтобы расшифровывать после остановки, если распознавание отстаёт.",
+  "79223fd2dc2e037f": "Transcribe while recording. Either way, the draft updates after you stop. Turn off to transcribe after stopping, which may help when transcription falls behind.",
   "8fa4062d32019264": "Эта модель не поддерживает нативный потоковый режим.",
   "4bf3d831ca39ec14": "Оборудование",
   "35ed9ff75aeec07f": "«Авто» использует GPU окружения, если он есть.",
@@ -22556,9 +22642,6 @@
   "4aff6a945816a99f": "Имена и термины, которые нужно писать по-вашему; хранятся на этом устройстве.",
   "745975a3581da25c": "Очищать расшифровку",
   "5d9225bd1bc83965": "По умолчанию выключено. Отправляет модели очистки расшифровку и соседний текст черновика, но никогда не аудио.",
-  "0cae4ab011c53fe4": "Показывает слова в поле ввода во время речи. Отключено при активном уменьшении движения.",
-  "0cc53695bcff124c": "Показывает слова в поле ввода во время речи при использовании потоковой модели.",
-  "3144dd9484d7bb4c": "Показывать слова при диктовке",
   "0e41d5b23fff4d46": "Инструкции",
   "ce53e96e7b145637": "Ваши инструкции для очистки.",
   "0c21176a74dca79a": "Исправь пунктуацию, числа, списки и устные исправления.",
@@ -22783,6 +22866,9 @@
   "621bd3cfb98d4ac9": "красный зелёный синий оранжевый добавления удаления изменения счётчики палитра дальтонизм",
   "a85e5014889a9732": "широкий полная ширина колонка раскладка сообщения поле ввода монитор",
   "43641551d79f7e37": "широкий полная ширина встроенная страница рендер график дашборд артефакт по центру",
+  "817c75fd131771b6": "customize show hide panel card environment editor scripts branch pull request git changes servers automations lineage usage limits 5 hour weekly quota tokens context window",
+  "3887a2e3c750051d": "Teammate view",
+  "58d8c539f6f16a4c": "bots sidebar projects classic threads",
   "b5c67211f1634ede": "настроить макет боковая панель тред строка карточка ветка worktree окружение машина проект pull request задачи терминалы агенты скрыть переместить",
   "a9c3ac6e1ee4a822": "усилие рассуждений размышление полосы график слово метка уровень поле ввода",
   "d588ba32a73e7116": "latex tex katex уравнения формулы markdown",
@@ -22832,7 +22918,6 @@
   "dcbb63960222cddf": "голос речь vad silero паузы шум",
   "69b0b58c2f98cecc": "голос речь расшифровка запинки эм э очистка",
   "f9c66e42006b8ced": "речь расшифровка шлифовка очистка провайдер промпт постобработка",
-  "14f4960f2f8c29d8": "Показывать слова в поле ввода во время речи потоковая модель живая расшифровка предпросмотр",
   "38657e412d1087e0": "речь голос stt скачать whisper parakeet canary moonshine точность скорость тест языки",
   "9bd6e73a2b1ac6a1": "Оборудование расшифровки и выгрузка модели",
   "e2b3e1ffabd297cf": "речь голос stt дополнительно gpu cpu ускорение память выгрузка простой",
@@ -23061,6 +23146,7 @@
   ],
   "edb38fdc9f7c97fa": "Неотправленный черновик",
   "90a349d827d1dcf5": "Удалить черновик",
+  "6595ad358d877e28": "Filter environments",
   "849be05c37ee95a4": "Для перетаскивания папок нужно десктопное приложение",
   "02851d34961b46f1": "Браузеры не передают пути к папкам. Выберите папку через «Добавить проект».",
   "559c03ba240f117f": "Сервер этого компьютера ещё не подключён",
@@ -23206,7 +23292,6 @@
   "f2c2d92538d121a6": "Ошибка",
   "615d2fdc0a93bb24": "Проснулся",
   "3289313a9cc92802": "Готово",
-  "e7216984f39779e8": "Сделать ботом",
   "915c92ecde05b381": "Ожидает",
   "231c9f85d96ddef0": ["Задача ", ["key"], ": ", ["title"], ", ", ["state"]],
   "aa39617918698ec0": [
@@ -23318,16 +23403,6 @@
         "many": ["Отброшено: ", ["count"], ","],
         "one": ["Отброшено: ", ["count"], ","],
         "other": ["Отброшено: ", ["count"], ","]
-      }
-    ]
-  ],
-  "d5bca7e6f5971a0d": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Перемещено,",
-        "other": ["Перемещено: ", ["count"], ","]
       }
     ]
   ],
@@ -23864,9 +23939,13 @@
   "82f94ffdb2c10992": "Использовать кредит на сброс?",
   "2ddc8e12899a5f25": "Использовать кредит",
   "41f3328940bf1211": ["Аккаунт ", ["initials"]],
+  "8e3bdf76bd97ef90": "Signed-in accounts",
   "21fbd82ecb2862c7": "План",
   "542b6cc324265cb6": "Через",
   "b542cf2e60ab1a0a": "Осталось",
+  "4dd4656ecbf1e048": "Set up",
+  "f70dcd91536eb023": "Context window",
+  "000eb0d8ff801e9b": "Context",
   "d842db45f35ec58e": "Сброс",
   "e686e0ac1986b577": "Равномерный темп",
   "9915572f1f5d2fac": ["К этому моменту осталось ", ["timeLeft"], "%"],
@@ -24006,6 +24085,9 @@
       }
     ]
   ],
+  "2a75a0477e58f02c": ["Projects: ", ["projects"]],
+  "055d31a92a3431ab": [["projects"], " · ", ["environments"]],
+  "a39800db88f2d5c6": ["Project settings for ", ["project"]],
   "05df841368f3c7ec": "Некоторые окружения не смогли сообщить использование",
   "d66fb5526257009b": "Сканирование…",
   "9e0cde6ba449c59f": "Готово",
@@ -25101,6 +25183,9 @@
   "8df7cab528d61531": "израсходовано",
   "e0baa87d79ec7ed5": [["label"], ": израсходовано ", ["used"], "%, ", ["resetsIn"]],
   "ce5c14971ba74aae": [["label"], ": израсходовано ", ["used"], "%"],
+  "bdcef6cf8a531442": [["label"], ": ", ["left"], "% left across ", ["accounts"], " accounts"],
+  "b2623d5adf5b4887": [["label"], ": ", ["left"], "% left"],
+  "97e259062514b692": [["left"], "% left"],
   "cdf3d054142d3cdc": [
     ["label"],
     ": израсходовано ",

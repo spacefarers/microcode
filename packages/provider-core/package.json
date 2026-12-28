@@ -11,9 +11,9 @@
       "types": "./src/modelShortName.ts",
       "import": "./src/modelShortName.ts"
     },
-    "./server/botInstructions": {
-      "types": "./src/server/botInstructions.ts",
-      "import": "./src/server/botInstructions.ts"
+    "./server/threadCustomInstructions": {
+      "types": "./src/server/threadCustomInstructions.ts",
+      "import": "./src/server/threadCustomInstructions.ts"
     },
     "./server/wakeInstructions": {
       "types": "./src/server/wakeInstructions.ts",

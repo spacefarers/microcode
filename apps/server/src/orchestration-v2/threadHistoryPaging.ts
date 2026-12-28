@@ -14,7 +14,6 @@ import {
   turnItemFoldReplyEntry,
   type TurnFoldReplyEntry,
 } from "@t3tools/shared/turnFoldReplies";
-import { botHighlight, isQuietText } from "@t3tools/shared/fork/botHighlight"; // microcode
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 
@@ -343,7 +342,7 @@ function isBlankSettledAssistantItem(item: HistoryRow["item"]): boolean {
     item.type === "assistant_message" &&
     item.streaming !== true &&
     !itemHasAttachments(item) &&
-    (!/\S/.test(item.text ?? "") || isQuietText(item.text ?? "")) // microcode: nobody reads it
+    !/\S/.test(item.text ?? "")
   );
 }
 
@@ -704,7 +703,6 @@ export function planDeferredWorkGroups<Row extends HistoryRow>(
             item.streaming !== true &&
             item.delivery !== "async" &&
             !itemHasAttachments(item) &&
-            botHighlight(item.text ?? "") === null && // microcode: a bot's labeled answer shows
             !runInfo.retainedAssistantIds.has(String(row.sourceItemId));
         } else if (item.type === "subagent") {
           eligible =

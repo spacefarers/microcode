@@ -56,10 +56,6 @@ import * as McpToolAccess from "../../McpToolAccess.ts";
 import * as OrchestrationMcp from "../../OrchestratorMcpService.ts";
 import { firstLineTitle } from "../../firstLineTitle.ts";
 import * as PeerForwarding from "../../../peer/PeerForwarding.ts";
-import { launchedByBot } from "@t3tools/shared/fork/threadBots"; // microcode
-import { createBot } from "../../../fork/botCreate.ts"; // microcode
-import { isBotMain } from "../../../fork/bots.ts"; // microcode
-import { botNotesBrief } from "../../../fork/botNotes.ts"; // microcode
 import * as SpawnGroup from "../../spawnGroup.ts";
 import {
   launchCommandId,
@@ -638,15 +634,6 @@ const launchesThread = McpToolAccess.startsThreads(
           )?.supportedRuntimeModes,
         });
       }
-      // microcode: a bot's threads start from its notes
-      const bot =
-        caller === undefined || replaying
-          ? null
-          : yield* SpawnGroup.botLaunching(context.threads, caller.id);
-      const brief =
-        bot === null || !input.message?.trim()
-          ? undefined
-          : yield* botNotesBrief(bot).pipe(Effect.orElseSucceed(() => undefined));
       const result = yield* ThreadMessageIntake.launchThread({
         commandId,
         threadId,
@@ -661,7 +648,12 @@ const launchesThread = McpToolAccess.startsThreads(
         // A worker gets its caller's tools as they are now; later changes stay with the caller.
         ...(caller?.toolOverrides === undefined ? {} : { toolOverrides: caller.toolOverrides }),
         workspaceStrategy: strategy ?? { type: "root" },
-        ...(bot && !linkOrigin ? { group: launchedByBot(bot) } : {}), // microcode
+        ...(input.customInstructions === undefined
+          ? {}
+          : {
+              customInstructions: input.customInstructions,
+              customInstructionsUpdatedBy: "agent" as const,
+            }), // microcode
         // A blank message is no message: clients that fill every optional field send "".
         ...(!input.message?.trim() && attachments.length === 0
           ? {}
@@ -669,11 +661,14 @@ const launchesThread = McpToolAccess.startsThreads(
               initialMessage: {
                 messageId,
                 ...(caller === undefined ? {} : { senderThreadId: caller.id }),
+                ...(caller !== undefined && input.notifyOnCompletion === true
+                  ? { notifySenderOnCompletion: true as const }
+                  : {}), // microcode
                 // A linked environment's agent has no thread here; the link names it.
                 ...(caller === undefined && scope.client?.senderThread !== undefined
                   ? { linkedSender: scope.client.senderThread }
                   : {}),
-                text: brief === undefined ? (input.message ?? "") : `${input.message}\n\n${brief}`, // microcode
+                text: input.message ?? "",
                 attachments,
                 ...(input.outputSchema === undefined ? {} : { outputSchema: input.outputSchema }),
               },
@@ -720,20 +715,7 @@ const launchesThread = McpToolAccess.startsThreads(
           SpawnGroup.joinSpawnGroup(context.threads, thread.id, group),
         );
       const link = McpInvocationContext.threadLinkFor(scope, thread.id, thread.title);
-      // microcode: bots.ts reports a bot's own threads, also after a restart
-      if (
-        input.notifyOnCompletion === true &&
-        caller !== undefined &&
-        run !== undefined &&
-        !(yield* isBotMain(context.threads, caller).pipe(Effect.orElseSucceed(() => false)))
-      )
-        yield* notifyWhenLaunchEnds({
-          callerId: caller.id,
-          threadId: thread.id,
-          projectId: thread.projectId,
-          runId: run.id,
-          link,
-        });
+      // microcode: local notifyOnCompletion is handled persistently by ThreadReports.
       return {
         threadId: thread.id,
         link,
@@ -748,19 +730,13 @@ const launchesThread = McpToolAccess.startsThreads(
 );
 
 export const layer = McpToolAccess.toLayer(ProjectToolkit, {
-  bot_create: createBot, // microcode
   t3_thread_launch: McpToolAccess.afterForwarding(
     launchesThread,
     (input, environmentId, launched) =>
       Effect.gen(function* () {
         const { scope, threads, caller } = yield* loadCaller();
         const forwarding = yield* Effect.serviceOption(PeerForwarding.PeerForwarding);
-        // microcode: a bot always hears back; bots.ts sees only this machine's threads
-        const notify =
-          input.notifyOnCompletion === true ||
-          (caller !== undefined &&
-            (yield* isBotMain(threads, caller).pipe(Effect.orElseSucceed(() => false))));
-        if (notify && caller !== undefined && launched.runId !== null)
+        if (input.notifyOnCompletion === true && caller !== undefined && launched.runId !== null)
           yield* notifyWhenLaunchEnds(
             {
               callerId: caller.id,

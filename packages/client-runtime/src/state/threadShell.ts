@@ -29,7 +29,6 @@ import {
   threadFollowsConnection,
   threadRuntimeIsActive,
 } from "./models.ts";
-import { isBotGroup } from "@t3tools/shared/fork/threadBots"; // microcode
 import { createListedThreadGroupsCache } from "./threadGroups.ts";
 import { hiddenThreadKeys, NO_HIDDEN_THREADS } from "./threadTagFilter.ts";
 import { type EnvironmentCatalogState, enabledEnvironmentIds } from "./connections.ts";
@@ -580,10 +579,10 @@ export function createEnvironmentThreadShellAtoms(input: {
       let threads = get(input.snapshotAtom(environmentId))?.threads ?? EMPTY_THREADS;
       if (
         !get(input.threadGroupsEnabledAtom(environmentId)) &&
-        threads.some((thread) => thread.group && !isBotGroup(thread.group)) // microcode
+        threads.some((thread) => thread.group)
       ) {
         threads = threads.map((thread) => {
-          if (!thread.group || isBotGroup(thread.group)) return thread; // microcode
+          if (!thread.group) return thread;
           let copy = ungrouped.get(thread);
           if (!copy) ungrouped.set(thread, (copy = { ...thread, group: null }));
           return copy;

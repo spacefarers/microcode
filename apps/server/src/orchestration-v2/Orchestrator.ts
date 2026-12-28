@@ -118,19 +118,6 @@ import { outputRequestProblem } from "./runOutput.ts";
 import { userFacingDispatchErrorMessage } from "./UserFacingErrors.ts";
 import * as WorktreeSetupTracker from "../project/WorktreeSetupTracker.ts";
 import { withoutParentSpan } from "../serverActivation.ts";
-import {
-  BOT_STAMP_COMMAND,
-  isBotGroup,
-  isPrimaryBot,
-  launchedByBot,
-  sameBotStamps,
-  withBotStampsOf,
-} from "@t3tools/shared/fork/threadBots"; // microcode
-import { botChatEvents, planBotChat, withDispatchedChat } from "../fork/botChatRecord.ts"; // microcode
-import { defaultOwner } from "../fork/botDirectory.ts"; // microcode
-import { canIdleArchiveBotWork, hasReadBotResult } from "../fork/idleBotArchive.ts"; // microcode
-import { resolveProjectSettings } from "@t3tools/shared/projectSettings"; // microcode
-import { fileUnderBot } from "../fork/botThreadMoves.ts"; // microcode
 import { recordThreadOpen } from "@t3tools/shared/paletteSearch";
 import { isSlashCommand } from "@t3tools/shared/composerTrigger";
 import {
@@ -871,8 +858,6 @@ function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
     case "link_request.record":
     case "feedback_request.record":
     case "handoff_request.record":
-    case "message.read": // microcode
-    case "bot-chat.record": // microcode
       return command.threadId;
     case "thread.fork":
     case "thread.merge_back":
@@ -4810,40 +4795,16 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
 
     const now = yield* DateTime.now;
     const emitEvent = emit(events, command);
-    // microcode: concurrent bot drafts and agent retries must not create a second main.
-    if (isBotGroup(command.group) && !command.group.launched) {
-      const group = command.group;
-      const { threads } = yield* projectionStore
-        .getShellSnapshot({ botMainsOnly: true })
-        .pipe(mapDispatchError(command));
-      if (
-        threads.some(
-          ({ group: other }) =>
-            other?.id === group.id ||
-            other?.name.normalize("NFKC").toLowerCase() ===
-              group.name.normalize("NFKC").toLowerCase(),
-        )
-      )
-        return yield* new OrchestratorDispatchError({
-          commandId: command.commandId,
-          commandType: command.type,
-          cause: "A bot with this name already exists. Open its conversation instead.",
-        });
-    }
-    // microcode: assign ownership before the first run, even for direct creates.
-    const owner =
-      !isBotGroup(command.group) && !command.linkOrigin
-        ? yield* defaultOwner(projectionStore, command.initialMessage?.senderThreadId).pipe(
-            mapDispatchError(command),
-          )
-        : undefined;
     const group =
-      owner ??
-      (command.group !== undefined &&
-      (isBotGroup(command.group) || // microcode
-        (yield* serverSettings.getSettings.pipe(Effect.orDie)).threadGroupsEnabled)
-        ? withBotStampsOf(command.group, null) // microcode: a copied group is not asking anything
-        : undefined);
+      command.group !== undefined &&
+      (yield* serverSettings.getSettings.pipe(Effect.orDie)).threadGroupsEnabled
+        ? {
+            id: command.group.id,
+            name: command.group.name,
+            ...(command.group.icon ? { icon: command.group.icon } : {}),
+          }
+        : undefined;
+    const initialInstructions = command.customInstructions?.trim() || undefined;
     const thread: OrchestrationV2AppThread = {
       createdBy: command.createdBy,
       creationSource: command.creationSource,
@@ -4859,6 +4820,13 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       worktreePath: command.worktreePath,
       ...(command.toolOverrides === undefined ? {} : { toolOverrides: command.toolOverrides }),
       ...(group === undefined ? {} : { group }),
+      ...(initialInstructions === undefined
+        ? {}
+        : {
+            customInstructions: initialInstructions,
+            customInstructionsVersion: 1,
+            customInstructionsUpdatedBy: command.customInstructionsUpdatedBy ?? "user",
+          }),
       activeProviderThreadId: null,
       pullRequests:
         command.reviewPullRequest === undefined
@@ -5348,23 +5316,14 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       const sameGroup = (group: ThreadGroup | null | undefined) =>
         group?.id === thread.group?.id && group?.name === thread.group?.name;
       // Clients hide groups while the setting is off. This refuses one that still writes.
-      if (
-        !isBotGroup(command.group ?? thread.group) && // microcode
-        !(yield* serverSettings.getSettings.pipe(Effect.orDie)).threadGroupsEnabled
-      ) {
+      if (!(yield* serverSettings.getSettings.pipe(Effect.orDie)).threadGroupsEnabled) {
         return yield* new OrchestratorDispatchError({
           commandId: command.commandId,
           commandType: command.type,
           cause: "Thread groups is off on this machine. Turn it on in its Settings → Labs.",
         });
       }
-      if (
-        command.expectedGroup !== undefined &&
-        (!sameGroup(command.expectedGroup) ||
-          // microcode: writing back a group read too early would drop the bot's open question
-          (command.commandId.startsWith(BOT_STAMP_COMMAND) &&
-            !sameBotStamps(command.expectedGroup, thread.group)))
-      ) {
+      if (command.expectedGroup !== undefined && !sameGroup(command.expectedGroup)) {
         return yield* new OrchestratorDispatchError({
           commandId: command.commandId,
           commandType: command.type,
@@ -5381,13 +5340,32 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           cause: "Group monograms must contain at most two characters.",
         });
       }
+      if (sameThreadGroup(command.group, thread.group)) return;
+    }
+    if (command.type === "thread.metadata.update" && command.customInstructions !== undefined) {
+      const currentVersion = thread.customInstructionsVersion ?? 0;
+      const currentText = thread.customInstructions ?? null;
       if (
-        sameThreadGroup(command.group, thread.group) &&
-        // microcode: only the server's own commands change the stamps
-        (!command.commandId.startsWith(BOT_STAMP_COMMAND) ||
-          sameBotStamps(command.group, thread.group))
-      )
-        return;
+        command.expectedCustomInstructionsVersion !== undefined &&
+        command.expectedCustomInstructionsVersion !== currentVersion
+      ) {
+        return yield* new OrchestratorDispatchError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause: `Thread custom instructions conflict: expected version ${command.expectedCustomInstructionsVersion}, found ${currentVersion}. Read the latest instructions and retry.`,
+        });
+      }
+      if (
+        command.expectedCustomInstructions !== undefined &&
+        (command.expectedCustomInstructions?.trim() || null) !== currentText
+      ) {
+        return yield* new OrchestratorDispatchError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause:
+            "Thread custom instructions changed since you last read them. Read the latest instructions and retry.",
+        });
+      }
     }
     if (
       command.type === "thread.metadata.update" &&
@@ -5935,7 +5913,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     if (
       command.type === "thread.group.set" &&
       command.group !== null &&
-      command.group.bot !== true && // microcode: bot ownership never snoozes a thread
       command.group.id !== thread.group?.id &&
       thread.archivedAt === null &&
       thread.pinnedAt == null &&
@@ -6023,7 +6000,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             ...thread,
             settledOverride: "settled",
             settledAt: alreadySettled ? thread.settledAt : (command.settledAt ?? now),
-            idleArchived: undefined, // microcode: explicit archive uses the normal lifecycle
             // Settled threads refuse recovery, so an armed resume would stay hidden until un-settled.
             limitRecovery: thread.limitRecovery
               ? { ...thread.limitRecovery, autoResume: false, snooze: false }
@@ -6050,7 +6026,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             ...thread,
             settledOverride: "active",
             settledAt: null,
-            idleArchived: undefined, // microcode
             unsettledAt: alreadyPinnedActive
               ? (thread.unsettledAt ?? null)
               : restoredUnsettledAt === undefined
@@ -6099,7 +6074,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             settledOverride:
               thread.settledOverride === "settled" ? "active" : thread.settledOverride,
             settledAt: thread.settledOverride === "settled" ? null : thread.settledAt,
-            idleArchived: undefined, // microcode: pinning reopens an idle archive
             ...(thread.settledOverride === "settled" ? { unsettledAt: now } : {}),
             snoozedUntil: null,
             snoozedAt: null,
@@ -6249,6 +6223,17 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               : command.regenerateTitle === false || command.title !== undefined
                 ? { titleRegeneration: null }
                 : {}),
+            ...(command.customInstructions === undefined
+              ? {}
+              : (() => {
+                  const next = command.customInstructions?.trim() || undefined;
+                  const nextVersion = (thread.customInstructionsVersion ?? 0) + 1;
+                  return {
+                    customInstructions: next,
+                    customInstructionsVersion: nextVersion,
+                    customInstructionsUpdatedBy: command.customInstructionsUpdatedBy ?? "user",
+                  };
+                })()),
             updatedAt: now,
           };
         }
@@ -7320,29 +7305,15 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     // A fork the user sees as its own thread stays with its source's group, and an ungrouped
     // source joins a new one with it. A side chat does not, nor does a fork of a thread that is
     // deleted or listed under another, whose group may be stale. The source's lock is held here.
-    const owner =
-      command.sideChat !== true &&
-      !sourceProjection.thread.linkOrigin &&
-      (sourceDeleted || !isBotGroup(sourceProjection.thread.group))
-        ? yield* defaultOwner(projectionStore).pipe(mapDispatchError(command))
-        : undefined;
     const groupsFork =
-      !owner &&
       command.sideChat !== true &&
       !sourceDeleted &&
       canShareGroup(sourceProjection.thread) &&
-      !isBotGroup(sourceProjection.thread.group) && // microcode: inherit the originating bot below
       (yield* serverSettings.getSettings.pipe(Effect.orDie)).threadGroupsEnabled;
     const sourceGroup = sourceProjection.thread.group ?? undefined;
     const madeGroup =
       groupsFork && sourceGroup === undefined ? newGroupFor(sourceProjection.thread) : undefined;
-    const group =
-      owner ??
-      (!command.sideChat && !sourceDeleted && isBotGroup(sourceGroup)
-        ? launchedByBot(sourceGroup)
-        : groupsFork
-          ? (sourceGroup ?? madeGroup)
-          : undefined); // microcode: keep the originating bot
+    const group = groupsFork ? (sourceGroup ?? madeGroup) : undefined;
     const { targetThread, transfer } = yield* threadForkService
       .plan({
         sourceProjection,
@@ -7643,7 +7614,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       const emitEvent = emit(input.events, input.command);
       for (const item of pending.turnItems) {
         if (item.type !== "secret_request" || item.secretStatus !== "pending") continue;
-        if (item.outlivesRun) continue; // microcode: nothing waits on it
         yield* emitEvent({
           type: "turn-item.updated",
           threadId: input.command.threadId,
@@ -8831,7 +8801,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ...projection.thread,
         settledOverride: null,
         settledAt: null,
-        idleArchived: undefined, // microcode
         unsettledAt:
           projection.thread.settledOverride === "active"
             ? (projection.thread.unsettledAt ?? null)
@@ -9412,6 +9381,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           ? {}
           : { scheduledTaskId: command.scheduledTaskId }),
         ...(command.senderThreadId === undefined ? {} : { senderThreadId: command.senderThreadId }),
+        ...(command.notifySenderOnCompletion === true
+          ? { notifySenderOnCompletion: true as const }
+          : {}),
         ...(command.linkedSender === undefined ? {} : { linkedSender: command.linkedSender }),
         ...(command.idleCompaction === undefined ? {} : { idleCompaction: command.idleCompaction }),
         forceRestart: dispatchMode.type === "restart_active",
@@ -9762,6 +9734,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           ? {}
           : { scheduledTaskId: command.scheduledTaskId }),
         ...(command.senderThreadId === undefined ? {} : { senderThreadId: command.senderThreadId }),
+        ...(command.notifySenderOnCompletion === true
+          ? { notifySenderOnCompletion: true as const }
+          : {}),
         ...(command.linkedSender === undefined ? {} : { linkedSender: command.linkedSender }),
         ...(command.idleCompaction === undefined ? {} : { idleCompaction: command.idleCompaction }),
         ...(followsThreadSelection ? { followsThreadSelection: true as const } : {}),
@@ -10230,6 +10205,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           ? {}
           : { scheduledTaskId: command.scheduledTaskId }),
         ...(command.senderThreadId === undefined ? {} : { senderThreadId: command.senderThreadId }),
+        ...(command.notifySenderOnCompletion === true
+          ? { notifySenderOnCompletion: true as const }
+          : {}),
         ...(command.linkedSender === undefined ? {} : { linkedSender: command.linkedSender }),
         ...(command.idleCompaction === undefined ? {} : { idleCompaction: command.idleCompaction }),
         ...(followsThreadSelection ? { followsThreadSelection: true as const } : {}),
@@ -10254,6 +10232,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           ? {}
           : { scheduledTaskId: command.scheduledTaskId }),
         ...(command.senderThreadId === undefined ? {} : { senderThreadId: command.senderThreadId }),
+        ...(command.notifySenderOnCompletion === true
+          ? { notifySenderOnCompletion: true as const }
+          : {}),
         ...(command.linkedSender === undefined ? {} : { linkedSender: command.linkedSender }),
         ...(command.idleCompaction === undefined ? {} : { idleCompaction: command.idleCompaction }),
         id: idAllocator.derive.userTurnItem({ messageId: command.messageId }),
@@ -13043,10 +13024,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             ...(command.delivery === undefined ? {} : { delivery: command.delivery }),
             ...(command.fields === undefined ? {} : { fields: command.fields }),
             secretStatus: command.secretStatus,
-            // microcode: how it was asked holds for good, whoever records its answer
-            ...((existing === undefined ? command : existing).outlivesRun
-              ? { outlivesRun: true }
-              : {}),
           };
       if (
         !unchanged &&
@@ -18673,56 +18650,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               (cause) => new OrchestratorProjectionError({ threadId: command.threadId, cause }),
             ),
           );
-        // microcode: a bot's idle archive is a sidebar state change, without settle scripts or detaches.
-        if (command.idleBot) {
-          const now = yield* DateTime.now;
-          const settings = resolveProjectSettings(
-            yield* serverSettings.getSettings.pipe(Effect.orDie),
-            thread.projectId,
-          ).settings;
-          const shell = yield* projectionStore
-            .getThreadShell(thread.id)
-            .pipe(mapDispatchError(command));
-          if (
-            shell === null ||
-            thread.deletedAt !== null ||
-            !thread.group ||
-            thread.guestShare != null ||
-            DateTime.isGreaterThan(thread.updatedAt, command.snapshotAt) ||
-            !canIdleArchiveBotWork(
-              shell,
-              now,
-              settings.sidebarAutoSettleAfterDays,
-              settings.sidebarAutoSettleKeepPullRequests,
-            ) ||
-            !hasReadBotResult(
-              shell.lastVisitedAt,
-              yield* projectionStore
-                .idleBotArchiveResult(thread.id, thread.group.id)
-                .pipe(mapDispatchError(command)),
-            )
-          )
-            break;
-          yield* emit(
-            events,
-            command,
-          )({
-            type: "thread.metadata-updated",
-            threadId: thread.id,
-            providerInstanceId: thread.providerInstanceId,
-            occurredAt: now,
-            payload: {
-              ...thread,
-              settledOverride: "settled",
-              settledAt: now,
-              idleArchived: true,
-              activeOrderKey: null,
-              activeOrderAt: null,
-              updatedAt: now,
-            },
-          });
-          break;
-        }
         if (
           thread.settledOverride === "settled" ||
           (thread.settledOverride === "active" &&
@@ -18974,47 +18901,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       case "thread.interaction-mode.set":
       case "thread.model-selection.set":
       case "provider.switch":
+      case "thread.group.set":
         yield* dispatchThreadMutation(command, events, effects);
         break;
-      case "thread.group.set": {
-        // microcode: one rule files a thread under a bot, from every client and tool
-        const current = yield* projectionStore
-          .getThreadShell(command.threadId)
-          .pipe(mapDispatchError(command));
-        const fallback =
-          current && !current.linkOrigin && !isBotGroup(command.group)
-            ? yield* defaultOwner(projectionStore).pipe(mapDispatchError(command))
-            : undefined;
-        if (fallback && isPrimaryBot(current?.group))
-          return yield* new OrchestratorDispatchError({
-            commandId: command.commandId,
-            commandType: command.type,
-            cause: "The main bot must keep its conversation.",
-          });
-        const filed = yield* fileUnderBot(
-          projectionStore,
-          command.threadId,
-          fallback ?? command.group,
-          command.commandId.startsWith(BOT_STAMP_COMMAND),
-        ).pipe(mapDispatchError(command));
-        if (filed !== undefined && "refused" in filed)
-          return yield* new OrchestratorDispatchError({
-            commandId: command.commandId,
-            commandType: command.type,
-            cause: filed.refused,
-          });
-        yield* dispatchThreadMutation(
-          fallback
-            ? { ...command, group: fallback }
-            : filed === undefined
-              ? command
-              : { ...command, group: filed.group },
-          events,
-          effects,
-        );
-        filed?.moved();
-        break;
-      }
       case "thread.metadata.update": {
         let continuation = metadataUpdateContinuation(command);
         if (command.continuation !== undefined && "resumeRunId" in command.continuation) {
@@ -19090,20 +18979,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                 context: { version: 1 as const, records: [], guest: guestSend.guest },
               };
         cancelUnsettledEffects = yield* dispatchMessage(dispatched, events, effects);
-        yield* Ref.update(events, (planned) => withDispatchedChat(command, planned)); // microcode
         yield* recordSubagentFollowup(dispatched, events).pipe(mapDispatchError(command));
-        break;
-      }
-      // microcode: read replies, and what a bot or a bridge puts in the bot's conversation
-      case "message.read":
-      case "bot-chat.record": {
-        const { thread } = yield* loadProjectionForCommand(command, []);
-        const change = yield* planBotChat(
-          projectionStore,
-          command,
-          nextTurnItemOrdinal({ thread }),
-        ).pipe(mapDispatchError(command));
-        for (const event of botChatEvents(change, thread)) yield* emit(events, command)(event);
         break;
       }
       case "notification.delivery.accept":
@@ -19570,10 +19446,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           pendingRestartStop !== undefined ||
           isUnobservedAcknowledgement(command) ||
           command.type === "thread.background-work.settle" ||
-          // microcode: the same copy or edit again changes nothing.
-          command.type === "message.read" ||
-          command.type === "bot-chat.record" ||
-          (command.type === "thread.auto-settle" && command.idleBot === true) || // microcode
           // A stale visit changes no read state.
           command.type === "thread.visit" ||
           // A read can answer a watch again before a push's reopen lands; nothing is left to clear.

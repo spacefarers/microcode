@@ -44,7 +44,6 @@ import { canSnooze, type SnoozePreset } from "@t3tools/client-runtime/state/thre
 import { shouldRecedeThreadListRow } from "@t3tools/client-runtime/state/thread-status";
 import { threadChipCopyTarget } from "@t3tools/client-runtime/thread-reference";
 import type { MenuAction } from "@react-native-menu/menu";
-import { TURN_INTO_BOT_ACTION, turnIntoBot, turnIntoBotAction } from "../../fork/botMenu"; // microcode
 import { StackActions, useNavigation } from "@react-navigation/native";
 import {
   type M,
@@ -813,10 +812,8 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
       image: "list.bullet.indent",
       attributes: { disabled: !props.canEdit, destructive: true },
     },
-    turnIntoBotAction(gt`Turn into bot`, !props.canEdit), // microcode
   ];
   const onMenuAction = ({ nativeEvent }: { readonly nativeEvent: { readonly event: string } }) => {
-    if (nativeEvent.event === TURN_INTO_BOT_ACTION) turnIntoBot(heading.group, m); // microcode
     if (nativeEvent.event === GROUP_MENU_ACTION_IDS.edit)
       navigation.navigate("ThreadGroupEdit", heading.group);
     if (nativeEvent.event === GROUP_MENU_ACTION_IDS.ungroup) ungroupThreadGroup(heading.group, m);
@@ -2602,7 +2599,6 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
               )}
               numberOfLines={1}
             >
-              {thread.group?.bot && thread.group.launched ? `${thread.group.name} · ` : null}
               {thread.title}
             </Text>
             {!inFolder && providerNameLabel ? (

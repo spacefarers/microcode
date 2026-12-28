@@ -153,8 +153,7 @@ import {
   codexDecodedAudioBytes,
   isCodexAudio,
 } from "../../provider/CodexAudio.ts";
-import { botAsksInMessage } from "../../fork/botAsksInMessage.ts"; // microcode
-import { codexBotContext } from "../../fork/codexBotContext.ts"; // microcode
+import { codexThreadInstructionsContext } from "../../fork/codexThreadInstructions.ts"; // microcode
 import { buildCodexAdditionalContext } from "../../provider/CodexDeveloperInstructions.ts";
 import {
   describeMcpElicitation,
@@ -1042,14 +1041,26 @@ export const buildCodexTurnStartParams = Effect.fn("CodexAdapter.buildCodexTurnS
       workspaceInstructions === ""
         ? undefined
         : { t3_code_workspace: { kind: "application" as const, value: workspaceInstructions } };
-    const botContext = codexBotContext(input.runtimePolicy.bot); // microcode
+    const threadInstructionsEntries = codexThreadInstructionsContext(
+      input.runtimePolicy.customInstructions,
+      input.runtimePolicy.customInstructionsUpdatedBy,
+    ); // microcode
+    const threadInstructionsContext =
+      Object.keys(threadInstructionsEntries).length === 0
+        ? undefined
+        : Object.fromEntries(
+            Object.entries(threadInstructionsEntries).map(([key, value]) => [
+              key,
+              { kind: "application" as const, value },
+            ]),
+          );
     const additionalContext =
       t3Context === undefined &&
       workspaceContext === undefined &&
-      botContext === undefined &&
+      threadInstructionsContext === undefined &&
       Object.keys(appContext).length === 0
         ? undefined
-        : { ...t3Context, ...workspaceContext, ...botContext, ...appContext };
+        : { ...t3Context, ...workspaceContext, ...threadInstructionsContext, ...appContext };
     return yield* decodeCodexTurnStartParams({
       threadId: input.nativeThreadId,
       input: input.codexInput,
@@ -7609,14 +7620,6 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 payload,
               );
             }
-            // microcode: a question must not hold up a bot
-            const botAsks = botAsksInMessage(context.input.runtimePolicy);
-            if (botAsks !== null)
-              return {
-                answers: Object.fromEntries(
-                  payload.questions.map(({ id }) => [id, { answers: [botAsks] }]),
-                ),
-              } satisfies CodexSchema.ToolRequestUserInputResponse;
 
             const artifacts = yield* buildUserInputRequestArtifacts({
               context,

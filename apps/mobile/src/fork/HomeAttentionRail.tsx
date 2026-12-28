@@ -1,6 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
-  type AttentionRailItem,
   type AttentionRailKind,
   selectAttentionRailItems,
 } from "@t3tools/client-runtime/state/attention-rail";
@@ -13,25 +12,19 @@ import { Platform, Pressable, StyleSheet, View } from "react-native";
 import { SymbolView, type AppSymbolName } from "../components/ui/AppSymbol";
 import { AppText as Text } from "../components/ui/AppText";
 import { LIST_SECTION_RADIUS } from "../components/ui/ListSection";
-import { requestThreadMessageJump } from "../features/threads/threadMessageJump";
 import { cn } from "../lib/cn";
 import { scopedThreadKey } from "../lib/scopedEntities";
-import { steadyBotThreadShellsAtom } from "../state/threads";
-import { hiddenPrimaryBotEnvironmentIdsAtom } from "./botThreads";
+import { environmentThreadShells } from "../state/threads";
 import { useConsoleStyle } from "./consoleStyle";
 
 const LOCK_SYMBOL: AppSymbolName = { ios: "lock", android: "lock" };
 
 function attentionKindLabel(gt: ReturnType<typeof useGT>, kind: AttentionRailKind): string {
   switch (kind) {
-    case "page":
-      return gt({ context: "attention rail kind: urgent bot page" })`Page`;
     case "approval":
       return gt({ context: "attention rail kind: tool permission approval" })`Approval`;
     case "secret":
       return gt({ context: "attention rail kind: secret or login request" })`Secret`;
-    case "question":
-      return gt({ context: "attention rail kind: open bot question" })`Question`;
     case "input":
       return gt({ context: "attention rail kind: agent input prompt" })`Input`;
     case "request":
@@ -48,8 +41,6 @@ function attentionKindSymbol(kind: AttentionRailKind): {
   readonly tintColorClassName: string;
 } {
   switch (kind) {
-    case "page":
-      return { name: "bell.badge", tintColorClassName: "accent-danger-foreground" };
     case "approval":
       return {
         name: "exclamationmark.shield.fill",
@@ -57,8 +48,6 @@ function attentionKindSymbol(kind: AttentionRailKind): {
       };
     case "secret":
       return { name: LOCK_SYMBOL, tintColorClassName: "accent-primary-text" };
-    case "question":
-      return { name: "questionmark.circle.fill", tintColorClassName: "accent-primary-text" };
     case "input":
       return {
         name: "questionmark.circle.fill",
@@ -92,15 +81,13 @@ export function HomeAttentionRail(props: {
 }) {
   const gt = useGT();
   const consoleStyle = useConsoleStyle();
-  const threads = useAtomValue(steadyBotThreadShellsAtom);
-  const hiddenPrimaryEnvs = useAtomValue(hiddenPrimaryBotEnvironmentIdsAtom);
+  const threads = useAtomValue(environmentThreadShells.navigationThreadShellsAtom);
   const [open, setOpen] = useState(true);
 
   const items = selectAttentionRailItems({
     threads,
     lastVisitedAtOf: (thread) => thread.lastVisitedAt,
     now: props.now,
-    hiddenPrimaryEnvironmentIds: hiddenPrimaryEnvs,
     environmentId: props.environmentId,
   });
 
@@ -111,16 +98,6 @@ export function HomeAttentionRail(props: {
     const key = scopedThreadKey(item.thread.environmentId, item.thread.id);
     countByThreadKey.set(key, (countByThreadKey.get(key) ?? 0) + 1);
   }
-
-  const handlePress = (item: AttentionRailItem) => {
-    if (item.messageId !== null) {
-      requestThreadMessageJump(
-        scopedThreadKey(item.thread.environmentId, item.thread.id),
-        item.messageId,
-      );
-    }
-    props.onOpen(item.thread);
-  };
 
   return (
     <View className={cn("gap-2 pb-3", props.compact ? "px-3" : "px-5")}>
@@ -180,7 +157,7 @@ export function HomeAttentionRail(props: {
                 ) : null}
                 <Pressable
                   accessibilityRole="button"
-                  onPress={() => handlePress(item)}
+                  onPress={() => props.onOpen(item.thread)}
                   className="min-h-11 px-3.5 py-2.5"
                   style={({ pressed }) => ({ opacity: pressed ? 0.65 : 1 })}
                 >

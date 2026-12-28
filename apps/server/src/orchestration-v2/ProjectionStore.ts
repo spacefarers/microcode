@@ -723,7 +723,6 @@ export interface ShellSnapshotOptions {
   readonly worktreePath?: string;
   readonly threadIds?: ReadonlyArray<ThreadId>;
   readonly groupId?: string;
-  readonly botMainsOnly?: boolean; // microcode: the current bot directory
 }
 
 /** What a shell subscriber's trims read from an active thread, without building its shell. */
@@ -944,11 +943,6 @@ export interface ProjectionStoreV2Shape {
   readonly findThread: (
     threadId: ThreadId,
   ) => Effect.Effect<OrchestrationV2AppThread | null, ProjectionStoreV2Error>;
-  // microcode: read persistent activity under the same lock as the archive decision
-  readonly idleBotArchiveResult: (
-    threadId: ThreadId,
-    botGroupId: string,
-  ) => Effect.Effect<OrchestrationV2ConversationMessage | null, ProjectionStoreV2Error>;
   readonly getLimitRecoveryCandidates: (options: {
     readonly threadId?: ThreadId;
     readonly includePendingResumes?: boolean;
@@ -2533,7 +2527,7 @@ export function threadShellFromProjection(
     archivedAt: projection.thread.archivedAt,
     settledOverride: projection.thread.settledOverride,
     settledAt: projection.thread.settledAt,
-    idleArchived: projection.thread.idleArchived, // microcode
+    ...(projection.thread.customInstructions ? { hasCustomInstructions: true as const } : {}),
     unsettledAt: projection.thread.unsettledAt ?? null,
     snoozedUntil: projection.thread.snoozedUntil ?? null,
     snoozedAt: projection.thread.snoozedAt ?? null,
@@ -2817,7 +2811,7 @@ function shellFromState(input: {
     archivedAt: input.state.thread.archivedAt,
     settledOverride: input.state.thread.settledOverride,
     settledAt: input.state.thread.settledAt,
-    idleArchived: input.state.thread.idleArchived, // microcode
+    ...(input.state.thread.customInstructions ? { hasCustomInstructions: true as const } : {}),
     unsettledAt: input.state.thread.unsettledAt ?? null,
     snoozedUntil: input.state.thread.snoozedUntil ?? null,
     snoozedAt: input.state.thread.snoozedAt ?? null,
@@ -12266,7 +12260,6 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         worktreePath,
         threadIds,
         groupId,
-        botMainsOnly, // microcode
         listedOnly = false,
         awarenessOnly = false,
       }: ShellSnapshotOptions & {
@@ -12485,13 +12478,6 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                   END = lower(rtrim(replace(trim(${worktreePath}), '\\', '/'), '/'))`
             }${threadIds === undefined ? sql`` : sql` AND t.thread_id IN (SELECT value FROM json_each(${encodeIdList(threadIds)}))`}${
               groupId === undefined ? sql`` : sql` AND ${indexedField("$.group.id")} = ${groupId}`
-            }${
-              // microcode
-              botMainsOnly
-                ? sql` AND ${indexedField("$.group.bot")} = 1 AND ${indexedField("$.group.launched")} IS NOT 1
-                  AND ${indexedField("$.lineage.relationshipToParent")} IS NOT 'subagent'
-                  AND ${indexedField("$.lineage.sideChat")} IS NOT 1`
-                : sql``
             }
             ORDER BY t.updated_at ASC, t.thread_id ASC
           `;
@@ -12789,11 +12775,6 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                   ${indexedField("$.settledOverride")} = 'active'
                   AND ${indexedField("$.snoozedUntil")} IS NOT NULL
                 )
-                OR (
-                  ${indexedField("$.settledOverride")} = 'active'
-                  AND json_extract(t.payload_json, '$.group.launched') = 1
-                  AND json_extract(t.payload_json, '$.group.bot') = 1
-                )
               )
               AND ${indexedField("$.pinnedAt")} IS NULL
               AND json_extract(t.payload_json, '$.autoSettleDisabledAt') IS NULL
@@ -12938,55 +12919,6 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           }),
         )
         .pipe(Effect.mapError((cause) => new ProjectionStoreSetupError({ cause })));
-
-    // microcode: use the first message's sender to distinguish bot work from fallback grouping.
-    const idleBotArchiveResult: ProjectionStoreV2Shape["idleBotArchiveResult"] = (
-      threadId,
-      botGroupId,
-    ) =>
-      sql<{ payload_json: string }>`
-        SELECT message.payload_json FROM orchestration_v2_projection_messages message
-        WHERE message.thread_id = ${threadId} AND message.role = 'assistant'
-          AND EXISTS (
-            SELECT 1 FROM orchestration_v2_projection_threads sender
-            WHERE sender.thread_id = (
-              SELECT json_extract(first.payload_json, '$.senderThreadId')
-              FROM orchestration_v2_projection_messages first
-              WHERE first.thread_id = ${threadId} AND first.role = 'user'
-              ORDER BY first.created_at ASC, first.message_id ASC LIMIT 1
-            )
-              AND sender.thread_id <> ${threadId}
-              AND json_extract(sender.payload_json, '$.group.bot') = 1
-              AND json_extract(sender.payload_json, '$.group.id') = ${botGroupId}
-              AND json_extract(sender.payload_json, '$.linkOrigin') IS NULL
-              AND (json_extract(sender.payload_json, '$.group.launched') IS NOT 1
-                OR json_extract(sender.payload_json, '$.createdBy') = 'agent')
-          )
-          AND NOT EXISTS (
-          SELECT 1 FROM scheduled_tasks
-          WHERE (thread_id = ${threadId} OR pending_outcome_thread_id = ${threadId})
-            AND (enabled = 1 OR last_run_status = 'running')
-          UNION ALL
-          SELECT 1 FROM orchestration_v2_projection_runs
-          WHERE thread_id = ${threadId}
-            AND status IN ('queued', 'preparing', 'starting', 'running', 'waiting')
-          UNION ALL
-          SELECT 1 FROM orchestration_v2_projection_subagents
-          WHERE (thread_id = ${threadId} OR child_thread_id = ${threadId})
-            AND (
-              (status NOT IN ('completed', 'failed', 'cancelled', 'interrupted')
-                AND NOT (origin = 'provider_native' AND status = 'idle' AND completed_at IS NOT NULL))
-              OR completion_delivery_state IN ('pending', 'claimed')
-            )
-          )
-        ORDER BY message.updated_at DESC, message.message_id DESC
-        LIMIT 1
-      `.pipe(
-        Effect.flatMap((rows) =>
-          rows[0] ? decodeMessagePayload(rows[0].payload_json) : Effect.succeed(null),
-        ),
-        Effect.mapError((cause) => new ProjectionStoreReadError({ threadId, cause })),
-      );
 
     const getOpenRemoteDelegatedTasks: ProjectionStoreV2Shape["getOpenRemoteDelegatedTasks"] = sql<{
       readonly thread_id: string;
@@ -14062,7 +13994,6 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       getThread: readOnReader(getThread),
       findThread: readOnReader(findThread),
       getSettlementCandidates: readOnReader(getSettlementCandidates),
-      idleBotArchiveResult: readOnReader(idleBotArchiveResult), // microcode
       getThreadsWithPullRequests: readOnReader(getThreadsWithPullRequests),
       getThreadTitles: readOnReader(getThreadTitles),
       getThreadLinkMetadata: readOnReader(getThreadLinkMetadata),

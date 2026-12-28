@@ -175,11 +175,6 @@ export interface McpInvocationScope {
   readonly workflows?: boolean;
   /** True while Labs → Thread groups is on here; `/mcp` reads it per request. Unset is off. */
   readonly threadGroups?: boolean;
-  /** microcode: true for a bot's own conversation; `/mcp` reads it per request. Unset is false. */
-  readonly botConversation?: boolean;
-  readonly primaryBot?: boolean; // microcode
-  /** microcode: true once that bot speaks through `bot_send`; `/mcp` reads it per request. */
-  readonly botChat?: boolean;
   /**
    * microcode: false once a thread's conversation goes on without the scheduling tools, and for
    * every caller without a thread; `/mcp` reads it per request. Unset keeps them.
@@ -279,30 +274,7 @@ export const hiddenWhileLinksOff = (): boolean => {
 export const hiddenWhileThreadGroupsOff = (): boolean => {
   const fiber = Fiber.getCurrent();
   const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
-  // microcode: the CLI and other clients the owner signed in assign bots with this tool
-  const ownerClient = scope?.client !== undefined && scope.client.linked !== true;
-  return scope?.threadGroups === true || (ownerClient && scope.thread === undefined);
-};
-
-/** microcode: `McpSchema.EnabledWhen` for a bot's own tools. Discovery only: the handler refuses too. */
-export const botConversationsOnly = (): boolean => {
-  const fiber = Fiber.getCurrent();
-  const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
-  return scope?.botConversation === true;
-};
-
-/** microcode: only the main bot offers bot creation. The handler checks the live caller too. */
-export const primaryBotOnly = (): boolean => {
-  const fiber = Fiber.getCurrent();
-  const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
-  return scope?.primaryBot === true;
-};
-
-/** microcode: `McpSchema.EnabledWhen` for the tools a bot talks with, once it switched to them. */
-export const botChatOnly = (): boolean => {
-  const fiber = Fiber.getCurrent();
-  const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
-  return scope?.botChat === true;
+  return scope?.threadGroups === true;
 };
 
 /** microcode: `McpSchema.EnabledWhen` for tools that only older conversations still list. */

@@ -3134,7 +3134,6 @@
   "b20c254fc4f4c948": "正在运行子智能体",
   "70e182db5b885c48": "正在等待命令",
   "fa2df246a03a7c18": "正在运行命令",
-  "aa518442e712cd3d": "正在委派子任务",
   "026237597d7cf82d": "正在等待监控",
   "40dd065b753f5977": "正在运行监控",
   "e108919aa88baf5d": "正在等待后台任务",
@@ -3378,11 +3377,6 @@
   "f5fc4bc69775b43d": "已连接的环境未报告任何项目。",
   "2451a27fb2dd15e8": "暂无会话",
   "7c2012f984145017": "创建任务，在某个已连接的项目中启动新的编码运行环境。",
-  "3cd5e0eda3d30364": "通话连接失败，请重试。",
-  "48c29989c33b1d1e": "通话连接已断开。",
-  "cc3435582686e882": "此设备无法发起通话。",
-  "bbf1e045601e9ce6": "无法发起通话。",
-  "3c501caa1056ef35": "请允许访问麦克风以发起通话。",
   "693b52d94887fcc3": "语音输入需要麦克风权限。请在浏览器或系统设置中允许访问后重试。",
   "32797e6594b78e39": "语音转写仍在收尾，请稍后重试。",
   "e0296e22375fb2af": "这种语言暂不支持语音转写。",
@@ -5105,9 +5099,6 @@
     ]
   ],
   "946012c2d263ccd3": "正在思考",
-  "3101d82c3f867428": "正在读取文件",
-  "e22183d8ec5178aa": "正在编辑文件",
-  "8ce187f7e3241f74": "正在搜索",
   "e9425ec49c42b470": "已思考",
   "547f96861c267f10": "已读取文件",
   "7e2c9d593ebbeb07": [["path"], " 及另外 ", ["count"], " 个"],
@@ -6017,8 +6008,6 @@
   "8199deb7ae65312b": "父会话",
   "0e6e50ef4a7327bf": "工作流运行的步骤",
   "dbd3febb5f3e109a": "打开运行",
-  "4e11749d477daa23": "启动者",
-  "8d7f717587d4fea0": "打开机器人",
   "687716a9a272fdbc": ["无法下载 ", ["name"]],
   "42c2b330d1501e1d": "附件不可用。",
   "e4213495c52a2956": "无法中断当前这一轮。",
@@ -6091,9 +6080,9 @@
   "5fc39e81d8249875": "环境",
   "a20baba0c6f9c47f": "连接环境",
   "5480cdeb9795f7a1": "没有可添加项目的已连接环境",
+  "7d2aeda58811aa1f": "Thread instructions…",
   "abd95723403df0ca": ["在 ", ["project"], " 中新建会话"],
   "7ad1ff3a368cfe88": "在以下位置新建会话…",
-  "63942690eadf6c90": "新建机器人…",
   "571ffaa4bc0b1432": "不关联项目新建会话",
   "9a9813c9ac981d18": "排查 issue",
   "e11e974339bb75ad": "由智能体排查 T3 Code 的问题并协助提交 issue",
@@ -6429,6 +6418,7 @@
   "1dee05196915a0c0": "迷你电脑",
   "e72aa4c8d6e56a06": "工作站",
   "02f954df6654aca8": "正在拉取最新更改…",
+  "d200c02e56cb9211": "Starting source control action...",
   "ee305820609daa52": [
     "创建 ",
     [
@@ -6547,10 +6537,160 @@
   ],
   "6078e9c80c32167c": "同步引用",
   "351b04db6c0f7bf3": "拉取",
+  "8d21a36c50817d28": "Commit & push to default ref?",
+  "af57c02fba4796eb": [
+    "This action will commit and push changes on \"",
+    ["branch"],
+    "\". You can continue on this ref or create a feature ref and run the same action there."
+  ],
+  "5f4980dd0a7a9aaf": "Push to default ref?",
+  "732da04597899d56": [
+    "This action will push local commits on \"",
+    ["branch"],
+    "\". You can continue on this ref or create a feature ref and run the same action there."
+  ],
+  "50530ad975161ce8": [
+    "Commit, push & create ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "MR",
+        "other": "PR"
+      }
+    ],
+    " from default ref?"
+  ],
+  "a4f25ab910bc2f7d": [
+    "This action will commit, push, and create a ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ],
+    " on \"",
+    ["branch"],
+    "\". You can continue on this ref or create a feature ref and run the same action there."
+  ],
+  "18592efd7024bc8e": [
+    "Commit, push & create ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "MR",
+        "other": "PR"
+      }
+    ]
+  ],
+  "65af7e4aff7b9ddf": [
+    "Push & create ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "MR",
+        "other": "PR"
+      }
+    ],
+    " from default ref?"
+  ],
+  "69977e7278a417ed": [
+    "This action will push local commits and create a ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ],
+    " on \"",
+    ["branch"],
+    "\". You can continue on this ref or create a feature ref and run the same action there."
+  ],
+  "4baef1042216985d": [
+    "There are no changes to commit, so a feature branch can't be named. Create a branch yourself or continue on ",
+    ["branch"],
+    "."
+  ],
+  "84dcdb4105742ccf": [
+    "This action doesn't commit your changes, so a feature branch can't be named. Create a branch yourself or continue on ",
+    ["branch"],
+    "."
+  ],
+  "78506b3d25672be9": "Provider status unavailable. Open Settings -> Source control & issues and rescan.",
+  "3dba95e1ca31e303": [
+    ["provider"],
+    " is not authenticated. Open Settings -> Source control & issues for setup guidance."
+  ],
+  "3166aac59e03e6b1": "Commit changes",
+  "0d2abe793e7a4c71": "Review and confirm your commit. Leave the message blank to auto-generate one.",
   "c1899370994a56c8": "提供方",
+  "5278f972c1aa05e9": "Repository",
+  "138b1600461284c3": "Summary",
+  "7ac14f06dcc632f3": "Pick where to host it, then point us at a repo to push to.",
   "f1a92226021b1db2": "私有",
+  "e0b62c22a23eb272": "Only invited people",
+  "02c77a172072fe25": "Public",
+  "a0dc27c18dc306af": "Anyone on the web",
+  "3c61027aa279aa3a": "Repository published",
+  "ff0d4c73e81f7e0e": "Repository created",
+  "f307cbaa3fb7f248": [["branch"], " is now live on ", ["provider"], "."],
+  "61628abb64ba45de": [
+    "Remote \"",
+    ["remote"],
+    "\" is set up. Make a commit and push it to share your code."
+  ],
+  "5a73088ccb8d2596": ["vs ", ["ref"]],
   "9ca614fdc51fd59d": "此连接无法更改版本控制。",
+  "dd20b2bcee55a644": "This action is currently unavailable.",
+  "b9fa6a610a905851": "Action failed",
+  "8036f22bc1ae4863": [
+    "Created ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "MR",
+        "other": "PR"
+      }
+    ]
+  ],
+  "a5dfa0d399b56a1b": "Pull failed",
+  "3e45feb875ee8e83": "Pulled",
+  "629d11d746318d75": "Already up to date",
+  "c4349d7feb8bdf24": ["Updated ", ["ref"], " from ", ["upstream"]],
+  "c8c340250b01324a": ["Updated ", ["ref"], " from upstream"],
+  "bb7f9afc193947ad": [["ref"], " is already synchronized."],
+  "a2387337845d97a8": "Editor opening is unavailable.",
   "f82a455291991916": "无法打开文件",
+  "6a79152ed8331ff2": "Git initialization failed",
+  "e6283a02e2eee449": [
+    "Detached HEAD: create and check out a branch to enable push and ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ],
+    " actions."
+  ],
+  "dd0d376a9100cb49": ["Git actions for ", ["name"]],
+  "2baafdd458681dbe": "Git actions",
+  "ef55448144914e38": "Git action options",
   "e0903285cf8e1655": [
     "在 ",
     {
@@ -6559,8 +6699,22 @@
     },
     " 上打开"
   ],
+  "029dbda77aea8039": "Publish result unavailable.",
+  "768644e21dec2838": "Done",
   "77b5f98f1f9a4ca7": "下一步",
+  "5148c9a30e4a5260": "Publishing...",
+  "59bb4331e9a8536d": "Publish",
+  "f22254f79a6d8ae3": "Publish repository...",
+  "895e269833827873": "Behind upstream. Pull/rebase first.",
+  "f1f3d81d2a97f0ed": "Initializing...",
+  "463a465f7da99e88": "Initialize Git",
+  "f138b297bd462725": "Git action options",
+  "2f138fe15b316411": "Loading totals",
+  "52a49c91029053f0": "Folder",
+  "49ab62abc64e7594": "Default branch",
   "105f99a4e5b6c362": "文件",
+  "72c74536ea4cbbb4": "Done",
+  "b0d6a54da63aa886": "Edit",
   "cfb1a85746fe42a4": "正在加星…",
   "567b7f461cf778d0": "感谢你的加星！",
   "db949852ac5b4c41": "这对 T3 Code 的发展很有帮助。",
@@ -6663,10 +6817,18 @@
   "e201f553d62bbf4f": ["取消置顶 ", ["name"]],
   "6f912b1f808787d4": ["置顶 ", ["name"]],
   "6e30afb274560bad": [["action"], " (", ["shortcut"], ")"],
+  "f1dbe77128fab63a": ["Failed to import ", ["name"], "."],
   "4cd9e3c9e76dcc21": "无法导入操作。",
+  "3988622e7c9694b3": "Import",
   "3245c3d5a462059a": ["编辑 ", ["name"]],
+  "4c40c9be772c27e6": "Add project script",
   "f551cf1d56d50a62": "添加操作",
   "eff1bc5c16169972": "项目脚本",
+  "f008cbebd1e81691": ["Run ", ["name"]],
+  "5c78d121fdf9e908": "Pair this client again with permission to run terminal commands.",
+  "cbb2708b99542877": "Script actions",
+  "6df768015a79947c": "Project actions",
+  "6eca3de3fc47c4cc": "Choose project action",
   "09f14bc819313528": [
     "来自 ",
     {
@@ -6674,6 +6836,17 @@
       "v": "v"
     }
   ],
+  "ca25a5a511f44f1f": [
+    "Run ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "93fa9502d3486944": "Project actions",
+  "4951ced799fd3053": "Add project action…",
+  "58ed621df434a204": "Script actions",
+  "b61178c878fa19de": "Actions",
   "497de5948b2f22db": [["provider"], " 已更新：", ["version"]],
   "85abacfc1b8d1398": [["provider"], " 已更新"],
   "2fd03f62620acaab": "新会话将使用更新后的提供方。",
@@ -7120,6 +7293,7 @@
   "a23adc330fb9a3a3": "收起",
   "1c8202dc72ed807c": "已置顶",
   "3b9253caa570fffe": "活跃",
+  "abfca5724188e907": "Working",
   "738ac7479292dfc6": "稍后处理",
   "a26035c7579d6519": "已归档",
   "3fa8f2db539948b2": "加载中",
@@ -7710,12 +7884,8 @@
   "c5fc2d75a8e09dbd": "路径",
   "e33e526a47f7ef55": "分支",
   "ab5f392a477e78d2": "丢弃草稿",
-  "c481c54a8fbf7b1d": "机器人指令",
-  "cd841add2ef467f5": "隐藏活动",
-  "6a49c22382097a03": "显示活动",
-  "0ac4469a7b43683d": "移到机器人",
-  "93809983349e46d3": "移出机器人",
-  "7ae7628f353590f5": "转为机器人",
+  "5f46366b2f5aeb80": "Edit instructions…",
+  "05ce37037dee6171": "Instructions…",
   "4764ea56fa675e1b": "在会话中查找",
   "b0ee53f27b5d15c8": ["在 ", ["branch"], " 分支新建会话"],
   "b57c98da94af259e": "取消置顶会话",
@@ -7821,50 +7991,6 @@
   "95f022c48452dc26": "未知的 IndexedDB 移除错误",
   "209af684ae725118": "未知的 IndexedDB 游标错误",
   "3d972ff4e82a7a4a": "此系统环境下无法使用桌面安全存储。",
-  "98f320b3ed0538ec": "正在等待它启动的线程",
-  "d662b0aecf05ae9d": [
-    "正在等待 ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " 等另外 ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    " 个"
-  ],
-  "9d892d8b20bb7879": [
-    "正在等待 ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "201ec95b9bcd4859": [["bot"], "的指令"],
-  "fa8f95c395c173c3": "先添加一个项目来启动机器人",
-  "22bce906cfb793b2": "新建机器人",
-  "70c4276eea57cad1": "机器人名称",
-  "8aa1ca5072f29b62": "这个机器人的用途（可选）",
-  "415b630709663c28": "创建",
-  "a06a7da4fe839526": ["启动机器人 ", ["name"]],
-  "0339c023f7de0f3d": "这个机器人的用途。它已经会把工作交给自己的线程。",
-  "83f4d34150d8a687": "机器人是一个把工作交给自己线程的对话。这些线程列在“机器人”下，与你的线程分开。发送第一条消息即可启动它。",
-  "3ee461156a513bbc": "仅在应用内",
-  "eb4b4bdfec9dbb03": "推送",
-  "7af728cc69d7f5c0": "推送，紧急时发警报",
-  "476c2ce6bdd93cb5": "仅机器人",
-  "2b28aa6d0e5fd860": "所有会话",
-  "580cad10f46d4ae4": "关闭",
-  "f0cd94593cb36847": "1 小时",
-  "88665d2d2a41648f": "直到明天早上",
-  "421fd6d9a9f99e21": "直到我重新开启",
-  "569796ca2e9db910": "Downloads",
-  "06c377502812747b": "发起语音通话",
-  "706bb5028cfc3e64": "正在通话中",
-  "0c60ab1c2c9dbca1": "正在呼叫…",
-  "56ec8371c9ce4957": "正在结束通话…",
   "fc37d0dc21caa8aa": [
     "已搞定 ",
     [
@@ -7912,16 +8038,6 @@
       "plural",
       {
         "other": [["count"], " 个草稿"]
-      }
-    ]
-  ],
-  "d097ecc016e2569f": [
-    "已移动 ",
-    [
-      "count",
-      "plural",
-      {
-        "other": [["count"], " 个会话"]
       }
     ]
   ],
@@ -7975,16 +8091,6 @@
       }
     ]
   ],
-  "182ac2cf61860047": [
-    "已撤销移动 ",
-    [
-      "count",
-      "plural",
-      {
-        "other": [["count"], " 个会话"]
-      }
-    ]
-  ],
   "5c08b15651d839e7": ["按 ", ["shortcut"], " 撤销"],
   "c9d86f68f5e2e61f": "撤销",
   "5516c7d05e9e9565": [["summary"], "，", ["label"]],
@@ -8023,37 +8129,6 @@
   "44b60fcd0e8fdf12": "此连接无权更改所选环境上的设置。",
   "db677cfa3d1defb8": ["此连接无权更改 ", ["environments"], " 上的设置。"],
   "8df2dbefb38f01e9": "设置未保存",
-  "7923903edbe223aa": "Top-level bot",
-  "5f37f5ad1d587714": "Hides the top-level bot from the sidebar, shortcuts, and search. It keeps running in the background so Slack and other external messages can still reach it.",
-  "bcc38dfe0420e0ed": "Reset top-level bot visibility to default",
-  "383e1e7af203b496": ["来自 ", ["bot"], " 的通知"],
-  "2078c1475f073527": "当它需要你时",
-  "3879089d8f8298a0": ["默认（", ["level"], "）"],
-  "a2108c69492946de": "将此机器人静音",
-  "9a533df953e36798": "只有当你不在电脑前时才会发送推送。警报会反复响起，直到你回答。",
-  "79c9da716889a602": [["bot"], " 现在需要你的回答"],
-  "0d585d1fe46a74db": ["如果在 ", ["time"], " 前没有回答"],
-  "65b38a2ae0e907c8": ["你给 ", ["bot"], " 的回答"],
-  "a7a134dc8f88fe27": "输入回答",
-  "62107b7c84f10fef": [
-    [
-      "more",
-      "plural",
-      {
-        "other": ["还有 ", ["more"], " 个机器人在等待"]
-      }
-    ]
-  ],
-  "245baf8787cd3ddb": "打开",
-  "2865fd41f9070086": "知道了",
-  "0fd668abff8878a9": "发送",
-  "9896f1cb326bc328": "为什么现在问",
-  "88775e85f8c5debd": "无法发送你的回答",
-  "b7d8d7865cf78206": "无法停止此提醒",
-  "b7210f834869fb13": "无法忽略该问题",
-  "69c3fb88c5a40106": ["忽略问题：", ["text"]],
-  "d60ae1842e777a09": "仍在等待你回答的问题",
-  "94ab1d42019b3b46": ["Jump to open question: ", ["text"]],
   "98fbae839ccbf26f": ["无法在 ", ["label"], " 上保存：", ["error"]],
   "b17960a16cc445b4": "保存失败，请重新连接后再保存。",
   "80d6f348b2263cd0": "部分环境已保存设置",
@@ -8928,6 +9003,27 @@
   "e8077c880effb48e": "点击隐藏账户",
   "6df4c22a9ae17336": "管理用量",
   "afdcf9a76edcdcff": [["additions"], " 处新增，", ["deletions"], " 处删除"],
+  "8f4547d7366e4b98": "(detached HEAD)",
+  "3e3cc42a6d8bb601": "Include all files",
+  "0e45d94d1401d20c": ["(", ["selected"], " of ", ["total"], ")"],
+  "303ee22b55e168c0": ["Include ", ["path"]],
+  "89a3fea6475d9385": ["Open ", ["path"], " in editor"],
+  "b8d3d9ed62bb71cf": "Leave empty to auto-generate",
+  "63a7449d504a9ef5": "Run action on default branch?",
+  "2c9f15303f6643dd": "Provider",
+  "662ee5f0f9e31760": "Visibility",
+  "18c4c0ec6803e392": "Advanced",
+  "3c6d1caef66f3135": "Remote",
+  "3309a41a16389eaa": "Protocol",
+  "52f7c129588fb5af": [
+    "Publishing repository to ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "..."
+  ],
+  "1f1233e893f475ff": "Publish failed",
   "4c363d865e9f082e": "选择项目",
   "348af08b0abfeedd": "添加项目",
   "1bbfd30a652f7e0f": "或不使用项目开始",
@@ -9216,6 +9312,13 @@
     }
   ],
   "9bbecec926c3b695": "重试",
+  "f780864e3218484a": "none",
+  "df6dad594cd78417": "Excluded",
+  "983426d3b3735ae3": "Commit message (optional)",
+  "bc8c52fd255ea8d0": "Commit on new branch",
+  "0bafdf01b3799538": "Commit",
+  "2d786f6466f42ba1": "Abort",
+  "809d74fd98dd8b0f": "Check out feature branch & continue",
   "de5331276861cb54": "复制消息",
   "4e61e6a74e395adc": [
     [
@@ -9321,6 +9424,9 @@
   ],
   "d951cb8c12ccd52e": "打开方式…",
   "88c91fd12cf0f7d7": "选择编辑器",
+  "cdda050d769e26c1": "Toggle thread details panel",
+  "635f510f4af6bde9": ["Toggle thread details (", ["shortcut"], ")"],
+  "5dbd0ec36daececc": "Toggle thread details",
   "767a05d136c8f38e": ["切换终端抽屉 (", ["shortcut"], ")"],
   "9d058a18b3bf4322": "切换终端抽屉",
   "69605e01d600b453": "终端抽屉不可用",
@@ -9593,8 +9699,14 @@
     }
   ],
   "6cfcdea92cfd773f": "版本控制",
+  "913eaa8bec3d6292": "To pick up a block, press Space or Enter. Use the arrow keys to move it, Space or Enter to drop it, and Escape to cancel.",
   "aef65e1ba59f67a4": ["已拿起", ["item"], "。"],
+  "ac28bbb4be426483": [["item"], " is back in its place."],
+  "c35917685da189ed": [["item"], " is over ", ["target"], "."],
   "bc4f9e0dbf9ed78b": ["已将", ["item"], "放回原处。"],
+  "0e88ab9f5175886c": ["Dropped ", ["item"], " at ", ["target"], "."],
+  "01c4c228140e4c4d": ["Move ", ["name"]],
+  "3ed9c97f8d57c3ee": "Thread details",
   "43c5fbd02c6f330a": "收起",
   "28d123ab4d64cf98": [
     "再显示 ",
@@ -9615,7 +9727,49 @@
     ]
   ],
   "0d10fae8b000d03a": ["受理人：", ["names"]],
+  "42f634397f3960aa": "Show in thread details",
   "e3738ef0423ddfe7": "恢复默认值",
+  "378baf0052fef265": [
+    ["free"],
+    " free across ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " disk"],
+        "other": [["count"], " disks"]
+      }
+    ]
+  ],
+  "0ac46648469c172c": [["used"], " / ", ["total"], " used (", ["percent"], "%)"],
+  "dad537d19fd2b20d": [["free"], " free of ", ["total"]],
+  "db135655b9ec1f23": [["percent"], "% used · 1 disk · ", ["name"]],
+  "5e392fe6184a9cfd": [["percent"], "% used"],
+  "6e3c8364346c2462": ["Almost out of disk space · ", ["free"], " free"],
+  "dc7dde9e5aa8c55e": "Agents fail once the disk is full. Free space or remove unused worktrees.",
+  "58a95270c996a4c9": ["Running low on disk space · ", ["free"], " free"],
+  "8c4d63afc3ec27fc": "Running low on disk space",
+  "6db1a671fe0d556c": "Machine load",
+  "a249c54a2e2de3b4": "CPU",
+  "9086c514bf648d6b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " CPU"],
+        "other": [["count"], " CPUs"]
+      }
+    ]
+  ],
+  "74e11fa4858279e7": "Memory",
+  "1c528b5b00db717f": [["available"], " available"],
+  "2a38ecc77815d9a8": "Agents keep waiting while the system frees up memory.",
+  "b4d3e3d43fd03323": "Disk",
+  "41301931ddd142c7": [["used"], " of ", ["total"], " used, ", ["free"], " free"],
+  "1e8399e4f616e26d": "Disk I/O",
+  "e8b1eff0331c7115": "High wait time",
+  "4c87b38125336ea7": "Elevated wait time",
+  "8ab1235557b08956": "Choose what to show",
   "15166c1be00d83be": "不可用",
   "f3e7ef7251a8e6f4": "已添加到输入框",
   "14f9582ca9470f21": "任务已在输入框中。请检查后发送。",
@@ -9766,6 +9920,13 @@
   ],
   "159ddd0d146a0f22": "关注中：检查完成、有人评论或分支出现冲突时，智能体会被唤醒。点击停止关注。",
   "1cbc8b5db51b4c77": "合并",
+  "4cfac1a091aae90a": "All done",
+  "89ff0ce41685e2e8": ["Collapse tasks, ", ["done"], " of ", ["total"], " completed"],
+  "fded5ecafb4a8e2c": ["Expand tasks, ", ["done"], " of ", ["total"], " completed"],
+  "b00acc791a8e0a29": "Ahead of pace",
+  "552e139c0166cffe": "On pace",
+  "e9a32d3bc6c4b17d": "Under pace",
+  "0424f7ef1bbd30f8": "Limits",
   "9f6da3c4955bdd3a": "未开始",
   "8e87a705b94895b2": "进行中",
   "923f23c203c37117": "任务",
@@ -9778,9 +9939,19 @@
       }
     ]
   ],
-  "a99248abe1c60a04": "机器人",
   "0f31682a17c49180": ["已使用 ", ["used"], "%"],
+  "dd447f5d45485234": [["usedTokens"], " tokens used"],
+  "a082cfba804653ff": ["Context: ", ["used"], "% used"],
+  "c881c77ced4aa81e": ["Context: ", ["usedTokens"], " tokens used"],
+  "e284d76bb8a2f715": [["used"], " of ", ["max"], " tokens"],
+  "f706aecb14cff5d5": ["Input: ", ["tokens"], ", ", ["cached"], " cached"],
+  "4dfea773d58f15a8": ["Input: ", ["tokens"]],
+  "a9de1f058a7e1f55": ["Output: ", ["tokens"]],
   "95937b8d260b6a03": ["窗口剩余 ", ["timeLeft"], "%"],
+  "f6729ad1815600e9": ["+", ["percent"], "% in ", ["duration"], " · ", ["time"]],
+  "faee49a94a7f52f7": ["Resets in ", ["duration"], " · ", ["time"]],
+  "cc79e9adf707d227": ["From ", ["sources"]],
+  "ca834f7ebabb9f37": [["label"], ": ", ["used"], "% used across ", ["accounts"], " accounts"],
   "fb9a968239b0bfc2": [["label"], "：", ["value"]],
   "3484ce88f43275a5": "复制管理员请求时剪贴板 API 不可用。",
   "2009fe299751c846": "无法将管理员请求复制到剪贴板。",
@@ -9904,7 +10075,18 @@
   ],
   "3237699bd13dd4bb": "停止子智能体",
   "075398ac562d74b0": "断开智能体会话",
+  "dc702d4d869058ac": ["Could not add ", ["name"]],
+  "e1aa7836151aae97": ["Repository ", ["name"]],
+  "7972b771c0723991": "Not a Git repository",
+  "8731715f1dd2fde8": "Detached HEAD",
+  "b4f7b1026cc9d789": "Loading repositories...",
+  "649cf2b56d20bc6c": "Repositories appear here once this thread changes them.",
+  "712008dc3d24f18f": "This thread has no repository worktrees yet.",
   "97979066245a093e": ["再显示 ", ["count"], " 个"],
+  "04abeda4a56d909d": "Other repositories...",
+  "320889a026aa8c2a": ["Adding a worktree of ", ["name"], "..."],
+  "e89974d6fdbe5552": "Remove from this thread",
+  "562eeedc0de805fe": "No other repositories",
   "261dc1d79b08bab9": ["无法转发端口 ", ["port"]],
   "b59db11faa0ed7ac": "无法打开预览",
   "db2ab9179ba7afa9": "无法停止服务器",
@@ -10373,6 +10555,14 @@
   "782f53e41d8cb118": "完全访问",
   "6420d1b544e25bc0": "允许执行命令和编辑，无需确认。",
   "f3e628efe079a3fc": [["organization"], " 将会话权限限制为 ", ["mode"], "。"],
+  "d7cb45af5c78b157": "Local checkout or worktree",
+  "4a5b2fa42b4f00e5": "Branch and pull request",
+  "aa3c0b142e86e0b7": "Changes",
+  "89b47ad6c14843e3": "Servers",
+  "bc3eb65b3b8e1dd9": "Lineage",
+  "ae019410a77801db": "Agent tasks",
+  "8adb8d5bf0dd8021": "Machine load",
+  "65ffeb57c792abf4": "Lineage and side chats",
   "be81ceabbb653b72": ["正在编辑 ", ["label"]],
   "0f8f5455c3cd666f": ["已创建 ", ["label"]],
   "e33b2780c2056117": ["已编辑 ", ["label"]],
@@ -10620,6 +10810,11 @@
   "1000b45bd0874a08": "重试即可重新获取仓库。",
   "64a465553433ba09": "移除项目",
   "403ea72058c9e917": "重试",
+  "0b4734029bbd1829": "The script was deleted, but its keyboard shortcut could not be removed because permission changed.",
+  "547d15c444d601ac": "The script was saved, but this connection can no longer change keyboard shortcuts.",
+  "ba23dd67ab86b83e": ["Deleted action \"", ["name"], "\""],
+  "a2a2f8a1295648e2": "Unknown",
+  "5fb57d41f6b19fc6": "Could not delete action",
   "a58c31c2faf929f3": "找不到脚本。",
   "05b14f6bb2f60a86": "这个 pull request 没有可用的当前项目。",
   "cdb30c93e57d9abc": "准备消息期间草稿已更改，请检查后重新保存。",
@@ -11126,22 +11321,7 @@
   "d4891938718928e2": "日历",
   "64e05c99a5b244fa": "提醒事项",
   "737973f21881169b": "位置",
-  "b259a9a491fe0d39": "Clipboard",
   "09c824c2dfe2fb8c": "通知",
-  "c658c30c9b59fceb": "Local network",
-  "0385a0e43c67ed1f": "Connection is secure · Site settings",
-  "68192fe32dbd0f3b": "Local server · Site settings",
-  "edce21c0ff2b33a6": "Not secure (HTTP) · Site settings",
-  "a4620bf76d66be52": "Allow",
-  "a72a526f49d22921": "Block",
-  "f8962773eb6a6afc": "Ask",
-  "96bca92909a8e6e4": ["Revoke ", ["protocol"]],
-  "7b1d59a5ba48a47f": "Connection is secure (HTTPS)",
-  "50dbef072bab8725": "Local loopback connection",
-  "a7cd21c0141d6968": "Connection is not secure (HTTP)",
-  "c07458ff47e1b952": "Allowed external apps",
-  "209030e6bcf7783a": "Client certificate",
-  "d3c9b4c0ec17b1fa": "Clear cookies & site data",
   "c4ef799443971ddd": "运动与健身",
   "da8bd88d16c6e986": "媒体库",
   "8e95ce5ae72c41cc": "面容 ID",
@@ -11528,21 +11708,6 @@
   "bfba63059dc42ac4": "未找到文件。",
   "5ff3b8e8a94eeef4": "返回",
   "21737fd15a710fa9": "打开文件",
-  "b2d60f014612be1c": "Show in folder",
-  "ff2f08f109e87add": "Downloads",
-  "4f113bb0bc732b3d": "Clear",
-  "e4cadc6a8a6245da": "Remove bookmark",
-  "ff345db579b42ef8": "Bookmark this page",
-  "5eb1c35ab0b4a2e0": "Bookmarks & History",
-  "f8746fa8b71739b4": "Search bookmarks…",
-  "7f75da9af7710ffe": "Search history…",
-  "5273aff274c9c3cf": "Search bookmarks",
-  "dd005af8e2614f06": "Search history",
-  "584765446773cc38": "Remove from history",
-  "283f5c40cec3fbd5": "Bookmarks",
-  "1634284963571239": "History",
-  "33c5ef3646cb4f02": "No bookmarks yet. Click the star in the address bar to save a page.",
-  "7171bc770424fdd9": "No browsing history.",
   "25a3381da355603a": "搜索文件…",
   "12e0b17270235916": "打开一个项目以搜索其中的文件。",
   "6717e2e8af697d48": "已取消图片解码。",
@@ -12312,7 +12477,6 @@
   "be1e716fc1201e27": "前进",
   "e1bb8dd93a8c2c91": "停止",
   "7c20e6c6352ddf03": "搜索或输入 URL",
-  "baeb9a9365639213": "Address bar suggestions",
   "c9fc09daec3f3771": "取消标注",
   "555e4395693d7abe": "标注预览",
   "1d7481202d464a63": "取消标注（Esc）",
@@ -12344,10 +12508,6 @@
   "9a4b206f464e2a69": "在页面上查找",
   "ca25cfeda6c731f5": "强制重新加载",
   "7632e576bfdde552": "打开开发者工具",
-  "0baf42e4e793f8b8": "Print…",
-  "f29317594bcc3915": "Save page as…",
-  "ea659cc83fb857b0": "View page source",
-  "d8fbfc7e87926f92": "Bookmarks & History",
   "a1f05362e8741905": "外观",
   "b9bc0e4256a4f6a5": "缩放",
   "c3f240817daeb15f": [
@@ -16358,19 +16518,10 @@
   "a8db80235fa5f820": "将保留的已跳过运行数重置为默认值",
   "b02798098387a77e": "保留的已跳过运行",
   "bb45f1f3e73b1a88": "各不相同",
-  "8f061692e703803d": ["直到 ", ["time"]],
-  "07f38998e1cfce77": "Show top-level bot",
   "c08f29aa0ebf4977": "Hide top-level bot",
-  "7b9dea2487feb33d": "机器人通知",
-  "faf7f9575d48834c": "谁可以发送推送和提醒。其他会话的状态仍会显示在应用中。",
-  "6c1e1f296d525109": "重置谁可以通知你为默认值",
   "6f3616e0896ab2c3": "谁可以通知你",
-  "532470e753438a15": "机器人需要你时可以做到哪一步。只有当你不在电脑前时才会发送推送。警报会反复响起，直到你回答。可在某个机器人自己的菜单中为它单独更改。",
-  "9071d4113f7175e2": "重置机器人联系你的方式为默认值",
   "9c0cf2a9430d485d": "机器人如何联系你",
-  "1fa494756fc26764": "让所有机器人静音，包括紧急警报。它们的问题仍会显示在应用中。",
   "7dc80ee6ee5d13b6": "将所有机器人静音",
-  "b2c2a80ec0c5d77e": "推送只会说明有机器人需要回答，不会显示它问了什么。",
   "7ee386eade466cc2": "在推送中隐藏详情",
   "8c876bf61f962449": "对于支持的提供方，每轮回复完成后在空输入框中预测下一条消息。网页和桌面端按 Tab 使用，移动端按空格使用。每次预测都会在你的套餐上产生一次额外的缓存请求。已打开的会话可能需要重启才能应用更改。",
   "ab8c13ed56c1c28b": "建议下一条提示词",
@@ -16643,7 +16794,7 @@
       "c": "了解详情"
     }
   ],
-  "f68217a2e4b73b44": "机器人需要你时发送系统提醒；如果允许所有会话通知你，其他会话也会发送。仅在此设备上打开 T3 Code 时生效。",
+  "b98758fde5f1896b": "System alerts when a thread finishes, fails, or needs input or approval. Applies to this device while T3 Code is open.",
   "8f3543ce0f2efc8f": "通知功能需要通过 HTTPS 访问的受支持浏览器，或使用桌面应用。仍可选择“仅声音”。",
   "ef17f1556922239b": "此浏览器不支持通知。仍可选择“仅声音”。",
   "9ee6f063bf6f5ed6": "请在浏览器或系统设置中允许通知，然后重新选择此选项。仍可选择“仅声音”。",
@@ -17527,61 +17678,7 @@
   "b0526919863fa87e": "无法更新定时任务",
   "93efe2d31392f93f": "已暂停",
   "1c4e8f979f5fe1f0": "正在监听",
-  "8ad0cf5c2c5841ed": "语音通话",
-  "077f9ec884e17e9e": "取消麦克风静音",
-  "7777229329a92acb": "将麦克风静音",
-  "cc542f625db37f50": "结束通话",
   "502983478314c6e2": "已唤醒",
-  "fb9076bf2ea3acf8": [["bot"], " 有一个问题"],
-  "7c48331157b55c6d": "通知…",
-  "b1fc079e065e4b28": "置顶",
-  "b3b87fb870e58948": "取消置顶",
-  "2a8a775041a05483": "标为已读",
-  "a4e48fab94a32822": [
-    "忽略",
-    [
-      "count",
-      "plural",
-      {
-        "one": "未回答的问题",
-        "other": [["count"], " 个未回答的问题"]
-      }
-    ]
-  ],
-  "f5d712c21ab93a66": [
-    [
-      "count",
-      "plural",
-      {
-        "one": "归档已完成的线程",
-        "other": ["归档 ", ["count"], " 个已完成的线程"]
-      }
-    ]
-  ],
-  "bc55ac26b7b282bf": "归档机器人",
-  "cbf2598196f8629e": "取消归档机器人",
-  "040a4ac328760d5f": "转为普通分组",
-  "0e3830a74f58654a": "删除机器人…",
-  "51f33aa0345c7e30": "无法置顶机器人",
-  "a36f5267a3f51dbc": "无法取消置顶机器人",
-  "49b51d5956dfd2eb": "无法归档机器人",
-  "d3b6643f72071e2c": "无法取消归档机器人",
-  "28e1e0f4e813baf8": ["删除机器人“", ["name"], "”？"],
-  "026fda8b92a490d4": [
-    [
-      "count",
-      "plural",
-      {
-        "one": "这会永久删除它的线程及对话记录。",
-        "other": ["这会永久删除它的 ", ["count"], " 个线程及对话记录。"]
-      }
-    ]
-  ],
-  "19fe56364dd593ce": "机器人自己的对话不能加入另一个机器人",
-  "c4479850b4b4e57f": "该机器人运行在另一台机器上",
-  "b04a9e262402bac6": "无法移到这里",
-  "0ced55dcdb234818": "无法移动会话",
-  "103fd3ec5688e8b4": "无法撤销移动",
   "4b0cbe5f7ce240c3": "这将立即使用合并提交进行合并并绕过分支规则，因此会跳过必需的检查和审查。",
   "f7c883ebc57cb940": "这将立即压缩并合并，绕过分支规则，因此会跳过必需的检查和审查。",
   "a5435caf703630bf": "这将立即变基并合并，绕过分支规则，因此会跳过必需的检查和审查。",
@@ -17603,7 +17700,6 @@
   "22131f57c4fa650a": ["上次唤醒失败。将在", ["time"], "后重试"],
   "ed874161df3496d9": "唤醒已暂停",
   "1778cf8dc1c984ec": "智能体结束时未设置下次唤醒",
-  "38526f785f2637d9": "请重新连接此环境以发起通话。",
   "9eef6c4b1c023fee": ["启用 ", ["title"]],
   "8e922e5211799412": [["title"], " 的操作"],
   "8b56e0605e19e3dc": "已安排定时运行",
@@ -18120,7 +18216,7 @@
   "7c0512387c3a42ea": "稳定版",
   "3476687eaa175b32": "Nightly 版",
   "0dde92a0e2d0258a": "最新版",
-  "12e3dc09786b2676": "当应用处于前台且机器人需要你时显示提示；如果允许所有会话通知你，其他会话也会显示。",
+  "9678652d81e298aa": "Show a toast for thread notifications while this app has focus.",
   "2a658467e1d601b3": "在项目设置和命令面板中将不同环境中的相同仓库合并显示。",
   "2b2d371481540d24": "命令面板和项目分组中的项目排序。",
   "e815f49e5abedcfd": "取消置顶会话前询问。",
@@ -19187,17 +19283,20 @@
   "9ed792fb64e9cf0b": "正在加载日志…",
   "26ea1bc60a71e117": "Waiting on you",
   "901bd08b24cb1230": "Waiting on you",
-  "6799236cb91979da": "Page",
   "53aaf6d143ef75dd": "Approval",
   "a2ea07ca4522a9ef": "Secret",
-  "b1e626079c47faff": "Question",
   "905a5cdbc2154af5": "Input",
   "d439eca8407711d3": "Request",
   "ca7253d40732456a": "Limited",
   "bb5a399eb4e6e948": "Failed",
-  "5dc9da122ffbeac6": "无法重新排序机器人",
-  "7ea15bff8ab7533c": "向你提问",
-  "7fc9807b077b8804": "未读",
+  "ba3d126798e3e775": "Update server to edit thread instructions",
+  "d95ef607bd34c37c": "This server does not support per-thread custom instructions yet.",
+  "2b81b746b5fc7a6b": "Could not save instructions",
+  "d1ac9ce459ff33cf": "Thread instructions",
+  "c06fb23703ee2994": "Standing guidance for this thread. Both you and this thread's agent can update it.",
+  "c10743579dfe1b16": "Update this server to save per-thread custom instructions.",
+  "203a4947133d8e49": "Add durable preferences, responsibilities, key paths, or recurring rules…",
+  "3ec5fb24a1d31358": "Clear",
   "0faf99576edf98ea": "添加文本生成器",
   "cb48e98d00817f82": "无需启动编程智能体即可撰写会话标题、提交信息等短文本。你的 API 密钥存储在此环境中。",
   "cb36fd455e309749": "服务",
@@ -19519,6 +19618,9 @@
   "ca8b75a7d7d7ce7e": "复制主题",
   "f2043e87a10cb831": "编辑主题",
   "595bdeefcdc9bf31": "导出主题文件",
+  "fa7d4ad3c25e571f": "Choose what the thread details card shows. On the card, right-click for this list or drag an item to move it.",
+  "924e03e2b25540c1": "Reset thread details to default",
+  "6376ba05eace0f70": ["Thread details: ", ["enabled"], " of ", ["total"], " on"],
   "101fae6e491fcc9e": "追加到新建或重新生成会话标题的提示词中。",
   "c8d5543577ecec87": "重置会话标题说明为默认值",
   "4a1a459e284d0d3e": "标题保持简短，开头点明主题。",
@@ -19712,7 +19814,7 @@
   "dc6f407ba5e69d41": "模型内存",
   "eeb001ea5e6cefc8": "无法卸载模型",
   "ab732b0fa2fbcd09": "流式转写",
-  "1a546c1fdcc2abe1": "录音时同步转写，加快结果并在输入框中实时显示文字。如果转写跟不上进度，可关闭以在停止后再转写。",
+  "79223fd2dc2e037f": "Transcribe while recording. Either way, the draft updates after you stop. Turn off to transcribe after stopping, which may help when transcription falls behind.",
   "8fa4062d32019264": "此模型不支持原生流式转写。",
   "4bf3d831ca39ec14": "硬件",
   "35ed9ff75aeec07f": "选择“自动”时，环境有 GPU 就会使用 GPU。",
@@ -19788,9 +19890,6 @@
   "4aff6a945816a99f": "按你的习惯拼写姓名和术语，保存在此设备上。",
   "745975a3581da25c": "整理转写文本",
   "5d9225bd1bc83965": "默认关闭。仅将转写文本及附近的草稿文字发送给整理模型，不发送音频。",
-  "0cae4ab011c53fe4": "说话时在输入框中显示文字。开启“减弱动态效果”时自动关闭。",
-  "0cc53695bcff124c": "使用流式模型说话时在输入框中实时显示文字。",
-  "3144dd9484d7bb4c": "听写时实时显示文字",
   "0e41d5b23fff4d46": "指令",
   "ce53e96e7b145637": "你自定义的整理指令。",
   "0c21176a74dca79a": "修正标点、数字、列表和口头更正。",
@@ -20005,6 +20104,9 @@
   "621bd3cfb98d4ac9": "红 绿 蓝 橙 新增 删除 更改 计数 调色板 色盲",
   "a85e5014889a9732": "宽 全宽 列 布局 消息 输入框 显示器",
   "43641551d79f7e37": "宽 全宽 内嵌 页面 渲染 图表 仪表板 工件 居中",
+  "817c75fd131771b6": "customize show hide panel card environment editor scripts branch pull request git changes servers automations lineage usage limits 5 hour weekly quota tokens context window",
+  "3887a2e3c750051d": "Teammate view",
+  "58d8c539f6f16a4c": "bots sidebar projects classic threads",
   "b5c67211f1634ede": "自定义 布局 侧边栏 线程 行 卡片 分支 工作树 环境 机器 项目 拉取请求 议题 终端 智能体 隐藏 移动",
   "a9c3ac6e1ee4a822": "推理强度 思考 条形 图表 文字 标签 级别 输入框",
   "d588ba32a73e7116": "latex tex katex 方程 公式 markdown",
@@ -20054,7 +20156,6 @@
   "dcbb63960222cddf": "语音 vad silero 停顿 噪音",
   "69b0b58c2f98cecc": "语音 转写 犹豫 嗯 呃 清理",
   "f9c66e42006b8ced": "语音 转写 润色 清理 提供方 提示词 后处理",
-  "14f4960f2f8c29d8": "说话时在输入框中显示文字 流式模型 实时转写 预览",
   "38657e412d1087e0": "语音 stt 下载 whisper parakeet canary moonshine 准确率 速度 基准 语言",
   "9bd6e73a2b1ac6a1": "转写硬件与模型内存释放",
   "e2b3e1ffabd297cf": "语音 stt 高级 gpu cpu 加速 内存 卸载 空闲",
@@ -20243,6 +20344,7 @@
   ],
   "edb38fdc9f7c97fa": "未发送的草稿",
   "90a349d827d1dcf5": "丢弃草稿",
+  "6595ad358d877e28": "Filter environments",
   "849be05c37ee95a4": "拖入文件夹需要使用桌面应用",
   "02851d34961b46f1": "浏览器不提供文件夹路径，请使用“添加项目”选择文件夹。",
   "559c03ba240f117f": "尚未连接本机的服务器",
@@ -20330,7 +20432,6 @@
   "f2c2d92538d121a6": "失败",
   "615d2fdc0a93bb24": "已唤醒",
   "3289313a9cc92802": "完成",
-  "e7216984f39779e8": "转为机器人",
   "915c92ecde05b381": "待同步",
   "231c9f85d96ddef0": ["议题 ", ["key"], "：", ["title"], "，", ["state"]],
   "aa39617918698ec0": [
@@ -20422,16 +20523,6 @@
       {
         "=1": "已丢弃，",
         "other": ["已丢弃 ", ["count"], " 个，"]
-      }
-    ]
-  ],
-  "d5bca7e6f5971a0d": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "已移动，",
-        "other": ["已移动 ", ["count"], "，"]
       }
     ]
   ],
@@ -20865,9 +20956,13 @@
   "82f94ffdb2c10992": "使用一次重置额度？",
   "2ddc8e12899a5f25": "使用额度",
   "41f3328940bf1211": ["账户 ", ["initials"]],
+  "8e3bdf76bd97ef90": "Signed-in accounts",
   "21fbd82ecb2862c7": "套餐",
   "542b6cc324265cb6": "来源",
   "b542cf2e60ab1a0a": "剩余",
+  "4dd4656ecbf1e048": "Set up",
+  "f70dcd91536eb023": "Context window",
+  "000eb0d8ff801e9b": "Context",
   "d842db45f35ec58e": "重置时间",
   "e686e0ac1986b577": "匀速进度",
   "9915572f1f5d2fac": ["此时应剩余 ", ["timeLeft"], "%"],
@@ -20972,6 +21067,9 @@
       }
     ]
   ],
+  "2a75a0477e58f02c": ["Projects: ", ["projects"]],
+  "055d31a92a3431ab": [["projects"], " · ", ["environments"]],
+  "a39800db88f2d5c6": ["Project settings for ", ["project"]],
   "05df841368f3c7ec": "部分环境无法提供用量数据",
   "d66fb5526257009b": "正在扫描…",
   "9e0cde6ba449c59f": "就绪",
@@ -21996,6 +22094,9 @@
   "8df7cab528d61531": "已用",
   "e0baa87d79ec7ed5": [["label"], "：已用 ", ["used"], "%，", ["resetsIn"]],
   "ce5c14971ba74aae": [["label"], "：已用 ", ["used"], "%"],
+  "bdcef6cf8a531442": [["label"], ": ", ["left"], "% left across ", ["accounts"], " accounts"],
+  "b2623d5adf5b4887": [["label"], ": ", ["left"], "% left"],
+  "97e259062514b692": [["left"], "% left"],
   "cdf3d054142d3cdc": [
     ["label"],
     "：已用 ",

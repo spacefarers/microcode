@@ -1,5 +1,5 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { newBotPaletteItem } from "../fork/BotInstructionsDialog"; // microcode
+import { openThreadInstructions } from "../fork/ThreadInstructionsDialog"; // microcode
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { type MessageResolver } from "../i18n/messages";
 import { ThreadContextDragGhost } from "./chat/ThreadContextDragGhost";
@@ -68,6 +68,7 @@ import {
   BotIcon,
   BugIcon,
   ChartNoAxesColumnIcon,
+  ScrollTextIcon,
   CheckIcon,
   ChevronRightIcon,
   CornerLeftUpIcon,
@@ -112,9 +113,6 @@ import { useAtomValue } from "@effect/atom-react";
 import { type DraftId, useComposerDraftStore } from "../composerDraftStore";
 import { isDesktopLocalConnectionTarget } from "../connection/desktopLocal";
 import { useDesktopLocalBootstraps } from "../connection/useDesktopLocalBootstraps";
-import { usePrimaryBotVisibilityPaletteItem } from "../fork/BotNotificationSettings"; // microcode
-import { isHiddenPrimaryBot } from "@t3tools/shared/fork/threadBots"; // microcode
-import { hiddenPrimaryBotEnvironmentIdsAtom } from "../fork/primaryBotVisibility"; // microcode
 import { dispatchMenuAction } from "../shortcuts/dispatcher"; // microcode
 import { useHandleNewThread } from "../hooks/useHandleNewThread";
 import { useActiveCopyReferenceTarget } from "../hooks/useActiveCopyReferenceTarget";
@@ -496,7 +494,6 @@ function OpenCommandPaletteDialog(props: {
   const pathname = useLocation({ select: (location) => location.pathname });
   const { openChildSearch, setOpen } = props;
   const { environments } = useEnvironments();
-  const hiddenPrimaryEnvs = useAtomValue(hiddenPrimaryBotEnvironmentIdsAtom); // microcode
   const setEnvironmentPinned = useSetEnvironmentPinned();
   const [workspaceFolder] = useState(() =>
     props.openIntent?.kind === "change-workspace-folder" ? props.openIntent.target : null,
@@ -1069,10 +1066,7 @@ function OpenCommandPaletteDialog(props: {
     const now = new Date().toISOString();
     // Exclude subagents, delegated tasks, side chats, workflow steps, and departed copies so opening a project lands on a top-level thread.
     const openableThreads = filterSearchableThreads(readVisibleThreadShells()).filter(
-      (thread) =>
-        thread.settledOverride !== "settled" &&
-        !effectiveSnoozed(thread, { now }) &&
-        !isHiddenPrimaryBot(thread, hiddenPrimaryEnvs.has(thread.environmentId)), // microcode
+      (thread) => thread.settledOverride !== "settled" && !effectiveSnoozed(thread, { now }),
     );
     const latestThread = groupedProjectKeys
       ? (sortThreads(
@@ -1608,11 +1602,19 @@ function OpenCommandPaletteDialog(props: {
 
   const actionItems: Array<CommandPaletteActionItem | CommandPaletteSubmenuItem> = [];
 
-  const togglePrimaryBotItem = usePrimaryBotVisibilityPaletteItem(
-    router,
-    activeThread ?? null,
-    ITEM_ICON_CLASS,
-  ); // microcode
+  if (activeThread) {
+    // microcode: per-thread standing instructions
+    actionItems.push({
+      kind: "action",
+      value: "action:thread-instructions",
+      title: gt`Thread instructions…`,
+      searchTerms: ["instructions", "custom", "prompt", "notes", "system"],
+      icon: <ScrollTextIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        openThreadInstructions(scopeThreadRef(activeThread.environmentId, activeThread.id));
+      },
+    });
+  }
   if (projects.length > 0) {
     const activeProjectTitle =
       projectPickerEntries.find((entry) => entry.isPreferred)?.group.displayName ??
@@ -1655,9 +1657,7 @@ function OpenCommandPaletteDialog(props: {
       addonIcon: <SquarePenIcon className={ADDON_ICON_CLASS} />,
       groups: [{ value: NEW_THREAD_IN_GROUP, label: gt`Projects`, items: projectThreadItems }],
     });
-    actionItems.push(newBotPaletteItem(gt`New bot…`, ITEM_ICON_CLASS)); // microcode
   }
-  if (togglePrimaryBotItem) actionItems.push(togglePrimaryBotItem); // microcode
 
   if (scratchTargetEnvironmentId !== null) {
     actionItems.push({

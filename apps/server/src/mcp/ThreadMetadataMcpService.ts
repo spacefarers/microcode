@@ -80,6 +80,21 @@ function metadataCommand(input: {
         threadId: input.threadId,
         regenerateTitle: true,
       };
+    // microcode: agent self-update of standing per-thread custom instructions
+    case "set_instructions":
+      return {
+        type: "thread.metadata.update",
+        commandId: input.commandId,
+        threadId: input.threadId,
+        customInstructions: input.update.instructions ?? null,
+        customInstructionsUpdatedBy: "agent",
+        ...(input.update.expectedInstructions === undefined
+          ? {}
+          : { expectedCustomInstructions: input.update.expectedInstructions }),
+        ...(input.update.expectedVersion === undefined
+          ? {}
+          : { expectedCustomInstructionsVersion: input.update.expectedVersion }),
+      };
   }
 }
 
@@ -89,7 +104,13 @@ function resultFromThread(input: {
   readonly sequence: number;
   readonly thread: Pick<
     OrchestrationV2AppThread,
-    "id" | "title" | "titleRegeneration" | "linkedPullRequest" | "updatedAt"
+    | "id"
+    | "title"
+    | "titleRegeneration"
+    | "linkedPullRequest"
+    | "updatedAt"
+    | "customInstructions"
+    | "customInstructionsVersion"
   >;
 }): ThreadMetadataMcpUpdateResult {
   return {
@@ -98,6 +119,12 @@ function resultFromThread(input: {
     commandId: input.commandId,
     sequence: input.sequence,
     title: input.thread.title,
+    ...(input.action === "set_instructions"
+      ? {
+          customInstructions: input.thread.customInstructions ?? null,
+          customInstructionsVersion: input.thread.customInstructionsVersion ?? 0,
+        }
+      : {}), // microcode
     titleRegeneration:
       input.thread.titleRegeneration === undefined || input.thread.titleRegeneration === null
         ? null
@@ -130,6 +157,17 @@ const make = Effect.gen(function* () {
       return yield* failure(
         "target_required",
         "Pass threadId: this MCP client is not running inside a T3 thread.",
+      );
+    }
+    // microcode: agents may update ONLY their own thread's standing instructions (never another thread's).
+    if (
+      input.action === "set_instructions" &&
+      scope.thread !== undefined &&
+      threadId !== scope.thread.threadId
+    ) {
+      return yield* failure(
+        "capability_denied",
+        "An agent may only update its own thread's custom instructions.",
       );
     }
     const shell = yield* threadManagement

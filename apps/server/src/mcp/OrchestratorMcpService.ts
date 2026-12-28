@@ -139,8 +139,6 @@ import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import { threadWakeId } from "../fork/threadWakes.ts"; // microcode
-import { isBotGroup, isPrimaryBot, launchedByBot } from "@t3tools/shared/fork/threadBots"; // microcode
-import { answerPlace, wakePlace } from "../fork/botChatPlaces.ts"; // microcode
 import { endWaitOnSteer } from "../fork/steerMoves.ts"; // microcode
 import * as ServerSettings from "../serverSettings.ts";
 import {
@@ -174,7 +172,6 @@ import {
 } from "./threadAccess.ts";
 import { WITHHELD, withoutWebhookUrlToken } from "../scheduledTasks/webhookUrlToken.ts";
 import * as SecretRequests from "../secrets/SecretRequests.ts";
-import { openSecretCard } from "../fork/botSecretCards.ts"; // microcode
 import * as PeerForwarding from "../peer/PeerForwarding.ts";
 import * as RemoteDelegation from "../peer/RemoteDelegation.ts";
 
@@ -1257,6 +1254,12 @@ function threadDetail(
     ...(scope.threadGroups === true && shell.group ? { group: shell.group } : {}),
     ...(backgroundWork.blockedOnThreadWait ? { blockedOnThreadWait: true } : {}),
     ...(pendingBackgroundTasks.length === 0 ? {} : { pendingBackgroundTasks }),
+    ...(projection.thread.customInstructions === undefined
+      ? {}
+      : {
+          customInstructions: projection.thread.customInstructions,
+          customInstructionsVersion: projection.thread.customInstructionsVersion ?? 0,
+        }), // microcode
     createdAt: DateTime.formatIso(projection.thread.createdAt),
     updatedAt: DateTime.formatIso(projection.thread.updatedAt),
   };
@@ -2878,9 +2881,7 @@ const make = Effect.gen(function* () {
       if (scheduledTasks.armWake === undefined) {
         return yield* failure("orchestration_error", "This server cannot set wakes.");
       }
-      // microcode: a bot's wake belongs to the conversation it is set in
-      const replyTo = yield* wakePlace(threadManagement, thread, parent.runs, input.note);
-      return yield* scheduledTasks.armWake({ thread, wake: input, replyTo }).pipe(saved);
+      return yield* scheduledTasks.armWake({ thread, wake: input }).pipe(saved);
     }),
     listScheduledTasks: Effect.fn("OrchestratorMcpService.listScheduledTasks")(
       function* (scope, input) {
@@ -3073,7 +3074,6 @@ const make = Effect.gen(function* () {
             ...(delivery === "file" ? { delivery: "file" as const } : {}),
             ...(input.fields === undefined ? {} : { fields: input.fields }),
             secretStatus,
-            ...(scope.botConversation ? { outlivesRun: true } : {}), // microcode
           })
           .pipe(
             Effect.mapError((error) =>
@@ -3083,28 +3083,6 @@ const make = Effect.gen(function* () {
               ),
             ),
           );
-      // microcode: a bot's turn never waits for the user, so its answer arrives as a message
-      if (scope.botConversation === true) {
-        yield* Metrics.increment(Metrics.secretRequestsTotal, { status: "open" });
-        return yield* openSecretCard(
-          threadManagement,
-          threadId,
-          run,
-          {
-            id: turnItemId,
-            label: input.label,
-            delivery: delivery === "file" ? delivery : undefined,
-          },
-          record("pending"),
-        ).pipe(
-          Effect.provideService(SecureRandom.SecureRandom, random),
-          Effect.mapError((error) =>
-            error._tag === "OrchestratorMcpFailure"
-              ? error
-              : failure("orchestration_error", errorMessage(error)),
-          ),
-        );
-      }
       // Only this call can hand the agent its ref, so the card must not
       // outlive it: a timeout, a failed wait or an aborted call closes it as
       // cancelled.
@@ -3918,11 +3896,9 @@ const make = Effect.gen(function* () {
                       text: request.prompt,
                       attachments: [],
                     };
-              const owner = yield* SpawnGroup.botLaunching(threadManagement, scope.thread.threadId);
               const created = yield* threadManagement
                 .dispatch({
                   type: "thread.create",
-                  ...(owner && !parent.thread.linkOrigin ? { group: launchedByBot(owner) } : {}), // microcode
                   createdBy: "agent",
                   creationSource: "mcp",
                   commandId,
@@ -4320,29 +4296,7 @@ const make = Effect.gen(function* () {
       yield* assertTargetWithinLimits(limits, target.thread, scope.client);
       yield* assertSendableThread(target.thread, parent?.thread.id);
 
-      // microcode: an inter-bot request owns a turn and has one automatic return path.
-      const source = parent?.thread.group;
-      const destination = target.thread.group;
-      if (isBotGroup(source) && isPrimaryBot(destination) && parent?.thread.id !== target.thread.id)
-        return yield* failure(
-          "invalid_request",
-          "Your result goes back automatically. Do not send another message to the main bot.",
-        );
-      const relay = isPrimaryBot(source) && isBotGroup(destination) && !destination.launched;
-      if (relay && (target.thread.settledOverride === "settled" || target.thread.linkOrigin))
-        return yield* failure(
-          "invalid_request",
-          "Choose an active local bot from the current directory.",
-        );
-      const callerRun =
-        relay && parent ? ThreadManagementService.latestActiveRun(parent) : undefined;
-      const relayReplyTo =
-        callerRun && parent
-          ? yield* answerPlace(threadManagement, parent.thread.id, callerRun.id).pipe(
-              Effect.mapError(threadManagementFailure),
-            )
-          : undefined;
-      const mode = relay ? "queue" : (input.mode ?? "auto");
+      const mode = input.mode ?? "auto";
       const key = yield* requestKey(input.clientRequestId);
       const messageId = stableOperationMessageId({
         scope,
@@ -4359,14 +4313,14 @@ const make = Effect.gen(function* () {
           }),
           threadId: input.threadId,
           ...(parent === undefined ? {} : { senderThreadId: parent.thread.id }),
+          ...(parent !== undefined && input.notifyOnCompletion === true
+            ? { notifySenderOnCompletion: true as const }
+            : {}), // microcode
           // A linked environment's agent has no thread here; the link names it.
           ...(parent === undefined && scope.client?.senderThread !== undefined
             ? { linkedSender: scope.client.senderThread }
             : {}),
           messageId,
-          ...(relay
-            ? { chat: { relay: true as const, ...(relayReplyTo ? { relayReplyTo } : {}) } }
-            : {}), // microcode
           text: input.message,
           attachments: [],
           mode,

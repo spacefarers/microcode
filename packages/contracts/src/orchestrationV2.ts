@@ -93,8 +93,6 @@ import {
 import { ProviderDriverKind, ProviderInstanceId } from "./providerInstance.ts";
 import { OrchestrationProjectShell } from "./orchestrationProject.ts";
 import { PROJECT_TRACKED_FOLDERS_MAX, ProjectIconOverride } from "./project.ts";
-import { BotChatFields, BotChatReadCommand, BotChatRecordCommand } from "./botChat.ts"; // microcode
-import { BotPage, BotQuestion } from "./botNotifications.ts"; // microcode
 import {
   TurnTokenUsage,
   ToolActivitySurface,
@@ -581,34 +579,66 @@ export function missingWorkspacePath(message: string | null | undefined): string
     : cwd;
 }
 
-/** microcode */
-export const BOT_INSTRUCTIONS_MAX_LENGTH = 4_000;
+// microcode: legacy bot chat schemas kept in full so historical SQLite rows decode & re-encode losslessly.
+/** Where a message came from when a bridge brought it here from another app. */
+export const BotChatSource = Schema.Struct({
+  /** The other app's name, as people know it. */
+  app: TrimmedNonEmptyString.check(Schema.isMaxLength(40)),
+  /** Where in it, such as "DM" or "#general". */
+  place: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(80))),
+  /** Opens the message there. */
+  url: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(2_048))),
+  /** The conversation there and the message in it. Together with `bridge` they name the message. */
+  bridge: TrimmedNonEmptyString.check(Schema.isMaxLength(40)),
+  thread: TrimmedNonEmptyString.check(Schema.isMaxLength(200)),
+  message: TrimmedNonEmptyString.check(Schema.isMaxLength(200)),
+  /** Who wrote it when that is neither this environment's owner nor the bot. */
+  author: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(80))),
+});
+export type BotChatSource = typeof BotChatSource.Type;
+
+/** Full historical bot-chat metadata kept for lossless SQLite decode/replay. */
+export const BotChatFields = Schema.Struct({
+  replyTo: Schema.optional(MessageId),
+  sent: Schema.optional(Schema.Literal(true)),
+  choices: Schema.optional(Schema.Array(Schema.String)),
+  source: Schema.optional(BotChatSource),
+  shown: Schema.optional(Schema.String),
+  mirrored: Schema.optional(Schema.Literal(true)),
+  copyOf: Schema.optional(MessageId),
+  editedAt: Schema.optional(IsoDateTime),
+  read: Schema.optional(Schema.Literal(true)),
+  deletedAt: Schema.optional(IsoDateTime),
+  about: Schema.optional(Schema.String),
+  typedIn: Schema.optional(Schema.String),
+  from: Schema.optional(ThreadId),
+  relay: Schema.optional(Schema.Literal(true)),
+  relayReplyTo: Schema.optional(MessageId),
+});
+export type BotChatFields = typeof BotChatFields.Type;
+
+/** microcode: max length of per-thread standing custom instructions. */
+export const THREAD_CUSTOM_INSTRUCTIONS_MAX_LENGTH = 16_000;
+export const ThreadCustomInstructionsUpdatedBy = Schema.Literals(["user", "agent"]);
+export type ThreadCustomInstructionsUpdatedBy = typeof ThreadCustomInstructionsUpdatedBy.Type;
 
 // A group is joined across environments by id. A name alone can collide on unrelated machines.
+// microcode: optional legacy bot fields stay readable for one release so .47 rollback keeps them.
 export const ThreadGroup = Schema.Struct({
   id: TrimmedNonEmptyString.check(Schema.isMaxLength(64), Schema.isPattern(/^[a-zA-Z0-9_-]+$/)),
   name: TrimmedNonEmptyString.check(Schema.isMaxLength(80), Schema.isPattern(/^[^\p{Cc}]+$/u)),
   icon: Schema.optional(ProjectIconOverride),
-  /** microcode: a bot's threads list under Bots, whether or not Thread groups is on. */
   bot: Schema.optional(Schema.Literal(true)),
-  /** microcode: Legacy field for reading .34 thread events. It no longer selects a UI or runtime. */
   teammate: Schema.optional(Schema.Literal(true)),
-  /** microcode: what this bot is for, on its main thread only. */
   instructions: Schema.optional(
-    TrimmedNonEmptyString.check(Schema.isMaxLength(BOT_INSTRUCTIONS_MAX_LENGTH)),
+    TrimmedNonEmptyString.check(Schema.isMaxLength(THREAD_CUSTOM_INSTRUCTIONS_MAX_LENGTH)),
   ),
-  /** microcode: the bot started this thread, so it is not the bot's main one. */
   launched: Schema.optional(Schema.Literal(true)),
-  /** microcode: when the bot last asked, while a question is open. Older apps read only this. */
   askedAt: Schema.optional(Schema.String),
-  /** microcode: the bot's open questions, oldest first, on its main thread only. */
-  questions: Schema.optional(Schema.mutable(Schema.Array(BotQuestion))),
-  /** microcode: when the last question the server listed was asked, open or not. */
+  questions: Schema.optional(Schema.mutable(Schema.Array(Schema.Json))),
   questionsReadTo: Schema.optional(Schema.String),
-  /** microcode: when this thread, which the bot did not start, was moved under it. */
   adoptedAt: Schema.optional(Schema.String),
-  /** microcode: the bot's open urgent ask, on its main thread only. */
-  page: Schema.optional(BotPage),
+  page: Schema.optional(Schema.Json),
 });
 export type ThreadGroup = typeof ThreadGroup.Type;
 
@@ -622,13 +652,7 @@ const iconKey = (icon: ProjectIconOverride | undefined) =>
 export const sameThreadGroup = (
   a: ThreadGroup | null | undefined,
   b: ThreadGroup | null | undefined,
-) =>
-  a?.id === b?.id &&
-  a?.name === b?.name &&
-  a?.bot === b?.bot && // microcode
-  a?.teammate === b?.teammate && // microcode
-  a?.instructions === b?.instructions && // microcode
-  iconKey(a?.icon) === iconKey(b?.icon);
+) => a?.id === b?.id && a?.name === b?.name && iconKey(a?.icon) === iconKey(b?.icon);
 
 export const OrchestrationV2AppThread = Schema.Struct({
   ...OrchestrationV2CreationFields,
@@ -675,7 +699,12 @@ export const OrchestrationV2AppThread = Schema.Struct({
   settledAt: Schema.NullOr(Schema.DateTimeUtc).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
   ),
-  idleArchived: Schema.optional(Schema.Literal(true)), // microcode: the checkout stays available
+  /** microcode: per-thread standing instructions (kept off ThreadShell). */
+  customInstructions: Schema.optional(
+    TrimmedNonEmptyString.check(Schema.isMaxLength(THREAD_CUSTOM_INSTRUCTIONS_MAX_LENGTH)),
+  ),
+  customInstructionsVersion: Schema.optional(NonNegativeInt),
+  customInstructionsUpdatedBy: Schema.optional(ThreadCustomInstructionsUpdatedBy),
   unsettledAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   snoozedUntil: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   snoozedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
@@ -1758,7 +1787,9 @@ export type OrchestrationV2MessageMediaSizes = typeof OrchestrationV2MessageMedi
 
 export const OrchestrationV2ConversationMessage = Schema.Struct({
   notification: Schema.optional(OrchestrationV2Notification),
-  chat: Schema.optional(BotChatFields), // microcode
+  chat: Schema.optional(BotChatFields), // microcode: read-compat
+  /** microcode: wake senderThreadId with a report when the turn handling this message ends. */
+  notifySenderOnCompletion: Schema.optional(Schema.Literal(true)),
   ...OrchestrationV2CreationFields,
   scheduledTaskId: Schema.optional(ScheduledTaskId),
   /** A message that named no model; it runs on the thread's selection at start. */
@@ -2829,7 +2860,8 @@ export const OrchestrationV2ThreadShell = Schema.Struct({
   archivedAt: Schema.NullOr(Schema.DateTimeUtc),
   settledOverride: Schema.NullOr(Schema.Literals(["settled", "active"])),
   settledAt: Schema.NullOr(Schema.DateTimeUtc),
-  idleArchived: Schema.optional(Schema.Literal(true)), // microcode: the checkout stays available
+  /** microcode: true when the thread has standing customInstructions; text stays off the shell. */
+  hasCustomInstructions: Schema.optional(Schema.Literal(true)),
   unsettledAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   snoozedUntil: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   snoozedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
@@ -2922,7 +2954,7 @@ export const OrchestrationV2ThreadShellPatch = Schema.Struct({
   archivedAt: Schema.optionalKey(OrchestrationV2ThreadShell.fields.archivedAt),
   settledOverride: Schema.optionalKey(OrchestrationV2ThreadShell.fields.settledOverride),
   settledAt: Schema.optionalKey(OrchestrationV2ThreadShell.fields.settledAt),
-  idleArchived: OrchestrationV2ThreadShell.fields.idleArchived, // microcode
+  hasCustomInstructions: OrchestrationV2ThreadShell.fields.hasCustomInstructions, // microcode
   unsettledAt: OrchestrationV2ThreadShell.fields.unsettledAt,
   snoozedUntil: OrchestrationV2ThreadShell.fields.snoozedUntil,
   snoozedAt: OrchestrationV2ThreadShell.fields.snoozedAt,
@@ -3583,7 +3615,6 @@ export const OrchestrationV2DomainEventJson = Schema.Union([
 export type OrchestrationV2DomainEventJson = typeof OrchestrationV2DomainEventJson.Type;
 
 export const OrchestrationV2Command = Schema.Union([
-  BotChatReadCommand, // microcode
   Schema.Struct({
     type: Schema.Literal("thread.stop"),
     commandId: CommandId,
@@ -3617,6 +3648,11 @@ export const OrchestrationV2Command = Schema.Union([
     ),
     /** The group the new thread starts in. Ignored while Thread groups is off. */
     group: Schema.optional(ThreadGroup),
+    /** microcode: optional standing custom instructions for the new thread. */
+    customInstructions: Schema.optional(
+      Schema.NullOr(Schema.String.check(Schema.isMaxLength(THREAD_CUSTOM_INSTRUCTIONS_MAX_LENGTH))),
+    ),
+    customInstructionsUpdatedBy: Schema.optional(ThreadCustomInstructionsUpdatedBy),
     /** Only the server sets this; a client's thread.create never carries one. */
     linkOrigin: Schema.optional(OrchestrationV2LinkOrigin),
     /** Only the server sets this, with `linkOrigin`, for a linked environment's delegated task. */
@@ -3646,6 +3682,7 @@ export const OrchestrationV2Command = Schema.Union([
         titleSeed: Schema.optional(TrimmedNonEmptyString),
         scheduledTaskId: Schema.optional(ScheduledTaskId),
         senderThreadId: Schema.optional(ThreadId),
+        notifySenderOnCompletion: Schema.optional(Schema.Literal(true)), // microcode
         linkedSender: Schema.optional(OrchestrationV2LinkedSender),
         outputSchema: Schema.optional(Schema.Record(Schema.String, Schema.Json)),
         workspaceStrategy: Schema.optional(OrchestrationV2ThreadLaunchWorkspaceStrategy),
@@ -3804,6 +3841,13 @@ export const OrchestrationV2Command = Schema.Union([
     limitRecovery: Schema.optional(Schema.NullOr(OrchestrationV2LimitRecoveryUpdate)),
     /** Link (object) or unlink (null) a pull request; absent leaves it unchanged. */
     linkedPullRequest: Schema.optional(Schema.NullOr(ThreadLinkedPullRequest)),
+    /** microcode: replace or clear per-thread custom instructions with optional optimistic check. */
+    customInstructions: Schema.optional(
+      Schema.NullOr(Schema.String.check(Schema.isMaxLength(THREAD_CUSTOM_INSTRUCTIONS_MAX_LENGTH))),
+    ),
+    expectedCustomInstructionsVersion: Schema.optional(NonNegativeInt),
+    expectedCustomInstructions: Schema.optional(Schema.NullOr(Schema.String)),
+    customInstructionsUpdatedBy: Schema.optional(ThreadCustomInstructionsUpdatedBy),
   }),
   Schema.Struct({
     type: Schema.Literal("thread.pull-request.link"),
@@ -3921,7 +3965,8 @@ export const OrchestrationV2Command = Schema.Union([
   }),
   Schema.Struct({
     type: Schema.Literal("message.dispatch"),
-    chat: Schema.optional(BotChatFields), // microcode
+    chat: Schema.optional(BotChatFields), // microcode: read-compat
+    notifySenderOnCompletion: Schema.optional(Schema.Literal(true)), // microcode
     notification: Schema.optional(OrchestrationV2Notification),
     /** Sends this pending guest message; the server uses the guest's text, not `text`. */
     guestMessageId: Schema.optional(GuestMessageId),
@@ -4167,7 +4212,6 @@ export type OrchestrationV2Command = typeof OrchestrationV2Command.Type;
 
 // Excluded from dispatchCommand so only the server can send these.
 const OrchestrationV2InternalCommand = Schema.Union([
-  BotChatRecordCommand, // microcode
   // The server issues this after checking the value against the run's declared schema.
   Schema.Struct({
     type: Schema.Literal("run.output.submit"),

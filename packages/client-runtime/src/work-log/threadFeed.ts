@@ -3593,6 +3593,8 @@ export function buildThreadFeed(
       continue;
     }
     if (item.type === "user_message" || item.type === "assistant_message") {
+      // microcode: hide delivered Slack copies & deleted legacy bot-chat rows so messages never duplicate
+      if (item.chat?.copyOf !== undefined || item.chat?.deletedAt !== undefined) continue;
       const updatedAt = DateTime.formatIso(item.updatedAt);
       const entry: RawThreadFeedEntry = {
         type: "message",

@@ -2,10 +2,6 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 
 import { useAtomValue } from "@effect/atom-react";
 import { NotificationSettings } from "./NotificationSettings";
-import {
-  BotNotificationsSection,
-  TopLevelBotSettingsSection,
-} from "../../fork/BotNotificationSettings"; // microcode
 import { SidebarNavigationSettings } from "./SidebarNavigationSettings";
 import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";
 import {
@@ -883,13 +879,7 @@ export function GeneralSettingsPanel() {
         <NotificationSettings />
         <SettingsRow
           {...setting("in-app-notifications")}
-          description={
-            // microcode: Settings → Threads says who may alert
-            <T>
-              Show a toast when a bot needs you while this app has focus, and for other threads when
-              every thread may notify you.
-            </T>
-          }
+          description={<T>Show a toast for thread notifications while this app has focus.</T>}
           control={
             <Switch
               checked={settings.inAppNotificationsEnabled}
@@ -2158,9 +2148,6 @@ export function ThreadsSettingsPanel() {
           }
         />
       </SettingsSection>
-
-      {hasServerTargets && !isProjectScope ? <TopLevelBotSettingsSection /> : null /* microcode */}
-      {hasServerTargets && !isProjectScope ? <BotNotificationsSection /> : null /* microcode */}
 
       {hasServerTargets ? (
         <SettingsSection id="auto-settle" title={gt`Auto-archive` /* microcode */}>

@@ -213,10 +213,21 @@ export const layerFromProjectStore: Layer.Layer<
           Effect.orElseSucceed(() => false),
         );
         const environment = instanceSetsToken ? {} : yield* agentEnvironment.forCheckout(cwd);
+        const { customInstructions, customInstructionsVersion, customInstructionsUpdatedBy } =
+          input.thread; // microcode
         return ProviderAdapter.ProviderAdapterRuntimePolicy.make({
           ...policy,
           ...(workspace === undefined || workspace.folders.length === 0 ? {} : { workspace }),
           ...(Object.keys(environment).length === 0 ? {} : { environment }),
+          ...(customInstructions === undefined
+            ? {}
+            : {
+                customInstructions,
+                ...(customInstructionsVersion === undefined ? {} : { customInstructionsVersion }),
+                ...(customInstructionsUpdatedBy === undefined
+                  ? {}
+                  : { customInstructionsUpdatedBy }),
+              }),
         });
       }),
     });

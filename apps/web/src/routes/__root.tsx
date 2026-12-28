@@ -22,9 +22,7 @@ import { CommandPalette } from "../components/CommandPalette";
 import { CustomSnoozeDialogHost, UseInAnotherAppDialogHost } from "../components/LazyRootDialogs";
 import { AddProjectToMachineDialogHost } from "../components/AddProjectToMachineDialog";
 import { ThreadHandoffDialogHost } from "../components/chat/ThreadHandoffDialog";
-import { BotInstructionsDialogHost } from "../fork/BotInstructionsDialog"; // microcode
-import { BotNotificationsDialogHost } from "../fork/BotNotificationSettings"; // microcode
-import { BotPageDialogHost } from "../fork/BotPageDialogHost"; // microcode
+import { ThreadInstructionsDialogHost } from "../fork/ThreadInstructionsDialog"; // microcode
 import { ThreadGroupDialogHost } from "../components/ThreadGroupDialog";
 import { ThreadPopoutHost } from "../components/ThreadPopoutHost";
 import { GuestShareDialogHost } from "../components/chat/GuestShareControls";
@@ -218,9 +216,7 @@ function RootRouteBranch() {
       <WorktreeLayoutApprovalDialogHost />
       <CustomSnoozeDialogHost />
       <ThreadGroupDialogHost />
-      <BotInstructionsDialogHost /> {/* microcode */}
-      <BotNotificationsDialogHost /> {/* microcode */}
-      <BotPageDialogHost /> {/* microcode */}
+      <ThreadInstructionsDialogHost /> {/* microcode */}
       <GuestShareDialogHost />
       <ThreadHandoffDialogHost />
       <ThreadWorkspaceDialogHost />

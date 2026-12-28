@@ -54,15 +54,6 @@ import {
 import { useUiStateStore } from "../uiStateStore";
 import { environmentProjects } from "../state/projects";
 import { primaryEnvironmentIdAtom } from "../state/primaryEnvironment";
-import {
-  botNotificationSettingsAtom,
-  botQuestionTitle,
-  mayAlert,
-  withBotQuestion,
-} from "../fork/botAlerts"; // microcode
-import { isHiddenPrimaryBot } from "@t3tools/shared/fork/threadBots"; // microcode
-import { hiddenPrimaryBotEnvironmentIdsAtom } from "../fork/primaryBotVisibility"; // microcode
-import { serverEnvironment } from "../state/server"; // microcode
 
 interface NotificationState extends ThreadNotificationObservation {
   readonly raw: OrchestrationV2ThreadShell;
@@ -158,7 +149,6 @@ export function startThreadNotifications(
   // one whose thread left the live list (archived) cannot be judged, so it closes too.
   const closeHiddenPending = () => {
     const hidden = registry.get(environmentThreadShells.hiddenThreadKeysAtom);
-    const hiddenPrimaryEnvs = registry.get(hiddenPrimaryBotEnvironmentIdsAtom); // microcode
     const live = registry.get(environmentThreadShells.anyEnvironmentHidingAtom)
       ? new Set(registry.get(environmentThreadShells.threadRefsAtom).map(threadKey))
       : null;
@@ -167,8 +157,6 @@ export function startThreadNotifications(
       const state = watched.get(ref.environmentId)?.previous.get(ref.threadId);
       return (
         hidden.has(key) ||
-        (state !== undefined &&
-          isHiddenPrimaryBot(state.thread, hiddenPrimaryEnvs.has(ref.environmentId))) || // microcode
         (live !== null && !live.has(key)) ||
         (scopedProjectKeys !== null && (!state || !inProjectScope(ref.environmentId, state.thread)))
       );
@@ -195,17 +183,6 @@ export function startThreadNotifications(
     m: MessageResolver,
   ) => {
     const { thread, status } = state;
-    // microcode: by default only bots alert, and only when they need the person
-    if (
-      !mayAlert(
-        registry.get(botNotificationSettingsAtom(environmentId)),
-        state,
-        kind,
-        Date.now(),
-        registry.get(serverEnvironment.hidePrimaryBotAtom(environmentId)),
-      )
-    )
-      return;
     if (
       !inProjectScope(environmentId, thread) ||
       registry
@@ -215,10 +192,8 @@ export function startThreadNotifications(
       return;
     const { notificationMode: mode, inAppNotificationsEnabled } = getClientSettings();
     const active = activeThread();
-    const question = botQuestionTitle(state); // microcode
-    const title = question
-      ? m(question) // microcode
-      : kind === "completion"
+    const title =
+      kind === "completion"
         ? m(msg("Thread completed"))
         : status === "approval"
           ? m(msg("Approval needed"))
@@ -372,8 +347,7 @@ export function startThreadNotifications(
       const settled = completed && !monitorHoldsWakeCompletion(rawThread);
       const parsedCompletedAt = Date.parse(thread.latestRun?.completedAt ?? "");
       const completedAt = Number.isFinite(parsedCompletedAt) ? parsedCompletedAt : null;
-      const state = withBotQuestion({
-        // microcode
+      const state = {
         raw: rawThread,
         subagentRequest,
         thread,
@@ -383,7 +357,7 @@ export function startThreadNotifications(
         settled,
         completedAt: settled ? completedAt : null,
         backgroundWake: rawThread.latestRunBackgroundWake === true,
-      });
+      };
       next.set(thread.id, state);
       changed.push([prior, state]);
       closeVisitedPending(environmentId, thread);
@@ -568,7 +542,6 @@ export function startThreadNotifications(
   );
   const unsubscribeHidden = [
     registry.subscribe(environmentThreadShells.hiddenThreadKeysAtom, closeHiddenPending),
-    registry.subscribe(hiddenPrimaryBotEnvironmentIdsAtom, closeHiddenPending), // microcode
     registry.subscribe(environmentThreadShells.anyEnvironmentHidingAtom, closeHiddenPending),
     registry.subscribe(environmentThreadShells.threadRefsAtom, closeHiddenPending),
   ];

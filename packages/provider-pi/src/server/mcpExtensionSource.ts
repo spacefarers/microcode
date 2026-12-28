@@ -19,8 +19,8 @@ export const PI_T3_MCP_EXTENSION_FILENAME = "pi-t3-mcp-extension.ts";
 
 export const T3_MCP_BROWSER_TOOLS_ENV = "T3_MCP_BROWSER_TOOLS";
 
-/** microcode: a bot's instructions, fixed when Pi starts. */
-export const T3_BOT_INSTRUCTIONS_ENV = "T3_BOT_INSTRUCTIONS";
+/** microcode: per-thread standing custom instructions, fixed when Pi starts. */
+export const T3_THREAD_INSTRUCTIONS_ENV = "T3_THREAD_INSTRUCTIONS";
 /** microcode: "1" for a conversation that began with `schedule_task`, whose text still names it. */
 export const T3_KEEPS_SCHEDULING_ENV = "T3_KEEPS_SCHEDULING";
 export const T3_MCP_URL_ENV = "T3_MCP_URL";
@@ -122,7 +122,7 @@ const URL_ENV = ${JSON.stringify(T3_MCP_URL_ENV)};
 const TOKEN_ENV = ${JSON.stringify(T3_MCP_BEARER_ENV)};
 const RUNTIME_MODE_ENV = ${JSON.stringify(T3_PI_RUNTIME_MODE_ENV)};
 const EXTENSION_PATH_ENV = ${JSON.stringify(T3_PI_MCP_EXTENSION_PATH_ENV)};
-const BOT_INSTRUCTIONS_ENV = ${JSON.stringify(T3_BOT_INSTRUCTIONS_ENV)};
+const THREAD_INSTRUCTIONS_ENV = ${JSON.stringify(T3_THREAD_INSTRUCTIONS_ENV)};
 const KEEPS_SCHEDULING_ENV = ${JSON.stringify(T3_KEEPS_SCHEDULING_ENV)};
 const SCHEDULING_TEXT = ${JSON.stringify([
   [SCHEDULE_ONLY, SCHEDULE_ONLY_WITH_SCHEDULING],
@@ -891,7 +891,7 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
     reconcileDiscovery(ctx);
     const current = pi.getActiveTools().includes("subagent") ? ORCHESTRATION_INSTRUCTIONS : DELEGATE_ONLY_INSTRUCTIONS;
     const orchestration = env(KEEPS_SCHEDULING_ENV) === "1" ? SCHEDULING_TEXT.reduce((text, [now, before]) => text.replace(now, () => before), current) : current;
-    const instructions = orchestration + "\\n\\n" + PULL_REQUEST_LINKING_INSTRUCTIONS + (env(BROWSER_TOOLS_ENV) === "1" ? "\\n\\n" + BROWSER_INSTRUCTIONS : "") + (env(BOT_INSTRUCTIONS_ENV) ? "\\n\\n" + env(BOT_INSTRUCTIONS_ENV) : "");
+    const instructions = orchestration + "\\n\\n" + PULL_REQUEST_LINKING_INSTRUCTIONS + (env(BROWSER_TOOLS_ENV) === "1" ? "\\n\\n" + BROWSER_INSTRUCTIONS : "") + (env(THREAD_INSTRUCTIONS_ENV) ? "\\n\\n" + env(THREAD_INSTRUCTIONS_ENV) : "");
     const sections = event.systemPromptOptions?.sections;
     if (sections && typeof sections === "object" && event.systemPromptOptions?.forceSystemPrompt === undefined) {
       // A full prompt override bypasses Pi's later section rendering.

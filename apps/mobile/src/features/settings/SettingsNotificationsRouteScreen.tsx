@@ -68,7 +68,6 @@ import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { resolveAgentAwarenessPlatformPresentation } from "./SettingsRouteScreen.logic";
 import { openAccount } from "../layout/account-presentation";
-import { BotNotificationSettings, useThreadsMayNotify } from "../../fork/BotNotificationSettings"; // microcode
 import { useSettingsEnvironmentMenu } from "./components/SettingsEnvironmentFilterHeader"; // microcode
 
 const updateLiveActivityPreference = createEnvironmentCommand(connectionAtomRuntime, {
@@ -217,7 +216,6 @@ function ConfiguredSettingsNotificationsRouteScreen() {
   const m = useMessages();
   const preferencesResult = useAtomValue(mobilePreferencesAtom);
   const agentAwarenessPushAvailable = supportsAgentAwarenessPush();
-  const threadsMayNotify = useThreadsMayNotify(); // microcode
   const environmentMenu = useSettingsEnvironmentMenu(); // microcode
   const agentAwarenessPlatform = resolveAgentAwarenessPlatformPresentation(Platform.OS, m);
   const agentAwarenessSubtitle =
@@ -593,12 +591,11 @@ function ConfiguredSettingsNotificationsRouteScreen() {
               notificationStatus === "checking" ||
               notificationStatus === "unsupported"
             }
-            // microcode: say what the switch does, and that nothing arrives without it
             subtitle={
               agentAwarenessSubtitle ??
               (notificationStatus === "enabled"
-                ? gt`This phone may show alerts. Choose below who sends them.`
-                : gt`Off: nothing can reach this phone, not even an urgent bot. Turn on, then tap Allow.`)
+                ? gt`This phone may show alerts for thread activity.`
+                : gt`Off: nothing can reach this phone. Turn on, then tap Allow.`)
             }
             value={
               agentAwarenessPushAvailable && notificationStatus === "enabled" && notificationsReady
@@ -608,14 +605,8 @@ function ConfiguredSettingsNotificationsRouteScreen() {
           <SettingsSwitchRow
             icon="person.badge.clock"
             label={gt`Only when a thread needs you`}
-            // microcode: ordinary threads may be silent altogether
-            subtitle={
-              threadsMayNotify
-                ? gt`Approvals, questions and failures. Finished turns stay quiet.`
-                : gt`Only bots notify you now. This applies again with Every thread below.`
-            }
+            subtitle={gt`Approvals, questions and failures. Finished turns stay quiet.`}
             disabled={
-              !threadsMayNotify || // microcode
               !agentAwarenessPlatform.supported ||
               !agentAwarenessPushAvailable ||
               !preferencesReady ||
@@ -674,7 +665,6 @@ function ConfiguredSettingsNotificationsRouteScreen() {
             />
           ) : null}
         </SettingsSection>
-        <BotNotificationSettings /> {/* microcode */}
       </ScrollView>
     </SettingsScreen>
   );

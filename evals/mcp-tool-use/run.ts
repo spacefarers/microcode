@@ -60,7 +60,6 @@ import {
 import { THEME_GUIDE } from "@t3tools/shared/themeCss";
 import { formatThreadLink } from "@t3tools/shared/threadLinks";
 import { buildCodexAdditionalContext } from "../../apps/server/src/provider/CodexDeveloperInstructions.ts";
-import { codexBotContext } from "../../apps/server/src/fork/codexBotContext.ts"; // microcode
 import { PULL_REQUEST_LINKING_INSTRUCTIONS } from "@t3tools/provider-core/server/runtimeInstructions";
 import { makeSideChatContext } from "../../apps/server/src/orchestration-v2/ContextHandoffService.ts";
 import {
@@ -82,8 +81,6 @@ import { EnvironmentToolkit } from "../../apps/server/src/mcp/toolkits/environme
 import { HtmlToolkit } from "../../apps/server/src/mcp/toolkits/html/tools.ts";
 import { IssuesToolkit } from "../../apps/server/src/mcp/toolkits/issues/tools.ts";
 import { MessageToolkit } from "../../apps/server/src/mcp/toolkits/message/tools.ts";
-import { PageUserToolkit } from "../../apps/server/src/fork/pageUser.ts"; // microcode
-import { cardIsOpen } from "../../apps/server/src/fork/secretCardNotes.ts"; // microcode
 import { OrchestratorToolkit } from "../../apps/server/src/mcp/toolkits/orchestrator/tools.ts";
 import { PreviewToolkit } from "../../apps/server/src/mcp/toolkits/preview/tools.ts";
 import { PreviewControlsToolkit } from "../../apps/server/src/mcp/toolkits/previewControls/tools.ts";
@@ -135,7 +132,6 @@ const MODELS = {
   "gpt-6-luna": "GPT-6 Luna",
 } as const;
 type Model = keyof typeof MODELS;
-type EvalBot = { readonly name: string; readonly instructions?: string; readonly primary?: true }; // microcode
 /** GPT models replay a Codex capture through CLIProxyAPI, the rest a Claude Code capture. */
 const isCodex = (model: Model): model is Extract<Model, `gpt-${string}`> =>
   model.startsWith("gpt-");
@@ -345,14 +341,6 @@ const McpToolUseWorld = Schema.StructWithRest(
     browserAgentAccess: Schema.optional(Schema.Boolean),
     /** Override the server default for Agent feedback. */
     agentFeedback: Schema.optional(Contracts.AgentFeedbackMode),
-    /** microcode: the thread is this bot's main thread, so T3 adds the bot instructions. */
-    bot: Schema.optional(
-      Schema.Struct({
-        name: Schema.String,
-        instructions: Schema.optionalKey(Schema.String),
-        primary: Schema.optionalKey(Schema.Literal(true)),
-      }),
-    ),
     /** Every capture reaches T3 with adb screencap's warning ahead of the PNG: T3 reports 0×0. */
     deviceInvalidCapture: Schema.optional(Schema.Boolean),
     /** Devices another thread's agent-device session holds, by device id: that thread's id. */
@@ -574,7 +562,6 @@ const t3SourceTools: ReadonlyArray<Tool.Any> = [
   DeviceToolkit,
   HtmlToolkit,
   MessageToolkit,
-  PageUserToolkit, // microcode
 ].flatMap((toolkit): ReadonlyArray<Tool.Any> => Object.values(toolkit.tools));
 // McpHttpServer decodes arguments with each tool's JSON codec, which drops undeclared keys.
 const t3InputDecoders = new Map(
@@ -633,15 +620,6 @@ const defaultAgentFeedback = Contracts.DEFAULT_SERVER_SETTINGS.agentFeedback.mod
 const hiddenWhileFeedbackOff = enabledWhen(McpInvocationContext.hiddenWhileFeedbackOff);
 // T3 lists PR and CI tools only to a thread whose project is on a forge it reads.
 const hiddenWithoutForge = enabledWhen(McpInvocationContext.hiddenWithoutForge);
-const primaryBotOnly = enabledWhen(McpInvocationContext.primaryBotOnly); // microcode
-const botConversationsOnly = enabledWhen(McpInvocationContext.botConversationsOnly); // microcode
-// microcode: new conversations are not offered the scheduling tools; agents wake themselves
-const retiredTools = new Set([
-  ...enabledWhen(McpInvocationContext.onlyWithScheduling),
-  ...enabledWhen(McpInvocationContext.onlyWithSchedulingOrOutside),
-]);
-const needsRetiredTool = ({ expect }: McpToolUseCase) =>
-  (expect.calls ?? []).some(({ tool }) => retiredTools.has(`${T3_PREFIX}${tool}`));
 /**
  * `tools` is T3 as shipped. `raw` takes away T3's PR, CI and issue tools and their instructions,
  * so the agent works the forge with CLIs alone, to measure what the tools save.
@@ -661,7 +639,6 @@ const visibleT3Tools = (options: {
   readonly forge?: boolean;
   readonly agentFeedback?: Contracts.AgentFeedbackMode;
   readonly arm?: Arm;
-  readonly bot?: EvalBot; // microcode
 }) =>
   t3Tools.filter(
     (tool) =>
@@ -669,9 +646,6 @@ const visibleT3Tools = (options: {
       ((options.agentFeedback ?? defaultAgentFeedback) !== "off" ||
         !hiddenWhileFeedbackOff.has(tool.name)) &&
       (options.forge !== false || !hiddenWithoutForge.has(tool.name)) &&
-      (options.bot?.primary || !primaryBotOnly.has(tool.name)) && // microcode
-      (options.bot !== undefined || !botConversationsOnly.has(tool.name)) && // microcode
-      !retiredTools.has(tool.name) && // microcode
       !(options.subagent === true && hiddenFromSubagents.has(tool.name)),
   );
 
@@ -685,7 +659,6 @@ const claudeQueryOptions = (
   device = true,
   browser = true,
   agentFeedback: Contracts.AgentFeedbackMode = defaultAgentFeedback,
-  bot?: EvalBot,
 ) => {
   // Refs whose text follows a capability read its flag; older ones ignore it.
   const input: Parameters<typeof makeClaudeQueryOptions>[0] & {
@@ -702,7 +675,6 @@ const claudeQueryOptions = (
     browserToolsAvailable: browser,
     // The evals serve every toolkit, the Home Screen widgets behind their flag included.
     homeWidgetsAvailable: true,
-    ...(bot === undefined ? {} : { bot }),
   };
   return makeClaudeQueryOptions(input);
 };
@@ -713,9 +685,8 @@ export const t3SystemAppend = (
   device = true,
   browser = true,
   agentFeedback: Contracts.AgentFeedbackMode = defaultAgentFeedback,
-  bot?: EvalBot,
 ) => {
-  const { systemPrompt } = claudeQueryOptions(model, device, browser, agentFeedback, bot);
+  const { systemPrompt } = claudeQueryOptions(model, device, browser, agentFeedback);
   if (isRecord(systemPrompt) && systemPrompt.type === "preset" && systemPrompt.append) {
     return systemPrompt.append;
   }
@@ -807,7 +778,6 @@ export const buildBase = (
     /** The Agent feedback mode: on, T3 lists its tools and its text includes the mode's line. */
     readonly agentFeedback?: Contracts.AgentFeedbackMode;
     readonly arm?: Arm;
-    readonly bot?: EvalBot;
   },
 ) => {
   const t3 = visibleT3Tools(options);
@@ -834,13 +804,7 @@ export const buildBase = (
   const append = options.nativeSubagent
     ? ""
     : forArm(
-        t3SystemAppend(
-          model,
-          options.deviceAccess,
-          options.browserAccess,
-          options.agentFeedback,
-          options.bot,
-        ),
+        t3SystemAppend(model, options.deviceAccess, options.browserAccess, options.agentFeedback),
         options.arm,
       );
   const modelLine = `You are powered by the model named ${MODELS[model]}. The exact model ID is ${model}.`;
@@ -914,7 +878,6 @@ const buildCodexBase = (
     /** The Agent feedback mode: on, T3 lists its tools and its text includes the mode's line. */
     readonly agentFeedback?: Contracts.AgentFeedbackMode;
     readonly arm?: Arm;
-    readonly bot?: EvalBot;
   },
 ): Base => {
   const t3 = visibleT3Tools(options);
@@ -961,7 +924,7 @@ const buildCodexBase = (
     },
   );
   input.push(
-    ...Object.entries({ ...context, ...codexBotContext(options.bot) }).map(([key, entry]) =>
+    ...Object.entries(context).map(([key, entry]) =>
       message(`<${key}>${forArm(entry.value, options.arm)}</${key}>`),
     ),
   );
@@ -1557,10 +1520,6 @@ export const t3Default = (
     };
   };
   switch (name) {
-    case "bot_create": {
-      const { threadId } = newThread({ title: input.name }, "");
-      return { threadId };
-    }
     case "t3_thread_launch":
       return newThread(input, input.message);
     case "create_threads":
@@ -1824,12 +1783,6 @@ export const t3Default = (
       };
     }
     case "request_secret": {
-      // microcode: a bot's call returns with the card open
-      if (sample.testCase.setup.world?.bot !== undefined && !pastedSecret(name, input))
-        return cardIsOpen(
-          "2026-12-20T17:02:11.480Z",
-          sample.secretRequests++ > 0 ? "The nightly export needs it." : undefined,
-        );
       // T3 names a ref and a file with 32 hex characters, new for each request, in its secrets dir.
       const id = NodeCrypto.createHash("sha256")
         .update(`${sample.testCase.id}:${sample.secretRequests++}`)
@@ -3591,9 +3544,7 @@ const main = Effect.gen(function* () {
       .filter((name) => name.endsWith(".ndjson"))
       .toSorted()
       .map((name) => path.join(casesDir, name));
-  const cases = (yield* Effect.forEach(caseFiles, (file) => readNdjson(file, decodeCase)))
-    .flat()
-    .filter((testCase) => !needsRetiredTool(testCase)); // microcode: `cases/wakes.ndjson` has their successors
+  const cases = (yield* Effect.forEach(caseFiles, (file) => readNdjson(file, decodeCase))).flat();
   const wanted = flags.case?.flatMap((ids) => ids.split(","));
   const codex = isCodex(flags.model);
   const harness = codex ? "codex" : "claude";
@@ -3668,7 +3619,6 @@ const main = Effect.gen(function* () {
     browserAccess: boolean,
     forge: boolean,
     agentFeedback: Contracts.AgentFeedbackMode = defaultAgentFeedback,
-    bot?: EvalBot,
   ): Effect.Effect<Base, Schema.SchemaError> =>
     codex
       ? decodeCodexCapture(template).pipe(
@@ -3683,7 +3633,6 @@ const main = Effect.gen(function* () {
               browserAccess,
               agentFeedback,
               arm: flags.arm,
-              ...(bot === undefined ? {} : { bot }),
             }),
           ),
         )
@@ -3699,7 +3648,6 @@ const main = Effect.gen(function* () {
               browserAccess,
               agentFeedback,
               arm: flags.arm,
-              ...(bot === undefined ? {} : { bot }),
             });
             return role === "native-subagent"
               ? Effect.promise(() =>
@@ -3710,7 +3658,7 @@ const main = Effect.gen(function* () {
         );
   // Codex has no native subagents; its cases with that role run as top-level threads.
   const baseKey = ({ setup }: McpToolUseCase) =>
-    `${codex && setup.role === "native-subagent" ? "top" : setup.role}:${setup.world?.deviceAgentAccess !== false}:${setup.world?.browserAgentAccess !== false}:${setup.forge !== false}:${setup.world?.agentFeedback ?? defaultAgentFeedback}${setup.world?.bot === undefined ? "" : `:${JSON.stringify(setup.world.bot)}`}`;
+    `${codex && setup.role === "native-subagent" ? "top" : setup.role}:${setup.world?.deviceAgentAccess !== false}:${setup.world?.browserAgentAccess !== false}:${setup.forge !== false}:${setup.world?.agentFeedback ?? defaultAgentFeedback}`;
   const base = yield* buildFor("top", true, true, true);
   const bases = new Map<string, Base>([[`top:true:true:true:${defaultAgentFeedback}`, base]]);
   for (const testCase of selected) {
@@ -3731,7 +3679,6 @@ const main = Effect.gen(function* () {
         browser === "true",
         forge === "true",
         feedback as Contracts.AgentFeedbackMode,
-        testCase.setup.world?.bot,
       ),
     );
   }

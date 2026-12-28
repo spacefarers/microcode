@@ -84,16 +84,10 @@ export const ProviderAdapterRuntimePolicy = Schema.Struct({
    * login Settings chose for its repository. Secret until the adapter hands them to a process.
    */
   environment: Schema.optional(Schema.Record(Schema.String, Schema.Redacted(Schema.String))),
-  /** microcode: set on a bot's main thread. `buildBotInstructions` turns it into text. */
-  bot: Schema.optional(
-    Schema.Struct({
-      name: Schema.String,
-      instructions: Schema.optional(Schema.String),
-      /** It speaks through `bot_send`; see `BotChatMode`. */
-      chat: Schema.optional(Schema.Literal(true)),
-      primary: Schema.optional(Schema.Literal(true)),
-    }),
-  ),
+  /** microcode: per-thread standing custom instructions (and who last updated them). */
+  customInstructions: Schema.optional(Schema.String),
+  customInstructionsVersion: Schema.optional(Schema.Int),
+  customInstructionsUpdatedBy: Schema.optional(Schema.Literals(["user", "agent"])),
   /** microcode: the conversation began with `schedule_task`, so its instructions still name it. */
   keepsScheduling: Schema.optional(Schema.Boolean),
 });

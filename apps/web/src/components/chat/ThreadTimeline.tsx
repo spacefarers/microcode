@@ -9,7 +9,6 @@ import {
   resolveThreadSwitchTimeline,
   timelineHasEphemeralPreviewUrls,
 } from "../ChatView.logic";
-import { BotChatProvider, botChatViewKey, useBotChatRows } from "../../fork/BotChat"; // microcode
 import { MessagesTimeline } from "./MessagesTimeline";
 
 /**
@@ -22,7 +21,7 @@ export function ThreadTimeline({
   threadDetailRef,
   entriesInput,
   draftEntries,
-  activeThreadKey: threadKey, // microcode
+  activeThreadKey,
   syncing,
   detailLoading,
   ...timelineProps
@@ -36,13 +35,7 @@ export function ThreadTimeline({
   syncing: boolean;
   detailLoading: boolean;
 }) {
-  // microcode: a bot's conversation shows what was said
-  const { rows: visibleTurnItems, chat } = useBotChatRows(
-    threadDetailRef,
-    useTimelineVisibleTurnItems(threadDetailRef),
-    entriesInput.optimisticMessages,
-  );
-  const activeThreadKey = botChatViewKey(threadKey, chat);
+  const visibleTurnItems = useTimelineVisibleTurnItems(threadDetailRef);
   const remembered = peekRememberedThreadTimeline<ReadonlyArray<TimelineEntry>>(activeThreadKey);
   const serverEntries = useIncrementalTimelineEntries(
     activeThreadKey,
@@ -67,22 +60,6 @@ export function ThreadTimeline({
     rememberReadyThreadTimeline({ threadKey: activeThreadKey, entries });
   }, [activeThreadKey, detailLoading, entries]);
   return (
-    <BotChatProvider chat={chat}>
-      <MessagesTimeline
-        {...timelineProps}
-        // microcode: no working line but a mark, and a list position of its own
-        {...(chat === null
-          ? {}
-          : {
-              isWorking: false,
-              conversation: true,
-              // Rewinding counts turns, and some have no message here.
-              supportsConversationRollback: false,
-              displayThreadKey: activeThreadKey ?? timelineProps.routeThreadKey,
-            })}
-        syncing={syncing}
-        timelineEntries={displayedEntries}
-      />
-    </BotChatProvider>
+    <MessagesTimeline {...timelineProps} syncing={syncing} timelineEntries={displayedEntries} />
   );
 }

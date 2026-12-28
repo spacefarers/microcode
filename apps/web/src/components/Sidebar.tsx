@@ -11,19 +11,8 @@ import {
 } from "./chat/threadContextDrag";
 import { discardComposerDraft } from "../lib/discardComposerDraft";
 import { requestCustomSnooze } from "./customSnoozeDialogStore";
-import { isBotMainThread, openBotInstructions } from "../fork/BotInstructionsDialog"; // microcode
+import { openThreadInstructions } from "../fork/ThreadInstructionsDialog"; // microcode
 import { SidebarAttentionRail } from "../fork/SidebarAttentionRail"; // microcode
-import { botToggle, SidebarBots, threadsOutsideBots, useSidebarBots } from "../fork/SidebarBots"; // microcode
-import { isHiddenPrimaryBot } from "@t3tools/shared/fork/threadBots"; // microcode
-import { hiddenPrimaryBotEnvironmentIdsAtom } from "../fork/primaryBotVisibility"; // microcode
-import {
-  botDropAt,
-  botMenuTargets,
-  botRefusalMessage,
-  useBotThreadMoves,
-} from "../fork/botThreadMoves"; // microcode
-import { isBotThread } from "@t3tools/shared/fork/threadBots"; // microcode
-import { botMoveMenuTarget } from "@t3tools/shared/fork/botMoves"; // microcode
 import { useAtomValue } from "@effect/atom-react";
 import * as Option from "effect/Option";
 import { Atom } from "effect/reactivity";
@@ -1247,14 +1236,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const isSearchingThreads = threadSearchQuery.trim().length > 0;
   const showRecentSearches = searchFocused && !isSearchingThreads && recentSearches.length > 0;
   const showThreadList = !isSearchingThreads && !showRecentSearches;
-  // microcode: a bot's threads list in SidebarBots; hidden primary bots leave both lists and search
-  const hiddenPrimaryEnvs = useAtomValue(hiddenPrimaryBotEnvironmentIdsAtom);
-  const allThreads = threadsOutsideBots(
-    useQuietThreadShells(isSearchingThreads).filter(
-      (thread) => !isHiddenPrimaryBot(thread, hiddenPrimaryEnvs.has(thread.environmentId)),
-    ),
-    isSearchingThreads,
-  );
+  const allThreads = useQuietThreadShells(isSearchingThreads);
   const threads =
     excludedEnvironmentIds.size === 0
       ? allThreads
@@ -1668,17 +1650,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   // Search hides them, so they drop out while it is open.
   const listedDraftIds = showThreadList ? draftIds : EMPTY_DRAFT_IDS;
   const draftIdByRowKey = new Map<string, DraftId>(listedDraftIds.map((id) => [`draft:${id}`, id]));
-  const sidebarBots = useSidebarBots(showThreadList, routeThreadRef); // microcode: bots come first
-  const botThreadMoves = useBotThreadMoves(); // microcode
-  const orderedRowKeys = [
-    ...sidebarBots.mainByKey.keys(), // microcode
-    ...draftIdByRowKey.keys(),
-    ...orderedThreadKeys,
-  ];
+  const orderedRowKeys = [...draftIdByRowKey.keys(), ...orderedThreadKeys];
   const routeDraftRowKey = `draft:${routeDraftIdForRows}`;
-  const routeRowKey = draftIdByRowKey.has(routeDraftRowKey)
-    ? routeDraftRowKey
-    : (sidebarBots.activeRowKey ?? routeRowThreadKey); // microcode
+  const routeRowKey = draftIdByRowKey.has(routeDraftRowKey) ? routeDraftRowKey : routeRowThreadKey;
 
   const jumpLabelByKey = (() => {
     const mapping = new Map<string, string>();
@@ -2183,24 +2157,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     if (!contextDrag && scroll?.outside) flushSync(updateDragState);
     else updateDragState();
     const folderMove = contextDrag ? null : resolveFolderMove(point);
-    const botDrop = contextDrag || folderMove ? null : botDropAt(point, contextDragThreads()); // microcode: threads drop onto bots
-    showFolderMoveTarget(folderMove?.row ?? botDrop?.row ?? null); // microcode
+    showFolderMoveTarget(folderMove?.row ?? null);
     if (!contextDrag) {
       if (scroll?.outside) {
         scroll.outside = false;
         scroll.viewport.scrollTop = scroll.top + scroll.labelHeight;
-      }
-      // microcode: a bot drop shows its threads, or why they can't go there
-      if (botDrop) {
-        const lead = botDrop.changes[0]?.thread ?? readThreadShell(contextDragThreads()[0]!);
-        moveThreadContextDragGhost(point, {
-          title:
-            botDrop.refusal !== null
-              ? botRefusalMessage(botDrop.refusal, messages)
-              : lead?.title.trim() || gt`Thread`,
-          count: botDrop.refusal !== null ? 1 : botDrop.changes.length,
-        });
-        return true;
       }
       if (folderMove === null) {
         endThreadContextDrag();
@@ -2224,13 +2185,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     return true;
   };
   const dropThreadContextDrag = (point: { x: number; y: number }) => {
-    // microcode: threads dropped on a bot move under it
-    const botDrop = botDropAt(point, contextDragThreads());
-    if (botDrop) {
-      showFolderMoveTarget(null);
-      void botThreadMoves.apply(botDrop);
-      return true;
-    }
     const folderMove = resolveFolderMove(point);
     if (folderMove) {
       const { thread, projectId } = folderMove;
@@ -3457,9 +3411,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   threadCanStartHandoff(thread.handoff) &&
                   readCanMoveThreads(threadRef.environmentId),
                 canTurnIntoProject: canTurnThreadIntoProject(threadRef),
-                isBot: isBotThread(thread), // microcode
-                isBotMain: isBotMainThread(thread), // microcode
-                botTargets: botMenuTargets(thread), // microcode
+                hasCustomInstructions: thread.hasCustomInstructions === true, // microcode
                 canRename: !fromSearch,
                 // With Labs off, an open window still offers its way back.
                 canPopout: threadPopoutsSupported && (threadPopoutWindowsEnabled || wasPoppedOut),
@@ -3503,8 +3455,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           if (preset) attemptSnooze(threadRef, preset);
           return;
         }
-        const botTarget = botMoveMenuTarget(clicked.value); // microcode
-        if (botTarget !== null) return botThreadMoves.moveThread(thread, botTarget); // microcode
         switch (clicked.value) {
           case "group":
             openThreadGroupDialog({ kind: "add", threads: [thread] });
@@ -3512,12 +3462,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           case "ungroup":
             void setThreadGroups(ungrouped([thread]));
             return;
-          case "bot-instructions": // microcode
-            openBotInstructions(thread);
-            return;
-          case "bot": // microcode: out of a bot goes through the bot move, with undo
-            if (isBotThread(thread)) botThreadMoves.moveThread(thread, null);
-            else void setThreadGroups(botToggle(thread));
+          case "instructions": // microcode
+            openThreadInstructions(threadRef);
             return;
           case "popout":
             if (wasPoppedOut) closeThreadPopout(threadRef);
@@ -3697,8 +3643,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       const navigateToRowKey = (targetRowKey: string | null) => {
         if (!targetRowKey) return false;
         const targetDraftId = draftIdByRowKey.get(targetRowKey);
-        const targetThread =
-          threadByKey.get(targetRowKey) ?? sidebarBots.mainByKey.get(targetRowKey); // microcode
+        const targetThread = threadByKey.get(targetRowKey);
         if (targetDraftId === undefined && !targetThread) return false;
         event.preventDefault();
         event.stopPropagation();
@@ -3742,7 +3687,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     orderedRowKeys,
     routeRowKey,
     routeThreadRef,
-    sidebarBots.mainByKey, // microcode
     threadByKey,
   ]);
 
@@ -3866,19 +3810,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               activeSearchResultIndex={activeSearchResultIndex}
               onClearSearch={clearThreadSearch}
             />
-            {/* microcode: quiet attention rail sits above Bots; 0px when empty */}
+            {/* microcode: quiet attention rail; 0px when empty */}
             <SidebarAttentionRail
               shown={showThreadList}
               activeThreadRef={routeThreadRef}
               excludedEnvironmentIds={excludedEnvironmentIds}
               now={snoozeNow}
-              onOpen={navigateToThread}
-            />
-            {/* microcode: bots sit above the threads */}
-            <SidebarBots
-              state={sidebarBots}
-              jumpLabelByKey={showJumpHints ? jumpLabelByKey : null}
-              dragDistance={SIDEBAR_DRAG_DISTANCE}
               onOpen={navigateToThread}
             />
           </SidebarGroup>

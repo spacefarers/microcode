@@ -162,7 +162,6 @@ import { ThreadInspectorHeader, type ThreadInspectorPresentation } from "./threa
 import { InspectorContentScope, ThreadInspectorPreview } from "./thread-inspector-preview";
 import { useStartSideChat } from "./useStartSideChat";
 // microcode: side chat entry points (header menu, pull gesture, parent link, unused cleanup).
-import { useBotParent } from "../../fork/BotChat"; // microcode
 import { useNewSideChat, useSideChatParent } from "./useSideChatActions";
 import { useDiscardUnusedSideChat } from "./useDiscardUnusedSideChat";
 import { useThreadStatusAnnouncements } from "./useThreadStatusAnnouncements";
@@ -935,13 +934,9 @@ function ThreadRouteContent(
       : scopeThreadRef(delegatedFrom.environmentId, delegatedFrom.threadId);
   // The title it had at delegation, until this client sees the parent itself.
   const delegatedFromThread = useQuietThreadShell(delegatedFromRef);
-  // microcode: side chat and bot-worker parent links, empty-start action, and unused side chat cleanup.
+  // microcode: side chat parent link, empty-start action, and unused side chat cleanup.
   const sideChatParent = useSideChatParent(selectedThread);
-  const botParent = useBotParent(selectedThread);
-  const leadingTitleMenuItems = [
-    ...(sideChatParent ? [sideChatParent.openParentItem] : []),
-    ...(botParent ? [botParent.openParentItem] : []),
-  ];
+  const leadingTitleMenuItems = sideChatParent ? [sideChatParent.openParentItem] : [];
   const startNewSideChat = useNewSideChat({
     startSideChat,
     thread: selectedThread,
@@ -956,7 +951,7 @@ function ThreadRouteContent(
       ? gt`Subagent of ${{ title: delegatedFromThread?.title ?? delegatedFrom.title }}`
       : selectedThread?.linkOrigin
         ? gt`From ${{ origin: selectedThread.linkOrigin.label }}`
-        : (sideChatParent?.label ?? botParent?.label ?? null); // microcode: names a side chat's or bot worker's parent
+        : (sideChatParent?.label ?? null); // microcode: names a side chat's parent
   const gitStatus = useEnvironmentQuery(
     selectedThread !== null && selectedThreadCwd !== null
       ? vcsEnvironment.status({

@@ -1,4 +1,3 @@
-import { botDetails } from "@t3tools/shared/fork/threadBots"; // microcode
 import {
   ProjectMonogramText,
   sameThreadGroup,
@@ -141,7 +140,7 @@ export function threadGroupEdits(draft: Draft, threads: readonly EnvironmentThre
   return threadGroupEditTargets(threads, draft.id).flatMap((thread) => {
     const live = thread.group!;
     const name = next.name === draft.originalName ? live.name : next.name;
-    const group = { ...(keepIcon ? live : next), name, ...botDetails(live) }; // microcode: stays a bot
+    const group = { ...(keepIcon ? live : next), name };
     return sameThreadGroup(live, group) ? [] : [{ thread, group }];
   });
 }
