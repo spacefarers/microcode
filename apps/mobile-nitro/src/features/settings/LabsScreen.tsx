@@ -1,5 +1,4 @@
 import { backgroundCompactionDescription } from "@t3tools/client-runtime/contract-labels";
-import { PRODUCT_NAME } from "@t3tools/shared/productIdentity"; // microcode
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentServerConfig } from "@t3tools/client-runtime/connection";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
@@ -169,7 +168,7 @@ function LabsSettings() {
         title={m(msg("Sidebar"))}
         footer={m(
           msg(
-            "Group sidebar threads into project folders. Pinned threads stay on top, and Snoozed and Archived stay below the folders.", // microcode
+            "Group sidebar threads into project folders. Pinned threads stay on top, and Snoozed and Settled stay below the folders.",
           ),
         )}
       >
@@ -212,7 +211,9 @@ function LabsSettings() {
           key="checkout"
           title={m(msg`Beta: ${{ feature: m(msg("Fast worktree checkout")) }}`)}
           footer={m(
-            msg`On a Mac, clone new worktrees from a checkout cached in the ${{ product: PRODUCT_NAME }} home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.`,
+            msg(
+              "On a Mac, clone new worktrees from a checkout cached in the T3 home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
+            ),
           )}
         >
           {fastCheckout.map((entry) => (

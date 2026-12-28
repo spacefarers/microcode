@@ -22,7 +22,6 @@ import { ToolCallVisibility } from "@t3tools/contracts/settings";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { MOBILE_THEME_IDS, type MobileThemeId } from "@t3tools/shared/mobileTheme";
-import { MICROCODE_THEME_ID } from "@t3tools/shared/themePalettes"; // microcode
 
 import { NAVIGATION_TAB_ORDER, type NavigationTab } from "../navigation/navigationTabs.ts";
 
@@ -319,8 +318,8 @@ export type Preferences = typeof Preferences.Type;
 export const DEFAULT_PREFERENCES: Preferences = {
   language: "en",
   theme: "auto",
-  lightThemeId: MICROCODE_THEME_ID, // microcode: fork default theme
-  darkThemeId: MICROCODE_THEME_ID, // microcode
+  lightThemeId: "t3-code",
+  darkThemeId: "t3-code",
   toolCallVisibility: "showAll",
   fontId: null,
   monoFontId: "system",
@@ -350,7 +349,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   threadRowLayout: {},
   threadRowLayoutSetAt: "",
   connectionTracesEnabled: true,
-  threadListWorkingShelfExpanded: true, // microcode: Working starts open
+  threadListWorkingShelfExpanded: false,
   threadListCollapsedProjectFolders: [],
   threadListToggledGroups: [],
   threadListSnoozedShelfExpanded: false,

@@ -1,5 +1,4 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
-import { startForegroundInterval } from "../../fork/foregroundInterval.ts"; // microcode
 import { connectionCatalogDisplayUrl } from "@t3tools/client-runtime/connection";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import {
@@ -383,8 +382,8 @@ function EnvironmentVoiceStatus(props: {
   // The environment reports download progress only when asked, so poll while one runs.
   useEffect(() => {
     if (!polling) return;
-    // microcode: pause 1s download polling while backgrounded and catch up on resume
-    return startForegroundInterval(refreshModels, 1_000, { refreshOnResume: true });
+    const timer = setInterval(refreshModels, 1_000);
+    return () => clearInterval(timer);
   }, [polling, refreshModels]);
 
   if (!connection || !status || !status.supported) {
@@ -1462,8 +1461,8 @@ export function VoiceModelsScreen() {
   // The environment reports download progress only when asked, so poll while one runs.
   useEffect(() => {
     if (!downloading) return;
-    // microcode: pause 1s download polling while backgrounded and catch up on resume
-    return startForegroundInterval(refreshModels, 1_000, { refreshOnResume: true });
+    const timer = setInterval(refreshModels, 1_000);
+    return () => clearInterval(timer);
   }, [downloading, refreshModels]);
 
   const ready = connection !== null && status?.supported === true && canManage;

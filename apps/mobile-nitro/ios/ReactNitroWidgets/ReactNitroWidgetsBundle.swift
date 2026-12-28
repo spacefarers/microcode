@@ -7,6 +7,6 @@ struct ReactNitroWidgetsBundle: WidgetBundle {
     AgentActivityWidget()
     SubscriptionUsageWidget()
     HomeWidget()
-    // microcode: iOS Live Activities are removed.
+    AgentActivityLiveActivity()
   }
 }

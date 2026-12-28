@@ -7,7 +7,6 @@ import {
 } from "@t3tools/client-runtime/state/shared-settings";
 import { runAtomCommand, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import {
-  DEFAULT_SIDEBAR_AUTO_SETTLE_AFTER_DAYS, // microcode
   type AgentFeedbackMode,
   AuthSettingsWriteScope,
   isManagedSettingPath,
@@ -192,7 +191,7 @@ const BRANCH_NAMING_MODES: Readonly<
   },
 };
 
-const DEFAULT_PREFIX = DEFAULT_SERVER_SETTINGS.branchNamePrefix; // microcode
+const AUTO_SETTLE_DEFAULT_DAYS = DEFAULT_SERVER_SETTINGS.sidebarAutoSettleAfterDays ?? 7;
 
 type BooleanSettingKey = {
   [K in keyof ServerSettings]-?: ServerSettings[K] extends boolean ? K : never;
@@ -219,7 +218,7 @@ function AutoSettleDaysField(props: {
   const enterDays = async () => {
     if (props.disabled) return;
     const raw = await prompt({
-      title: m(msg("Days before auto-archive")), // microcode: Settle reads as Archive
+      title: m(msg("Days before auto-settle")),
       initialValue: String(props.value),
       confirmText: m(msg("Save")),
     });
@@ -370,8 +369,7 @@ function BranchNamingSettings(props: {
         >
           <Text fontSize={14} color={theme.secondary} numberOfLines={0}>
             {m(
-              // microcode: examples follow the default prefix
-              msg`Use ${{ short: DEFAULT_PREFIX }} or ${{ slash: `${DEFAULT_PREFIX}/` }} for ${{ example: `${DEFAULT_PREFIX}/add-search` }}. Leave empty for no prefix.`,
+              msg`Use ${{ short: "t3" }} or ${{ slash: "t3/" }} for ${{ example: "t3/add-search" }}. Leave empty for no prefix.`,
             )}
           </Text>
           <View
@@ -754,38 +752,20 @@ export function ServerSettingsScreen() {
                 )}
               </GroupedSection>
             ) : null}
-            {/* microcode: Settle reads as Archive */}
-            {!projectSelected && autoSettleRef !== null ? (
-              <GroupedSection title={m(msg("Top-level bot"))}>
-                {toggle(
-                  "hidePrimaryBot",
-                  m(msg("Hide top-level bot")),
-                  m(
-                    msg(
-                      "Hides the top-level bot from the list, shortcuts, and search. It keeps running in the background so Slack and other external messages can still reach it.",
-                    ),
-                  ),
-                )}
-              </GroupedSection>
-            ) : null}
             {autoSettleRef !== null ? (
-              <GroupedSection title={m(msg("Auto-archive"))}>
+              <GroupedSection title={m(msg("Auto-settle"))}>
                 <ToggleRow
-                  title={m(msg("Auto-archive merged threads"))}
+                  title={m(msg("Auto-settle merged threads"))}
                   value={autoSettleRef.settings.sidebarAutoSettleOnMerge}
                   disabled={disabledFor("sidebarAutoSettleOnMerge")}
                   onChange={(value) => write({ sidebarAutoSettleOnMerge: value })}
                 />
                 <ToggleRow
-                  title={m(msg("Auto-archive inactive threads"))}
+                  title={m(msg("Auto-settle inactive threads"))}
                   value={afterDays !== null}
                   disabled={disabledFor("sidebarAutoSettleAfterDays")}
                   onChange={(value) =>
-                    write({
-                      sidebarAutoSettleAfterDays: value
-                        ? DEFAULT_SIDEBAR_AUTO_SETTLE_AFTER_DAYS
-                        : null,
-                    })
+                    write({ sidebarAutoSettleAfterDays: value ? AUTO_SETTLE_DEFAULT_DAYS : null })
                   }
                 />
                 {afterDays !== null ? (
@@ -816,15 +796,14 @@ export function ServerSettingsScreen() {
             {!pending && autoSettleSync !== null && autoSettleSync.mismatches.length > 0 ? (
               <GroupedSection title={m(msg("Across environments"))}>
                 <View layout={{ gap: 10, padding: 18 }}>
-                  {/* microcode */}
                   <Text fontSize={16} color={theme.foreground}>
-                    {m(msg("Auto-archive defaults differ"))}
+                    {m(msg("Auto-settle defaults differ"))}
                   </Text>
                   <Text fontSize={14} color={theme.secondary} numberOfLines={0}>
                     {autoSettleSync.mismatches.map((mismatch) => mismatch.label).join(", ")}
                   </Text>
                   <Button
-                    label={m(msg("Apply auto-archive defaults"))}
+                    label={m(msg("Apply auto-settle defaults"))}
                     tone="secondary"
                     disabled={
                       disabledFor("sidebarAutoSettleOnMerge") ||
@@ -1046,8 +1025,7 @@ function MaintenanceSections(props: {
         <Note key="feedback-note">
           {m(
             msg(
-              // microcode: reports are saved locally, never sent.
-              "Reports stay on this machine; nothing is sent. A report you ask for is shown to you first in a card, with an outline of recent turns. Turn on Include the conversation there to add the messages of the turns the report is about.",
+              "Reports go to the T3 team. A report you ask for is shown to you first in a card, with an outline of recent turns. Turn on Include the conversation there to add the messages of the turns the report is about.",
             ),
           )}
         </Note>
@@ -1061,11 +1039,11 @@ const AGENT_FEEDBACK_CHOICES: ReadonlyArray<{
   readonly title: string;
   readonly description: string;
 }> = [
-  { mode: "off", title: msg("Off"), description: msg("Agents write no feedback reports.") }, // microcode
+  { mode: "off", title: msg("Off"), description: msg("Agents send no feedback to the T3 team.") },
   {
     mode: "on-request",
     title: msg("When I ask"),
-    description: msg("When you ask, you see a short report and save it if you approve."), // microcode
+    description: msg("When you ask, you see a short report and send it if you approve."),
   },
   {
     mode: "auto",

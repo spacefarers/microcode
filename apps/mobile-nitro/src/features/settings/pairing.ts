@@ -1,5 +1,4 @@
 import { readHostedPairingRequest } from "@t3tools/shared/remote";
-import { URL_SCHEME, URL_SCHEME_DEV, URL_SCHEME_PREVIEW } from "@t3tools/shared/productIdentity"; // microcode
 import { msg } from "gt-i18n";
 
 import { m } from "../../i18n/messages.ts";
@@ -8,10 +7,9 @@ import { m } from "../../i18n/messages.ts";
 
 const MOBILE_PAIRING_URL_PARAM = "pairingUrl";
 const MOBILE_PAIRING_DEEP_LINK_PROTOCOLS = new Set([
-  // microcode: Microcode's schemes instead of T3 Code's.
-  `${URL_SCHEME}:`,
-  `${URL_SCHEME_DEV}:`,
-  `${URL_SCHEME_PREVIEW}:`,
+  "t3code:",
+  "t3code-dev:",
+  "t3code-preview:",
   "t3nitro:",
   "t3nitro-dev:",
 ]);

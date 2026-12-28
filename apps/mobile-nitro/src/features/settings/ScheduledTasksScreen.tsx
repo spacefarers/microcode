@@ -1,5 +1,4 @@
 import { useAtomValue } from "@effect/atom-react";
-import { startForegroundInterval } from "../../fork/foregroundInterval.ts"; // microcode
 import { managedCapabilityDenial } from "@t3tools/client-runtime/contract-labels";
 import {
   DEFAULT_WEBHOOK_PROMPT,
@@ -124,8 +123,8 @@ export function ScheduledTasksScreen() {
   const targets = useAtomValue(settingsTargetsAtom);
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
-    // microcode: pause 60s clock while backgrounded and catch up on resume
-    return startForegroundInterval(() => setNow(Date.now()), 60_000, { refreshOnResume: true });
+    const timer = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(timer);
   }, []);
   return (
     <SettingsPage lazy>

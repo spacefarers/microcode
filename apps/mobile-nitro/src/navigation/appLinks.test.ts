@@ -1,13 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 
-import { DEFAULT_HOSTED_APP_URL } from "@t3tools/shared/connectAuth"; // microcode
-import { URL_SCHEME, URL_SCHEME_DEV, URL_SCHEME_PREVIEW } from "@t3tools/shared/productIdentity"; // microcode
-
 import { parseAppLink } from "./appLinks.ts";
 import { notificationLinkFromBody } from "./notificationLinks.ts";
-
-// microcode: links use the fork's scheme and hosted origin.
-const HOSTED_APP = DEFAULT_HOSTED_APP_URL.replace(/\/+$/, "");
 
 describe("parseAppLink", () => {
   it("maps apps/mobile paths across t3nitro, t3code, and https://app.t3.codes", () => {
@@ -16,22 +10,22 @@ describe("parseAppLink", () => {
       environmentId: "env 1",
       threadId: "thread-1",
     });
-    expect(parseAppLink(`${URL_SCHEME}://threads/env-1/thread-2`)).toEqual({
+    expect(parseAppLink("t3code://threads/env-1/thread-2")).toEqual({
       kind: "thread",
       environmentId: "env-1",
       threadId: "thread-2",
     });
-    expect(parseAppLink(`${URL_SCHEME_DEV}://threads/env-1/thread-2`)).toEqual({
+    expect(parseAppLink("t3code-dev://threads/env-1/thread-2")).toEqual({
       kind: "thread",
       environmentId: "env-1",
       threadId: "thread-2",
     });
-    expect(parseAppLink(`${URL_SCHEME_PREVIEW}://threads/env-1/thread-2`)).toEqual({
+    expect(parseAppLink("t3code-preview://threads/env-1/thread-2")).toEqual({
       kind: "thread",
       environmentId: "env-1",
       threadId: "thread-2",
     });
-    expect(parseAppLink(`${HOSTED_APP}/threads/env-1/thread-2`)).toEqual({
+    expect(parseAppLink("https://app.t3.codes/threads/env-1/thread-2")).toEqual({
       kind: "thread",
       environmentId: "env-1",
       threadId: "thread-2",
@@ -69,11 +63,11 @@ describe("parseAppLink", () => {
       kind: "settings",
       screen: { name: "NavigationTabs" },
     });
-    expect(parseAppLink(`${URL_SCHEME}://settings/navigation-tabs`)).toEqual({
+    expect(parseAppLink("t3code://settings/navigation-tabs")).toEqual({
       kind: "settings",
       screen: { name: "NavigationTabs" },
     });
-    expect(parseAppLink(`${URL_SCHEME}://settings/organization`)).toEqual({
+    expect(parseAppLink("t3code://settings/organization")).toEqual({
       kind: "settings",
       screen: { name: "General" },
     });
@@ -84,7 +78,7 @@ describe("parseAppLink", () => {
   });
 
   it("parses workflow runs and all thread sub-routes", () => {
-    expect(parseAppLink(`${HOSTED_APP}/workflows/env-1/run-9`)).toEqual({
+    expect(parseAppLink("https://app.t3.codes/workflows/env-1/run-9")).toEqual({
       kind: "workflow-run",
       environmentId: "env-1",
       runId: "run-9",
@@ -94,18 +88,20 @@ describe("parseAppLink", () => {
       environmentId: "env-1",
       threadId: "thread-1",
     });
-    expect(parseAppLink(`${URL_SCHEME}://threads/env-1/thread-1/files/src/app%20main.ts`)).toEqual({
+    expect(parseAppLink("t3code://threads/env-1/thread-1/files/src/app%20main.ts")).toEqual({
       kind: "thread-file",
       environmentId: "env-1",
       threadId: "thread-1",
       path: "src/app main.ts",
     });
-    expect(parseAppLink(`${HOSTED_APP}/threads/env-1/thread-1/browser?tabId=tab-2`)).toEqual({
-      kind: "thread-browser",
-      environmentId: "env-1",
-      threadId: "thread-1",
-      tabId: "tab-2",
-    });
+    expect(parseAppLink("https://app.t3.codes/threads/env-1/thread-1/browser?tabId=tab-2")).toEqual(
+      {
+        kind: "thread-browser",
+        environmentId: "env-1",
+        threadId: "thread-1",
+        tabId: "tab-2",
+      },
+    );
     expect(parseAppLink("t3nitro://threads/env-1/thread-1/git")).toEqual({
       kind: "thread-git",
       environmentId: "env-1",
@@ -123,7 +119,7 @@ describe("parseAppLink", () => {
     });
     expect(
       parseAppLink(
-        `${URL_SCHEME}://threads/env-1/thread-1/apps/item-7?conversationThreadId=child-1&revision=r2&title=Linear`,
+        "t3code://threads/env-1/thread-1/apps/item-7?conversationThreadId=child-1&revision=r2&title=Linear",
       ),
     ).toEqual({
       kind: "thread-mcp-app",
@@ -134,7 +130,7 @@ describe("parseAppLink", () => {
       revision: "r2",
       title: "Linear",
     });
-    expect(parseAppLink(`${URL_SCHEME}://threads/env-1/thread-1/devices`)).toEqual({
+    expect(parseAppLink("t3code://threads/env-1/thread-1/devices")).toEqual({
       kind: "thread-device",
       environmentId: "env-1",
       threadId: "thread-1",
@@ -146,28 +142,30 @@ describe("parseAppLink", () => {
       kind: "settings",
       screen: { name: "Language" },
     });
-    expect(parseAppLink(`${HOSTED_APP}/settings/diagnostics`)).toEqual({
+    expect(parseAppLink("https://app.t3.codes/settings/diagnostics")).toEqual({
       kind: "settings",
       screen: { name: "Diagnostics" },
     });
-    for (const path of ["scheduled-tasks", "scheduled-tasks/new?environmentId=env-2"]) {
-      expect(parseAppLink(`${URL_SCHEME}://settings/${path}`)).toEqual({
-        kind: "settings",
-        screen: { name: "ServerSettings", page: "threads" },
-      });
-    }
+    expect(parseAppLink("t3code://settings/scheduled-tasks/new")).toEqual({
+      kind: "settings",
+      screen: { name: "ScheduledTaskNew" },
+    });
+    expect(parseAppLink("t3code://settings/scheduled-tasks/new?environmentId=env-2")).toEqual({
+      kind: "settings",
+      screen: { name: "ScheduledTaskNew", environmentId: "env-2" },
+    });
   });
 
   it("extracts prompt-prefill query params for /new and /threads/:env/:id", () => {
     expect(
       parseAppLink(
-        `${HOSTED_APP}/new?prompt=Fix+the+bug&repo=pingdotgg/t3code&provider=codex&model=gpt-5`,
+        "https://app.t3.codes/new?prompt=Fix+the+bug&repo=pingdotgg/t3code&provider=codex&model=gpt-5",
       ),
     ).toEqual({
       kind: "new-chat",
       promptSearch: "prompt=Fix+the+bug&repo=pingdotgg%2Ft3code&provider=codex&model=gpt-5",
     });
-    expect(parseAppLink(`${URL_SCHEME}://threads/env-1/thread-1?prompt=Follow+up`)).toEqual({
+    expect(parseAppLink("t3code://threads/env-1/thread-1?prompt=Follow+up")).toEqual({
       kind: "thread",
       environmentId: "env-1",
       threadId: "thread-1",
@@ -185,7 +183,7 @@ describe("parseAppLink", () => {
   });
 
   it("ignores parameters in a URL fragment", () => {
-    expect(parseAppLink(`${HOSTED_APP}/new#prompt=foo`)).toEqual({ kind: "new-chat" });
+    expect(parseAppLink("https://app.t3.codes/new#prompt=foo")).toEqual({ kind: "new-chat" });
     expect(parseAppLink("t3nitro://connections/new#pairingUrl=https://evil.example/pair")).toEqual({
       kind: "settings",
       screen: { name: "AddEnvironment" },
@@ -201,16 +199,11 @@ describe("parseAppLink", () => {
 
   it("ignores unknown hosts, launcher URLs, and invalid paths", () => {
     expect(parseAppLink("https://example.com/threads/env/thread")).toBeNull();
-    expect(
-      parseAppLink(`${URL_SCHEME}://expo-development-client/?url=http://localhost:8081`),
-    ).toBeNull();
-    // microcode: T3 Code's scheme and hosted app no longer open screens.
-    expect(parseAppLink("t3code://threads/env-1/thread-2")).toBeNull();
-    expect(parseAppLink("https://app.t3.codes/threads/env-1/thread-2")).toBeNull();
+    expect(parseAppLink("t3code://expo-development-client/?url=http://localhost:8081")).toBeNull();
     expect(parseAppLink("t3nitro://unknown/env/run")).toBeNull();
     expect(parseAppLink("t3nitro://workflows/env")).toBeNull();
     expect(parseAppLink("t3nitro://pull-requests/env/proj/repo/abc")).toBeNull();
-    expect(parseAppLink(`${URL_SCHEME}://settings/constructor`)).toBeNull();
+    expect(parseAppLink("t3code://settings/constructor")).toBeNull();
   });
 });
 

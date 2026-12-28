@@ -1,5 +1,4 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
-import { startForegroundInterval } from "../../fork/foregroundInterval.ts"; // microcode
 import {
   DEFAULT_ACTIVITY_FILTER,
   filterPullRequestActivity,
@@ -888,10 +887,8 @@ export function PullRequestScreen() {
   useEffect(() => {
     if (!pollChecks) return;
     const checksAtom = pullRequests.checks(target);
-    // microcode: pause polling while backgrounded and catch up on resume
-    return startForegroundInterval(() => appAtomRegistry.refresh(checksAtom), pollMs, {
-      refreshOnResume: true,
-    });
+    const timer = setInterval(() => appAtomRegistry.refresh(checksAtom), pollMs);
+    return () => clearInterval(timer);
   }, [pollChecks, pollMs, target]);
 
   const detailError =

@@ -609,7 +609,8 @@ function threadCardStatus(
       !multiSelected &&
       !syncing &&
       thread.titleRegeneration == null,
-    fade: false, // microcode: busy rows keep full strength
+    // The card dims while its thread is busy.
+    fade: busy && !selected,
     // Busy rows already fade, and rows that ask for something stay clear.
     syncDimmed: syncing && status === "ready",
   };
@@ -1065,9 +1066,7 @@ function defaultThreadCard(
               card.fade || thread.titleRegeneration != null ? OPACITY_DIM_STYLE : OPACITY_FULL_STYLE
             }
           >
-            {thread.group?.bot && thread.group.launched
-              ? `${thread.group.name} · ${thread.title}`
-              : thread.title}
+            {thread.title}
           </Text>
         ) : (
           <View layout={FLEX_ONE_LAYOUT}>
@@ -1943,14 +1942,14 @@ const SWIPE_BUTTONS = {
     accessibilityLabel: (title: string) => msg`Wake ${{ title }} now`,
   },
   unsettle: {
-    label: msg({ context: "verb, swipe action" })`Unarchive`, // microcode: Settle reads as Archive
+    label: msg({ context: "verb, thread action" })`Un-settle`,
     icon: "arrow.uturn.backward",
-    accessibilityLabel: (title: string) => msg`Unarchive ${{ title }}`, // microcode
+    accessibilityLabel: (title: string) => msg`Un-settle ${{ title }}`,
   },
   settle: {
-    label: msg({ context: "verb, thread action" })`Archive`, // microcode
+    label: msg({ context: "verb, thread action" })`Settle`,
     icon: "checkmark",
-    accessibilityLabel: (title: string) => msg`Archive ${{ title }}`, // microcode
+    accessibilityLabel: (title: string) => msg`Settle ${{ title }}`,
   },
 } as const;
 
@@ -1985,7 +1984,11 @@ function threadRowMenu(input: {
     image: "trash",
     destructive: true,
   };
-  // microcode: no thread Archive item; Archive is the Settle action
+  const ARCHIVE: RowMenuAction = {
+    id: "archive",
+    title: m(msg({ context: "verb, thread action" })`Archive`),
+    image: "archivebox",
+  };
   const quickTail: RowMenuAction[] = [
     {
       id: "select",
@@ -2032,7 +2035,7 @@ function threadRowMenu(input: {
     ? [
         {
           id: "auto-settle",
-          title: m(msg("Auto-archive behavior")), // microcode
+          title: m(msg("Auto-settle behavior")),
           image: "timer",
           subactions: [
             {
@@ -2159,7 +2162,7 @@ function threadRowMenu(input: {
     handOff,
     destructive: [DELETE],
   };
-  const trailingWithArchive = [...copy, ...autoSettle]; // microcode: thread archive removed
+  const trailingWithArchive = [...copy, ...autoSettle, ARCHIVE];
   const layout = (parts: Parameters<typeof layoutThreadListRowMenuActions<RowMenuAction>>[0]) =>
     layoutThreadListRowMenuActions<RowMenuAction>(parts, m).map(toMenuEntry);
   if (input.snoozed) {
@@ -2173,7 +2176,7 @@ function threadRowMenu(input: {
   if (!context.settlementSupported) {
     return layout({
       ...shared,
-      direct: [...pin, ...quickTail], // microcode
+      direct: [ARCHIVE, ...pin, ...quickTail],
       organize: [...organizeBase, ...reorder],
       trailing: copy,
     });
@@ -2184,7 +2187,7 @@ function threadRowMenu(input: {
       direct: [
         {
           id: "unsettle",
-          title: m(msg({ context: "verb, swipe action" })`Unarchive`), // microcode
+          title: m(msg({ context: "verb, thread action" })`Un-settle`),
           image: "arrow.uturn.backward",
         },
         ...pin,
@@ -2211,7 +2214,7 @@ function threadRowMenu(input: {
     direct: [
       {
         id: "settle",
-        title: m(msg({ context: "verb, thread action" })`Archive`), // microcode
+        title: m(msg({ context: "verb, thread action" })`Settle`),
         image: "checkmark",
       },
       ...snooze,

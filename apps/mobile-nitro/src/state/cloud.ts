@@ -138,8 +138,7 @@ const readRelayClerkToken = async () => {
 };
 
 function activate(): void {
-  // microcode: never touch an unconfigured native Clerk SDK (no publishable key in this build).
-  const user = CLERK_PUBLISHABLE_KEY === "" ? undefined : nativeClerk().getUser();
+  const user = nativeClerk().getUser();
   if (user === undefined) {
     deactivate();
     return;
@@ -168,8 +167,6 @@ function deactivate(): void {
 }
 
 function restoreClerkSession(): Promise<void> {
-  // microcode: a build without a Clerk instance leaves the native SDK unconfigured (signed out).
-  if (CLERK_PUBLISHABLE_KEY === "") return Promise.resolve();
   markStartupPhase("Clerk restore started");
   return nativeClerk()
     .configure(CLERK_PUBLISHABLE_KEY)
@@ -202,8 +199,6 @@ export async function presentCloudAccount(
   onDismiss?: () => void,
 ): Promise<void> {
   await startCloudAccount();
-  // microcode: no Clerk instance in this build, so there is no sheet to present.
-  if (CLERK_PUBLISHABLE_KEY === "") return onDismiss?.();
   const before = appAtomRegistry.get(cloudAccountAtom)?.userId ?? null;
   nativeClerk().presentAccount(
     connectPage,
@@ -232,7 +227,7 @@ export async function signOutOfConnect(): Promise<void> {
     const result = await runAtomCommand(appAtomRegistry, command, undefined);
     if (result._tag !== "Success") throw squashAtomCommandFailure(result);
   }
-  if (CLERK_PUBLISHABLE_KEY !== "") await nativeClerk().signOut(); // microcode
+  await nativeClerk().signOut();
 }
 
 /** Adds a discovered relay environment to this device's catalog. */

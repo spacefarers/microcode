@@ -2,7 +2,6 @@ import { useAtomValue } from "@effect/atom-react";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { formatBytes } from "@t3tools/shared/formatBytes";
-import { RELEASE_REPOSITORY_URL } from "@t3tools/shared/productIdentity"; // microcode
 import { msg } from "gt-i18n";
 import { useEffect, useState } from "react";
 import { Platform } from "nitro-ui-core";
@@ -353,13 +352,14 @@ export function LicenseDetailScreen() {
   );
 }
 
-// microcode: the fork's notice and privacy statement replace T3 Code's legal site.
-const LEGAL_URL = `${RELEASE_REPOSITORY_URL}/blob/HEAD/MICROCODE.md`;
+const LEGAL_URL = "https://t3.codes/legal";
 
 // apps/mobile's legal-document-url allow list: the legal index and the pages it links to.
 const LEGAL_DOCUMENT_URLS = [
   LEGAL_URL,
-  `${RELEASE_REPOSITORY_URL}/blob/HEAD/docs/user/telemetry.md`,
+  "https://t3.codes/privacy-policy",
+  "https://t3.codes/terms-of-service",
+  "https://t3.codes/security-policy",
 ];
 
 function isLegalDocumentUrl(value: string): boolean {
