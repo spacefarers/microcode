@@ -1,5 +1,6 @@
 // microcode: the app name in the header label.
 import { WorkingSectionEnd } from "../../fork/ThreadActivityRing"; // microcode
+import { HomeAttentionRail } from "../../fork/HomeAttentionRail"; // microcode
 import { threadListRefreshControl } from "../../fork/ThreadListRefreshControl"; // microcode
 import { PRODUCT_NAME } from "@t3tools/shared/productIdentity";
 import { createListedThreadGroupsCache } from "@t3tools/client-runtime/state/thread-groups";
@@ -894,6 +895,18 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
                 scrollEventThrottle={16}
                 showsVerticalScrollIndicator={false}
                 style={styles.threadList}
+                ListHeaderComponent={
+                  searching ? undefined : (
+                    // microcode: quiet attention rail sits above the thread list; 0px when empty
+                    <HomeAttentionRail
+                      now={now}
+                      environmentId={options.selectedEnvironmentId}
+                      selectedThreadKey={props.selectedThreadKey}
+                      compact
+                      onOpen={props.onSelectThread}
+                    />
+                  )
+                }
                 ListEmptyComponent={listEmpty}
               />
             </GestureDetector>
@@ -958,6 +971,18 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
                 scrollEventThrottle={16}
                 showsVerticalScrollIndicator={false}
                 style={styles.threadList}
+                ListHeaderComponent={
+                  searching ? undefined : (
+                    // microcode: quiet attention rail sits above the thread list; 0px when empty
+                    <HomeAttentionRail
+                      now={now}
+                      environmentId={options.selectedEnvironmentId}
+                      selectedThreadKey={props.selectedThreadKey}
+                      compact
+                      onOpen={props.onSelectThread}
+                    />
+                  )
+                }
                 ListEmptyComponent={listEmpty}
               />
             </GestureDetector>

@@ -1007,6 +1007,7 @@ function ThreadDetailBody(
     props.selectedThread.id,
     props.selectedThreadDetailRef,
     isBotChat,
+    props.queuedMessages, // microcode
   );
   const secretCards = useOpenSecretCards(props.environmentId, props.selectedThread.id);
   // microcode: wakeLine and questionLines

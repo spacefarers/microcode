@@ -565,6 +565,10 @@
       "types": "./src/state/botMark.ts",
       "default": "./src/state/botMark.ts"
     },
+    "./state/attention-rail": {
+      "types": "./src/state/attentionRail.ts",
+      "default": "./src/state/attentionRail.ts"
+    },
     "./state/thread-list-refresh": {
       "types": "./src/state/threadListRefresh.ts",
       "default": "./src/state/threadListRefresh.ts"

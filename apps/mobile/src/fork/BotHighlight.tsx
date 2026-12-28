@@ -63,7 +63,7 @@ export function BotHighlightLabel({ shown }: { shown: Shown }) {
         tintColorClassName="accent-primary-text"
       />
       <Text className="font-chrome text-2xs uppercase tracking-[0.8px] text-primary-text">
-        {gt`Needs you`}
+        {gt`Waiting on you`}
       </Text>
       {shown.listed ? <DismissBotQuestion {...shown.listed} /> : null}
     </View>

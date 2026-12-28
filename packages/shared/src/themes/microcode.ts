@@ -496,6 +496,7 @@ ${cssConsoleVariables(MICROCODE_CONSOLE.dark)}
   letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
 }
+:root [data-testid="sidebar-attention-rail"] > button,
 :root [data-testid="sidebar-bots"] > button,
 :root [data-testid="sidebar-working-header"] button,
 :root [data-testid="sidebar-snoozed-header"] button,

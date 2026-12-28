@@ -49,7 +49,7 @@ export function BotHighlightLabel({ shown }: { shown: Shown }) {
       className="mb-1 flex items-center gap-1.5 font-mono text-2xs uppercase tracking-wider text-primary"
     >
       <CircleHelpIcon aria-hidden className="size-3.5 stroke-2" />
-      <T>Needs you</T>
+      <T>Waiting on you</T>
       {shown.listed ? (
         <span className="ms-auto font-sans normal-case tracking-normal text-muted-foreground text-xs">
           <DismissBotQuestion {...shown.listed} />

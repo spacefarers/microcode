@@ -467,6 +467,7 @@ import { ThreadNow, ThreadNowLine, ThreadSyncStatus } from "./chat/ThreadNow"; /
 import { useBotChatFooter, useBotParentLink } from "../fork/BotChat"; // microcode
 import { useThreadWake } from "../fork/useThreadWake"; // microcode
 import { EarlierBotQuestions, useEarlierBotQuestions } from "../fork/BotQuestions"; // microcode
+import { useBotMessageJump } from "../fork/botMessageJump"; // microcode
 import { OpenSecretCards } from "../fork/OpenSecretCards"; // microcode
 import { useOpenSecretCards } from "../fork/useOpenSecretCards"; // microcode
 import { LiveTaskSteps, liveTaskList } from "../fork/LiveTaskSteps"; // microcode
@@ -827,7 +828,9 @@ export default function ChatView(props: ChatViewProps) {
     locationCitation,
     citationActivation,
   );
-  const citationHistory = useCitedHistory(citationRequest);
+  const botMessageJump = useBotMessageJump(routeThreadDetailRef); // microcode
+  const effectiveCitationRequest = citationRequest ?? botMessageJump; // microcode
+  const citationHistory = useCitedHistory(effectiveCitationRequest);
   const { resolvedTheme } = useTheme();
   const composerRuntimeMode = useComposerDraftStore(
     (store) => store.getComposerDraft(composerDraftTarget)?.runtimeMode ?? null,
@@ -3935,10 +3938,11 @@ export default function ChatView(props: ChatViewProps) {
         isWorking,
       });
   const wakeNow = useThreadWake(environmentId, isServerThread ? activeThreadRef : null); // microcode
-  // microcode: a bot's open questions that are not its last message
+  // microcode: a bot's open questions that are not its last message and not being answered now
   const earlierQuestions = useEarlierBotQuestions(
     isServerThread ? activeThreadRef : null,
     botChatView ? botChatView.lastMessageId : serverProjection?.messages.at(-1)?.id,
+    optimisticUserMessages,
   );
   const openSecrets = useOpenSecretCards(isServerThread ? activeThreadRef : null); // microcode
   const timelineFooter =
@@ -4278,7 +4282,7 @@ export default function ChatView(props: ChatViewProps) {
                   activeThreadKey={activeThreadKey}
                   syncing={threadSyncPhase !== null}
                   detailLoading={threadDetailLoading}
-                  citationRequest={citationRequest}
+                  citationRequest={effectiveCitationRequest} // microcode: includes bot question jumps
                   citationHistory={citationHistory}
                   onCiteAssistantText={citeAssistantTextStable}
                   getShortcutContext={getShortcutContextStable}

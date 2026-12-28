@@ -95,6 +95,10 @@ export function observeAssistantCitationCommentSource({
 export interface AssistantCitationRequest {
   citation: AssistantCitation;
   key: string;
+  /** microcode: jumping to a whole message skips quote range matching and mismatch toasts */
+  wholeMessage?: true;
+  /** microcode: lets an in-memory jump clear once settled or dismissed */
+  onSettled?: () => void;
 }
 
 /** Navigation owns activation state across virtual row remounts. */
@@ -178,7 +182,10 @@ function observeAssistantCitationSource(
     const state = list.getState();
     const index = state.indexByKey(itemKey);
     if (index === undefined || !(state.sizeAtIndex(index) > 0)) return;
-    const range = resolveAssistantCitationRange(root, request.citation);
+    // microcode: whole-message jumps scroll to the message root with no quote range
+    const range = request.wholeMessage
+      ? null
+      : resolveAssistantCitationRange(root, request.citation);
     const rect = (range ?? root).getBoundingClientRect();
     if (rect.height <= 0 || scrollNode.clientHeight <= 0) {
       clear();
@@ -227,7 +234,8 @@ function observeAssistantCitationSource(
       ) {
         root.focus({ preventScroll: true });
       }
-      if (!range) {
+      if (!range && !request.wholeMessage) {
+        // microcode: no quote toast for whole-message jumps
         toastManager.add({
           type: "warning",
           title: m(msg("The quoted text has changed")),

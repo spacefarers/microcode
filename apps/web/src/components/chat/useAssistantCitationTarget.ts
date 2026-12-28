@@ -70,6 +70,7 @@ export function useAssistantCitationTarget({
         // The thread-open follow can run after the scroll started.
         onManualNavigation();
         setSettlement({ target, dismissed: false });
+        next.onSettled?.(); // microcode
       },
     };
     const activate = () => {
@@ -90,6 +91,7 @@ export function useAssistantCitationTarget({
         if (!activation.scrolled && !done) onManualNavigation();
         done = true;
         setSettlement({ target, dismissed: true });
+        next.onSettled?.(); // microcode
         return true;
       };
       const onKeyDown = (event: KeyboardEvent) => {

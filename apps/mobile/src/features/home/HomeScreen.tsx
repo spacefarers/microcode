@@ -1,6 +1,7 @@
 import { steadyBotThreadShellsAtom } from "../../state/threads"; // microcode
 import { isBotChat, isHiddenPrimaryBot } from "@t3tools/shared/fork/threadBots"; // microcode
 import { hiddenPrimaryBotEnvironmentIdsAtom } from "../../fork/botThreads"; // microcode
+import { HomeAttentionRail } from "../../fork/HomeAttentionRail"; // microcode
 import { HomeBots } from "../../fork/HomeBots"; // microcode
 import { WorkingSectionEnd } from "../../fork/ThreadActivityRing"; // microcode
 import {
@@ -1041,7 +1042,19 @@ export function HomeScreen(props: HomeScreenProps) {
           }
         />
       ) : null}
-      {hasSearchQuery ? null : <HomeBots onOpen={props.onSelectThread} /> /* microcode */}
+      {hasSearchQuery ? null : (
+        <>
+          {/* microcode: quiet attention rail sits above Bots; 0px when empty */}
+          <HomeAttentionRail
+            now={now}
+            environmentId={props.selectedEnvironmentId}
+            selectedThreadKey={selectedThreadKey}
+            compact={sidebarSurface}
+            onOpen={props.onSelectThread}
+          />
+          <HomeBots onOpen={props.onSelectThread} />
+        </>
+      )}
     </>
   );
 

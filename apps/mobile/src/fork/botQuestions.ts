@@ -16,12 +16,17 @@ import {
   WS_METHODS,
 } from "@t3tools/contracts";
 import { isBotConversation } from "@t3tools/shared/fork/botHighlight";
+import { earlierBotQuestions } from "@t3tools/shared/fork/botQuestions";
 import { useGT, useMessages } from "gt-react-native";
 
 import * as Dialog from "../components/ui/Dialog";
 import { connectionAtomRuntime } from "../connection/runtime";
 import type { ThreadStatusLineModel } from "../features/threads/thread-context-divider";
+import { requestThreadMessageJump } from "../features/threads/threadMessageJump";
+import { scopedThreadKey } from "../lib/scopedEntities";
+import { acknowledgedThreadMessagesAtom } from "../state/acknowledged-thread-messages";
 import { useEnvironmentScope } from "../state/session";
+import type { QueuedThreadMessage } from "../state/thread-outbox-model";
 import { environmentThreadShells } from "../state/threads";
 import { useAtomCommand } from "../state/use-atom-command";
 import { useQuietThreadStructure } from "../state/use-thread-detail";
@@ -47,12 +52,14 @@ export function useDismissBotQuestions() {
 }
 
 const NONE: readonly BotQuestion[] = [];
+const NO_MESSAGES: readonly [] = [];
+const NO_RUNS: readonly [] = [];
 
 export const questionLineKey = (messageId: MessageId) => `question:${messageId}`;
 
 /**
- * The bot's open questions that the conversation has moved on from, so none is scrolled away.
- * Tapping one shows it whole.
+ * The bot's open questions that the conversation has moved on from, hidden while a user reply
+ * after the question still has a queued, starting, or running turn. Tapping jumps to the card.
  */
 export function useEarlierBotQuestions(
   environmentId: EnvironmentId,
@@ -60,38 +67,46 @@ export function useEarlierBotQuestions(
   detailRef: ScopedThreadRef | null,
   /** Every open question, for a screen that knows better which one it shows last. */
   every: boolean,
+  queuedMessages: readonly QueuedThreadMessage[] = [],
 ): ThreadStatusLineModel[] {
   const gt = useGT();
   const dismiss = useDismissBotQuestions();
-  const lastId = useQuietThreadStructure(detailRef)?.projection.messages.at(-1)?.id;
+  const projection = useQuietThreadStructure(detailRef)?.projection;
+  const lastId = projection?.messages.at(-1)?.id;
   const lastMessageId = every ? undefined : lastId;
   const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const questions = useAtomValue(
     environmentThreadShells.quietThreadShellAtom(scopeThreadRef(environmentId, threadId)),
     (shell) => (isBotConversation(shell?.group) ? (shell?.group?.questions ?? NONE) : NONE),
   );
-  return questions
-    .filter(({ card, messageId }) => card === undefined && messageId !== lastMessageId)
-    .map(({ at, messageId, text }) => {
-      const drop = () => void dismiss(environmentId, threadId, [at]);
-      return {
-        key: questionLineKey(messageId),
-        icon: "questionmark.circle.fill",
-        label: text,
-        accessibilityLabel: gt`Waiting on you: ${{ text }}`,
-        onOpen: () =>
-          Dialog.alert(gt`Waiting on you`, text, [
-            { text: gt`Close`, style: "cancel" },
-            ...(canOperate
-              ? [{ text: gt`Dismiss`, style: "destructive" as const, onPress: drop }]
-              : []),
-          ]),
-        action: {
-          label: gt`Dismiss`,
-          accessibilityLabel: gt`Dismiss the question: ${{ text }}`,
-          disabled: !canOperate,
-          onPress: drop,
-        },
-      };
-    });
+  const acknowledged = useAtomValue(acknowledgedThreadMessagesAtom);
+  const threadKey = scopedThreadKey(environmentId, threadId);
+  const pendingUserMessages = [
+    ...queuedMessages,
+    ...acknowledged.filter(
+      (entry) => entry.environmentId === environmentId && entry.threadId === threadId,
+    ),
+  ];
+  return earlierBotQuestions({
+    questions,
+    lastMessageId,
+    messages: projection?.messages ?? NO_MESSAGES,
+    runs: projection?.runs ?? NO_RUNS,
+    pendingUserMessages,
+  }).map(({ at, messageId, text }) => {
+    const drop = () => void dismiss(environmentId, threadId, [at]);
+    return {
+      key: questionLineKey(messageId),
+      icon: "questionmark.circle.fill",
+      label: text,
+      accessibilityLabel: gt`Jump to open question: ${{ text }}`,
+      onOpen: () => requestThreadMessageJump(threadKey, messageId),
+      action: {
+        label: gt`Dismiss`,
+        accessibilityLabel: gt`Dismiss the question: ${{ text }}`,
+        disabled: !canOperate,
+        onPress: drop,
+      },
+    };
+  });
 }

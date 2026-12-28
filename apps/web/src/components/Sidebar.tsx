@@ -12,6 +12,7 @@ import {
 import { discardComposerDraft } from "../lib/discardComposerDraft";
 import { requestCustomSnooze } from "./customSnoozeDialogStore";
 import { isBotMainThread, openBotInstructions } from "../fork/BotInstructionsDialog"; // microcode
+import { SidebarAttentionRail } from "../fork/SidebarAttentionRail"; // microcode
 import { botToggle, SidebarBots, threadsOutsideBots, useSidebarBots } from "../fork/SidebarBots"; // microcode
 import { isHiddenPrimaryBot } from "@t3tools/shared/fork/threadBots"; // microcode
 import { hiddenPrimaryBotEnvironmentIdsAtom } from "../fork/primaryBotVisibility"; // microcode
@@ -3812,6 +3813,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               searchResultCount={searchResultKeys.length}
               activeSearchResultIndex={activeSearchResultIndex}
               onClearSearch={clearThreadSearch}
+            />
+            {/* microcode: quiet attention rail sits above Bots; 0px when empty */}
+            <SidebarAttentionRail
+              shown={showThreadList}
+              activeThreadRef={routeThreadRef}
+              excludedEnvironmentIds={excludedEnvironmentIds}
+              now={snoozeNow}
+              onOpen={navigateToThread}
             />
             {/* microcode: bots sit above the threads */}
             <SidebarBots
