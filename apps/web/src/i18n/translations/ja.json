@@ -19725,6 +19725,7 @@
   "c10743579dfe1b16": "Update this server to save per-thread custom instructions.",
   "203a4947133d8e49": "Add durable preferences, responsibilities, key paths, or recurring rules…",
   "3ec5fb24a1d31358": "Clear",
+  "1ec1fbab2dfe454f": "Loading thread instructions…",
   "0faf99576edf98ea": "テキスト生成を追加",
   "cb48e98d00817f82": "コーディングエージェントを起動せずに、スレッドのタイトル、コミットメッセージ、その他の短いテキストを作成します。API キーはこの環境に保存されます。",
   "cb36fd455e309749": "サービス",

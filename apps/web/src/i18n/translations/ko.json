@@ -19607,6 +19607,7 @@
   "c10743579dfe1b16": "Update this server to save per-thread custom instructions.",
   "203a4947133d8e49": "Add durable preferences, responsibilities, key paths, or recurring rules…",
   "3ec5fb24a1d31358": "Clear",
+  "1ec1fbab2dfe454f": "Loading thread instructions…",
   "0faf99576edf98ea": "텍스트 생성기 추가",
   "cb48e98d00817f82": "코딩 에이전트를 시작하지 않고 스레드 제목, 커밋 메시지 등 짧은 텍스트를 작성합니다. API 키는 이 환경에 저장됩니다.",
   "cb36fd455e309749": "서비스",

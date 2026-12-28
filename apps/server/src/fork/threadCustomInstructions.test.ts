@@ -20,7 +20,10 @@ import {
   codexThreadInstructionsContext,
 } from "./codexThreadInstructions.ts";
 import { buildMigratedCustomInstructions } from "./migrateBotsToThreads.ts";
-import { claudeEffectiveQueryPolicyKey } from "../orchestration-v2/Adapters/ClaudeAdapter.ts";
+import {
+  claudeEffectiveQueryPolicyKey,
+  makeClaudeQueryOptions,
+} from "../orchestration-v2/Adapters/ClaudeAdapter.ts";
 
 const decodeBotChatFields = Schema.decodeSync(BotChatFields);
 const decodeUnknownBotChatFields = Schema.decodeUnknownSync(BotChatFields);
@@ -164,6 +167,38 @@ describe("per-thread custom instructions", () => {
     const keyA = claudeEffectiveQueryPolicyKey(policy, {}, undefined, "Rule A");
     const keyB = claudeEffectiveQueryPolicyKey(policy, {}, undefined, "Rule B");
     expect(keyA).not.toBe(keyB);
+  });
+
+  it("disables Claude system-prompt-snapshot when customInstructions are set or cleared", () => {
+    const base = {
+      agentFeedback: "off" as const,
+      modelSelection: {
+        provider: "claudeAgent" as const,
+        instanceId: "claudeAgent" as never,
+        model: "claude-opus-5-6",
+      },
+      modelCatalog: { models: [] } as never,
+      nativeThreadId: "session-1",
+      title: "Thread",
+      resume: true,
+      cwd: "/tmp",
+      permissionMode: "default" as const,
+    };
+    const plain = makeClaudeQueryOptions(base);
+    expect(plain.extraArgs?.["system-prompt-snapshot"]).toBeUndefined();
+
+    const withInstructions = makeClaudeQueryOptions({
+      ...base,
+      customInstructions: "Keep concise.",
+      customInstructionsVersion: 1,
+    });
+    expect(withInstructions.extraArgs?.["system-prompt-snapshot"]).toBe("off");
+
+    const afterClear = makeClaudeQueryOptions({
+      ...base,
+      customInstructionsVersion: 2,
+    });
+    expect(afterClear.extraArgs?.["system-prompt-snapshot"]).toBe("off");
   });
 
   it("migrates legacy bot group instructions and bot-notes within the 16k limit", () => {

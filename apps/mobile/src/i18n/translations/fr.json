@@ -10804,6 +10804,7 @@
   "0e41d5b23fff4d46": "Instructions",
   "c06fb23703ee2994": "Standing guidance for this thread. Both you and this thread's agent can update it.",
   "203a4947133d8e49": "Add durable preferences, responsibilities, key paths, or recurring rules…",
+  "1ec1fbab2dfe454f": "Loading thread instructions…",
   "c5da1f708037dc57": "Impossible de modifier le réveil",
   "6f86690345b0dd7f": ["Se réveille dans ", ["time"], " : ", ["title"]],
   "f43a18d686cbdbc3": ["Échec du réveil, nouvel essai dans ", ["time"], " : ", ["title"]],

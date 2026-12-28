@@ -20694,6 +20694,7 @@
   "c10743579dfe1b16": "Update this server to save per-thread custom instructions.",
   "203a4947133d8e49": "Add durable preferences, responsibilities, key paths, or recurring rules…",
   "3ec5fb24a1d31358": "Clear",
+  "1ec1fbab2dfe454f": "Loading thread instructions…",
   "0faf99576edf98ea": "Textgenerator hinzufügen",
   "cb48e98d00817f82": "Schreibt Thread-Titel, Commit-Nachrichten und andere kurze Texte, ohne einen Coding-Agenten zu starten. Dein API-Schlüssel wird in dieser Umgebung gespeichert.",
   "cb36fd455e309749": "Dienst",

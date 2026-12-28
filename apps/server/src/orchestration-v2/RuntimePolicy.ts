@@ -219,15 +219,9 @@ export const layerFromProjectStore: Layer.Layer<
           ...policy,
           ...(workspace === undefined || workspace.folders.length === 0 ? {} : { workspace }),
           ...(Object.keys(environment).length === 0 ? {} : { environment }),
-          ...(customInstructions === undefined
-            ? {}
-            : {
-                customInstructions,
-                ...(customInstructionsVersion === undefined ? {} : { customInstructionsVersion }),
-                ...(customInstructionsUpdatedBy === undefined
-                  ? {}
-                  : { customInstructionsUpdatedBy }),
-              }),
+          ...(customInstructions === undefined ? {} : { customInstructions }),
+          ...(customInstructionsVersion === undefined ? {} : { customInstructionsVersion }),
+          ...(customInstructionsUpdatedBy === undefined ? {} : { customInstructionsUpdatedBy }),
         });
       }),
     });
