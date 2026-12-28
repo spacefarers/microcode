@@ -17,7 +17,6 @@ subpath. The package intentionally has no root export.
 | `relay`               | Managed relay API and environment discovery                       |
 | `rpc`                 | HTTP/RPC clients, protocol, sessions, and subscriptions           |
 | `state/<domain>`      | Focused shared state, retention, reducers, and Atom constructors  |
-| `voice-call`          | One live voice call, over any platform's WebRTC                   |
 | `voice-input`         | Recording lifecycle, transcription contracts, and draft insertion |
 
 ## Dependency direction

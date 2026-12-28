@@ -15,49 +15,6 @@ export type CloudSpeechProvider = typeof CloudSpeechProvider.Type;
 export const CloudSpeechStreamProvider = Schema.Literals(["openai"]);
 export type CloudSpeechStreamProvider = typeof CloudSpeechStreamProvider.Type;
 export const isCloudSpeechStreamProvider = Schema.is(CloudSpeechStreamProvider);
-
-/** microcode: only the calling device can act on these tools. */
-export const VoiceCallClientTool = Schema.Literals([
-  "current_thread",
-  "open_thread",
-  "switch_view",
-]);
-export const isVoiceCallClientTool = Schema.is(VoiceCallClientTool);
-export const VoiceCallView = Schema.Literals([
-  "threads",
-  "pullRequests",
-  "issues",
-  "usage",
-  "settings",
-  "voiceSettings",
-]);
-export type VoiceCallView = typeof VoiceCallView.Type;
-
-export const VoiceCallEvent = Schema.fromJsonString(
-  Schema.Struct({
-    type: Schema.String,
-    error: Schema.optionalKey(Schema.Struct({ message: Schema.optionalKey(Schema.String) })),
-    delta: Schema.optionalKey(Schema.String),
-    event: Schema.optionalKey(
-      Schema.Struct({
-        type: Schema.String,
-        item: Schema.optionalKey(
-          Schema.Struct({
-            type: Schema.String,
-            call_id: Schema.optionalKey(Schema.String),
-            name: Schema.optionalKey(Schema.String),
-            arguments: Schema.optionalKey(Schema.String),
-          }),
-        ),
-      }),
-    ),
-  }),
-);
-export const VoiceCallRequest = Schema.Struct({
-  sdp: Schema.NonEmptyString.check(Schema.isMaxLength(100_000)),
-  navigation: Schema.optionalKey(Schema.Boolean),
-});
-export const VoiceCallAnswer = Schema.Struct({ sdp: Schema.String });
 export const CLOUD_SPEECH_LABELS = {
   openai: "OpenAI",
   xai: "Grok Voice Transcribe",

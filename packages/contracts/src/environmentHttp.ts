@@ -93,8 +93,6 @@ import {
   EnvironmentSpeechPostProcessingResult,
   EnvironmentSpeechStatus,
   EnvironmentSpeechTranscriptionResult,
-  VoiceCallAnswer,
-  VoiceCallRequest,
 } from "./speech.ts";
 import { PeerLinkClientPairingCredential, PeerLinkClientPairingRequest } from "./peerLink.ts";
 import { SecretReference } from "./secretReference.ts";
@@ -1094,15 +1092,6 @@ export class EnvironmentVoiceHttpApi extends HttpApiGroup.make("voice")
     })
       .middleware(EnvironmentVoiceBodyLimit)
       .middleware(EnvironmentAuthenticatedAuth),
-  )
-  .add(
-    // microcode
-    HttpApiEndpoint.post("startCall", "/api/voice/calls", {
-      headers: OptionalBearerHeaders,
-      payload: VoiceCallRequest,
-      success: VoiceCallAnswer,
-      error: [...EnvironmentScopedOperationErrors, CloudSpeechError],
-    }).middleware(EnvironmentAuthenticatedAuth),
   )
   .add(
     HttpApiEndpoint.get("status", "/api/voice/status", {

@@ -27,7 +27,6 @@ import { CustomSnoozeSheet } from "./CustomSnoozeSheet";
 import { useThreadListNow } from "./use-thread-list-now";
 import { useAtomCommand } from "../../state/use-atom-command";
 
-import { useVoiceCallMenuItem } from "../../fork/VoiceCall"; // microcode
 import { AppBar } from "../../components/ui/AppBar";
 import type { AppBarAction, AppBarMenu, AppBarMenuItem } from "../../components/ui/AppBar.types";
 import {
@@ -162,18 +161,9 @@ export function ThreadHeader(props: {
       },
     });
   }
-  // microcode: drafts and saved threads share one overflow menu.
-  const call = useVoiceCallMenuItem(environmentId);
-  const items = [...(props.activityMenu?.items ?? []), ...(gitMenu?.items ?? [])];
-  const threadMenu: AppBarMenu | null | undefined = call
-    ? {
-        title: gt`More actions`,
-        icon: "ellipsis",
-        separateBackground: false,
-        items: [call, ...items],
-      }
-    : gitMenu && props.activityMenu
-      ? { ...gitMenu, items }
+  const threadMenu =
+    gitMenu && props.activityMenu
+      ? { ...gitMenu, items: [...props.activityMenu.items, ...gitMenu.items] }
       : (gitMenu ?? props.activityMenu);
   const menus = [threadMenu, terminalMenu].filter((menu): menu is AppBarMenu => menu != null);
 
