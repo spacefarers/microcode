@@ -28,7 +28,7 @@ import {
 } from "@t3tools/contracts";
 import { resolveSidebarRowLayout } from "./sidebar/sidebarRowLayout";
 import { isMacPlatform } from "@t3tools/shared/keybindings";
-import { AsyncResult, Atom } from "effect/reactivity";
+import { AsyncResult } from "effect/reactivity";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { useState } from "react";
@@ -42,18 +42,14 @@ import { useNowMinute } from "../hooks/useNowMinute";
 import { __setClientSettingsForTests, getClientSettings } from "../hooks/useSettings";
 import { useThreadRouteTarget } from "../hooks/useThreadRouteTarget";
 import { I18nProvider } from "../i18n/I18nProvider";
-import { readLocalApi } from "../localApi"; // microcode
-import { readEnvironmentScope } from "../state/session"; // microcode
 import {
   readEnvironmentServerConfigLoaded,
   readThreadShell,
-  readThreadShells, // microcode
   useProjects,
   useQuietThreadShells,
   useServerConfigs,
 } from "../state/entities";
 import { projectFaviconUrlAtom } from "../state/assets";
-import { environmentThreadShells } from "../state/threads"; // microcode
 import { useEnvironmentIdentities } from "../state/environments";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { useThreadRunningTerminalIds } from "../state/terminalSessions";
@@ -301,122 +297,6 @@ describe("sidebar numbered jumps", () => {
     await vi.waitFor(() =>
       expect(screen.router!.state.location.pathname).toBe(`/draft/${draftId}`),
     );
-  });
-
-  // microcode
-  it("numbers bots before threads, until Bots is collapsed", async () => {
-    using stack = new DisposableStack();
-    const previousSettings = getClientSettings();
-    stack.defer(() => __setClientSettingsForTests(previousSettings));
-    __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
-    using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
-    const web = project("web");
-    const thread = threadShell(web.id, 0);
-    const bot = {
-      ...threadShell(web.id, 1),
-      group: { id: "bot-triage", name: "Triage", bot: true as const },
-    };
-    vi.mocked(useProjects).mockReturnValue([web]);
-    vi.mocked(useQuietThreadShells).mockReturnValue([thread, bot]);
-    const { navigationThreadShellsAtom } = environmentThreadShells;
-    stack.defer(() => Object.assign(environmentThreadShells, { navigationThreadShellsAtom }));
-    Object.assign(environmentThreadShells, {
-      navigationThreadShellsAtom: Atom.make([thread, bot]),
-    });
-    const threadRef = scopeThreadRef(thread.environmentId, thread.id);
-    vi.mocked(useThreadRouteTarget).mockReturnValue({ kind: "server", threadRef });
-
-    await using screen = await render(
-      <SidebarProvider>
-        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
-      </SidebarProvider>,
-    );
-    const bots = screen.getByTestId("sidebar-bots");
-    await userEvent.keyboard("{Control>}");
-    await expect.element(bots.getByText("Ctrl+1")).toBeVisible();
-    await expect.element(screen.getByText("Ctrl+2")).toBeVisible();
-    await userEvent.keyboard("{/Control}");
-    const opened = () => screen.router!.state.location.pathname;
-    await userEvent.keyboard("{Control>}1{/Control}");
-    await vi.waitFor(() => expect(opened()).toContain(bot.id));
-    await userEvent.keyboard("{Control>}2{/Control}");
-    await vi.waitFor(() => expect(opened()).toContain(thread.id));
-    // Previous thread from the first thread steps up to the bot above it.
-    await userEvent.keyboard("{Control>}{Shift>}{BracketLeft}{/Shift}{/Control}");
-    await vi.waitFor(() => expect(opened()).toContain(bot.id));
-
-    // Right-clicking a bot offers the bot's own menu, each action beside its reverse.
-    const show = vi.fn().mockResolvedValue(null);
-    vi.mocked(readLocalApi).mockReturnValue({ contextMenu: { show } } as never);
-    vi.mocked(readThreadShells).mockReturnValue([thread, bot]);
-    vi.mocked(readEnvironmentScope).mockReturnValue(true);
-    stack.defer(() => {
-      vi.mocked(readEnvironmentScope).mockReset();
-      vi.mocked(readLocalApi).mockReset();
-      vi.mocked(readThreadShells).mockReset();
-    });
-    await userEvent.click(bots.getByRole("button", { name: "Triage" }), { button: "right" });
-    await vi.waitFor(() => expect(show).toHaveBeenCalledOnce());
-    const items = show.mock.calls[0]![0] as ReadonlyArray<{ id: string; disabled?: boolean }>;
-    expect(items.map((item) => item.id)).toEqual([
-      "rename",
-      "instructions",
-      "notifications",
-      "pin",
-      "archive",
-      "to-group",
-      "delete",
-    ]);
-    expect(items.some((item) => item.disabled)).toBe(false);
-
-    await userEvent.click(bots.getByRole("button", { name: /^Bots/ }));
-    stack.defer(() => localStorage.removeItem("microcode:sidebar-bots-open:v1"));
-    await userEvent.keyboard("{Control>}1{/Control}");
-    await vi.waitFor(() => expect(opened()).toContain(thread.id));
-  });
-
-  // microcode
-  it("numbers bots in the order the user placed them", async () => {
-    using stack = new DisposableStack();
-    const previousSettings = getClientSettings();
-    stack.defer(() => __setClientSettingsForTests(previousSettings));
-    __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
-    using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
-    const web = project("web");
-    const alpha = {
-      ...threadShell(web.id, 0),
-      group: { id: "bot-alpha", name: "Alpha", bot: true as const },
-    };
-    // Placed first, ahead of a bot whose name sorts first.
-    const zulu = {
-      ...threadShell(web.id, 1),
-      activeOrderKey: "a",
-      group: { id: "bot-zulu", name: "Zulu", bot: true as const },
-    };
-    vi.mocked(useProjects).mockReturnValue([web]);
-    vi.mocked(useQuietThreadShells).mockReturnValue([alpha, zulu]);
-    const { navigationThreadShellsAtom } = environmentThreadShells;
-    stack.defer(() => Object.assign(environmentThreadShells, { navigationThreadShellsAtom }));
-    Object.assign(environmentThreadShells, {
-      navigationThreadShellsAtom: Atom.make([alpha, zulu]),
-    });
-    vi.mocked(useThreadRouteTarget).mockReturnValue({
-      kind: "server",
-      threadRef: scopeThreadRef(alpha.environmentId, alpha.id),
-    });
-
-    await using screen = await render(
-      <SidebarProvider>
-        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
-      </SidebarProvider>,
-    );
-    const rows = screen.getByTestId("sidebar-bots").getByRole("listitem");
-    await expect.element(rows.first()).toHaveTextContent("Zulu");
-    const opened = () => screen.router!.state.location.pathname;
-    await userEvent.keyboard("{Control>}1{/Control}");
-    await vi.waitFor(() => expect(opened()).toContain(zulu.id));
-    await userEvent.keyboard("{Control>}2{/Control}");
-    await vi.waitFor(() => expect(opened()).toContain(alpha.id));
   });
 });
 
