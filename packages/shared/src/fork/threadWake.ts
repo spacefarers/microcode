@@ -1,4 +1,4 @@
-import type { ScheduledTask } from "@t3tools/contracts";
+import type { ScheduledTask } from "@t3tools/contracts/scheduledTask";
 
 const WAKE_ID_PREFIX = "thread-wake:";
 const NOTE_LABEL = "Your note: ";

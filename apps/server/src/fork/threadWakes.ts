@@ -2,15 +2,16 @@ import {
   DEFAULT_WAKE_CHECK_MINUTES,
   MAX_WAKE_AT_DAYS,
   MAX_WAKE_DAYS,
-  ScheduledTaskId,
-  ScheduledTaskSchedule,
-  ThreadId,
   ThreadWake,
-  type ScheduledTask,
-  type ScheduledTaskUpsertInput,
   type WakeMeInput,
   type WakeMeResult,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/threadWake";
+import { ScheduledTaskId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import {
+  ScheduledTaskSchedule,
+  type ScheduledTask,
+  type ScheduledTaskUpsertInput,
+} from "@t3tools/contracts/scheduledTask";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

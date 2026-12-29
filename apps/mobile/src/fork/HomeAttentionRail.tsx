@@ -4,7 +4,7 @@ import {
   selectAttentionRailItems,
 } from "@t3tools/client-runtime/state/attention-rail";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { useGT } from "gt-react-native";
 import { Fragment, useState } from "react";
 import { Platform, Pressable, StyleSheet, View } from "react-native";

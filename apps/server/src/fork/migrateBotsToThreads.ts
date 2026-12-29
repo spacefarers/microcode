@@ -1,9 +1,8 @@
+import { CommandId, type ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
-  CommandId,
   THREAD_CUSTOM_INSTRUCTIONS_MAX_LENGTH,
   type ThreadGroup,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 import { topOfPinnedRunOrderKey } from "@t3tools/shared/pinOrderKey";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

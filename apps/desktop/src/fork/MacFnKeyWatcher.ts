@@ -3,7 +3,7 @@
 
 import * as NodeChildProcess from "node:child_process";
 
-import type { DesktopFnDictationKeyEvent } from "@t3tools/contracts";
+import type { DesktopFnDictationKeyEvent } from "@t3tools/contracts/ipc";
 
 export type MacFnKeySignal = "down" | "up" | "cancel";
 

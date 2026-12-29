@@ -49,6 +49,33 @@ Every location above is Microcode's own, so a policy written for T3 Code (`/etc/
 - **Windows GPO**: Generate `windows/microcode.admx` and `windows/en-US/microcode.adml` with `microcode policy templates <dir>` (named so they do not replace T3 Code's templates), import into `PolicyDefinitions`/Intune under **Computer Configuration → Administrative Templates → Microcode**, set **Organization**, run `gpupdate /target:computer /force`, and restart Microcode.
 - **Windows registry**: Set `Policy` (`REG_SZ`) to single-line JSON (do not mix with GPO template values).
 
+## Host the policy remotely
+
+Deploy a pointer once, then change the policy by replacing one file on a web server:
+
+1. Create a signing key: `openssl genpkey -algorithm ed25519 -out key.pem`, then `openssl pkey -in key.pem -pubout`. Keep `key.pem` private.
+2. Sign the policy and publish the result at an `https` URL that needs no sign-in and does not redirect: `microcode policy sign policy.json --key key.pem --url https://it.example.com/t3.jwt > t3.jwt`.
+3. Deploy this pointer in any location above, except the Windows GPO template: use the registry `Policy` value or the policy file there. It cannot hold `settings` or `limits` of its own. `microcode policy check` on the pointer confirms that the published policy works.
+
+```json
+{
+  "schemaVersion": 1,
+  "organization": "Example Corp",
+  "remote": {
+    "url": "https://it.example.com/t3.jwt",
+    "publicKeys": ["-----BEGIN PUBLIC KEY-----\n...\n-----END PUBLIC KEY-----"]
+  }
+}
+```
+
+Microcode downloads the policy every time it starts. If it cannot download or use it, it applies the last copy that worked. With no such copy, it **refuses to start**, so make sure each machine can reach the URL the first time.
+
+To start without restrictions in that case instead, add `"required": false` to `remote`. Do not use this when the policy is a security control: the saved copy is in the user's home folder, so a user who deletes it and blocks the URL gets around the policy.
+
+Microcode also accepts any earlier policy you signed for the same URL. To retire one, sign with a new key and remove the old key from the pointer.
+
+To change the signing key, deploy both public keys in `publicKeys`, publish a policy signed with the new key, then remove the old one. Versions without remote policy support refuse to start with a pointer, so update Microcode first.
+
 ## Check what the server loaded
 
 Run `microcode policy show` as the user running Microcode to inspect the installed policy, fingerprint, and whether the running server has loaded it. After any policy change or removal, restart the desktop app or run `microcode service restart`. Removing a policy restores the user's own saved settings.
@@ -120,10 +147,11 @@ When `maxRuntimeMode` is set, users cannot modify provider launch settings (`bin
 - `worktreeLayoutCommands: false`: Disables `t3.json` `worktreeLayout` `create`/`remove` commands.
 - `linkedEnvironments: false`: Disables [linked environments](remote-access.md), including existing links: Microcode stops reading, waiting on, or interrupting threads through them and stops checking whether linked machines are reachable. Users can still unlink and revoke access. Policies that lock the older `linkedEnvironmentsEnabled` setting to `false` keep working and mean the same.
 - `telemetry: false`: Has no effect in Microcode, which [sends no telemetry](./telemetry.md).
+- `mcpGateway: false`: Leaves [MCP](tools.md) sign-in to the agents, and starts Microcode's command servers with every Claude session. Policies that lock the older `mcpGatewayEnabled` setting to `false` keep working and mean the same.
 
 ### Providers
 
-- `providers.allowedDrivers`: Whitelist of driver IDs (`codex`, `claudeAgent`, `cursor` (Grok Build), `opencode`, `antigravity`, `fx`, `kiro`, `pi`, `muse`, `acpRegistry`).
+- `providers.allowedDrivers`: Whitelist of driver IDs (`codex`, `claudeAgent`, `cursor` (Grok Build), `opencode`, `githubCopilot`, `antigravity`, `fx`, `kiro`, `pi`, `muse`, `acpRegistry`).
 - `providers.instances`: Sets or locks (`"locked": true`) fields across all instances of a driver (e.g., Bedrock/gateway env vars, `binaryPath`, `launchArgs`). Locking `codex` (or using `maxRuntimeMode`) disables ChatGPT-managed Codex; locking `opencode` disables external `serverUrl`.
 
 ### Updates

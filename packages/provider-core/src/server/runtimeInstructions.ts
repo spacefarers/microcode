@@ -1,4 +1,4 @@
-import type { AgentFeedbackMode } from "@t3tools/contracts";
+import type { AgentFeedbackMode } from "@t3tools/contracts/settings";
 // microcode: feedback names the fork and is saved locally, never sent to a team.
 import { CLI_COMMAND, PRODUCT_NAME } from "@t3tools/shared/productIdentity";
 

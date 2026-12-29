@@ -223,7 +223,9 @@ dry_run_report() {
 
 # Resolves the conflicts the fork has a rule for; prints the ones left.
 auto_resolve() {
-  local path action
+  local path action conflicts workflows
+  # Read each list before changing the index: git diff refreshes it and would race git rm for the lock.
+  conflicts="$(git -c core.quotePath=false diff --name-only --diff-filter=U)"
   while IFS= read -r path; do
     [[ -n "$path" ]] || continue
     action="$(action_for "$path")"
@@ -239,11 +241,12 @@ auto_resolve() {
         fi
         ;;
     esac
-  done < <(git -c core.quotePath=false diff --name-only --diff-filter=U)
+  done <<<"$conflicts"
   # Workflows upstream added cleanly.
-  git ls-files -- "$WORKFLOW_DIR" | while IFS= read -r path; do
+  workflows="$(git ls-files -- "$WORKFLOW_DIR")"
+  while IFS= read -r path; do
     if is_upstream_workflow "$path"; then git rm -q -f -- "$path"; fi
-  done
+  done <<<"$workflows"
 }
 
 print_conflicts() {

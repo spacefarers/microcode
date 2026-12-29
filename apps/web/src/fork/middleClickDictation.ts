@@ -1,4 +1,4 @@
-import type { DesktopFnDictationKeyEvent } from "@t3tools/contracts";
+import type { DesktopFnDictationKeyEvent } from "@t3tools/contracts/ipc";
 
 import { isElementOfAnyWindow } from "../lib/ownerWindow";
 

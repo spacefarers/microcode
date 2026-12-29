@@ -1,5 +1,5 @@
+import { EnvironmentId, ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
 import { PRODUCT_NAME } from "@t3tools/shared/productIdentity"; // microcode
-import { EnvironmentId, ThreadId, TurnItemId } from "@t3tools/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import {

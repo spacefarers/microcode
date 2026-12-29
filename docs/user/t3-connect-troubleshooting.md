@@ -32,6 +32,14 @@ Microcode Connect could not reach the host's tunnel (host is asleep/offline, Mic
 
 The tunnel is up, but Microcode didn't respond on `127.0.0.1` (crashed, starting up, port changed, or `T3CODE_HOST` bound only a non-loopback IP).
 
+## Microcode on the host returned an error
+
+The host answered but couldn't complete the request. A full disk on the host is one cause.
+
+1. Check that the host has free disk space.
+2. Restart Microcode on the host (`microcode service restart` for a background service).
+3. If it keeps failing, copy the diagnostics from **Details** and look for the trace ID in Microcode's log on the host.
+
 Restart Microcode on the host (`microcode service restart` for a background service) and run `microcode connect status`.
 
 <a id="the-t3-connect-address-does-not-resolve-or-answer"></a>
@@ -42,7 +50,8 @@ The host's Microcode Connect address failed DNS, TLS, connection, or timed out.
 
 1. Confirm the host is online and run `microcode connect status`.
 2. If only the host fails, check DNS/VPN/proxy (stale DNS caches clear in ~30 minutes).
-3. If the address no longer points to this host, re-link it: toggle **Microcode Connect** off and on in **Settings → Sharing & access**, or run `microcode connect link` and restart the server.
+3. If the address is missing from public DNS, wait: the host asks Microcode Connect to publish it again after 5 minutes, and it can take 30 more to appear everywhere.
+4. If the address no longer points to this host, re-link it: toggle **Microcode Connect** off and on in **Settings → Sharing & access**, or run `microcode connect link` and restart the server.
 
 <a id="this-device-cant-reach-t3-connect"></a>
 

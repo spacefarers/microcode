@@ -4,11 +4,15 @@ Drive Microcode from your phone, browser (`app.microcode.yangm.tech`), or anothe
 
 ## Microcode Connect (recommended)
 
-Microcode Connect links your host to your other devices without router port-forwarding. It runs through your own relay, `https://relay.microcode.yangm.tech`, which release builds use by default (`T3CODE_RELAY_URL` overrides it at build time). Accounts are the relay's own sign-in, separate from any T3 account.
+Microcode Connect links your host to your other devices without router port-forwarding. When a device can reach the host over your LAN or Tailscale, the desktop and mobile apps connect directly instead, which is faster and allows attachments up to 2 GB. This needs no setup. On Windows, allow Microcode when Windows Firewall asks. It runs through your own relay, `https://relay.microcode.yangm.tech`, which release builds use by default (`T3CODE_RELAY_URL` overrides it at build time). Accounts are the relay's own sign-in, separate from any T3 account.
 
-- **Desktop host**: Open **Settings → Sharing & access**, sign in, and turn on **Microcode Connect** (note: closing the desktop app's last window stops its local server—use the [background service](./background-service.md) for unattended access).
+- **Desktop host**: Open **Settings → Sharing & access**, sign in, and turn on **Microcode Connect**. Closing the desktop app's last window stops its local server unless you turn on **Settings → Labs → Keep running in tray** on Windows or Linux; then Microcode keeps running in the system tray until you choose **Quit** from the tray icon. Use the [background service](./background-service.md) for unattended access.
 - **CLI / headless host**: Run `microcode up` (or `microcode connect` / `microcode up --connect --lan --yes` for non-interactive scripts) and complete the printed sign-in link on any device. Check status with `microcode status [--json]`.
 - **Other devices**: Sign in to the same Microcode Connect account. Every environment on the account is added and connects by itself. To leave one out on a device, switch it off or remove it in **Settings → Environments**. A removed environment stays removed on that device until you add it again or sign out.
+
+On Linux, **Keep running in tray** needs a desktop with a system tray. Without one, closing the window quits Microcode.
+
+While Microcode is hidden in the tray, it can still notify you when a thread finishes or needs you. If notifications are off, choose **Turn on notifications** next to the setting.
 
 ### Add a machine without signing in on it
 
@@ -18,7 +22,11 @@ On the machine you want to add, run this command with a verified email address o
 microcode connect --for you@example.com
 ```
 
-Save the code the command prints. You can close the terminal. Within 7 days, open your account menu → **Microcode Connect** on a signed-in device. Check that the code matches before you approve the machine. The background service connects it automatically.
+Save the code the command prints. You can close the terminal. In the Microcode desktop app, click the Microcode Connect notification to review the request. The machine supplies its own name. Only select **Add machine** if the code matches the one you saved. The background service connects it automatically.
+
+Closing the notification, selecting **Not now**, or rejecting a request mutes join notifications for this account on this desktop for 24 hours. Requests made during that time stay silent. To turn off these notifications, go to **Settings → General → Notifications → Microcode Connect join requests**.
+
+To review pending requests on any signed-in device, open your account menu → **Microcode Connect**. Requests last up to 7 days and can expire earlier if the list fills up. If your request disappears before you approve it, run the command again and compare the new code.
 
 Run `microcode connect request status` to check progress or `microcode connect request cancel` to withdraw the request. If setup fails after the machine uses your approval, run the command again and approve the new code.
 
@@ -43,9 +51,9 @@ Each Microcode Connect account can link up to **3 host machines** by default (ph
 
 ### Reach one machine several ways
 
-A host can have multiple routes (LAN, Tailscale, VPN, public URL, SSH, Microcode Connect). Microcode automatically learns LAN and Tailscale routes when network access is enabled, connects over the fastest working route, and switches back to higher-priority routes when you return home. On Android, connections follow the saved order. For example, placing LAN and Tailscale above Microcode Connect gives both direct routes time to respond before the app tries the relay. Reorder or add routes in **Settings → Environments** (**Add route**).
+A host can have multiple routes (LAN, Tailscale, VPN, public URL, SSH, Microcode Connect). Microcode learns LAN and Tailscale routes from any host that has Microcode Connect or network access on. It reconnects over the route that worked last, then moves to a higher-priority route once that one is connected, so switching never interrupts your session. Reorder or add routes in **Settings → Environments** (**Add route**).
 
-Routes Microcode finds for a machine you added through Microcode Connect still sign in through Microcode Connect, so they stop working if Microcode Connect is unreachable. To make one independent, choose **Pair directly** on that route while you are connected through Microcode Connect. The button appears only when the machine runs a Microcode version that supports it; update the machine if you don't see it. The host then lists this device under **Sharing & access** like any paired device, and you can revoke it there. Signing out of Microcode Connect, or switching accounts, removes these routes from the device.
+Routes Microcode finds for a machine you added through Microcode Connect still sign in through Microcode Connect, so they stop working within an hour if Microcode Connect is unreachable. To make one independent, choose **Pair directly** on that route while you are connected through Microcode Connect. The button appears only when the machine runs a Microcode version that supports it; update the machine if you don't see it. The host then lists this device under **Sharing & access** like any paired device, and you can revoke it there. Signing out of Microcode Connect, or switching accounts, removes these routes from the device.
 
 ### Tailscale HTTPS
 
@@ -137,6 +145,12 @@ Over a link with less than full access, the thread arrives limited the way that 
 ## Manage or revoke access
 
 Manage pairing links and active client sessions in **Settings → Sharing & access** or via `microcode auth --help`.
+
+The page covers every environment at once. It lists each client once, with when it last connected to each environment, followed by the pairing links still open. Pick one environment at the top on web and desktop, or in the filter on mobile, to see only that one; on web and desktop this also shows what belongs to that computer, such as network access and its MCP address.
+
+The switches below, such as **Require approval** and the managed tunnel, change every environment shown that allows it. A switch is off and says "Mixed" while environments differ; turning it on turns it on everywhere. Most phones can turn a tunnel off but not on again, so the app asks first.
+
+Open a device to revoke it on every environment shown that lists it and that you can manage. **Sign out all other clients** signs out every client except this one, ends unused pairing links, and breaks the links other machines have to these environments. The app names any environment where a client may still have access, so you can try again there. Clients that only look alike stay separate sessions, because Microcode can't tell whether they are the same device. If a device you revoke is also listed as a separate client, revoke that one too.
 
 - **Scoped tokens**: Pass `--scope <scope>` (repeatable) to `microcode pair`, `microcode auth pairing create`, or `microcode auth session issue` to restrict permissions (e.g. `orchestration:read`, `source-control:write`, `filesystem:read`, `filesystem:write`, `terminal:operate`, `relay:configure`). Re-pair with a fresh link to change an existing client's scopes.
 - **Deregister from Microcode Connect**: Open your account menu → **Microcode Connect → Deregister** (or `microcode connect unlink` / `microcode connect logout` on CLI hosts). Idle tunnels are automatically cleaned up after 5–10 minutes offline and recreated on reconnect (hosts on older versions offline for 7+ days need an update first).

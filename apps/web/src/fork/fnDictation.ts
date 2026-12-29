@@ -1,4 +1,5 @@
-import type { DesktopFnDictationKeyEvent, VoiceShortcutMode } from "@t3tools/contracts";
+import type { DesktopFnDictationKeyEvent } from "@t3tools/contracts/ipc";
+import type { VoiceShortcutMode } from "@t3tools/contracts/settings";
 import type { VoiceInputState } from "@t3tools/client-runtime/voice-input";
 import { useEffect, useRef, type RefObject } from "react";
 

@@ -1,5 +1,5 @@
 import { SEND_DURATION_MS, sendProgress } from "@t3tools/client-runtime/send-motion";
-import type { MessageId } from "@t3tools/contracts";
+import type { MessageId } from "@t3tools/contracts/baseSchemas";
 import { useCallback, useEffect, useState } from "react";
 import { StyleSheet, Text } from "react-native";
 import Animated, {

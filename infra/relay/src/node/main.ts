@@ -21,7 +21,7 @@ import * as HttpMiddleware from "effect/http/HttpMiddleware";
 import * as HttpServer from "effect/http/HttpServer";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
-import { Command } from "effect/cli";
+import * as Command from "effect/cli/Command";
 import * as Config from "effect/Config";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- NodeHttpServer takes a node:http server factory.
 import * as NodeHttp from "node:http";
@@ -31,6 +31,7 @@ import * as ApnsDeliveries from "../agentActivity/ApnsDeliveries.ts";
 import * as ApnsDeliveryQueue from "../agentActivity/ApnsDeliveryQueue.ts";
 import * as FcmDeliveryQueueConsumer from "../agentActivity/FcmDeliveryQueueConsumer.ts";
 import * as FcmDeliveryQueueSender from "../agentActivity/FcmDeliveryQueueSender.ts";
+import * as ClerkHttpClient from "../auth/ClerkHttpClient.ts";
 import * as IdentityProvider from "../auth/IdentityProvider.ts";
 import * as RelayConfiguration from "../Config.ts";
 import * as CloudflareApiPause from "../environments/CloudflareApiPause.ts";
@@ -114,7 +115,7 @@ const makeLayerRuntime = (
     HookInbox.layer(settings.dataDir),
     layerAccountEmailsDisabled(settings.relay.relayIssuer),
     layerQueues,
-    IdentityProvider.layerClerk,
+    IdentityProvider.layerClerk.pipe(Layer.provide(ClerkHttpClient.layer)),
   ).pipe(Layer.provideMerge(layerBase));
   return RelayRuntime.layerRelayRuntime.pipe(Layer.provideMerge(layerBoundaries));
 };

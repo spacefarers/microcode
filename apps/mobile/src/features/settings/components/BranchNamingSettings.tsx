@@ -3,7 +3,7 @@ import {
   BranchNamingMode,
   DEFAULT_SERVER_SETTINGS, // microcode
   type ServerSettingsPatch,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
 import { useEffect, useEffectEvent, useRef } from "react";
 import { View } from "react-native";
 

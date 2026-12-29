@@ -1,4 +1,4 @@
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { APP_ID_DEV, URL_SCHEME_DEV } from "@t3tools/shared/productIdentity"; // microcode
 import { expect } from "e2e";
 import * as DateTime from "effect/DateTime";

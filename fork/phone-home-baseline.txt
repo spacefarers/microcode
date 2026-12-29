@@ -17,7 +17,6 @@
 1	t3.codes	apps/mobile-nitro/src/navigation/appLinks.ts	Nitro trial app, not built or released by the fork (owner: mobile)
 3	t3.codes	apps/mobile/app.config.ts	passkey relying party clerk.t3.codes; no request, but passkeys need the fork's Clerk domain (owner: mobile)
 1	u.expo.dev	apps/mobile/fork.identity.ts	template for the fork's own EAS update URL, empty unless its project id is set
-5	t3.codes	apps/server/scripts/acp-mock-agent.ts	test fixture URLs in a mock agent; never fetched
 1	registry.npmjs.org/t3	apps/server/src/cloud/npmRelease.ts	disabled upstream npm lookup; the fork never calls it
 1	t3.codes	apps/server/src/cloud/publicConfig.ts	comment only
 1	axiom.co	apps/server/src/mcp/McpServerIcons.ts	comment example for third-party MCP server icons
@@ -32,7 +31,7 @@
 2	t3.codes	packages/ssh/src/tunnel.ts	install hint text; point at the fork's install.sh (owner: ssh)
 2	github.com/pingdotgg/t3code/releases	packaging/aur/t3code-bin/PKGBUILD	inert upstream packaging; the fork publishes no AUR package
 2	github.com/pingdotgg/t3code/releases	packaging/aur/t3code-nightly-bin/PKGBUILD	inert upstream packaging; the fork publishes no AUR package
-4	posthog.com	patches/@cursor__sdk@1.5.5.patch	vendor SDK patch context; the egress guard blocks the host at runtime
+4	posthog.com	patches/@cursor__sdk@1.7.0.patch	vendor SDK patch context; the egress guard blocks the host at runtime
 1	t3.codes	scripts/dev-fake-github.ts	fake git author email in a dev script
 3	t3.codes	scripts/metrics/core/forge.ts	upstream maintainer metrics scripts; never run by the fork
 1	t3.codes	scripts/metrics/mobile/mobile-metrics.ts	upstream maintainer metrics scripts; never run by the fork

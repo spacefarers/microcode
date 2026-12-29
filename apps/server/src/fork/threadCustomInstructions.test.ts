@@ -1,13 +1,12 @@
 import {
   BotChatFields,
-  MessageId,
   OrchestrationV2AppThread,
   OrchestrationV2ThreadShell,
-  ServerSettings,
   THREAD_CUSTOM_INSTRUCTIONS_MAX_LENGTH,
-  ThreadId,
-  ThreadMetadataMcpUpdateInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import { MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ServerSettings } from "@t3tools/contracts/settings";
+import { ThreadMetadataMcpUpdateInput } from "@t3tools/contracts/threadMetadataMcp";
 import { buildThreadCustomInstructions } from "@t3tools/provider-core/server/threadCustomInstructions";
 import { historicalMessage } from "@t3tools/provider-core/server/handoffBudget";
 import { describe, expect, it } from "vite-plus/test";

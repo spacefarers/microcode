@@ -20,12 +20,10 @@ import type {
   SpeechTranscriptionOptions,
   SpeechStreamText,
   EnvironmentSpeechStatus,
-} from "@t3tools/contracts";
-import {
-  isCloudSpeechStreamProvider,
-  type CloudSpeechModelId,
-  type CloudSpeechProvider,
-} from "@t3tools/contracts";
+  CloudSpeechModelId,
+  CloudSpeechProvider,
+} from "@t3tools/contracts/speech";
+import { isCloudSpeechStreamProvider } from "@t3tools/contracts/speech"; // microcode
 import * as Schema from "effect/Schema";
 
 import { readAppleSpeechLocales, resolveAppleSpeechLocale } from "./appleSpeech";

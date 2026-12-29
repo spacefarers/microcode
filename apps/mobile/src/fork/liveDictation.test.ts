@@ -1,4 +1,4 @@
-import type { SpeechStreamText } from "@t3tools/contracts";
+import type { SpeechStreamText } from "@t3tools/contracts/speech";
 import type { AudioStreamBuffer } from "expo-audio";
 import { expect, it, vi } from "vite-plus/test";
 

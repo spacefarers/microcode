@@ -1,4 +1,4 @@
-import type { DesktopBridge, DesktopFnDictationKeyEvent } from "@t3tools/contracts";
+import type { DesktopBridge, DesktopFnDictationKeyEvent } from "@t3tools/contracts/ipc";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
 import { expect, it, vi } from "vite-plus/test";
 import { fakeTimers, render } from "../../test/render";

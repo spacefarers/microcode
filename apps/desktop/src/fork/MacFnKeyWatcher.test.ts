@@ -1,6 +1,6 @@
 import * as NodeVM from "node:vm";
 
-import type { DesktopFnDictationKeyEvent } from "@t3tools/contracts";
+import type { DesktopFnDictationKeyEvent } from "@t3tools/contracts/ipc";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {
