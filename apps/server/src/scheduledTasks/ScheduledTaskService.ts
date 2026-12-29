@@ -75,6 +75,7 @@ import {
   threadWakeId,
   threadWakeOf,
 } from "../fork/threadWakes.ts"; // microcode
+import { ensureWakeMemory, forgetWake } from "../fork/wakeMemory.ts"; // microcode
 import * as Scheduler from "../scheduling/Scheduler.ts";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import { latestRootProviderFailure } from "@t3tools/shared/orchestrationV2ThreadError";
@@ -630,6 +631,7 @@ export const layer = Layer.effect(
       Effect.asVoid,
     );
     // microcode
+    yield* ensureWakeMemory(sql).pipe(Effect.orDie);
     const threadWakes = makeThreadWakes<ScheduledTaskError>({
       sql,
       scope: serviceScope,
@@ -2356,7 +2358,11 @@ export const layer = Layer.effect(
       "ScheduledTaskService.armWake",
     )(function* (input) {
       const existing = yield* findTask(threadWakeId(input.thread.id));
-      return yield* threadWakes.arm(input, { existing, upsert });
+      return yield* threadWakes.arm(input, {
+        existing,
+        upsert,
+        remove: (id) => deleteTask({ id }),
+      });
     });
 
     const setEnabledInTx = Effect.fnUntraced(function* (
@@ -2473,6 +2479,7 @@ export const layer = Layer.effect(
     const deleteForThread = Effect.fn("ScheduledTaskService.deleteForThread")(function* (
       threadId: ThreadId,
     ) {
+      yield* forgetWake(sql, threadId); // microcode
       // Check the current binding in the transaction: an automation may have
       // been unbound or moved since thread deletion queued this cleanup.
       const removed = yield* sql

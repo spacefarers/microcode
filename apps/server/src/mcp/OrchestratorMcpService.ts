@@ -138,7 +138,7 @@ import * as ProjectService from "../project/ProjectService.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
-import { threadWakeId } from "../fork/threadWakes.ts"; // microcode
+import { wakeCallKind } from "../fork/threadWakes.ts"; // microcode
 import { endWaitOnSteer } from "../fork/steerMoves.ts"; // microcode
 import * as ServerSettings from "../serverSettings.ts";
 import {
@@ -2869,15 +2869,13 @@ const make = Effect.gen(function* () {
     wakeMe: Effect.fn("OrchestratorMcpService.wakeMe")(function* (scope, input) {
       const { scope: threadScope, parent } = yield* loadThreadCaller(scope, "wake_me");
       // The server runs a check itself, so a caller that lost its run cannot leave one behind.
-      if (input.check !== undefined) yield* assertLiveCaller(threadScope, parent);
+      if (input.stop !== true && (input.check !== undefined || wakeCallKind(input) === "edit")) {
+        yield* assertLiveCaller(threadScope, parent);
+      }
       const { thread } = parent;
       const saved = Effect.mapError((error: { readonly message: string }) =>
         failure("invalid_request", error.message),
       );
-      if (input.stop === true) {
-        yield* scheduledTasks.delete({ id: threadWakeId(thread.id) }).pipe(saved);
-        return { status: "stopped" as const };
-      }
       if (scheduledTasks.armWake === undefined) {
         return yield* failure("orchestration_error", "This server cannot set wakes.");
       }

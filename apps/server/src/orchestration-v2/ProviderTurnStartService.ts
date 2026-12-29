@@ -96,6 +96,7 @@ import {
   withInlineContext,
 } from "./ContextHandoffDelivery.ts";
 import { isProviderCommand, outputInstructions } from "./runOutput.ts";
+import { makeWakeTurnContext } from "../fork/wakeMemory.ts"; // microcode
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import { restartSteerPrompt } from "./restartSteerPrompt.ts";
@@ -505,6 +506,7 @@ export const layer: Layer.Layer<
     const turnItemPositions = yield* TurnItemPositionStore.TurnItemPositionStoreV2;
     const backgroundCompactions = yield* BackgroundCompactionService.BackgroundCompactions;
     const serverSettings = yield* ServerSettings.ServerSettingsService;
+    const wakeTurnContext = yield* makeWakeTurnContext; // microcode
 
     // Build draining callbacks outside startup scope so they cannot retain full thread history.
     const makeRunControls = (input: {
@@ -3011,7 +3013,19 @@ export const layer: Layer.Layer<
             (hasFullSummary || isForkHistoryOfRewoundRun(handoff)) && !deliveredToTarget(handoff),
         );
       };
+      // microcode: turns that may not carry a prompt leave this for the next one
+      const wakeContextNow = (rebuilt: boolean) =>
+        slashCommand ||
+        goalCommand ||
+        isProviderCommand(providerMessage) ||
+        manualResume ||
+        (run.restartContinuationOfRunId !== undefined && !rebuilt) ||
+        providerMessage.creationSource === "provider"
+          ? Effect.succeed("")
+          : wakeTurnContext({ run, message: providerMessage, rebuilt });
+      const wakeContext = yield* wakeContextNow(resumeFellBack);
       const carriesPendingContext =
+        wakeContext !== "" || // microcode
         effectiveHandoffs.length > 0 ||
         retryHandoff.handoffs.length > 0 ||
         pendingAttachments(retryHandoff).length > 0 ||
@@ -3314,7 +3328,12 @@ export const layer: Layer.Layer<
             ),
             ...(pendingSideChatHandoff === undefined ? [] : [pendingSideChatHandoff]),
           ];
-          const context = [delivery.context, sideChatContext, turnContext]
+          // microcode: a session lost on start is rebuilt after the context was read
+          const lateWakeContext =
+            wakeContext === "" && resumeFellBack && targetThread !== runningProviderThread
+              ? yield* wakeContextNow(true)
+              : wakeContext;
+          const context = [delivery.context, sideChatContext, turnContext, lateWakeContext]
             .filter((part) => part !== "")
             .join("\n\n");
           const { restartContinuationOfRunId: _resumedRunId, ...promptedInput } = turnInput;

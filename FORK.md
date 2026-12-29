@@ -462,6 +462,8 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/server/src/mcp/ThreadMetadataMcpService.ts`                | M      | Extends `t3_thread_update` with self-only `set_instructions` and optimistic concurrency checks                                               |
 | `apps/server/src/orchestration-v2/RuntimePolicy.ts`              | M      | Passes thread `customInstructions`, version, and `updatedBy` into provider runtime policy                                                    |
 | `apps/server/src/orchestration-v2/ThreadLaunchService.ts`        | M      | Threads `customInstructions` and `notifySenderOnCompletion` through `t3_thread_launch`                                                       |
+| `apps/server/src/fork/wakeMemory.ts`                             | A      | Remembers what an agent knows of its wake, and the schedule of one that fired                                                                |
+| `apps/server/src/orchestration-v2/ProviderTurnStartService.ts`   | M      | Tells a starting turn about the wake its agent may not know                                                                                  |
 
 ### Web
 

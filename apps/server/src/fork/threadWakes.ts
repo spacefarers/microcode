@@ -27,6 +27,17 @@ import { threadWakeIdFor, wakeNoteLine } from "@t3tools/shared/fork/threadWake";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import type * as ProcessRunner from "../processRunner.ts";
 import * as DueHint from "../scheduling/DueHint.ts";
+import {
+  describeSchedule,
+  describeWake,
+  forgetWake,
+  readStoredWake,
+  readStoredWakeById,
+  rememberArmedWake,
+  rememberSeenWake,
+  WAKE_EDIT_HINT,
+  type WakeSchedule,
+} from "./wakeMemory.ts";
 
 const MINUTE_MS = 60_000;
 const DEFAULT_CHECK_DEADLINE_MINUTES = 24 * 60;
@@ -69,12 +80,23 @@ export const retryDelayMinutes = (failures: number) =>
 const quietWakeMinutes = (quiet: number) =>
   quiet === 0 ? 0 : Math.min(MAX_BACKOFF_MINUTES, 2 ** Math.min(16, quiet));
 
-function wakePrompt(note: string, reason: string, details?: string): string {
+const keepHint = (schedule: WakeSchedule) =>
+  schedule.check === undefined
+    ? "To keep this note, pass only the next `at` or `inMinutes`."
+    : "To keep this note and check, pass only the next `at` or `inMinutes`, or only `check` for a new command. To drop the check, pass `note` and a time.";
+
+function wakePrompt(
+  note: string,
+  reason: string,
+  schedule: WakeSchedule,
+  details?: string,
+): string {
   return [
     reason,
     wakeNoteLine(note),
     ...(details === undefined ? [] : [details]),
-    "Before you finish, call `wake_me` to set your next wake, or with `stop: true` if this is done, no longer matters, or needs the user first. If nothing is new, pass `nothingNew: true` and end your turn without a message.",
+    describeSchedule(schedule, "This wake was set for"),
+    `Before you finish, call \`wake_me\` to set your next wake, or with \`stop: true\` if this is done, no longer matters, or needs the user first. ${keepHint(schedule)} If nothing is new, pass \`nothingNew: true\` and end your turn without a message.`,
   ].join("\n\n");
 }
 
@@ -84,11 +106,12 @@ const RETRY_NOTE =
 
 const REMINDER_LEAD = "Your last turn ended without a next wake, so nothing would wake you again.";
 
-const reminderPrompt = (note: string) =>
+const reminderPrompt = (note: string, schedule: WakeSchedule) =>
   [
     REMINDER_LEAD,
     wakeNoteLine(note),
-    "Call `wake_me` now: set the next wake, or pass `stop: true` if this is done, no longer matters, or needs the user first. Don't do the work again, and end your turn without a message.",
+    describeSchedule(schedule, "That wake was set for"),
+    `Call \`wake_me\` now: set the next wake, or pass \`stop: true\` if this is done, no longer matters, or needs the user first. ${keepHint(schedule)} Don't do the work again, and end your turn without a message.`,
   ].join("\n\n");
 
 /** Why a wake followed one that had already started the work, so the result may be in an earlier turn. */
@@ -105,6 +128,21 @@ export interface ArmWakeInput {
   > & { readonly id: ThreadId };
   readonly wake: WakeMeInput;
 }
+
+/**
+ * Reading and editing reuse calls that were refused before, so the tool's schema, and with it
+ * every warm prompt cache, stays as it was.
+ */
+export const wakeCallKind = (wake: WakeMeInput): "read" | "edit" | "set" => {
+  const timed = wake.at !== undefined || wake.inMinutes !== undefined || wake.check !== undefined;
+  if (wake.note !== undefined && timed) return "set";
+  return wake.note === undefined &&
+    !timed &&
+    wake.checkEveryMinutes === undefined &&
+    wake.nothingNew !== true
+    ? "read"
+    : "edit";
+};
 
 /** What stays the same when the server wakes an agent again for the same wait. */
 const sameWait = ({ note, quiet }: ThreadWake) => ({
@@ -137,12 +175,17 @@ export const wakeNow = Effect.fn("ThreadWakes.wakeNow")(function* (
   `;
   const schedule = row && Option.getOrUndefined(decodeSchedule(row.schedule_json));
   const wake = schedule && threadWakeOf(schedule);
-  if (row === undefined || wake === undefined) return;
+  if (row === undefined || wake === undefined || schedule?.type !== "once") return;
+  const stored = yield* readStoredWakeById(sql, taskId);
   const now = DateTime.formatIso(yield* DateTime.now);
   yield* sql`
     UPDATE scheduled_tasks
     SET enabled = 1, next_run_at = NULL, updated_at = ${now},
-        prompt = ${wakePrompt(wake.note, "The user woke you now.")},
+        prompt = ${wakePrompt(
+          wake.note,
+          "The user woke you now.",
+          stored?.schedule ?? { at: schedule.runAt, check: wake.check },
+        )},
         schedule_json = ${encodeSchedule({ type: "once", runAt: now, wake: sameWait(wake) })}
     WHERE task_id = ${taskId} AND schedule_json = ${row.schedule_json}
       AND last_run_status <> 'running'
@@ -271,65 +314,106 @@ export const makeThreadWakes = <E>(services: {
     service: {
       readonly existing: ScheduledTask | null;
       readonly upsert: (input: ScheduledTaskUpsertInput) => Effect.Effect<unknown, E>;
+      readonly remove: (id: ScheduledTaskId) => Effect.Effect<unknown, E>;
     },
   ): Effect.fn.Return<WakeMeResult, E> {
-    const { note } = wake;
+    const id = threadWakeId(thread.id);
+    if (wake.stop === true) {
+      yield* service.remove(id);
+      yield* forgetWake(sql, thread.id);
+      return { status: "stopped" };
+    }
+    const stored =
+      service.existing === null
+        ? undefined
+        : yield* readStoredWake(sql, thread.id).pipe(saveFailed);
+    const kind = wakeCallKind(wake);
+    if (kind === "read") {
+      yield* rememberSeenWake(sql, thread.id);
+      if (stored === undefined) return { status: "stopped", message: "No wake is set." };
+      return stored.state === "waiting" && stored.nextAt !== null
+        ? {
+            status: "waiting",
+            wakeAt: stored.nextAt,
+            message: `${describeWake(stored)}\n\n${WAKE_EDIT_HINT}`,
+          }
+        : { status: "stopped", message: describeWake(stored) };
+    }
+    const kept = kind === "edit" ? stored : undefined;
+    const waiting = kept?.state === "waiting" ? kept : undefined;
+    const note = wake.note ?? kept?.wake.note;
     if (note === undefined) return yield* Effect.fail(fail("Pass `note`, or `stop: true`."));
     const nowMs = yield* Clock.currentTimeMillis;
     const at = wake.at === undefined ? undefined : Date.parse(wake.at);
     if (at !== undefined && (Number.isNaN(at) || !/(?:Z|[+-]\d{2}:\d{2})$/.test(wake.at!))) {
       return yield* Effect.fail(fail("`at` must be an ISO time with an offset."));
     }
+    const command = wake.check ?? kept?.schedule.check?.command;
+    const keptAt =
+      waiting !== undefined && at === undefined && wake.inMinutes === undefined
+        ? Date.parse(waiting.schedule.at)
+        : undefined;
     const minutes =
-      wake.inMinutes ?? (wake.check === undefined ? undefined : DEFAULT_CHECK_DEADLINE_MINUTES);
-    const asked = at ?? (minutes === undefined ? undefined : nowMs + minutes * MINUTE_MS);
+      wake.inMinutes ?? (command === undefined ? undefined : DEFAULT_CHECK_DEADLINE_MINUTES);
+    const asked = at ?? keptAt ?? (minutes === undefined ? undefined : nowMs + minutes * MINUTE_MS);
     if (asked === undefined) {
       return yield* Effect.fail(fail("Pass `inMinutes`, `at` or `check`."));
     }
     if (asked <= nowMs) return yield* Effect.fail(fail("That time has passed."));
-    const maxDays = at === undefined ? MAX_WAKE_DAYS : MAX_WAKE_AT_DAYS;
+    const maxDays = at === undefined && keptAt === undefined ? MAX_WAKE_DAYS : MAX_WAKE_AT_DAYS;
     if (asked > nowMs + maxDays * 24 * 60 * MINUTE_MS) {
       return yield* Effect.fail(fail(`Wake within ${maxDays} days, then choose again.`));
     }
 
     const previous = service.existing && threadWakeOf(service.existing.schedule);
-    const quiet = wake.nothingNew === true ? (previous?.quiet ?? 0) + 1 : 0;
+    const quiet =
+      wake.nothingNew === true ? (previous?.quiet ?? 0) + 1 : (waiting?.wake.quiet ?? 0);
     const runAt =
-      wake.check === undefined
+      command === undefined && keptAt === undefined
         ? Math.max(asked, nowMs + quietWakeMinutes(quiet) * MINUTE_MS)
         : asked;
-    const everyMinutes = wake.checkEveryMinutes ?? DEFAULT_WAKE_CHECK_MINUTES;
-    const first = wake.check === undefined ? undefined : yield* runCheck(thread.id, wake.check);
+    const everyMinutes =
+      wake.checkEveryMinutes ?? kept?.schedule.check?.everyMinutes ?? DEFAULT_WAKE_CHECK_MINUTES;
+    // A new baseline would swallow a change the running check has not reported yet.
+    const running = waiting?.wake.check?.command === command ? waiting?.wake.check : undefined;
+    const first =
+      command === undefined
+        ? undefined
+        : running !== undefined
+          ? Result.succeed(running.baseline)
+          : yield* runCheck(thread.id, command);
     if (first !== undefined && Result.isFailure(first)) {
       return yield* Effect.fail(
         fail(`The check did not work, so no wake is set. ${first.failure}`),
       );
     }
     const runAtIso = DateTime.formatIso(DateTime.makeUnsafe(runAt));
+    const nextAt = DateTime.formatIso(DateTime.makeUnsafe(nowMs + everyMinutes * MINUTE_MS));
     const next: ThreadWake = {
       ...sameWait({ note, quiet }),
-      ...(wake.check === undefined || first === undefined
+      ...(command === undefined || first === undefined
         ? {}
         : {
-            check: {
-              command: wake.check,
-              everyMinutes,
-              baseline: first.success,
-              quiet: 0,
-              failures: 0,
-              nextAt: DateTime.formatIso(DateTime.makeUnsafe(nowMs + everyMinutes * MINUTE_MS)),
-            },
+            check:
+              running === undefined
+                ? { command, everyMinutes, baseline: first.success, quiet: 0, failures: 0, nextAt }
+                : {
+                    ...running,
+                    everyMinutes,
+                    nextAt: everyMinutes === running.everyMinutes ? running.nextAt : nextAt,
+                  },
           }),
     };
-    const id = threadWakeId(thread.id);
+    const schedule: WakeSchedule = { at: runAtIso, check: next.check };
     yield* service.upsert({
       id,
       title: note.split("\n", 1)[0]!.slice(0, 120).trim(),
       prompt: wakePrompt(
         note,
-        wake.check === undefined
+        command === undefined
           ? "You asked to be woken now."
           : "You asked to be woken by now. Your check saw no change.",
+        schedule,
       ),
       enabled: true,
       schedule: { type: "once", runAt: runAtIso },
@@ -351,15 +435,25 @@ export const makeThreadWakes = <E>(services: {
           last_run_error = NULL
       WHERE task_id = ${id}
     `.pipe(saveFailed);
+    yield* rememberArmedWake(sql, thread.id, note, schedule);
     yield* notifyChanged;
 
     const messages = [
       ...(runAt > asked
         ? [`Moved later: ${quiet} wakes in a row found nothing new. Use \`check\` to wake sooner.`]
         : []),
-      ...(service.existing?.enabled && service.existing.nextRunAt !== null && previous
-        ? [`This replaced your earlier wake: ${previous.note}`]
-        : []),
+      ...(kept !== undefined
+        ? [
+            `Updated. ${describeSchedule(schedule, "Your wake is set for")}\n\n${wakeNoteLine(note)}`,
+          ]
+        : service.existing?.enabled && service.existing.nextRunAt !== null && previous
+          ? [
+              `This replaced your earlier wake: ${previous.note}\n\n${describeSchedule(
+                { at: service.existing.nextRunAt, check: previous.check },
+                "It was set for",
+              )}`,
+            ]
+          : []),
     ];
     return {
       status: "waiting",
@@ -396,7 +490,7 @@ export const makeThreadWakes = <E>(services: {
     const wakeNow = (reason: string, details: string) =>
       save(
         { type: "once", runAt: DateTime.formatIso(now), wake },
-        wakePrompt(wake.note, reason, details),
+        wakePrompt(wake.note, reason, { at: schedule.runAt, check }, details),
       ).pipe(Effect.andThen(notifyChanged));
     const again = (quiet: number, failures: number) => {
       const delay = checkDelayMinutes(check.everyMinutes, quiet);
@@ -449,13 +543,14 @@ export const makeThreadWakes = <E>(services: {
     const schedule = row && Option.getOrUndefined(decodeSchedule(row.schedule_json));
     if (row === undefined || schedule?.type !== "once" || schedule.wake === undefined) return false;
     const { note, reminded } = schedule.wake;
+    const stored = yield* readStoredWakeById(sql, run.taskId);
     const now = DateTime.formatIso(yield* DateTime.now);
     const changes =
       reminded === true
         ? sql`enabled = 0, last_run_status = 'failed', last_run_error = ${WAKE_DROPPED_ERROR}`
         : sql`
             schedule_json = ${encodeSchedule({ type: "once", runAt: now, wake: { ...sameWait(schedule.wake), reminded: true } })},
-            prompt = ${reminderPrompt(note)}, next_run_at = ${now}`;
+            prompt = ${reminderPrompt(note, stored?.schedule ?? { at: schedule.runAt })}, next_run_at = ${now}`;
     // A new wake, a stop or a pause since then wins.
     const changed = yield* sql`
       UPDATE scheduled_tasks SET ${changes}

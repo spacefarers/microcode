@@ -19,6 +19,7 @@ import * as ServerConfig from "../config.ts";
 import * as RuntimePolicy from "../orchestration-v2/RuntimePolicy.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import { wakeNow } from "./threadWakes.ts";
+import { rememberStoppedWake } from "./wakeMemory.ts";
 
 // Microcode has no scheduled tasks: an agent that repeats work chooses each next wake itself with
 // `wake_me`. Upstream's scheduler stays, because a wake is stored as a one-time task.
@@ -100,6 +101,11 @@ const wakesOnly = Effect.gen(function* () {
     setEnabled: Effect.fn("RetireAutomations.setEnabled")(function* (input) {
       if (input.enabled && !isThreadWakeId(input.id)) return yield* refuse(input.id);
       return yield* base.setEnabled(input);
+    }),
+    // The agent's own stop goes through `armWake`.
+    delete: Effect.fn("RetireAutomations.delete")(function* (input) {
+      if (isThreadWakeId(input.id)) yield* rememberStoppedWake(sql, input.id);
+      return yield* base.delete(input);
     }),
     runNow: Effect.fn("RetireAutomations.runNow")(function* (input) {
       if (!isThreadWakeId(input.id)) return yield* refuse(input.id);

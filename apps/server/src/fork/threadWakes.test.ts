@@ -1,10 +1,13 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import {
+  CommandId,
   EventId,
+  MessageId,
   ProjectId,
   ProviderInstanceId,
   ThreadId,
+  TurnItemId,
   type RuntimeMode,
   type WakeMeInput,
 } from "@t3tools/contracts";
@@ -28,6 +31,8 @@ import { makeScheduledTaskServiceLayer } from "../../testkit/ScheduledTaskHarnes
 import * as ServerConfig from "../config.ts";
 import * as EffectWorker from "../orchestration-v2/EffectWorker.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
+import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
+import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import * as RetireAutomations from "./retireAutomations.ts";
@@ -59,15 +64,20 @@ const withWaitingThread = <A, E>(
     readonly printed: (output: string, code?: number) => void;
     readonly checksRun: () => number;
     readonly failTurns: () => void;
-    readonly arm: (
-      wake: WakeMeInput,
-    ) => Effect.Effect<
-      { readonly wakeAt?: string | undefined; readonly message?: string | undefined },
+    readonly arm: (wake: WakeMeInput) => Effect.Effect<
+      {
+        readonly status: string;
+        readonly wakeAt?: string | undefined;
+        readonly message?: string | undefined;
+      },
       { readonly message: string }
     >;
     /** Moves the clock, then lets due work and any turn it starts finish. */
     readonly pass: (minutes: number) => Effect.Effect<void>;
     readonly turns: Effect.Effect<ReadonlyArray<string>>;
+    /** Sends a user message and returns the prompt the agent got. */
+    readonly say: (text: string, freshContext?: boolean) => Effect.Effect<string>;
+    readonly compact: Effect.Effect<void>;
     readonly service: ScheduledTaskService.ScheduledTaskService["Service"];
   }) => Effect.Effect<A, E>,
 ) =>
@@ -103,8 +113,75 @@ const withWaitingThread = <A, E>(
           },
         ],
       });
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const threads = yield* ThreadManagementService.ThreadManagementService;
+      let said = 0;
       yield* test({
         service,
+        say: (text, freshContext = false) =>
+          Effect.gen(function* () {
+            const id = `said-${++said}`;
+            yield* orchestrator.dispatch({
+              type: "message.dispatch",
+              commandId: CommandId.make(id),
+              messageId: MessageId.make(id),
+              threadId,
+              text,
+              attachments: [],
+              createdBy: "user",
+              creationSource: "web",
+              dispatchMode: { type: "queue_after_active" },
+              ...(freshContext ? { freshContext } : {}),
+            });
+            const { messages } = yield* threads.getProjectThreadRecords(
+              { projectId, threadId },
+              ["messages"],
+              { messageIds: [MessageId.make(id)] },
+            );
+            yield* threads.waitForThread({
+              projectId,
+              threadId,
+              runId: messages[0]!.runId!,
+              timeoutMs: 60_000,
+            });
+            return (yield* Ref.get(captured)).at(-1)!.text;
+          }).pipe(Effect.orDie),
+        compact: Effect.gen(function* () {
+          const { runs, providerThreads } = yield* threads.getProjectThreadRecords(
+            { projectId, threadId },
+            ["runs", "providerThreads"],
+          );
+          const run = runs.at(-1)!;
+          yield* events.write({
+            events: [
+              {
+                id: EventId.make("compacted"),
+                type: "turn-item.updated",
+                threadId,
+                runId: run.id,
+                occurredAt: createdAt,
+                payload: {
+                  id: TurnItemId.make("compacted"),
+                  threadId,
+                  runId: run.id,
+                  nodeId: run.rootNodeId,
+                  providerThreadId: run.providerThreadId,
+                  providerTurnId: null,
+                  nativeItemRef: null,
+                  parentItemId: null,
+                  ordinal: 999_999,
+                  status: "completed",
+                  title: "Context compacted",
+                  startedAt: createdAt,
+                  completedAt: createdAt,
+                  updatedAt: createdAt,
+                  type: "compaction",
+                  driver: providerThreads[0]!.driver,
+                },
+              },
+            ],
+          });
+        }).pipe(Effect.orDie),
         printed: (stdout, code = 0) => void (output = { stdout, code }),
         checksRun: () => checks,
         failTurns: () => void (failing = true),
@@ -408,4 +485,55 @@ it.effect("tells a wake the user stopped from one a restart cut short", () =>
       false,
     );
   }).pipe(Effect.scoped, Effect.provide(SqlitePersistence.layerMemory)),
+);
+
+it.effect("reads a wake and changes one part of it, also after it fired", () =>
+  withWaitingThread("full-access", ({ arm, checksRun, pass, printed, service, turns }) =>
+    Effect.gen(function* () {
+      expect(yield* arm({})).toMatchObject({ status: "stopped", message: "No wake is set." });
+      printed("404");
+      const { wakeAt } = yield* arm({ note: "Watch the post.", check: "status", inMinutes: 600 });
+      expect((yield* arm({})).message).toContain("Watch the post.");
+
+      printed("200");
+      expect((yield* arm({ note: "Watch the blog post." })).wakeAt).toBe(wakeAt);
+      expect(checksRun()).toBe(1);
+      yield* pass(5);
+      const [prompt] = yield* turns;
+      expect(prompt).toMatch(/404[^]*200/);
+      expect(prompt).toContain(wakeAt);
+      expect(prompt).toContain("status");
+
+      yield* arm({ inMinutes: 60 });
+      expect(yield* service.find(threadWakeId(threadId))).toMatchObject({
+        schedule: { wake: { note: "Watch the blog post.", check: { command: "status" } } },
+      });
+      yield* arm({ stop: true });
+      expect((yield* service.list()).tasks).toEqual([]);
+    }),
+  ),
+);
+
+it.effect("tells a later turn about the wake only when the agent may not know it", () =>
+  withWaitingThread("full-access", ({ arm, compact, say, service }) =>
+    Effect.gen(function* () {
+      expect(yield* say("one")).toBe("one");
+      yield* arm({ note: "Send the report.", inMinutes: 600 });
+      expect(yield* say("two")).toBe("two");
+
+      yield* compact;
+      expect(yield* say("three")).toContain("Send the report.");
+      expect(yield* say("four")).toBe("four");
+      expect(yield* say("five", true)).toContain("Send the report.");
+      expect(yield* say("six")).toBe("six");
+
+      yield* service.delete({ id: threadWakeId(threadId) });
+      expect(yield* say("seven")).toContain("was stopped outside this conversation");
+      expect(yield* say("eight")).toBe("eight");
+
+      yield* arm({ note: "Send the report.", inMinutes: 600 });
+      yield* arm({ stop: true });
+      expect(yield* say("nine")).toBe("nine");
+    }),
+  ),
 );
