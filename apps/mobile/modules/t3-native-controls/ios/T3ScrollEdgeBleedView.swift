@@ -14,6 +14,8 @@ final class T3ScrollEdgeBleedView: ExpoView {
   private var container: UIView?
   /// React Native's content view, which every row lives in.
   private var content: UIView?
+  // microcode: track the screen controller RNSScrollViewMarker registered scrollView onto.
+  private weak var registeredViewController: UIViewController?
   private var bleed = UIEdgeInsets.zero
   /// Whether the scroll view currently carries this view's changes.
   private var applied = false
@@ -37,13 +39,30 @@ final class T3ScrollEdgeBleedView: ExpoView {
   }
 
   deinit {
-    MainActor.assumeIsolated { detach() }
+    MainActor.assumeIsolated { detach(allowResponderLookup: false) } // microcode
+  }
+
+  // microcode: clear UIViewController.contentScrollView before Fabric recycles the UIScrollView
+  // into another screen, avoiding cross-controller UIKit scroll-inset recursion on modal dismiss.
+  override func willMove(toWindow newWindow: UIWindow?) {
+    super.willMove(toWindow: newWindow)
+    if newWindow == nil {
+      if scrollView == nil {
+        scrollView = findScrollView()
+      }
+      detach()
+    }
   }
 
   override func didMoveToWindow() {
     super.didMoveToWindow()
     observeWindowTraits()
-    if window == nil { detach() } else { setNeedsLayout() }
+    if window == nil {
+      detach()
+    } else {
+      registeredViewController = nearestViewController() // microcode
+      setNeedsLayout()
+    }
   }
 
   override func safeAreaInsetsDidChange() {
@@ -88,6 +107,9 @@ final class T3ScrollEdgeBleedView: ExpoView {
       container = parent
       // React Native adds one plain UIView to its scroll view and mounts every child into it.
       content = found.subviews.first { type(of: $0) == UIView.self }
+    }
+    if registeredViewController == nil {
+      registeredViewController = nearestViewController() // microcode
     }
     bleed = verticalBarBleed()
     // Without the content view to shift back, bleeding left would move the rows under the bar.
@@ -168,13 +190,44 @@ final class T3ScrollEdgeBleedView: ExpoView {
     applied = bleeding
   }
 
-  private func detach() {
-    guard scrollView != nil else { return }
+  private func detach(allowResponderLookup: Bool = true) {
+    guard let currentScrollView = scrollView else {
+      registeredViewController = nil // microcode
+      return
+    }
     bleed = .zero
     apply()
+    unregisterContentScrollView(currentScrollView, allowResponderLookup: allowResponderLookup) // microcode
     scrollView = nil
     container = nil
     content = nil
+  }
+
+  // microcode: clear scrollView only if the controller still points at this instance.
+  private func unregisterContentScrollView(
+    _ scrollView: UIScrollView,
+    allowResponderLookup: Bool,
+  ) {
+    var current: UIViewController? =
+      registeredViewController ?? (allowResponderLookup ? nearestViewController() : nil)
+    registeredViewController = nil
+    while let vc = current {
+      if vc.contentScrollView(for: .top) === scrollView
+        || vc.contentScrollView(for: .bottom) === scrollView
+      {
+        vc.setContentScrollView(nil, for: .all)
+      }
+      current = vc.parent
+    }
+  }
+
+  private func nearestViewController() -> UIViewController? {
+    var responder: UIResponder? = next
+    while let current = responder {
+      if let vc = current as? UIViewController { return vc }
+      responder = current.next
+    }
+    return nil
   }
 
   /// The scroll view sits a fixed few levels down (marker, React Native's scroll view component);

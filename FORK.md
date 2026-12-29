@@ -469,6 +469,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/mobile/src/features/agent-awareness/registrationPayload.ts`                                                                                          | M      | Always send `liveActivitiesEnabled: false` on iOS while keeping Android                    |
 | `apps/mobile/src/features/agent-awareness/remoteRegistration.ts`                                                                                           | M      | Remove iOS Live Activity arming/priming/registration while keeping AgentActivityWidget     |
 | `apps/mobile/src/fork/HomeAttentionRail.tsx`                                                                                                               | A      | Collapsible Quiet Rail above Home and sidebar showing only blocked or stalled threads      |
+| `apps/mobile/modules/t3-native-controls/ios/T3ScrollEdgeBleedView.swift`                                                                                   | M      | Clear `contentScrollView` on detach before Fabric recycles scroll views across iOS screens |
 
 ### Server
 
