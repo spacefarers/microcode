@@ -20,6 +20,8 @@ import {
   PullRequestUnavailableError,
   PullRequestVisibility,
   PullRequestWatchUntil,
+  PullRequestDeployTargetInput, // microcode
+  PULL_REQUEST_DEPLOY_TARGETS_MAX, // microcode
   SourceControlFailureReason,
   ThreadPullRequestLinkSource,
   TrimmedNonEmptyString,
@@ -271,6 +273,7 @@ export const PullRequestToolError = Schema.Union([
   PullRequestWatchService.PullRequestWatchFailedError,
   PullRequestUnavailableError,
   PullRequestWatchService.PullRequestWatchFromSubagentError,
+  PullRequestWatchService.PullRequestWatchDeployConfigError, // microcode
   PullRequestProjectNotFoundError,
   PullRequestGuideFailedError,
   PullRequestForgeError,
@@ -347,6 +350,11 @@ export const WatchPullRequestResult = Schema.Struct({
     }),
   ),
   checksState: Schema.optional(PullRequestChecksState),
+  deployTargets: Schema.optional(
+    Schema.Array(Schema.String).annotate({
+      description: "Pending post-merge deploy targets being watched.",
+    }),
+  ), // microcode
   snoozedUntil: Schema.optional(
     Schema.String.annotate({
       description: "The thread stays snoozed until this time, so it is not back in the inbox yet.",
@@ -487,14 +495,25 @@ const WatchPullRequestInput = Schema.Struct({
   until: Schema.optional(
     PullRequestWatchUntil.annotate({
       description:
-        'How long this thread stays working. Omit to keep the current value; a new watch starts at "checks". "checks": until checks finish, for a PR you hand to the user. "merged": until it merges, closes or is unwatched, when you act on it yourself, such as merging after approval.',
+        // microcode: added all-checks, failure-or-merged, and deployed watch modes
+        'Omit to keep current; default "checks". "checks": required checks then settling. "all-checks": wait for all reported checks. "merged": until merge/close. "failure-or-merged": ignore green checks until failure, conflict, comment, or merge/close. "deployed": also wait for post-merge deployTargets.',
     }),
+  ),
+  deployTargets: Schema.optional(
+    Schema.Array(PullRequestDeployTargetInput)
+      .check(Schema.isMinLength(1), Schema.isMaxLength(PULL_REQUEST_DEPLOY_TARGETS_MAX))
+      .annotate({
+        description:
+          // microcode: named t3.json deployTargets or inline tag/workflow ancestry markers
+          'Post-merge deploy milestones to watch (works on open or already-merged PRs): target names from t3.json deployTargets (e.g. ["staging","prod"]) or inline {type:"tag",tag} / {type:"workflow",workflow,branch?,includeEvents?,excludeEvents?,titlePrefixes?,finalizerJob?} specs.',
+      }),
   ),
 });
 
 const WatchPullRequestTool = Tool.make("watch_pull_request", {
   description:
-    "Watch an open PR for this thread, linking it if needed. T3 wakes you on failed checks, passed required checks, new comments or reviews, conflicts, and once on merge or close unless you did it via CLI. Handle old comments first; only new ones wake you. After this call, end your turn. The watch stays on: do not call this again on a wake. A wake is not a merge decision. Check readiness yourself.",
+    // microcode: include post-merge deploy milestone watching
+    "Watch an open PR (or a merged PR with deployTargets) for this thread, linking it if needed. T3 wakes you on failed checks, passed checks, new comments or reviews, conflicts, merge or close, and each post-merge deploy target as it reaches the merge commit. Handle old comments first; only new ones wake you. After this call, end your turn. The watch stays on: do not call this again on a wake. A wake is not a merge or runtime-health decision.",
   parameters: WatchPullRequestInput,
   success: WatchPullRequestResult,
   failure: PullRequestToolError,

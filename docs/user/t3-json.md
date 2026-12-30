@@ -60,6 +60,33 @@ Add `"$schema": "https://app.microcode.yangm.tech/schema/t3.json"` for editor au
 | `ignoreRepositories`         | Repo-relative paths to exclude in [multi-repo projects](./multi-repo-projects.md).                                                                                                            |
 | `worktreeLayout`             | Custom `{ "create": "...", "remove": "..." }` commands for multi-repo or custom worktrees (requires approval; see [Custom worktree layout](./multi-repo-projects.md#custom-worktree-layout)). |
 | `scripts`                    | Up to 50 project actions (see below).                                                                                                                                                         |
+| `deployTargets`              | Named post-merge release markers (tag or workflow ancestry) for `watch_pull_request` (see below).                                                                                             |
+
+## Deploy targets (`deployTargets`)
+
+Define named post-merge deployment milestones so `watch_pull_request` can track when a merged pull request's merge commit (including squash merges) reaches each environment by Git commit ancestry:
+
+```json
+{
+  "deployTargets": {
+    "staging": {
+      "type": "workflow",
+      "workflow": "deploy-staging.yml",
+      "branch": "main",
+      "excludeEvents": ["workflow_dispatch"],
+      "titlePrefixes": ["Scheduled staging deploy", "Manual staging deploy"],
+      "finalizerJob": "Finalize staging promotion / finalize"
+    },
+    "prod": {
+      "type": "tag",
+      "tag": "release-live"
+    }
+  }
+}
+```
+
+- **`tag` markers** verify that the pull request's merge commit is an ancestor of the named remote Git tag (resolving annotated tags).
+- **`workflow` markers** search recent successful GitHub Actions runs on `branch` (default: the pull request's base branch), optionally filtered by `includeEvents`, `excludeEvents`, `titlePrefixes`, and `finalizerJob`, and verify commit ancestry from the latest verified run's head commit.
 
 ## Project actions (`scripts`)
 

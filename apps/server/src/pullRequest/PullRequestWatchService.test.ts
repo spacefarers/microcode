@@ -8,8 +8,11 @@ import {
   type OrchestrationProjectShell,
   type OrchestrationV2AppThread,
   type OrchestrationV2ServerCommand as OrchestrationCommand,
+  type PullRequestDeployTargetInput, // microcode
   type PullRequestSummary,
+  type T3ProjectFile, // microcode
   type ThreadPullRequestLink,
+  type PullRequestWatchUntil, // microcode
 } from "@t3tools/contracts";
 import { PullRequestProviderError } from "@t3tools/source-control-core/server/PullRequestProvider";
 import { fakePullRequestProvider } from "@t3tools/source-control-testing/fakeSourceControlDriver";
@@ -19,12 +22,14 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option"; // microcode
 import * as Ref from "effect/Ref";
 
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import * as T3ProjectFileLoader from "../project/T3ProjectFileLoader.ts"; // microcode
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import { makePullRequestServiceHarness } from "../../testkit/PullRequestServiceHarness.ts";
 import * as PullRequestWatchService from "./PullRequestWatchService.ts";
@@ -129,6 +134,9 @@ interface HarnessOptions {
   readonly readFailure?: PullRequestProviderError;
   readonly readState?: PullRequestSummary["state"];
   readonly readChecksState?: PullRequestSummary["checksState"];
+  readonly readMergeCommitSha?: string; // microcode
+  readonly supportsDeployTargets?: boolean; // microcode
+  readonly projectFile?: T3ProjectFile; // microcode
   readonly snoozedUntil?: string;
 }
 
@@ -177,6 +185,46 @@ const makeHarness = Effect.fn("makePullRequestWatchHarness")(function* (
     projects: [makeProject()],
     providers: [
       fakePullRequestProvider("github", {
+        ...(options.supportsDeployTargets === false
+          ? {}
+          : {
+              checkDeployTarget: () => Effect.succeed({ reached: false, sha: null, url: null }),
+            }),
+        getChangeRequest: ({ number, repository }) =>
+          Effect.succeed({
+            number,
+            title: "Pull request",
+            body: "",
+            url: `https://github.com/${repository}/pull/${number}`,
+            author: { login: "julius", name: null, avatarUrl: null },
+            headBranch: "feature",
+            baseBranch: "main",
+            state: options.readState ?? "open",
+            isDraft: false,
+            mergeability: "mergeable",
+            additions: 1,
+            deletions: 0,
+            changedFiles: 1,
+            createdAt: "2026-08-19T00:00:00.000Z",
+            updatedAt: "2026-08-20T00:00:00.000Z",
+            mergedAt: options.readState === "merged" ? "2026-08-20T00:00:00.000Z" : null,
+            closedAt: options.readState === "closed" ? "2026-08-20T00:00:00.000Z" : null,
+            ...(options.readMergeCommitSha === undefined
+              ? {}
+              : { mergeCommitSha: options.readMergeCommitSha }),
+            reviewRequestLogins: [],
+            reviewers: [],
+            labels: [],
+            checks: [],
+            mergeCapabilities: { merge: true, squash: true, rebase: true },
+            viewerPermissions: {
+              actions: [],
+              comment: true,
+              resolve: true,
+              verdicts: [],
+              requestReviewers: false,
+            },
+          }),
         getChangeRequestSummary: ({ number, repository }) =>
           options.readFailure !== undefined
             ? Effect.fail(options.readFailure)
@@ -203,6 +251,9 @@ const makeHarness = Effect.fn("makePullRequestWatchHarness")(function* (
   const dependencies = Layer.mergeAll(
     observedOrchestrator,
     prHarness.layer,
+    Layer.succeed(T3ProjectFileLoader.T3ProjectFileLoader, {
+      load: () => Effect.succeed(Option.fromNullishOr(options.projectFile)),
+    }), // microcode
     Layer.succeed(SecureRandom.SecureRandom, testCrypto),
   );
   const service = yield* PullRequestWatchService.PullRequestWatchService.pipe(
@@ -211,8 +262,14 @@ const makeHarness = Effect.fn("makePullRequestWatchHarness")(function* (
   return {
     commands,
     getThread: () => engine.getThreadShell(THREAD_ID),
-    setWatching: (watching: boolean, target: PullRequestTarget) =>
-      service.setWatching({ threadId: THREAD_ID, target, watching }),
+    setWatching: (
+      watching: boolean,
+      target: PullRequestTarget,
+      extra?: {
+        readonly until?: PullRequestWatchUntil | undefined;
+        readonly deployTargets?: ReadonlyArray<PullRequestDeployTargetInput> | undefined;
+      },
+    ) => service.setWatching({ threadId: THREAD_ID, target, watching, ...extra }),
   };
 });
 
@@ -427,6 +484,86 @@ describe("PullRequestWatchService", () => {
           wokeThread: false,
           toldStillSnoozed: false,
         });
+      }),
+    ),
+  );
+
+  // microcode: post-merge deploy target resolution, already-merged PR watching, and validation
+  it.effect(
+    "watches an already-merged PR using named t3.json deploy targets and inline specs",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const harness = yield* makeHarness({
+            readState: "merged",
+            readMergeCommitSha: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            projectFile: {
+              deployTargets: {
+                staging: {
+                  type: "workflow",
+                  workflow: "deploy-staging.yml",
+                  branch: "main",
+                  finalizerJob: "Finalize staging / finalize",
+                },
+                prod: {
+                  type: "tag",
+                  tag: "release-live",
+                },
+              },
+            },
+          });
+          const result = yield* harness.setWatching(
+            true,
+            { repository: "t3tools/t3code", number: 42 },
+            {
+              deployTargets: ["staging", "prod", { type: "tag", tag: "canary-live" }],
+            },
+          );
+          expect(result).toMatchObject({
+            watching: true,
+            wasWatching: false,
+            deployTargets: ["staging", "prod", "canary-live"],
+          });
+          const after = yield* harness.getThread();
+          const link = after?.pullRequests?.find((candidate) => candidate.number === 42);
+          expect(link?.watch?.until).toBe("deployed");
+          expect(link?.watch?.mergeCommitSha).toBe("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+          expect(link?.watch?.mergedBaseBranch).toBe("main");
+          expect(link?.watch?.deployTargets?.map((item) => item.name)).toEqual([
+            "staging",
+            "prod",
+            "canary-live",
+          ]);
+        }),
+      ),
+  );
+
+  it.effect("rejects unknown deploy target names and unsupported providers", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const missingTarget = yield* makeHarness({
+          projectFile: {
+            deployTargets: { prod: { type: "tag", tag: "release-live" } },
+          },
+        });
+        const unknownErr = yield* missingTarget
+          .setWatching(
+            true,
+            { repository: "t3tools/t3code", number: 42 },
+            { deployTargets: ["staging"] },
+          )
+          .pipe(Effect.flip);
+        expect(unknownErr).toMatchObject({ _tag: "PullRequestWatchDeployConfigError" });
+
+        const unsupported = yield* makeHarness({ supportsDeployTargets: false });
+        const unsupportedErr = yield* unsupported
+          .setWatching(
+            true,
+            { repository: "t3tools/t3code", number: 42 },
+            { deployTargets: [{ type: "tag", tag: "release-live" }] },
+          )
+          .pipe(Effect.flip);
+        expect(unsupportedErr).toMatchObject({ _tag: "PullRequestWatchDeployConfigError" });
       }),
     ),
   );

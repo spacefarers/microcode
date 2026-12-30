@@ -29,6 +29,8 @@ import {
   type PullRequestCommentInput,
   type PullRequestCommentUpdateInput,
   type PullRequestDetail,
+  type PullRequestDeployTargetCheckResult, // microcode
+  type PullRequestDeployTargetSpec, // microcode
   type PullRequestPreview,
   type PullRequestChecks,
   type PullRequestDiffFileContentsInput,
@@ -356,6 +358,18 @@ export class PullRequestService extends Context.Service<
       input: PullRequestInvalidateInput,
       options?: { readonly notifyReaders?: boolean },
     ) => Effect.Effect<void>;
+    /** microcode: Whether this pull request's host supports post-merge deploy target watching. */
+    readonly supportsDeployTargets: (
+      input: PullRequestRef,
+    ) => Effect.Effect<boolean, PullRequestError>;
+    /** microcode: Checks whether a post-merge deploy target marker contains the merge commit. */
+    readonly checkDeployTarget: (
+      input: PullRequestRef & {
+        readonly mergeCommitSha: string;
+        readonly baseBranch: string;
+        readonly target: PullRequestDeployTargetSpec;
+      },
+    ) => Effect.Effect<PullRequestDeployTargetCheckResult, PullRequestError>;
   }
 >()("t3/pullRequest/PullRequestService") {}
 
@@ -773,6 +787,10 @@ function withRateLimitBackoff(
     ...(api.rerunChecks === undefined
       ? {}
       : { rerunChecks: interactive("rerunChecks", api.rerunChecks) }),
+    // microcode: background deploy milestone polling respects shared rate-limit backoff
+    ...(api.checkDeployTarget === undefined
+      ? {}
+      : { checkDeployTarget: wrap("checkDeployTarget", api.checkDeployTarget) }),
     ...(api.updateChangeRequest === undefined
       ? {}
       : {
@@ -5255,6 +5273,29 @@ const make = Effect.gen(function* () {
     labelCandidates,
     setLabels: invalidatedByMutation(setLabels),
     invalidate,
+    // microcode: post-merge deployment milestone checks
+    supportsDeployTargets: Effect.fn("PullRequestService.supportsDeployTargets")(function* (input) {
+      const project = yield* requireProject(input);
+      return project.api.checkDeployTarget !== undefined;
+    }),
+    checkDeployTarget: Effect.fn("PullRequestService.checkDeployTarget")(function* (input) {
+      const project = yield* requireProject(input);
+      const check = project.api.checkDeployTarget;
+      if (check === undefined) {
+        return yield* new PullRequestUnavailableError({
+          reason: "provider-unsupported",
+          provider: project.kind,
+        });
+      }
+      return yield* check({
+        cwd: project.project.workspaceRoot,
+        repository: project.repository,
+        host: project.host,
+        mergeCommitSha: input.mergeCommitSha,
+        baseBranch: input.baseBranch,
+        target: input.target,
+      }).pipe(Effect.mapError(toPullRequestError("checkDeployTarget")));
+    }),
   });
 });
 

@@ -13005,6 +13005,7 @@
   "dc00611d101531f3": "Monter et Descendre réordonnent dans cette section. Les autres actions déplacent entre les sections.",
   "667bf02685203ecc": "Fermer l’organisation des fils",
   "bee941181dbafa40": "Faites glisser pour réordonner, épingler ou archiver. Les modifications sont enregistrées au dépôt.",
+  "739b8cea2b41f7cf": ["Waiting for deploy: ", ["targets"]],
   "7f26d39b2e4645a9": "Chargement",
   "b655b62eded46c1a": "Impossible de charger les fils plus anciens. Réessayer",
   "3869625fab56d674": [

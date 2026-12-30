@@ -49,6 +49,8 @@ import {
   type ThreadPullRequestLink,
   type ThreadPullRequestWatch,
   type PullRequestWatchUntil,
+  type PullRequestDeployTargetWatch, // microcode
+  hasPendingDeployTargets, // microcode
   type OrchestrationV2AppThread,
   type OrchestrationV2ContextHandoff,
   type OrchestrationV2ContextSourcePoint,
@@ -151,6 +153,11 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
 import * as ProjectStore from "./ProjectStore.ts";
+import {
+  attachDeployTargets,
+  deployTargetsSignature,
+  mergeSyncedDeployTargets,
+} from "../fork/pullRequestDeployWatch.ts"; // microcode
 import * as TaskFolderStore from "../workspace/TaskFolderStore.ts";
 import { remoteQuestionMessagePrefix } from "../peer/remoteQuestion.ts";
 import {
@@ -1066,7 +1073,12 @@ function syncedPullRequestWatch(
 ): ThreadPullRequestWatch | undefined {
   if (command.watch === null) return undefined;
   // Only the agent sets `until`, so a read in flight keeps what the watch has now.
-  const watch = withUntil(command.watch, existing?.until ?? "checks");
+  let watch = withUntil(command.watch, existing?.until ?? "checks");
+  // microcode: keep deploy targets attached concurrently while this read was in flight.
+  const deployTargets = mergeSyncedDeployTargets(existing?.deployTargets, watch.deployTargets);
+  if (deployTargets !== watch.deployTargets && deployTargets !== undefined) {
+    watch = { ...watch, deployTargets };
+  }
   // A push cleared the answer while this read was in flight, so its answer is the old head's.
   if (command.checksPendingBefore === undefined || existing?.checksPending !== undefined) {
     return watch;
@@ -1079,9 +1091,41 @@ function withUntil(
   until: PullRequestWatchUntil | undefined,
 ): ThreadPullRequestWatch {
   if (until === undefined || until === (watch.until ?? "checks")) return watch;
-  if (until === "merged") return { ...watch, until };
+  if (until !== "checks") return { ...watch, until }; // microcode: all-checks, failure-or-merged, deployed
   const { until: _checks, ...rest } = watch;
   return rest;
+}
+
+// microcode: attach/update post-merge deploy targets and merge metadata on a watch.
+function withDeployWatchOptions(
+  watch: ThreadPullRequestWatch,
+  options: {
+    readonly deployTargets?: ReadonlyArray<PullRequestDeployTargetWatch> | undefined;
+    readonly mergeCommitSha?: string | null | undefined;
+    readonly mergedBaseBranch?: string | undefined;
+  },
+): ThreadPullRequestWatch {
+  let next = watch;
+  if (options.deployTargets !== undefined) {
+    const merged = attachDeployTargets(next.deployTargets, options.deployTargets);
+    if (deployTargetsSignature(merged) !== deployTargetsSignature(next.deployTargets)) {
+      next = { ...next, deployTargets: merged };
+    }
+  }
+  if (
+    options.mergeCommitSha !== undefined &&
+    options.mergeCommitSha !== null &&
+    next.mergeCommitSha !== options.mergeCommitSha
+  ) {
+    next = { ...next, mergeCommitSha: options.mergeCommitSha };
+  }
+  if (
+    options.mergedBaseBranch !== undefined &&
+    next.mergedBaseBranch !== options.mergedBaseBranch
+  ) {
+    next = { ...next, mergedBaseBranch: options.mergedBaseBranch };
+  }
+  return next;
 }
 
 const withoutChecksAnswer = (
@@ -1327,9 +1371,10 @@ function usageLimitHoldsQueue(
 function pullRequestSnapshotEndsWatch(
   snapshot: ThreadPullRequestLink["snapshot"],
   watchStartedAt: ThreadPullRequestWatch["startedAt"],
+  watch?: ThreadPullRequestWatch, // microcode: deploy watches continue after merge
 ): boolean {
   return (
-    snapshot?.state === "merged" ||
+    (snapshot?.state === "merged" && !hasPendingDeployTargets(watch)) ||
     // A restarted watch can see a closed snapshot from before the PR reopened.
     (snapshot?.state === "closed" &&
       DateTime.isGreaterThanOrEqualTo(
@@ -1377,13 +1422,13 @@ function isStalePullRequestWatchStamp(
     return (
       !endedWithNotice ||
       link.endedWatch?.startedAt !== stamp.watchStartedAt ||
-      pullRequestSnapshotEndsWatch(link.snapshot, stamp.watchStartedAt)
+      pullRequestSnapshotEndsWatch(link.snapshot, stamp.watchStartedAt, link.endedWatch) // microcode
     );
   }
   return (
     link.watch.startedAt !== stamp.watchStartedAt ||
     (stamp.headSha !== null && link.watch.headSha !== stamp.headSha) ||
-    pullRequestSnapshotEndsWatch(link.snapshot, link.watch.startedAt)
+    pullRequestSnapshotEndsWatch(link.snapshot, link.watch.startedAt, link.watch) // microcode
   );
 }
 
@@ -5018,7 +5063,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ({ entry, link }) =>
           wake?.notification.source.kind === "monitor" &&
           entry.watch !== null &&
-          pullRequestSnapshotEndsWatch(link?.snapshot ?? null, entry.startedAt),
+          pullRequestSnapshotEndsWatch(link?.snapshot ?? null, entry.startedAt, entry.watch), // microcode
       );
       // A push or rerun during the read makes its news on checks and conflicts the replaced head's,
       // and an idle thread would start it at once. The read after the push reports it instead.
@@ -6485,52 +6530,61 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                 : existing.watch
               : !command.watching
                 ? undefined
-                : withUntil(
-                    existing.watch ?? {
-                      startedAt,
-                      headSha: null,
-                      failedChecks: [],
-                      passed: false,
-                      passedChecks: [],
-                      conflicting: false,
-                      // Watching again must not repeat check or conflict news the last watch told.
-                      ...(existing.endedWatch && {
-                        headSha: existing.endedWatch.headSha,
-                        failedChecks: existing.endedWatch.failedChecks,
-                        passed: existing.endedWatch.passed,
-                        passedChecks: existing.endedWatch.passedChecks,
-                        conflicting: existing.endedWatch.conflicting,
-                        rebaseRequired: existing.endedWatch.rebaseRequired,
-                      }),
-                      awaitingBaseline: existing.endedWatch
-                        ? existing.endedWatch.awaitingBaseline
-                        : "all",
-                      ...(existing.endedWatch?.owedChecks !== undefined && {
-                        owedChecks: existing.endedWatch.owedChecks,
-                      }),
-                      ...(existing.endedWatch?.awaitingApproval !== undefined && {
-                        awaitingApproval: existing.endedWatch.awaitingApproval,
-                      }),
-                      ...(existing.endedWatch?.approvalAnnounced !== undefined && {
-                        approvalAnnounced: existing.endedWatch.approvalAnnounced,
-                      }),
-                      // CI pending with no failure yet at the start may fail before the first
-                      // read. A caller's fresh read beats the link's last sync; a finished-checks
-                      // answer kept from the last watch may be an older head's.
-                      ...((command.type === "thread.pull-request.watch" &&
-                      command.checksPending !== undefined
-                        ? command.checksPending
-                        : existing.snapshot?.checksState === "pending" ||
-                          existing.endedWatch?.checksPending === true) && { checksPending: true }),
-                      ...(existing.endedWatch?.checksAwaitedSince !== undefined && {
-                        checksAwaitedSince: existing.endedWatch.checksAwaitedSince,
-                      }),
-                      remarksThrough: startedAt,
-                      remarkIds: [],
-                      wakes: 0,
+                : withDeployWatchOptions(
+                    withUntil(
+                      existing.watch ?? {
+                        startedAt,
+                        headSha: null,
+                        failedChecks: [],
+                        passed: false,
+                        passedChecks: [],
+                        conflicting: false,
+                        // Watching again must not repeat check or conflict news the last watch told.
+                        ...(existing.endedWatch && {
+                          headSha: existing.endedWatch.headSha,
+                          failedChecks: existing.endedWatch.failedChecks,
+                          passed: existing.endedWatch.passed,
+                          passedChecks: existing.endedWatch.passedChecks,
+                          conflicting: existing.endedWatch.conflicting,
+                          rebaseRequired: existing.endedWatch.rebaseRequired,
+                        }),
+                        awaitingBaseline: existing.endedWatch
+                          ? existing.endedWatch.awaitingBaseline
+                          : "all",
+                        ...(existing.endedWatch?.owedChecks !== undefined && {
+                          owedChecks: existing.endedWatch.owedChecks,
+                        }),
+                        ...(existing.endedWatch?.awaitingApproval !== undefined && {
+                          awaitingApproval: existing.endedWatch.awaitingApproval,
+                        }),
+                        ...(existing.endedWatch?.approvalAnnounced !== undefined && {
+                          approvalAnnounced: existing.endedWatch.approvalAnnounced,
+                        }),
+                        // CI pending with no failure yet at the start may fail before the first
+                        // read. A caller's fresh read beats the link's last sync; a finished-checks
+                        // answer kept from the last watch may be an older head's.
+                        ...((command.type === "thread.pull-request.watch" &&
+                        command.checksPending !== undefined
+                          ? command.checksPending
+                          : existing.snapshot?.checksState === "pending" ||
+                            existing.endedWatch?.checksPending === true) && {
+                          checksPending: true,
+                        }),
+                        ...(existing.endedWatch?.checksAwaitedSince !== undefined && {
+                          checksAwaitedSince: existing.endedWatch.checksAwaitedSince,
+                        }),
+                        remarksThrough: startedAt,
+                        remarkIds: [],
+                        wakes: 0,
+                      },
+                      command.until,
+                    ),
+                    {
+                      deployTargets: command.deployTargets,
+                      mergeCommitSha: command.mergeCommitSha,
+                      mergedBaseBranch: command.mergedBaseBranch,
                     },
-                    command.until,
-                  );
+                  ); // microcode
           if (watch === existing.watch && links === linked) return thread;
           const final =
             command.type === "thread.pull-request-watch.sync" && watch === undefined

@@ -1,5 +1,8 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import type { ThreadPullRequestLink } from "@t3tools/contracts";
+import {
+  hasPendingDeployTargets, // microcode
+  type ThreadPullRequestLink,
+} from "@t3tools/contracts";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
 import {
@@ -81,7 +84,8 @@ export const LinkedPullRequestRow = memo(function LinkedPullRequestRow(props: {
           messages,
         )
       : null;
-  const watching = open && link.watch !== undefined;
+  // microcode: keep watch indicator visible on merged PRs waiting on deploy targets
+  const watching = link.watch !== undefined && (open || hasPendingDeployTargets(link.watch));
   const additions = snapshot?.additions ?? 0;
   const deletions = snapshot?.deletions ?? 0;
   const term = changeRequestTermKind(

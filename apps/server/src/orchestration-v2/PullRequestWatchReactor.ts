@@ -1,9 +1,12 @@
 import {
   CommandId,
+  hasPendingDeployTargets, // microcode
   isOrchestrationV2WorkActive,
   MessageId,
   type OrchestrationV2Notification,
   type PullRequestComment,
+  type PullRequestDeployTargetCheckResult, // microcode
+  type PullRequestDeployTargetSpec, // microcode
   type PullRequestDetail,
   type PullRequestRef,
   type PullRequestThreadCommentsResult,
@@ -26,6 +29,7 @@ import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as DateTime from "effect/DateTime"; // microcode
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as FiberMap from "effect/FiberMap";
@@ -50,6 +54,13 @@ import * as VcsProcess from "../vcs/VcsProcess.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import { isTerminalRunStatus } from "./ThreadManagementService.ts";
+import {
+  deploySpecLookupKey,
+  deployTargetsSignature,
+  deployTargetsSpecSignature,
+  evaluateDeployTargetResults,
+  pullRequestDeployWakeMessage,
+} from "../fork/pullRequestDeployWatch.ts"; // microcode
 import {
   combinePullRequestWatchWakes,
   evaluatePullRequestWatch,
@@ -172,6 +183,7 @@ const watchKey = ({ thread, watch }: WatchTarget) => `${thread.id} ${watch.start
 type WatchEndReason =
   | "merged"
   | "closed"
+  | "deployed" // microcode
   | "unreadable"
   | "comment-limit"
   | "settled"
@@ -184,6 +196,7 @@ interface WatchLife {
   readonly pullRequest: string;
   readonly startedAt: number;
   readonly headSha: string | null;
+  readonly deploySpecSignature: string; // microcode
   readonly pushedAt: number;
   readonly longestQuietMs: number;
   readonly wakes: number;
@@ -229,10 +242,14 @@ function planRead(
   // Nothing on the host changes when the no-checks deadline passes, or when a push to another
   // branch clears a watch's answer, so either alone prompts a read.
   const checksDue = group.targets.some(
-    ({ watch }) =>
+    ({ link, watch }) =>
       watch.checksPending === undefined ||
       (watch.checksAwaitedSince != null &&
-        now - Date.parse(watch.checksAwaitedSince) >= PULL_REQUEST_WATCH_NO_CHECKS_MS),
+        now - Date.parse(watch.checksAwaitedSince) >= PULL_REQUEST_WATCH_NO_CHECKS_MS) ||
+      // microcode: a merged deploy watch still missing mergeCommitSha needs a detail read.
+      (hasPendingDeployTargets(watch) &&
+        watch.mergeCommitSha == null &&
+        link.snapshot?.state === "merged"),
   );
   if (fingerprint === null) {
     const read =
@@ -281,7 +298,11 @@ function watchesEqual(left: ThreadPullRequestWatch, right: ThreadPullRequestWatc
     left.awaitingBaseline === right.awaitingBaseline &&
     left.checksAwaitedSince === right.checksAwaitedSince &&
     left.checksPending === right.checksPending &&
-    left.until === right.until
+    left.until === right.until &&
+    // microcode: compare deploy watch fields
+    deployTargetsSignature(left.deployTargets) === deployTargetsSignature(right.deployTargets) &&
+    (left.mergeCommitSha ?? null) === (right.mergeCommitSha ?? null) &&
+    left.mergedBaseBranch === right.mergedBaseBranch
   );
 }
 
@@ -306,6 +327,7 @@ export class PullRequestWatchSource extends Context.Service<
     | "invalidate"
     | "changes"
     | "withSharedProjectReads"
+    | "checkDeployTarget" // microcode
   >
 >()("t3/orchestration-v2/PullRequestWatchReactor/PullRequestWatchSource") {}
 
@@ -321,13 +343,22 @@ export const makeWithSource = Effect.fn("PullRequestWatchReactor.makeWithSource"
 
   const lifeOf = (target: WatchTarget): WatchLife => {
     const existing = lives.get(lifeKey(target));
-    if (existing !== undefined) return existing;
+    const deploySpecSignature = deployTargetsSpecSignature(target.watch.deployTargets); // microcode
+    if (existing !== undefined) {
+      if (existing.deploySpecSignature !== deploySpecSignature) {
+        const updated = { ...existing, deploySpecSignature };
+        lives.set(lifeKey(target), updated);
+        return updated;
+      }
+      return existing;
+    }
     const startedAt = Date.parse(target.watch.startedAt);
     const life: WatchLife = {
       threadId: target.thread.id,
       pullRequest: threadPullRequestKeyOf(target.link),
       startedAt,
       headSha: target.watch.headSha,
+      deploySpecSignature, // microcode
       pushedAt: startedAt,
       longestQuietMs: 0,
       wakes: 0,
@@ -366,6 +397,7 @@ export const makeWithSource = Effect.fn("PullRequestWatchReactor.makeWithSource"
     Effect.suspend(() => reportEnd(lifeKey(target), lifeOf(target), reason));
 
   const readFailures = new Map<string, number>();
+  const deployFailures = new Map<string, number>(); // microcode: consecutive permanent deploy-check failures
   /** The last sweep's groups, whose pull requests get host change feeds. */
   let currentGroups: ReadonlyArray<WatchGroup> = [];
   // A pass reads watches and records new ones, so passes must not overlap.
@@ -667,13 +699,197 @@ export const makeWithSource = Effect.fn("PullRequestWatchReactor.makeWithSource"
 
   // A merged PR's watch holds its thread from settling, so it must not wait out the host.
   const endMergedSnapshots = (group: WatchGroup) => {
-    const merged = group.targets.filter((target) => target.link.snapshot?.state === "merged");
+    const merged = group.targets.filter(
+      (target) =>
+        target.link.snapshot?.state === "merged" && !hasPendingDeployTargets(target.watch), // microcode
+    );
     return eachTarget({ ...group, targets: merged }, (target) =>
       target.link.snapshot ? finished(group.key, target, target.link.snapshot) : Effect.void,
     ).pipe(
       Effect.as({ ...group, targets: group.targets.filter((target) => !merged.includes(target)) }),
     );
   };
+
+  // microcode: post-merge deploy target evaluation shared by the merge transition and deploy sweeps.
+  const giveUpDeploy = (
+    target: WatchTarget,
+    targetName: string,
+    cause: Cause.Cause<PullRequestService.PullRequestError>,
+  ) => {
+    const error = Option.getOrUndefined(Cause.findErrorOption(cause));
+    const unsupported =
+      error?._tag === "PullRequestUnavailableError" && error.reason === "provider-unsupported";
+    const unusable =
+      error?._tag === "PullRequestUnavailableError" && !unsupported ? error.message : null;
+    return record(target, null, {
+      text: unsupported
+        ? `T3 Code stopped watching deploy target "${targetName}" for pull request #${target.link.number} (${target.link.url}) because this host does not support post-merge deploy watching.`
+        : unusable !== null
+          ? `T3 Code stopped watching deploy target "${targetName}" for pull request #${target.link.number} (${target.link.url}) because the T3 Code server cannot use the host: ${unusable}`
+          : `T3 Code stopped watching deploy target "${targetName}" for pull request #${target.link.number} (${target.link.url}) because reading it from the host failed ${READ_FAILURE_LIMIT} times in a row. Check the target name/workflow/tag configuration and verify deployment status yourself.`,
+      notification: {
+        source: { kind: "monitor" },
+        outcome: "failed",
+        summary: `#${target.link.number}: stopped watching deploy (${targetName}), ${unsupported ? "unsupported host" : unusable !== null ? "host not set up on the server" : "could not read target"}`,
+      },
+    }).pipe(
+      Effect.tap(() => woke(target)),
+      Effect.catch(() => record(target, null)),
+      Effect.tap(() => ended(target, "unreadable")),
+    );
+  };
+
+  const evaluateDeployTargets = Effect.fn("PullRequestWatchReactor.evaluateDeployTargets")(
+    function* (
+      groupKey: string,
+      reference: PullRequestRef,
+      entries: ReadonlyArray<{
+        readonly target: WatchTarget;
+        readonly watch: ThreadPullRequestWatch;
+        readonly mergeCommitSha: string;
+        readonly baseBranch: string;
+      }>,
+      now: number,
+    ) {
+      interface PendingSpec {
+        readonly key: string;
+        readonly mergeCommitSha: string;
+        readonly baseBranch: string;
+        readonly spec: PullRequestDeployTargetSpec;
+        readonly members: Array<{ readonly target: WatchTarget; readonly name: string }>;
+      }
+      const specs = new Map<string, PendingSpec>();
+      for (const entry of entries) {
+        for (const item of entry.watch.deployTargets ?? []) {
+          if (item.reachedAt !== undefined) continue;
+          const specKey = deploySpecLookupKey(entry.mergeCommitSha, entry.baseBranch, item.spec);
+          const existing = specs.get(specKey);
+          if (existing !== undefined) {
+            existing.members.push({ target: entry.target, name: item.name });
+          } else {
+            specs.set(specKey, {
+              key: specKey,
+              mergeCommitSha: entry.mergeCommitSha,
+              baseBranch: entry.baseBranch,
+              spec: item.spec,
+              members: [{ target: entry.target, name: item.name }],
+            });
+          }
+        }
+      }
+      const resultsBySpec = new Map<string, PullRequestDeployTargetCheckResult>();
+      const abortedTargets = new Set<WatchTarget>();
+      for (const pendingSpec of specs.values()) {
+        const failureKey = `${groupKey}\0${pendingSpec.key}`;
+        const read = yield* Effect.exit(
+          pullRequests.checkDeployTarget({
+            ...reference,
+            mergeCommitSha: pendingSpec.mergeCommitSha,
+            baseBranch: pendingSpec.baseBranch,
+            target: pendingSpec.spec,
+          }),
+        );
+        if (Exit.isFailure(read)) {
+          if (Cause.hasInterruptsOnly(read.cause)) {
+            return yield* Effect.failCause(read.cause);
+          }
+          const error = Option.getOrUndefined(Cause.findErrorOption(read.cause));
+          const reason = providerFailureReason(read.cause);
+          if (reason === "rate-limited") continue;
+          if (reason === "failed") {
+            deployFailures.delete(failureKey);
+            yield* logFailure("pull request deploy target check failed transiently", {
+              pullRequest: groupKey,
+              target: pendingSpec.members[0]?.name,
+            })(read.cause);
+            continue;
+          }
+          const unsupported =
+            error?._tag === "PullRequestUnavailableError" &&
+            error.reason === "provider-unsupported";
+          const failures = unsupported
+            ? READ_FAILURE_LIMIT
+            : (deployFailures.get(failureKey) ?? 0) + 1;
+          deployFailures.set(failureKey, failures);
+          yield* logFailure("pull request deploy target check failed", {
+            pullRequest: groupKey,
+            target: pendingSpec.members[0]?.name,
+            failures,
+          })(read.cause);
+          if (failures >= READ_FAILURE_LIMIT) {
+            const gaveUp = yield* Effect.forEach(pendingSpec.members, ({ target, name }) => {
+              if (abortedTargets.has(target)) return Effect.succeed(true);
+              abortedTargets.add(target);
+              return giveUpDeploy(target, name, read.cause).pipe(
+                Effect.as(true),
+                Effect.catchCause((cause) =>
+                  logFailure("pull request deploy watch give-up failed", {
+                    threadId: target.thread.id,
+                    pullRequest: groupKey,
+                  })(cause).pipe(Effect.as(false)),
+                ),
+              );
+            });
+            if (gaveUp.every(Boolean)) deployFailures.delete(failureKey);
+          }
+          continue;
+        }
+        deployFailures.delete(failureKey);
+        resultsBySpec.set(pendingSpec.key, read.value);
+      }
+
+      const nowIso = DateTime.formatIso(DateTime.makeUnsafe(now));
+      yield* Effect.forEach(
+        entries,
+        (entry) => {
+          if (abortedTargets.has(entry.target)) return Effect.void;
+          const life = lifeOf(entry.target);
+          lives.set(lifeKey(entry.target), { ...life, reads: life.reads + 1 });
+          const resultsByName = new Map<string, PullRequestDeployTargetCheckResult>();
+          for (const item of entry.watch.deployTargets ?? []) {
+            if (item.reachedAt !== undefined) continue;
+            const specKey = deploySpecLookupKey(entry.mergeCommitSha, entry.baseBranch, item.spec);
+            const result = resultsBySpec.get(specKey);
+            if (result !== undefined) resultsByName.set(item.name, result);
+          }
+          const report = evaluateDeployTargetResults(entry.watch, resultsByName, nowIso);
+          if (report.newlyReached.length > 0) {
+            const wake = pullRequestDeployWakeMessage({
+              number: entry.target.link.number,
+              url: entry.target.link.url,
+              mergeCommitSha: entry.mergeCommitSha,
+              baseBranch: entry.baseBranch,
+              newlyReached: report.newlyReached,
+              remaining: report.remaining,
+            });
+            return hold(
+              report.allReached
+                ? {
+                    groupKey,
+                    target: entry.target,
+                    next: null,
+                    endedWatch: report.next,
+                    wake,
+                    reason: "deployed",
+                  }
+                : { groupKey, target: entry.target, next: report.next, wake },
+            );
+          }
+          return watchesEqual(report.next, entry.target.watch)
+            ? Effect.void
+            : record(entry.target, report.next).pipe(
+                Effect.catchCause(
+                  logFailure("pull request deploy watch update failed", {
+                    threadId: entry.target.thread.id,
+                    pullRequest: groupKey,
+                  }),
+                ),
+              );
+        },
+        { discard: true },
+      );
+    },
+  );
 
   const referenceOf = (group: WatchGroup) => {
     const first = group.targets[0]!;
@@ -768,7 +984,37 @@ export const makeWithSource = Effect.fn("PullRequestWatchReactor.makeWithSource"
     }
     if (detail.state !== "open") {
       lastReads.delete(group.key);
-      return yield* eachTarget(group, (target) => finished(group.key, target, detail));
+      if (detail.state === "closed") {
+        return yield* eachTarget(group, (target) => finished(group.key, target, detail));
+      }
+      // microcode: merged PRs with deploy targets continue into post-merge deploy watching.
+      const doneTargets = group.targets.filter((target) => !hasPendingDeployTargets(target.watch));
+      const deployTargets = group.targets.filter((target) => hasPendingDeployTargets(target.watch));
+      if (doneTargets.length > 0) {
+        yield* eachTarget({ ...group, targets: doneTargets }, (target) =>
+          finished(group.key, target, detail),
+        );
+      }
+      if (deployTargets.length === 0) return;
+      const mergeCommitSha = detail.mergeCommitSha;
+      if (mergeCommitSha === undefined) {
+        // GitHub can briefly omit mergeCommit immediately after merge; reread fresh next sweep.
+        yield* pullRequests.invalidate({ reference });
+        return;
+      }
+      const deployEntries = deployTargets.map((target) => ({
+        target,
+        watch: {
+          ...target.watch,
+          checksPending: false,
+          checksAwaitedSince: null,
+          mergeCommitSha,
+          mergedBaseBranch: detail.baseBranch,
+        } satisfies ThreadPullRequestWatch,
+        mergeCommitSha,
+        baseBranch: detail.baseBranch,
+      }));
+      return yield* evaluateDeployTargets(group.key, reference, deployEntries, now);
     }
 
     // A failed comments read leaves remarks incomplete, so the next pass reads them again;
@@ -998,10 +1244,28 @@ export const makeWithSource = Effect.fn("PullRequestWatchReactor.makeWithSource"
       targets: members,
       fingerprint: [...new Set(members.map(snapshotFingerprint))].toSorted().join("\n"),
     }));
+    // microcode: post-merge watches with a known merge SHA poll deploy markers directly,
+    // without spending open-PR fingerprint/detail/activity requests or host change feeds.
+    const deployGroups: Array<WatchGroup> = [];
+    const prGroups: Array<WatchGroup> = [];
+    for (const group of groups) {
+      const deployReady = group.targets.filter(
+        ({ watch }) => hasPendingDeployTargets(watch) && watch.mergeCommitSha != null,
+      );
+      const prMembers = group.targets.filter(
+        ({ watch }) => !(hasPendingDeployTargets(watch) && watch.mergeCommitSha != null),
+      );
+      if (deployReady.length > 0) deployGroups.push({ ...group, targets: deployReady });
+      if (prMembers.length > 0) prGroups.push({ ...group, targets: prMembers });
+    }
     if (trigger === "sweep") {
-      currentGroups = groups;
+      currentGroups = prGroups;
       for (const cache of [readFailures, lastReads, threadTails]) {
         for (const key of cache.keys()) if (!byPullRequest.has(key)) cache.delete(key);
+      }
+      for (const failureKey of deployFailures.keys()) {
+        const groupKey = failureKey.split("\0", 1)[0]!;
+        if (!byPullRequest.has(groupKey)) deployFailures.delete(failureKey);
       }
     }
     yield* Effect.forEach(
@@ -1020,7 +1284,7 @@ export const makeWithSource = Effect.fn("PullRequestWatchReactor.makeWithSource"
     );
     if (trigger === "checks") {
       yield* Effect.forEach(
-        groups,
+        prGroups,
         (group) =>
           pollChecks(group).pipe(
             Effect.catchCause(
@@ -1034,40 +1298,73 @@ export const makeWithSource = Effect.fn("PullRequestWatchReactor.makeWithSource"
     // Every fingerprint is asked for at once so the host can batch them, and each group reads
     // as soon as its own answer lands rather than waiting on the slowest host.
     const reads = yield* Semaphore.make(GROUP_READS);
-    yield* Effect.forEach(
-      groups,
-      (group) =>
-        // The host just reported a change, so a cached fingerprint may predate it.
-        (trigger === "sweep"
-          ? Effect.void
-          : pullRequests.invalidate({ reference: referenceOf(group) })
-        ).pipe(
-          Effect.andThen(fingerprintOf(group)),
-          Effect.tap((fingerprint) => {
-            const last = lastReads.get(group.key);
-            // Open pull request views refresh only when the host state moved.
-            return trigger !== "sweep" &&
-              fingerprint !== null &&
-              fingerprint !== "paused" &&
-              (last === undefined ||
-                last.status !== fingerprint.status ||
-                last.remarks !== fingerprint.remarks)
-              ? pullRequests.invalidate({ reference: referenceOf(group) }, { notifyReaders: true })
-              : Effect.void;
-          }),
-          Effect.flatMap((fingerprint) =>
-            fingerprint === "paused"
-              ? endMergedSnapshots(group).pipe(Effect.asVoid)
-              : reads.withPermit(
-                  readGroup(group, fingerprint).pipe(
-                    Effect.catchCause(
-                      logFailure("pull request watch check failed", { pullRequest: group.key }),
+    const now = yield* Clock.currentTimeMillis; // microcode
+    yield* Effect.all(
+      [
+        Effect.forEach(
+          prGroups,
+          (group) =>
+            // The host just reported a change, so a cached fingerprint may predate it.
+            (trigger === "sweep"
+              ? Effect.void
+              : pullRequests.invalidate({ reference: referenceOf(group) })
+            ).pipe(
+              Effect.andThen(fingerprintOf(group)),
+              Effect.tap((fingerprint) => {
+                const last = lastReads.get(group.key);
+                // Open pull request views refresh only when the host state moved.
+                return trigger !== "sweep" &&
+                  fingerprint !== null &&
+                  fingerprint !== "paused" &&
+                  (last === undefined ||
+                    last.status !== fingerprint.status ||
+                    last.remarks !== fingerprint.remarks)
+                  ? pullRequests.invalidate(
+                      { reference: referenceOf(group) },
+                      { notifyReaders: true },
+                    )
+                  : Effect.void;
+              }),
+              Effect.flatMap((fingerprint) =>
+                fingerprint === "paused"
+                  ? endMergedSnapshots(group).pipe(Effect.asVoid)
+                  : reads.withPermit(
+                      readGroup(group, fingerprint).pipe(
+                        Effect.catchCause(
+                          logFailure("pull request watch check failed", { pullRequest: group.key }),
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-          ),
+              ),
+            ),
+          { concurrency: "unbounded", discard: true },
         ),
-      { concurrency: "unbounded", discard: true },
+        // microcode: poll post-merge deploy targets on sweep and immediately on start/update.
+        Effect.forEach(
+          deployGroups,
+          (group) =>
+            reads.withPermit(
+              evaluateDeployTargets(
+                group.key,
+                referenceOf(group),
+                group.targets.map((target) => ({
+                  target,
+                  watch: target.watch,
+                  mergeCommitSha: target.watch.mergeCommitSha!,
+                  baseBranch:
+                    target.watch.mergedBaseBranch ?? target.link.snapshot?.baseBranch ?? "main",
+                })),
+                now,
+              ).pipe(
+                Effect.catchCause(
+                  logFailure("pull request deploy watch check failed", { pullRequest: group.key }),
+                ),
+              ),
+            ),
+          { concurrency: "unbounded", discard: true },
+        ),
+      ],
+      { concurrency: 2, discard: true },
     );
     yield* sendHeld;
   }, runPass);
@@ -1206,12 +1503,20 @@ export const makeWithSource = Effect.fn("PullRequestWatchReactor.makeWithSource"
     yield* forkParked(
       Stream.runForEach(engine.streamDomainEvents, (event) => {
         if (event.type !== "thread.pull-request-synced") return Effect.void;
-        const unread = visibleThreadPullRequests(event.payload.pullRequests ?? []).flatMap((link) =>
-          link.watch === undefined ||
-          (lives.has(lifeKeyOf(event.threadId, link, link.watch)) &&
-            link.watch.checksPending !== undefined)
-            ? []
-            : [threadPullRequestKeyOf(link)],
+        const unread = visibleThreadPullRequests(event.payload.pullRequests ?? []).flatMap(
+          (link) => {
+            if (link.watch === undefined) return [];
+            const existingLife = lives.get(lifeKeyOf(event.threadId, link, link.watch));
+            const deployChanged =
+              existingLife !== undefined &&
+              existingLife.deploySpecSignature !==
+                deployTargetsSpecSignature(link.watch.deployTargets); // microcode
+            return existingLife !== undefined &&
+              link.watch.checksPending !== undefined &&
+              !deployChanged
+              ? []
+              : [threadPullRequestKeyOf(link)];
+          },
         );
         return Effect.forEach(new Set(unread), readOnChange, { discard: true });
       }).pipe(Effect.catchCause(logFailure("pull request watch event stream failed", {}))),

@@ -16,6 +16,7 @@ import "~/index.css";
 
 const state = vi.hoisted(() => ({
   title: "Test PR",
+  prState: "open" as "open" | "merged" | "closed", // microcode
   issuesSupported: false,
   isDraft: false,
   headSha: "shown-head",
@@ -59,7 +60,7 @@ const queryData = () => ({
   url: "https://github.com/owner/repo/pull/1",
   number: 1,
   title: state.title,
-  state: "open",
+  state: state.prState, // microcode
   isDraft: state.isDraft,
   headSha: state.headSha,
   mergeability: "mergeable",
@@ -234,6 +235,7 @@ async function setup() {
 
   state.issuesSupported = false;
   state.title = "Test PR";
+  state.prState = "open"; // microcode
   state.headSha = "shown-head";
   state.isDraft = false;
   state.status = "success";
@@ -344,4 +346,30 @@ it("lays a right-to-left title out right to left in the row's card, so a long on
   const box = element.getBoundingClientRect();
   expect(word.left).toBeGreaterThanOrEqual(box.left - 0.5);
   expect(word.right).toBeLessThanOrEqual(box.right + 0.5);
+});
+
+// microcode: merged PRs watching post-merge deploy targets must keep Stop watching accessible.
+it("keeps Stop watching available on a merged PR with pending deploy targets", async () => {
+  await using screen = await setup();
+  state.prState = "merged";
+  const onStopWatching = vi.fn();
+  await act(async () => {
+    await screen.rerender(
+      <ThreadDetailsPrRow
+        environmentId={EnvironmentId.make("environment")}
+        pr={null}
+        number={1}
+        status={null}
+        project={repositoryProject}
+        label="#1"
+        onOpen={vi.fn()}
+        onStopWatching={onStopWatching}
+        watchingDeployTargets={["staging", "prod"]}
+      />,
+    );
+  });
+  const stopButton = screen.getByRole("button", { name: "Stop watching #1" });
+  await expect.element(stopButton).toBeVisible();
+  await userEvent.click(stopButton);
+  expect(onStopWatching).toHaveBeenCalledOnce();
 });

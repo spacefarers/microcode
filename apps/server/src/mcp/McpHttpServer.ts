@@ -48,6 +48,7 @@ import * as ThreadManagementService from "../orchestration-v2/ThreadManagementSe
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";
 import * as PullRequestWatchService from "../pullRequest/PullRequestWatchService.ts";
+import * as T3ProjectFileLoader from "../project/T3ProjectFileLoader.ts"; // microcode
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as AnalyticsService from "../telemetry/AnalyticsService.ts";
 import {
@@ -1694,7 +1695,9 @@ export const layerAttachmentToolkit = servedToolkitRegistration(
 export const layerPullRequestsToolkit = servedToolkitRegistration(
   PullRequestsToolkit,
   PullRequestsHandlers.layer,
-).pipe(Layer.provide(PullRequestWatchService.layer));
+).pipe(
+  Layer.provide(PullRequestWatchService.layer.pipe(Layer.provide(T3ProjectFileLoader.layer))), // microcode
+);
 
 const layerIssuesToolkit = servedToolkitRegistration(IssuesToolkit, IssuesHandlers.layer);
 

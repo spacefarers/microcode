@@ -37,6 +37,8 @@ import type {
   PullRequestLabelCandidateList,
   PullRequestState,
   PullRequestPreview,
+  PullRequestDeployTargetCheckResult, // microcode
+  PullRequestDeployTargetSpec, // microcode
   PullRequestUpdateMethod,
   PullRequestViewerPermissions,
   PullRequestVisibility,
@@ -776,4 +778,13 @@ export interface PullRequestProviderApi {
       readonly resolved: boolean;
     },
   ) => Effect.Effect<void, PullRequestProviderError>;
+
+  /** microcode: Checks whether a post-merge deploy target marker contains the merge commit by ancestry. */
+  readonly checkDeployTarget?: (
+    input: ProviderRepositoryRef & {
+      readonly mergeCommitSha: string;
+      readonly baseBranch: string;
+      readonly target: PullRequestDeployTargetSpec;
+    },
+  ) => Effect.Effect<PullRequestDeployTargetCheckResult, PullRequestProviderError>;
 }

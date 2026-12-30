@@ -3,6 +3,10 @@ import * as SchemaTransformation from "effect/SchemaTransformation";
 
 import { ThreadEnvMode, WorktreeSubmodules } from "./environment.ts";
 import { ProjectScriptIcon } from "./project.ts";
+import {
+  PullRequestDeployTargetName,
+  PullRequestDeployTargetSpec,
+} from "./pullRequestDeployWatch.ts"; // microcode
 import type { ProjectScopedServerSettingKey, ServerSettings } from "./settings.ts";
 // microcode: contracts cannot depend on @t3tools/shared; both modules import nothing else.
 import { PUBLIC_APP_ORIGIN } from "../../shared/src/productIdentity.ts";
@@ -152,6 +156,13 @@ export const T3ProjectFile = Schema.Struct({
         description: "Project scripts shared with everyone who opens this repository in T3 Code.",
       })
       .check(Schema.isMaxLength(T3_PROJECT_FILE_MAX_SCRIPTS)),
+  ),
+  // microcode: named post-merge deployment markers for watch_pull_request
+  deployTargets: Schema.optionalKey(
+    Schema.Record(PullRequestDeployTargetName, PullRequestDeployTargetSpec).annotate({
+      description:
+        'Named post-merge deployment markers (e.g. "staging", "prod") checked by commit ancestry after a pull request merges.',
+    }),
   ),
 }).annotate({
   title: "T3 project file",

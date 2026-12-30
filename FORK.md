@@ -427,6 +427,9 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/mobile/modules/t3-native-controls/ios/T3ScrollEdgeBleedView.swift`                                                                                   | M      | Clear `contentScrollView` on detach before Fabric recycles scroll views across iOS screens |
 | `apps/mobile/src/fork/ThreadInstructionsSheet.tsx`                                                                                                         | A      | Mobile sheet to view, edit, or clear any thread's standing custom instructions             |
 | `apps/mobile/src/fork/WokeUpRow.tsx`                                                                                                                       | A      | Compact single-line wake divider on mobile with tap-to-expand full wake note               |
+| `apps/mobile/src/features/threads/LinkedPullRequestList.tsx`                                                                                               | M      | Shows watch badge on merged PRs with pending post-merge deploy targets                     |
+| `apps/mobile/src/features/threads/ThreadBackgroundWorkSheet.tsx`                                                                                           | M      | Shows pending post-merge deploy targets on watched merged PR rows                          |
+| `apps/mobile/src/features/threads/useLinkedPullRequestActions.ts`                                                                                          | M      | Keeps Stop watching action available on merged PRs with active deploy watches              |
 
 ### Server
 
@@ -465,105 +468,121 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/server/src/orchestration-v2/ThreadLaunchService.ts`        | M      | Threads `customInstructions` and `notifySenderOnCompletion` through `t3_thread_launch`                                                       |
 | `apps/server/src/fork/wakeMemory.ts`                             | A      | Remembers what an agent knows of its wake, and the schedule of one that fired                                                                |
 | `apps/server/src/orchestration-v2/ProviderTurnStartService.ts`   | M      | Tells a starting turn about the wake its agent may not know                                                                                  |
+| `apps/server/src/fork/pullRequestDeployWatch.ts`                 | A      | Resolves t3.json and inline deploy targets, evaluates milestones, and formats deploy wake messages                                           |
+| `apps/server/src/mcp/toolkits/pullRequests/handlers.ts`          | M      | Forwards deployTargets on watch_pull_request to PullRequestWatchService                                                                      |
+| `apps/server/src/mcp/toolkits/pullRequests/tools.ts`             | M      | Adds deployTargets and extended until modes to watch_pull_request tool schema and description                                                |
+| `apps/server/src/orchestration-v2/PullRequestWatchReactor.ts`    | M      | Continues watching merged PRs across deploy target milestones and auto-unwatches when all targets land                                       |
+| `apps/server/src/orchestration-v2/RestartBackgroundNote.ts`      | M      | Keeps Stop notice for merged PRs whose stopped watch still had pending deploy targets                                                        |
+| `apps/server/src/orchestration-v2/pullRequestWatch.ts`           | M      | Supports all-checks and failure-or-merged watch modes, skipped/neutral counts, and failure-before-cancelled ordering                         |
+| `apps/server/src/pullRequest/PullRequestWatchService.ts`         | M      | Validates t3.json/inline deploy targets, verifies provider support, and allows watching already-merged PRs for deploy                        |
+| `apps/server/testkit/PullRequestFixtures.ts`                     | M      | Adds supportsDeployTargets and checkDeployTarget stubs to the PullRequestService test fixture                                                |
 
 ### Web
 
-| Path                                                             | Change | Reason                                                                                         |
-| ---------------------------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------- |
-| `apps/web/src/components/Sidebar.logic.ts`                       | M      | New thread reuses the current or last-used project instead of opening the picker               |
-| `apps/web/src/components/clerk/MobileClientsUserProfilePage.tsx` | M      | Hide the Live Activities status badge on iOS devices while keeping push and Android            |
-| `apps/web/src/shortcuts/chatRouteCommands.ts`                    | M      | New thread reuses the current or last-used project, including from the desktop menu            |
-| `apps/web/src/components/chat/ChatComposer.tsx`                  | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands |
-| `apps/web/src/components/settings/VoiceSettingsPanel.tsx`        | M      | Streaming switch for OpenAI, and the live words switch (upstream branch)                       |
-| `apps/web/src/index.css`                                         | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands |
-| `apps/web/src/speech/browserVoiceInput.ts`                       | M      | Streams OpenAI dictation; reports the locale for live words (upstream branch)                  |
-| `apps/web/src/speech/useEnvironmentSpeechInput.ts`               | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands |
-| `apps/web/src/speech/voiceInputSession.ts`                       | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands |
-| `apps/web/src/components/chat/ChatHeader.tsx`                    | M      | Starts a voice call from the header of a thread or draft                                       |
-| `apps/web/src/fork/fnDictation.ts`                               | A      | macOS focused Fn (Globe) dictation shortcut handler and chord guard                            |
-| `apps/web/src/speech/useDictationShortcut.ts`                    | M      | Connects macOS focused Fn dictation events and shortcut label                                  |
-| `apps/web/src/components/chat/ComposerSurface.tsx`               | M      | Start point of the sent-message motion                                                         |
-| `apps/web/src/components/chat/TimelineUserMessageRow.tsx`        | M      | Sent-message motion's end point; media-only bubbles get no border; a wake reads as a line      |
-| `apps/web/src/components/chat/sendFlight.ts`                     | A      | Moves sent text from the composer into its bubble                                              |
-| `apps/web/src/components/chat/useComposerSend.ts`                | M      | Starts the sent-message motion                                                                 |
-| `apps/web/src/speech/browserPcmCapture.ts`                       | M      | Records from the microphone warmCapture.ts opened                                              |
-| `apps/web/src/themePalette.ts`                                   | M      | Colors for the sent-message motion                                                             |
-| `apps/web/src/components/chat/ThreadNow.tsx`                     | M      | Exports its line for the wake line                                                             |
-| `apps/web/src/fork/useThreadWake.tsx`                            | A      | The line at the end of a thread that says what its sleeping agent waits for                    |
-| `apps/web/src/fork/warmCapture.ts`                               | A      | Opens the microphone and audio engine on the Fn press, and closes them if it was a shortcut    |
-| `apps/web/src/components/chat/ThreadAutomationsPanel.tsx`        | M      | Leaves out wakes, which the end of the thread shows                                            |
-| `apps/web/src/components/sidebar/useUpdateEverything.ts`         | M      | A web page served by an outdated server also looks up the newest release                       |
-| `apps/web/src/fork/middleClickDictation.ts`                      | A      | The middle mouse button works like Fn for dictation                                            |
-| `apps/web/src/routes/__root.tsx`                                 | M      | Mounts the Bot instructions dialog                                                             |
-| `apps/web/src/components/Sidebar.drag.ts`                        | M      | Drags account for the Working section at the top                                               |
-| `apps/web/src/components/sidebar/SidebarListMarkers.tsx`         | M      | Rule between Working and the threads below it                                                  |
-| `apps/web/src/fork/ThreadActivityRing.tsx`                       | A      | Moving ring for working and waiting threads                                                    |
-| `apps/web/src/fork/threadActivityRing.css`                       | A      | Stepped keyframes for ThreadActivityRing.tsx                                                   |
-| `apps/web/src/components/pullRequest/PullRequestActionsMenu.tsx` | M      | "Merge, bypassing rules…" item                                                                 |
-| `apps/web/src/components/pullRequest/PullRequestDetailPanel.tsx` | M      | Offers and sends the bypass-rules merge                                                        |
-| `apps/web/src/components/pullRequest/PullRequestSummaryTab.tsx`  | M      | Checks section uses PullRequestChecksList                                                      |
-| `apps/web/src/fork/PullRequestChecksList.tsx`                    | A      | GitHub-style checks: counted, grouped by state, timing, required, log and re-run               |
-| `apps/web/src/fork/pullRequestBypassMerge.ts`                    | A      | When to offer an admin merge past branch rules, and its confirmation                           |
-| `apps/web/src/components/CommandPalette.tsx`                     | M      | Offers bot creation and visibility settings alongside normal new-thread actions                |
-| `apps/web/src/fork/testflightUrl.ts`                             | A      | The TestFlight link without imports, so branding.ts does not load the connection code          |
-| `apps/web/src/components/chat/QueuedRunsControl.tsx`             | M      | A queued wake reads as a wake; no link to scheduled tasks                                      |
-| `apps/web/src/components/chat/ThreadDetailsPanel.tsx`            | M      | Remove the workspace panel and its automation controls                                         |
-| `apps/web/src/components/chat/threadDetailsItems.ts`             | M      | Remove the workspace panel customization list                                                  |
-| `apps/web/src/fork/WokeUpRow.tsx`                                | A      | The line where an agent woke itself, with what it waited for                                   |
-| `apps/web/src/routes/_chat.settings.scheduled-tasks.tsx`         | M      | The Scheduled tasks page redirects to Threads settings                                         |
-| `apps/web/src/rightPanelStore.ts`                                | M      | Drops the replies panel that .30 to .32 saved                                                  |
-| `apps/web/src/session-logic.ts`                                  | M      | Messages carry their place and source to the timeline                                          |
-| `apps/web/src/types.ts`                                          | M      | Messages carry their place and source                                                          |
-| `apps/web/src/fork/SidebarAttentionRail.tsx`                     | A      | Collapsible Quiet Rail at the top of the sidebar showing only blocked or stalled threads       |
-| `apps/web/src/fork/ThreadInstructionsDialog.tsx`                 | A      | Dialog to view, edit, or clear any thread's standing custom instructions                       |
+| Path                                                              | Change | Reason                                                                                         |
+| ----------------------------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------- |
+| `apps/web/src/components/Sidebar.logic.ts`                        | M      | New thread reuses the current or last-used project instead of opening the picker               |
+| `apps/web/src/components/clerk/MobileClientsUserProfilePage.tsx`  | M      | Hide the Live Activities status badge on iOS devices while keeping push and Android            |
+| `apps/web/src/shortcuts/chatRouteCommands.ts`                     | M      | New thread reuses the current or last-used project, including from the desktop menu            |
+| `apps/web/src/components/chat/ChatComposer.tsx`                   | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands |
+| `apps/web/src/components/settings/VoiceSettingsPanel.tsx`         | M      | Streaming switch for OpenAI, and the live words switch (upstream branch)                       |
+| `apps/web/src/index.css`                                          | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands |
+| `apps/web/src/speech/browserVoiceInput.ts`                        | M      | Streams OpenAI dictation; reports the locale for live words (upstream branch)                  |
+| `apps/web/src/speech/useEnvironmentSpeechInput.ts`                | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands |
+| `apps/web/src/speech/voiceInputSession.ts`                        | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands |
+| `apps/web/src/components/chat/ChatHeader.tsx`                     | M      | Starts a voice call from the header of a thread or draft                                       |
+| `apps/web/src/fork/fnDictation.ts`                                | A      | macOS focused Fn (Globe) dictation shortcut handler and chord guard                            |
+| `apps/web/src/speech/useDictationShortcut.ts`                     | M      | Connects macOS focused Fn dictation events and shortcut label                                  |
+| `apps/web/src/components/chat/ComposerSurface.tsx`                | M      | Start point of the sent-message motion                                                         |
+| `apps/web/src/components/chat/TimelineUserMessageRow.tsx`         | M      | Sent-message motion's end point; media-only bubbles get no border; a wake reads as a line      |
+| `apps/web/src/components/chat/sendFlight.ts`                      | A      | Moves sent text from the composer into its bubble                                              |
+| `apps/web/src/components/chat/useComposerSend.ts`                 | M      | Starts the sent-message motion                                                                 |
+| `apps/web/src/speech/browserPcmCapture.ts`                        | M      | Records from the microphone warmCapture.ts opened                                              |
+| `apps/web/src/themePalette.ts`                                    | M      | Colors for the sent-message motion                                                             |
+| `apps/web/src/components/chat/ThreadNow.tsx`                      | M      | Exports its line for the wake line                                                             |
+| `apps/web/src/fork/useThreadWake.tsx`                             | A      | The line at the end of a thread that says what its sleeping agent waits for                    |
+| `apps/web/src/fork/warmCapture.ts`                                | A      | Opens the microphone and audio engine on the Fn press, and closes them if it was a shortcut    |
+| `apps/web/src/components/chat/ThreadAutomationsPanel.tsx`         | M      | Leaves out wakes, which the end of the thread shows                                            |
+| `apps/web/src/components/sidebar/useUpdateEverything.ts`          | M      | A web page served by an outdated server also looks up the newest release                       |
+| `apps/web/src/fork/middleClickDictation.ts`                       | A      | The middle mouse button works like Fn for dictation                                            |
+| `apps/web/src/routes/__root.tsx`                                  | M      | Mounts the Bot instructions dialog                                                             |
+| `apps/web/src/components/Sidebar.drag.ts`                         | M      | Drags account for the Working section at the top                                               |
+| `apps/web/src/components/sidebar/SidebarListMarkers.tsx`          | M      | Rule between Working and the threads below it                                                  |
+| `apps/web/src/fork/ThreadActivityRing.tsx`                        | A      | Moving ring for working and waiting threads                                                    |
+| `apps/web/src/fork/threadActivityRing.css`                        | A      | Stepped keyframes for ThreadActivityRing.tsx                                                   |
+| `apps/web/src/components/pullRequest/PullRequestActionsMenu.tsx`  | M      | "Merge, bypassing rules…" item                                                                 |
+| `apps/web/src/components/pullRequest/PullRequestDetailPanel.tsx`  | M      | Offers and sends the bypass-rules merge                                                        |
+| `apps/web/src/components/pullRequest/PullRequestSummaryTab.tsx`   | M      | Checks section uses PullRequestChecksList                                                      |
+| `apps/web/src/fork/PullRequestChecksList.tsx`                     | A      | GitHub-style checks: counted, grouped by state, timing, required, log and re-run               |
+| `apps/web/src/fork/pullRequestBypassMerge.ts`                     | A      | When to offer an admin merge past branch rules, and its confirmation                           |
+| `apps/web/src/components/CommandPalette.tsx`                      | M      | Offers bot creation and visibility settings alongside normal new-thread actions                |
+| `apps/web/src/fork/testflightUrl.ts`                              | A      | The TestFlight link without imports, so branding.ts does not load the connection code          |
+| `apps/web/src/components/chat/QueuedRunsControl.tsx`              | M      | A queued wake reads as a wake; no link to scheduled tasks                                      |
+| `apps/web/src/components/chat/ThreadDetailsPanel.tsx`             | M      | Remove the workspace panel and its automation controls                                         |
+| `apps/web/src/components/chat/threadDetailsItems.ts`              | M      | Remove the workspace panel customization list                                                  |
+| `apps/web/src/fork/WokeUpRow.tsx`                                 | A      | The line where an agent woke itself, with what it waited for                                   |
+| `apps/web/src/routes/_chat.settings.scheduled-tasks.tsx`          | M      | The Scheduled tasks page redirects to Threads settings                                         |
+| `apps/web/src/rightPanelStore.ts`                                 | M      | Drops the replies panel that .30 to .32 saved                                                  |
+| `apps/web/src/session-logic.ts`                                   | M      | Messages carry their place and source to the timeline                                          |
+| `apps/web/src/types.ts`                                           | M      | Messages carry their place and source                                                          |
+| `apps/web/src/fork/SidebarAttentionRail.tsx`                      | A      | Collapsible Quiet Rail at the top of the sidebar showing only blocked or stalled threads       |
+| `apps/web/src/fork/ThreadInstructionsDialog.tsx`                  | A      | Dialog to view, edit, or clear any thread's standing custom instructions                       |
+| `apps/web/src/components/chat/ThreadDetailsPrRow.tsx`             | M      | Shows deploy-watch tooltip and Stop watching button on merged PRs with pending deploy targets  |
+| `apps/web/src/components/chat/ThreadDetailsPrRows.tsx`            | M      | Passes pending post-merge deploy target names to ThreadDetailsPrRow                            |
+| `apps/web/src/components/chat/WatchedPullRequests.tsx`            | M      | Shows pending post-merge deploy targets on watched merged PR rows                              |
+| `apps/web/src/components/pullRequest/ThreadPullRequestsPanel.tsx` | M      | Shows watch signal and Stop watching menu action on merged PRs with active deploy watches      |
 
 ### Shared packages
 
-| Path                                                                     | Change | Reason                                                                                                            |
-| ------------------------------------------------------------------------ | ------ | ----------------------------------------------------------------------------------------------------------------- |
-| `packages/client-runtime/src/voice-input/controller.ts`                  | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands                    |
-| `packages/client-runtime/src/voice-input/stream.ts`                      | M      | Names the cloud provider when opening the voice socket                                                            |
-| `packages/contracts/src/environment.ts`                                  | M      | `cloudVoiceStreaming` capability                                                                                  |
-| `packages/contracts/src/speech.ts`                                       | M      | Cloud providers that stream, and `cloudProvider` on the voice socket                                              |
-| `packages/client-runtime/package.json`                                   | M      | Exports `voice-call`, `state/attention-rail`, `state/bot-mark`, `state/bot-order` and `state/thread-list-refresh` |
-| `packages/contracts/src/ipc.ts`                                          | M      | macOS Fn dictation IPC event and Chrome parity browser IPC contracts                                              |
-| `packages/client-runtime/src/sendMotion.ts`                              | A      | Shared timing of the sent-message motion                                                                          |
-| `packages/contracts/src/orchestrationV2.ts`                              | M      | `bot` flag on a thread group, a bot's open questions and page, and when a thread moved under it                   |
-| `packages/contracts/src/index.ts`                                        | M      | Exports threadWake.ts                                                                                             |
-| `packages/contracts/src/scheduledTask.ts`                                | M      | A stored one-time task can carry an agent's wake; the listed schema is frozen                                     |
-| `packages/contracts/src/threadWake.ts`                                   | A      | What an agent's wake holds, and the `wake_me` input and result                                                    |
-| `packages/shared/src/fork/threadWake.ts`                                 | A      | Which wake a thread shows, and what a woken agent waited for, for every client                                    |
-| `packages/shared/src/t3McpToolPresentation.ts`                           | M      | Names `wake_me` in the work log                                                                                   |
-| `packages/provider-core/src/server/wakeInstructions.ts`                  | A      | Tells every agent to wait, watch and repeat work with `wake_me`                                                   |
-| `packages/provider-core/package.json`                                    | M      | Exports botInstructions.ts                                                                                        |
-| `packages/provider-core/src/server/ProviderAdapter.ts`                   | M      | The runtime policy says when a thread is a bot's main one; `automatic` on a steer                                 |
-| `packages/provider-pi/src/server/adapter.ts`                             | M      | Hands Pi a bot's instructions when it starts                                                                      |
-| `packages/provider-pi/src/server/mcpExtensionSource.ts`                  | M      | Adds a bot's instructions to Pi's system prompt                                                                   |
-| `packages/client-runtime/src/state/threadStatus.ts`                      | M      | Busy rows no longer step back                                                                                     |
-| `packages/client-runtime/src/state/pullRequestRouting.ts`                | M      | Routes the check log and rerun RPCs                                                                               |
-| `packages/client-runtime/src/state/pullRequests.ts`                      | M      | Check log and rerun commands                                                                                      |
-| `packages/contracts/src/clientRpcPermissions.ts`                         | M      | Rerunning checks needs source control write                                                                       |
-| `packages/contracts/src/pullRequest.ts`                                  | M      | Check workflow and timing, bypass-rules merge, check log and rerun capabilities                                   |
-| `packages/contracts/src/pullRequestCheckActions.ts`                      | A      | Check log and rerun RPC payloads                                                                                  |
-| `packages/contracts/src/rpc.ts`                                          | M      | `pullRequests.checkLogs` and `pullRequests.rerunChecks`                                                           |
-| `packages/source-control-core/src/server/PullRequestProvider.ts`         | M      | Bypass-rules merge input and detail flag                                                                          |
-| `packages/source-control-github/src/server/GitHubPullRequestApi.ts`      | M      | An admin merge skips the queue and auto-merge, like `gh pr merge --admin`                                         |
-| `packages/source-control-github/src/server/GitHubPullRequestProvider.ts` | M      | Passes the bypass-rules merge through                                                                             |
-| `packages/source-control-github/src/server/gitHubPullRequestJson.ts`     | M      | Check workflow, timing and run title; viewerCanMergeAsAdmin                                                       |
-| `packages/source-control-github/src/server/pullRequestReads.graphql`     | M      | Reads check run titles and viewerCanMergeAsAdmin                                                                  |
-| `packages/source-control-github/src/server/pullRequestReads.graphql.ts`  | M      | Regenerated from pullRequestReads.graphql                                                                         |
-| `packages/contracts/src/relay.ts`                                        | M      | Adds the endpoint for bots' pushes and `alert` on a published thread                                              |
-| `packages/client-runtime/src/state/threadListRefresh.ts`                 | A      | Reconnects and resyncs every thread list, and says when it is done                                                |
-| `packages/provider-opencode/src/server/v2/adapter.ts`                    | M      | Notices leave running work in the foreground; older conversations keep the scheduling text                        |
-| `packages/provider-opencode/src/server/adapter.ts`                       | M      | Older conversations keep the scheduling text                                                                      |
-| `packages/client-runtime/src/operations/commands.ts`                     | M      | Sends a message as a reply; reacts to a message                                                                   |
-| `packages/client-runtime/src/userMessage.ts`                             | M      | A message from another app shows its own words, not the header its bridge gave the bot                            |
-| `packages/provider-core/src/server/handoffBudget.ts`                     | M      | Copies the agent never got stay out of its handoff                                                                |
-| `packages/contracts/src/orchestrationV2ShellWire.ts`                     | M      | Preserves the idle-archive flag when compacting thread shells                                                     |
-| `packages/client-runtime/src/state/attentionRail.ts`                     | A      | Shared Quiet Rail selector for blocked and stalled items from loaded thread shells                                |
-| `packages/client-runtime/src/state/models.ts`                            | M      | Carries `hasCustomInstructions` boolean on `EnvironmentThreadShell` (full text stays off shell)                   |
-| `packages/contracts/src/threadMetadataMcp.ts`                            | M      | Adds `set_instructions`, `instructions`, and optimistic concurrency fields to `t3_thread_update`                  |
-| `packages/provider-core/src/server/threadCustomInstructions.ts`          | A      | Formats `<thread_instructions>` block with self-update guidance and tag escaping                                  |
+| Path                                                                     | Change | Reason                                                                                                             |
+| ------------------------------------------------------------------------ | ------ | ------------------------------------------------------------------------------------------------------------------ |
+| `packages/client-runtime/src/voice-input/controller.ts`                  | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands                     |
+| `packages/client-runtime/src/voice-input/stream.ts`                      | M      | Names the cloud provider when opening the voice socket                                                             |
+| `packages/contracts/src/environment.ts`                                  | M      | `cloudVoiceStreaming` capability                                                                                   |
+| `packages/contracts/src/speech.ts`                                       | M      | Cloud providers that stream, and `cloudProvider` on the voice socket                                               |
+| `packages/client-runtime/package.json`                                   | M      | Exports `voice-call`, `state/attention-rail`, `state/bot-mark`, `state/bot-order` and `state/thread-list-refresh`  |
+| `packages/contracts/src/ipc.ts`                                          | M      | macOS Fn dictation IPC event and Chrome parity browser IPC contracts                                               |
+| `packages/client-runtime/src/sendMotion.ts`                              | A      | Shared timing of the sent-message motion                                                                           |
+| `packages/contracts/src/orchestrationV2.ts`                              | M      | `bot` flag on a thread group, a bot's open questions and page, and when a thread moved under it                    |
+| `packages/contracts/src/index.ts`                                        | M      | Exports threadWake.ts                                                                                              |
+| `packages/contracts/src/scheduledTask.ts`                                | M      | A stored one-time task can carry an agent's wake; the listed schema is frozen                                      |
+| `packages/contracts/src/threadWake.ts`                                   | A      | What an agent's wake holds, and the `wake_me` input and result                                                     |
+| `packages/shared/src/fork/threadWake.ts`                                 | A      | Which wake a thread shows, and what a woken agent waited for, for every client                                     |
+| `packages/shared/src/t3McpToolPresentation.ts`                           | M      | Names `wake_me` in the work log                                                                                    |
+| `packages/provider-core/src/server/wakeInstructions.ts`                  | A      | Tells every agent to wait, watch and repeat work with `wake_me`                                                    |
+| `packages/provider-core/package.json`                                    | M      | Exports botInstructions.ts                                                                                         |
+| `packages/provider-core/src/server/ProviderAdapter.ts`                   | M      | The runtime policy says when a thread is a bot's main one; `automatic` on a steer                                  |
+| `packages/provider-pi/src/server/adapter.ts`                             | M      | Hands Pi a bot's instructions when it starts                                                                       |
+| `packages/provider-pi/src/server/mcpExtensionSource.ts`                  | M      | Adds a bot's instructions to Pi's system prompt                                                                    |
+| `packages/client-runtime/src/state/threadStatus.ts`                      | M      | Busy rows no longer step back                                                                                      |
+| `packages/client-runtime/src/state/pullRequestRouting.ts`                | M      | Routes the check log and rerun RPCs                                                                                |
+| `packages/client-runtime/src/state/pullRequests.ts`                      | M      | Check log and rerun commands                                                                                       |
+| `packages/contracts/src/clientRpcPermissions.ts`                         | M      | Rerunning checks needs source control write                                                                        |
+| `packages/contracts/src/pullRequest.ts`                                  | M      | Check workflow and timing, bypass-rules merge, check log and rerun capabilities                                    |
+| `packages/contracts/src/pullRequestCheckActions.ts`                      | A      | Check log and rerun RPC payloads                                                                                   |
+| `packages/contracts/src/rpc.ts`                                          | M      | `pullRequests.checkLogs` and `pullRequests.rerunChecks`                                                            |
+| `packages/source-control-core/src/server/PullRequestProvider.ts`         | M      | Bypass-rules merge input and detail flag                                                                           |
+| `packages/source-control-github/src/server/GitHubPullRequestApi.ts`      | M      | An admin merge skips the queue and auto-merge, like `gh pr merge --admin`                                          |
+| `packages/source-control-github/src/server/GitHubPullRequestProvider.ts` | M      | Passes the bypass-rules merge through                                                                              |
+| `packages/source-control-github/src/server/gitHubPullRequestJson.ts`     | M      | Check workflow, timing and run title; viewerCanMergeAsAdmin                                                        |
+| `packages/source-control-github/src/server/pullRequestReads.graphql`     | M      | Reads check run titles and viewerCanMergeAsAdmin                                                                   |
+| `packages/source-control-github/src/server/pullRequestReads.graphql.ts`  | M      | Regenerated from pullRequestReads.graphql                                                                          |
+| `packages/contracts/src/relay.ts`                                        | M      | Adds the endpoint for bots' pushes and `alert` on a published thread                                               |
+| `packages/client-runtime/src/state/threadListRefresh.ts`                 | A      | Reconnects and resyncs every thread list, and says when it is done                                                 |
+| `packages/provider-opencode/src/server/v2/adapter.ts`                    | M      | Notices leave running work in the foreground; older conversations keep the scheduling text                         |
+| `packages/provider-opencode/src/server/adapter.ts`                       | M      | Older conversations keep the scheduling text                                                                       |
+| `packages/client-runtime/src/operations/commands.ts`                     | M      | Sends a message as a reply; reacts to a message                                                                    |
+| `packages/client-runtime/src/userMessage.ts`                             | M      | A message from another app shows its own words, not the header its bridge gave the bot                             |
+| `packages/provider-core/src/server/handoffBudget.ts`                     | M      | Copies the agent never got stay out of its handoff                                                                 |
+| `packages/contracts/src/orchestrationV2ShellWire.ts`                     | M      | Preserves the idle-archive flag when compacting thread shells                                                      |
+| `packages/client-runtime/src/state/attentionRail.ts`                     | A      | Shared Quiet Rail selector for blocked and stalled items from loaded thread shells                                 |
+| `packages/client-runtime/src/state/models.ts`                            | M      | Carries `hasCustomInstructions` boolean on `EnvironmentThreadShell` (full text stays off shell)                    |
+| `packages/contracts/src/threadMetadataMcp.ts`                            | M      | Adds `set_instructions`, `instructions`, and optimistic concurrency fields to `t3_thread_update`                   |
+| `packages/provider-core/src/server/threadCustomInstructions.ts`          | A      | Formats `<thread_instructions>` block with self-update guidance and tag escaping                                   |
+| `packages/contracts/src/pullRequestDeployWatch.ts`                       | A      | Schemas and helpers for generalizable post-merge tag and workflow deploy watch targets                             |
+| `packages/contracts/src/threadPullRequest.ts`                            | M      | Extends PullRequestWatchUntil modes and adds optional deployTargets and merge SHA fields on ThreadPullRequestWatch |
+| `packages/shared/src/orchestrationV2PendingBackgroundWork.ts`            | M      | Holds threads awaited during failure-or-merged and post-merge deploy watches with deploy target descriptions       |
+| `packages/source-control-github/src/server/fork/gitHubDeployMarkers.ts`  | A      | GitHub REST tag and Actions workflow deploy marker checks using commit ancestry with ETag and immutable caching    |
 
 ### Other
 

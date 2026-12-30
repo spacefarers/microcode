@@ -13,6 +13,7 @@ import {
   type PullRequestCheck,
   type PullRequestReviewThread,
   type OrchestrationProjectShell,
+  type PullRequestDeployTargetInput, // microcode
   type PullRequestState,
   type PullRequestWatchUntil,
   type OrchestrationV2ThreadShell,
@@ -555,7 +556,10 @@ const make = Effect.gen(function* () {
 
   // The domain service owns the registration span.
   const setWatching = Effect.fnUntraced(function* (
-    input: PullRequestTargetInput & { readonly until?: PullRequestWatchUntil | undefined },
+    input: PullRequestTargetInput & {
+      readonly until?: PullRequestWatchUntil | undefined;
+      readonly deployTargets?: ReadonlyArray<PullRequestDeployTargetInput> | undefined; // microcode
+    },
     watching: boolean,
   ) {
     const scope = yield* McpInvocationContext.requireMcpCapability("pull-requests");
@@ -564,7 +568,13 @@ const make = Effect.gen(function* () {
       return yield* new PullRequestThreadRequiredError({ acceptsThreadId: true });
     }
     return yield* watches
-      .setWatching({ threadId, target: input, watching, until: input.until })
+      .setWatching({
+        threadId,
+        target: input,
+        watching,
+        until: input.until,
+        deployTargets: input.deployTargets, // microcode
+      })
       .pipe(
         Effect.map((result) =>
           result.state !== undefined

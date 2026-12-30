@@ -12730,6 +12730,7 @@
   "dc00611d101531f3": "Move up and Move down reorder within this section. Other actions move between sections.",
   "667bf02685203ecc": "Close arrange threads",
   "bee941181dbafa40": "Drag to reorder, pin, or archive. Changes save when you drop.",
+  "739b8cea2b41f7cf": ["Waiting for deploy: ", ["targets"]],
   "7f26d39b2e4645a9": "Loading",
   "b655b62eded46c1a": "Could not load older threads. Retry",
   "3869625fab56d674": [

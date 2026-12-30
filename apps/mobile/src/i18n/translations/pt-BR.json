@@ -12929,6 +12929,7 @@
   "dc00611d101531f3": "Mover para cima e Mover para baixo reordenam dentro desta seção. As outras ações movem entre seções.",
   "667bf02685203ecc": "Fechar organização de threads",
   "bee941181dbafa40": "Arraste para reordenar, fixar ou arquivar. As alterações são salvas quando você solta.",
+  "739b8cea2b41f7cf": ["Waiting for deploy: ", ["targets"]],
   "7f26d39b2e4645a9": "Carregando",
   "b655b62eded46c1a": "Não foi possível carregar threads mais antigas. Tentar novamente",
   "3869625fab56d674": [

@@ -1,10 +1,11 @@
 import { ThreadDetailsMoreButton } from "./ThreadDetailsControl";
-import type {
-  EnvironmentId,
-  ProjectId,
-  ScopedThreadRef,
-  ThreadPullRequestLink,
-  VcsStatusResult,
+import {
+  pendingDeployTargetNames, // microcode
+  type EnvironmentId,
+  type ProjectId,
+  type ScopedThreadRef,
+  type ThreadPullRequestLink,
+  type VcsStatusResult,
 } from "@t3tools/contracts";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import {
@@ -76,6 +77,7 @@ function ThreadDetailsPrLinkRow({
       label={`#${link.number}${pr?.title ? `: ${pr.title}` : ""}`}
       onOpen={onOpen}
       onStopWatching={onStopWatching}
+      watchingDeployTargets={pendingDeployTargetNames(link.watch)} // microcode
       composerTarget={composerTarget}
       {...(onActed ? { onActed } : {})}
     />
@@ -112,7 +114,13 @@ function ThreadDetailsPrRows({
               watching: false,
             },
           });
-  const currentRow = <ThreadDetailsPrRow {...row} onStopWatching={stopWatching(currentLink)} />;
+  const currentRow = (
+    <ThreadDetailsPrRow
+      {...row}
+      onStopWatching={stopWatching(currentLink)}
+      watchingDeployTargets={pendingDeployTargetNames(currentLink?.watch)} // microcode
+    />
+  );
   const rest =
     currentLink === null
       ? []

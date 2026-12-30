@@ -12954,6 +12954,7 @@
   "dc00611d101531f3": "Subir y Bajar reordenan dentro de esta sección. Las demás acciones mueven entre secciones.",
   "667bf02685203ecc": "Cerrar Organizar hilos",
   "bee941181dbafa40": "Arrastra para reordenar, fijar o archivar. Los cambios se guardan al soltar.",
+  "739b8cea2b41f7cf": ["Waiting for deploy: ", ["targets"]],
   "7f26d39b2e4645a9": "Cargando",
   "b655b62eded46c1a": "No se pudieron cargar los hilos anteriores. Reintentar",
   "3869625fab56d674": [

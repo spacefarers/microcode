@@ -16,10 +16,18 @@ const SNIPPET_LENGTH = 200;
 
 export type PullRequestWatchChange =
   | { readonly kind: "checks-failed"; readonly failed: ReadonlyArray<PullRequestCheck> }
-  | { readonly kind: "checks-passed"; readonly count: number; readonly required: boolean }
+  | {
+      readonly kind: "checks-passed";
+      readonly count: number;
+      readonly required: boolean;
+      readonly skipped?: number; // microcode
+      readonly neutral?: number; // microcode
+    }
   | {
       readonly kind: "checks-finished";
       readonly passed: number;
+      readonly skipped?: number; // microcode
+      readonly neutral?: number; // microcode
       readonly failing: ReadonlyArray<PullRequestCheck>;
     }
   | { readonly kind: "checks-awaiting-approval"; readonly checks: ReadonlyArray<PullRequestCheck> }
@@ -37,6 +45,21 @@ export interface PullRequestWatchReport {
 
 const isFailedCheck = (check: PullRequestCheck) =>
   check.status === "failure" || check.status === "cancelled";
+
+// microcode: list real failures before downstream cancelled jobs when truncating.
+const sortFailedChecks = (checks: ReadonlyArray<PullRequestCheck>) =>
+  checks.toSorted(
+    (left, right) => Number(left.status === "cancelled") - Number(right.status === "cancelled"),
+  );
+
+const skippedNeutralCounts = (checks: ReadonlyArray<PullRequestCheck>) => {
+  const skipped = checks.filter((check) => check.status === "skipped").length;
+  const neutral = checks.filter((check) => check.status === "neutral").length;
+  return {
+    ...(skipped > 0 ? { skipped } : {}),
+    ...(neutral > 0 ? { neutral } : {}),
+  };
+};
 
 // A GitHub Actions job's URL extends its workflow run's URL; their names need not match.
 const workflowRunOf = (url: string | null) => url?.match(/^.*\/actions\/runs\/\d+/)?.[0] ?? null;
@@ -102,7 +125,7 @@ export function evaluatePullRequestWatch(
     // before the first read.
     toldFailed = newlyFailed.length > 0 && (!checksBaseline || watch.checksPending === true);
     if (toldFailed) {
-      changes.push({ kind: "checks-failed", failed: newlyFailed });
+      changes.push({ kind: "checks-failed", failed: sortFailedChecks(newlyFailed) }); // microcode
     }
     if (!approvalAnnounced && awaiting.length > 0) {
       if (!checksBaseline) changes.push({ kind: "checks-awaiting-approval", checks: awaiting });
@@ -141,7 +164,10 @@ export function evaluatePullRequestWatch(
       ),
     ];
   }
-  const required = checks.filter((check) => check.required === true);
+  // microcode: "all-checks" waits for optional checks too; "failure-or-merged" suppresses green progress wakes.
+  const required =
+    watch.until === "all-checks" ? [] : checks.filter((check) => check.required === true);
+  const quietGreenProgress = watch.until === "failure-or-merged";
   const gate = required.length > 0 ? required : checks;
   const passedNow =
     awaitingApproval.length === 0 &&
@@ -169,8 +195,13 @@ export function evaluatePullRequestWatch(
     if (passedNow && (told.length === 0 || gateGrew)) {
       // CI running at the start that has since settled green is news. The start rollup can be
       // pending only on optional checks, so a passed gate alone is not.
-      if (!checksBaseline || (watch.checksPending === true && settled)) {
-        changes.push({ kind: "checks-passed", count: gate.length, required: required.length > 0 });
+      if (!quietGreenProgress && (!checksBaseline || (watch.checksPending === true && settled))) {
+        changes.push({
+          kind: "checks-passed",
+          count: gate.filter((check) => check.status === "success").length,
+          required: required.length > 0,
+          ...skippedNeutralCounts(gate),
+        });
       }
       owedChecks =
         required.length > 0
@@ -179,7 +210,14 @@ export function evaluatePullRequestWatch(
               .map((check) => check.name)
           : [];
     } else if (settled && owed.length > 0) {
-      changes.push({ kind: "checks-passed", count: checks.length, required: false });
+      if (!quietGreenProgress) {
+        changes.push({
+          kind: "checks-passed",
+          count: checks.filter((check) => check.status === "success").length,
+          required: false,
+          ...skippedNeutralCounts(checks),
+        });
+      }
       owedChecks = [];
     } else if (gateFailed) {
       // A failed gate never sends the passed wake. A failure seen while other checks run, or a
@@ -197,7 +235,8 @@ export function evaluatePullRequestWatch(
         changes.push({
           kind: "checks-finished",
           passed: checks.filter((check) => check.status === "success").length,
-          failing: failed,
+          ...skippedNeutralCounts(checks),
+          failing: sortFailedChecks(failed),
         });
       }
     }
@@ -222,7 +261,7 @@ export function evaluatePullRequestWatch(
   let checksAwaitedSince = checks.length > 0 ? null : awaitedBefore;
   const awaitedMs = checksAwaitedSince === null ? 0 : now - Date.parse(checksAwaitedSince);
   if (!unread && awaitedMs >= PULL_REQUEST_WATCH_NO_CHECKS_MS) {
-    if (detail.capabilities.checksAlwaysReport === true) {
+    if (!quietGreenProgress && detail.capabilities.checksAlwaysReport === true) {
       changes.push({ kind: "no-checks", minutes: Math.round(awaitedMs / 60_000) });
     }
     checksAwaitedSince = null;
@@ -311,6 +350,9 @@ export function evaluatePullRequestWatch(
       checksAwaitedSince,
       checksPending,
       ...(watch.until !== undefined && { until: watch.until }),
+      ...(watch.deployTargets !== undefined && { deployTargets: watch.deployTargets }), // microcode
+      ...(watch.mergeCommitSha !== undefined && { mergeCommitSha: watch.mergeCommitSha }), // microcode
+      ...(watch.mergedBaseBranch !== undefined && { mergedBaseBranch: watch.mergedBaseBranch }), // microcode
     },
     exhausted: commentsOnly && wakes >= PULL_REQUEST_WATCH_WAKE_LIMIT,
   };
@@ -420,20 +462,41 @@ function changeLines(
   switch (change.kind) {
     case "checks-failed":
       return [`- Checks failed${context.commit}:`, ...listed(change.failed, failedCheckLine)];
-    case "checks-finished":
+    case "checks-finished": {
+      // microcode: count skipped/neutral separately instead of dropping them.
+      const extra = [
+        ...(change.skipped ? [`${change.skipped} skipped`] : []),
+        ...(change.neutral ? [`${change.neutral} neutral`] : []),
+      ];
+      const counts = [
+        `${change.passed} passed`,
+        ...extra,
+        `${change.failing.length} still failing`,
+      ];
       return [
-        `- Every check has finished${context.commit}: ${change.passed} passed, ${change.failing.length} still failing:`,
+        `- Every check has finished${context.commit}: ${counts.join(", ")}:`,
         ...listed(change.failing, failedCheckLine),
       ];
+    }
     case "checks-awaiting-approval":
       return [
         `- Checks are waiting for approval or action from a maintainer${context.commit}:`,
         ...listed(change.checks, (check) => `  - ${check.name}${check.url ? ` ${check.url}` : ""}`),
       ];
-    case "checks-passed":
-      return [
-        `- All ${change.count} ${change.required ? "required " : ""}${change.count === 1 ? "check" : "checks"} passed${context.commit}.`,
+    case "checks-passed": {
+      // microcode: report skipped/neutral counts separately and never claim 0 successes passed.
+      const extra = [
+        ...(change.skipped ? [`${change.skipped} skipped`] : []),
+        ...(change.neutral ? [`${change.neutral} neutral`] : []),
       ];
+      if (change.count === 0 && extra.length > 0) {
+        return [`- Checks settled with no failures${context.commit} (${extra.join(", ")}).`];
+      }
+      const suffix = extra.length > 0 ? ` (${extra.join(", ")})` : "";
+      return [
+        `- All ${change.count} ${change.required ? "required " : ""}${change.count === 1 ? "check" : "checks"} passed${suffix}${context.commit}.`,
+      ];
+    }
     case "remarks":
       return [
         `- ${change.remarks.length} new ${change.remarks.length === 1 ? "comment" : "comments"}:`,

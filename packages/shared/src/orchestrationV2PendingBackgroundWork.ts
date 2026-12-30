@@ -7,7 +7,11 @@ import type {
   ThreadId,
   ThreadPullRequestLink,
 } from "@t3tools/contracts";
-import { isOrchestrationV2WorkActive, RunId } from "@t3tools/contracts";
+import {
+  isOrchestrationV2WorkActive,
+  pendingDeployTargetNames, // microcode
+  RunId,
+} from "@t3tools/contracts";
 import * as Predicate from "effect/Predicate";
 
 import { resolveT3McpToolId } from "./t3McpToolPresentation.ts";
@@ -460,25 +464,33 @@ export function pullRequestWatchTaskId(
 function pullRequestWatchTasks(
   pullRequests: ReadonlyArray<PendingBackgroundWorkPullRequest> | undefined,
 ): Array<PendingBackgroundWorkTask> {
-  return (pullRequests ?? []).flatMap((link) =>
-    link.watch === undefined || link.source === "stack-dismissed"
-      ? []
-      : [
-          {
-            // Links store their normalized identity, and this id only has to be unique within the
-            // thread, so it reads those fields instead of parsing the URL.
-            taskId: pullRequestWatchTaskId(link),
-            description: `Watching pull request #${link.number}`,
-            kind: "monitor" as const,
-            // Once every check finished, a person moves the PR next: the watch stays on but holds
-            // nothing, unless the agent said it acts on the PR itself. A merged PR's watch holds
-            // until its read wakes the agent, so settling on merge waits.
-            ...(link.watch.checksPending === false &&
-            link.watch.until !== "merged" &&
-            link.snapshot?.state !== "merged"
-              ? {}
-              : { awaited: true as const }),
-          },
-        ],
-  );
+  return (pullRequests ?? []).flatMap((link) => {
+    if (link.watch === undefined || link.source === "stack-dismissed") return [];
+    const pendingDeploy = pendingDeployTargetNames(link.watch); // microcode
+    const holdsPastChecks =
+      link.watch.until === "merged" ||
+      link.watch.until === "failure-or-merged" ||
+      link.watch.until === "deployed" ||
+      pendingDeploy.length > 0; // microcode
+    return [
+      {
+        // Links store their normalized identity, and this id only has to be unique within the
+        // thread, so it reads those fields instead of parsing the URL.
+        taskId: pullRequestWatchTaskId(link),
+        description:
+          pendingDeploy.length > 0 && link.snapshot?.state === "merged"
+            ? `Watching pull request #${link.number} deploy (${pendingDeploy.join(", ")})` // microcode
+            : `Watching pull request #${link.number}`,
+        kind: "monitor" as const,
+        // Once every check finished, a person moves the PR next: the watch stays on but holds
+        // nothing, unless the agent said it acts on the PR itself. A merged PR's watch holds
+        // until its read wakes the agent, so settling on merge waits.
+        ...(link.watch.checksPending === false &&
+        !holdsPastChecks &&
+        link.snapshot?.state !== "merged"
+          ? {}
+          : { awaited: true as const }),
+      },
+    ];
+  });
 }

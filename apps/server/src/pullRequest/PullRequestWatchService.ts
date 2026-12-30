@@ -1,7 +1,11 @@
 import {
   CommandId,
+  hasPendingDeployTargets, // microcode
+  pendingDeployTargetNames, // microcode
   ThreadId,
   type PullRequestChecksState,
+  type PullRequestDeployTargetInput, // microcode
+  type PullRequestDeployTargetWatch, // microcode
   type PullRequestUnavailableError,
   type PullRequestWatchUntil,
 } from "@t3tools/contracts";
@@ -12,9 +16,13 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option"; // microcode
+import * as Result from "effect/Result"; // microcode
 import * as Schema from "effect/Schema";
 
+import { resolveDeployTargets } from "../fork/pullRequestDeployWatch.ts"; // microcode
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
+import * as T3ProjectFileLoader from "../project/T3ProjectFileLoader.ts"; // microcode
 import * as PullRequestService from "./PullRequestService.ts";
 import {
   resolveTarget,
@@ -56,6 +64,16 @@ export class PullRequestWatchThreadNotFoundError extends Schema.TaggedError<Pull
   }
 }
 
+// microcode: validation error for invalid/missing deploy target config or unsupported host
+export class PullRequestWatchDeployConfigError extends Schema.TaggedError<PullRequestWatchDeployConfigError>()(
+  "PullRequestWatchDeployConfigError",
+  { detail: Schema.String },
+) {
+  override get message(): string {
+    return this.detail;
+  }
+}
+
 export class PullRequestWatchService extends Context.Service<
   PullRequestWatchService,
   {
@@ -64,6 +82,7 @@ export class PullRequestWatchService extends Context.Service<
       readonly target: PullRequestTarget;
       readonly watching: boolean;
       readonly until?: PullRequestWatchUntil | undefined;
+      readonly deployTargets?: ReadonlyArray<PullRequestDeployTargetInput> | undefined; // microcode
     }) => Effect.Effect<
       ResolvedTarget & {
         readonly watching: boolean;
@@ -72,12 +91,15 @@ export class PullRequestWatchService extends Context.Service<
         readonly state?: "merged" | "closed";
         /** CI as the start read saw it. Checks that already passed never wake the watch. */
         readonly checksState?: PullRequestChecksState;
+        /** Pending post-merge deploy target names being watched. */
+        readonly deployTargets?: ReadonlyArray<string>; // microcode
         /** Set when a stop leaves the thread snoozed, so it does not return to the inbox yet. */
         readonly snoozedUntil?: string;
       },
       | PullRequestWatchFailedError
       | PullRequestWatchFromSubagentError
       | PullRequestWatchThreadNotFoundError
+      | PullRequestWatchDeployConfigError // microcode
       | PullRequestTargetError
       | PullRequestUnavailableError
     >;
@@ -87,6 +109,7 @@ export class PullRequestWatchService extends Context.Service<
 const make = Effect.gen(function* () {
   const engine = yield* Orchestrator.OrchestratorV2;
   const pullRequests = yield* PullRequestService.PullRequestService;
+  const projectFiles = yield* T3ProjectFileLoader.T3ProjectFileLoader; // microcode
   const random = yield* SecureRandom.SecureRandom;
   // Calls are ordered as they arrive. A start must not register its watch after a later stop
   // for the same thread and pull request, or it would undo a stop that already returned.
@@ -118,6 +141,7 @@ const make = Effect.gen(function* () {
     readonly target: PullRequestTarget;
     readonly watching: boolean;
     readonly until?: PullRequestWatchUntil | undefined;
+    readonly deployTargets?: ReadonlyArray<PullRequestDeployTargetInput> | undefined; // microcode
   }) {
     const { watching } = input;
     const call = yield* Effect.acquireRelease(
@@ -159,6 +183,63 @@ const make = Effect.gen(function* () {
       return yield* new PullRequestWatchFromSubagentError();
     }
     const wasWatching = before?.watch !== undefined;
+    // microcode: resolve and validate post-merge deploy targets when requested.
+    const wantsDeploy =
+      watching && (input.deployTargets !== undefined || input.until === "deployed");
+    let resolvedDeployTargets: ReadonlyArray<PullRequestDeployTargetWatch> | undefined;
+    if (wantsDeploy) {
+      const supported = yield* pullRequests
+        .supportsDeployTargets({
+          projectId: thread.projectId,
+          host: target.host,
+          repository: target.repository,
+          number: target.number,
+        })
+        .pipe(
+          Effect.catchTags({
+            PullRequestOperationError: (cause) =>
+              Effect.fail(new PullRequestWatchFailedError({ cause })),
+          }),
+        );
+      if (!supported) {
+        return yield* new PullRequestWatchDeployConfigError({
+          detail: "Post-merge deploy watching is only supported on GitHub repositories.",
+        });
+      }
+      const needsConfig =
+        input.deployTargets === undefined ||
+        input.deployTargets.some((entry) => typeof entry === "string");
+      let configuredDeployTargets = undefined as
+        | Readonly<Record<string, PullRequestDeployTargetWatch["spec"]>>
+        | undefined;
+      if (needsConfig) {
+        const rootFile =
+          project === undefined ? Option.none() : yield* projectFiles.load(project.workspaceRoot);
+        const worktreeFile =
+          thread.worktreePath !== null && thread.worktreePath !== project?.workspaceRoot
+            ? yield* projectFiles.load(thread.worktreePath)
+            : Option.none();
+        const fromRoot = Option.isSome(rootFile) ? rootFile.value.deployTargets : undefined;
+        const fromWorktree = Option.isSome(worktreeFile)
+          ? worktreeFile.value.deployTargets
+          : undefined;
+        if (fromRoot !== undefined || fromWorktree !== undefined) {
+          configuredDeployTargets = { ...fromRoot, ...fromWorktree };
+        }
+      }
+      const resolved = resolveDeployTargets(input.deployTargets, configuredDeployTargets);
+      if (Result.isFailure(resolved)) {
+        return yield* new PullRequestWatchDeployConfigError({ detail: resolved.failure });
+      }
+      resolvedDeployTargets = resolved.success;
+    }
+    const effectiveUntil: PullRequestWatchUntil | undefined =
+      input.until ??
+      (resolvedDeployTargets !== undefined && before?.watch?.until !== "failure-or-merged"
+        ? "deployed"
+        : undefined);
+    const allowMerged =
+      (resolvedDeployTargets?.length ?? 0) > 0 || hasPendingDeployTargets(before?.watch);
     // A watch on an ended PR could only report that it ended, so report it now instead.
     const alreadyEnded = (state: "merged" | "closed") => ({
       ...target,
@@ -167,11 +248,15 @@ const make = Effect.gen(function* () {
       state,
     });
     // A closed snapshot still gets a read below, since the PR may have reopened.
-    if (watching && before?.snapshot?.state === "merged") return alreadyEnded("merged");
+    if (watching && !allowMerged && before?.snapshot?.state === "merged") {
+      return alreadyEnded("merged");
+    }
     // A pending rollup has no failure yet, so any failure the first read finds is news.
     let checksPendingAtStart: boolean | undefined;
     let checksStateAtStart: PullRequestChecksState | undefined;
-    if (watching && !wasWatching) {
+    let mergeCommitShaAtStart: string | null | undefined;
+    let mergedBaseBranchAtStart: string | undefined;
+    if (watching && (!wasWatching || (allowMerged && before?.watch?.mergeCommitSha == null))) {
       const read = yield* pullRequests
         .summary(
           {
@@ -190,9 +275,31 @@ const make = Effect.gen(function* () {
             PullRequestOperationError: () => Effect.undefined,
           }),
         );
-      if (read?.state === "merged" || read?.state === "closed") return alreadyEnded(read.state);
-      checksPendingAtStart = read === undefined ? undefined : read.checksState === "pending";
-      checksStateAtStart = read?.checksState ?? undefined;
+      if (read?.state === "closed") return alreadyEnded("closed");
+      if (read?.state === "merged") {
+        if (!allowMerged) return alreadyEnded("merged");
+        checksPendingAtStart = false;
+        mergedBaseBranchAtStart = read.baseBranch;
+        const detail = yield* pullRequests
+          .detail({
+            projectId: thread.projectId,
+            host: target.host,
+            repository: target.repository,
+            number: target.number,
+            allowStale: false,
+          })
+          .pipe(
+            Effect.catchTags({
+              PullRequestOperationError: () => Effect.undefined,
+            }),
+          );
+        mergeCommitShaAtStart = detail?.mergeCommitSha ?? null;
+        if (detail?.baseBranch !== undefined) mergedBaseBranchAtStart = detail.baseBranch;
+      } else {
+        checksPendingAtStart = read === undefined ? undefined : read.checksState === "pending";
+        checksStateAtStart =
+          effectiveUntil === "failure-or-merged" ? undefined : (read?.checksState ?? undefined);
+      }
     }
     const uuid = yield* random.uuidV4().pipe(Effect.orDie);
     const update = Effect.gen(function* () {
@@ -219,7 +326,16 @@ const make = Effect.gen(function* () {
           number: key.number,
           watching,
           ...(watching ? { link: { url: target.url, source: "agent" as const } } : {}),
-          ...(watching && input.until !== undefined && { until: input.until }),
+          ...(watching && effectiveUntil !== undefined && { until: effectiveUntil }),
+          ...(watching && resolvedDeployTargets !== undefined
+            ? { deployTargets: resolvedDeployTargets }
+            : {}), // microcode
+          ...(watching && mergeCommitShaAtStart !== undefined
+            ? { mergeCommitSha: mergeCommitShaAtStart }
+            : {}), // microcode
+          ...(watching && mergedBaseBranchAtStart !== undefined
+            ? { mergedBaseBranch: mergedBaseBranchAtStart }
+            : {}), // microcode
           ...(watching && { expectedEndedWatch }),
           ...(watching && checksPendingAtStart !== undefined
             ? { checksPending: checksPendingAtStart }
@@ -257,11 +373,14 @@ const make = Effect.gen(function* () {
       !watching && after.snoozedUntil != null && DateTime.isGreaterThan(after.snoozedUntil, now)
         ? DateTime.formatIso(after.snoozedUntil)
         : undefined;
+    const afterWatch = watchedLink(after)?.watch;
+    const pendingDeployTargets = pendingDeployTargetNames(afterWatch); // microcode
     return {
       ...target,
-      watching: watchedLink(after)?.watch !== undefined,
+      watching: afterWatch !== undefined,
       wasWatching,
       ...(checksStateAtStart !== undefined && { checksState: checksStateAtStart }),
+      ...(pendingDeployTargets.length > 0 && { deployTargets: pendingDeployTargets }), // microcode
       ...(snoozedUntil !== undefined && { snoozedUntil }),
     };
   }, Effect.scoped);

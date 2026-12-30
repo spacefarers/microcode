@@ -17,6 +17,7 @@ import {
   ThreadId,
 } from "@t3tools/contracts";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+import { PullRequestProviderError } from "@t3tools/source-control-core/server/PullRequestProvider"; // microcode
 import { fakePullRequestProvider } from "@t3tools/source-control-testing/fakeSourceControlDriver";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -108,6 +109,7 @@ const layerWatchSource = (
     invalidate: () => Effect.void,
     changes: () => Effect.succeed(Stream.never),
     withSharedProjectReads: (effect) => effect,
+    checkDeployTarget: () => Effect.die("unused PullRequestWatchSource.checkDeployTarget"), // microcode
     ...overrides,
   });
 
@@ -1589,5 +1591,294 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
           deliverable ? [wakeMessageId] : [],
         );
       }),
+  );
+
+  // microcode: post-merge deploy target lifecycle (squash merge -> staging -> prod, already-merged,
+  // unwatch, closed-without-merge, and transient error tolerance).
+  it.effect(
+    "continues watching after squash merge, wakes per milestone, and unwatches once all targets land",
+    () =>
+      Effect.gen(function* () {
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
+        const threadId = ThreadId.make("runtime-pr-watch-deploy-milestones");
+        const projectId = ProjectId.make("pr-watch-deploy-project");
+        yield* seedProject({
+          projectId,
+          title: "Deploy watch",
+          workspaceRoot: "/workspace/deploy-watch",
+          defaultModelSelection: null,
+          createdAt: "2026-10-01T00:00:00.000Z",
+        });
+        yield* orchestrator.dispatch({
+          type: "thread.create",
+          createdBy: "user",
+          creationSource: "web",
+          commandId: CommandId.make("pr-watch-deploy-create"),
+          threadId,
+          projectId,
+          title: "Deploy watch",
+          modelSelection,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          branch: null,
+          worktreePath: null,
+        });
+        yield* orchestrator.dispatch({
+          type: "thread.pull-request.watch",
+          commandId: CommandId.make("pr-watch-deploy-start"),
+          threadId,
+          host: "github.com",
+          repository: "acme/app",
+          number: 99,
+          watching: true,
+          until: "deployed",
+          deployTargets: [
+            {
+              name: "staging",
+              spec: {
+                type: "workflow",
+                workflow: "deploy-staging.yml",
+                branch: "main",
+                finalizerJob: "Finalize staging / finalize",
+              },
+            },
+            {
+              name: "prod",
+              spec: { type: "tag", tag: "release-live" },
+            },
+          ],
+          link: { url: "https://github.com/acme/app/pull/99", source: "agent" },
+        });
+
+        const squashSha = "9999999999999999999999999999999999999999";
+        let stagingReached = false;
+        let prodReached = false;
+        let failureMode: "none" | "failed" | "rate-limited" = "none";
+        const checked: Array<string> = [];
+
+        const reactor = yield* PullRequestWatchReactor.makeFromSource.pipe(
+          Effect.provide(
+            Layer.mergeAll(
+              NodeServices.layer,
+              NodeCrypto.layer,
+              layerWatchSource({
+                detail: () =>
+                  Effect.succeed({
+                    ...watchedPullRequestDetail({
+                      projectId,
+                      number: 99,
+                      at: "2026-10-02T12:00:00.000Z",
+                    }),
+                    repository: "acme/app",
+                    url: "https://github.com/acme/app/pull/99",
+                    state: "merged",
+                    mergedAt: "2026-10-02T12:00:00.000Z",
+                    mergeCommitSha: squashSha,
+                  }),
+                checkDeployTarget: (input) => {
+                  checked.push(`${input.target.type}:${input.mergeCommitSha}`);
+                  if (failureMode !== "none") {
+                    return Effect.fail(
+                      new PullRequestOperationError({
+                        operation: "checkDeployTarget",
+                        detail: failureMode === "rate-limited" ? "rate limited" : "temporary 502",
+                        cause: new PullRequestProviderError({
+                          provider: SourceControlProviderKind.make("github"),
+                          operation: "checkDeployTarget",
+                          reason: failureMode,
+                          detail: failureMode,
+                        }),
+                      }),
+                    );
+                  }
+                  if (input.target.type === "workflow") {
+                    return Effect.succeed({
+                      reached: stagingReached,
+                      sha: stagingReached ? "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" : null,
+                      url: stagingReached ? "https://github.com/acme/app/actions/runs/500" : null,
+                    });
+                  }
+                  return Effect.succeed({
+                    reached: prodReached,
+                    sha: prodReached ? "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" : null,
+                    url: "https://github.com/acme/app/tree/release-live",
+                  });
+                },
+              }),
+            ),
+          ),
+        );
+
+        const wakes = Effect.map(orchestrator.getThreadProjection(threadId), ({ messages }) =>
+          messages.filter((message) => message.notification != null),
+        );
+        const linkWatch = Effect.map(
+          orchestrator.getThreadProjection(threadId),
+          ({ thread }) => thread.pullRequests?.find((link) => link.number === 99)?.watch,
+        );
+
+        // Sweep 1: PR merged -> records squash merge SHA, neither deploy target reached yet (no wake).
+        yield* reactor.sweep;
+        yield* worker.drain();
+        assert.deepEqual(
+          (yield* wakes).map((m) => m.notification?.summary),
+          [],
+        );
+        assert.equal((yield* linkWatch)?.mergeCommitSha, squashSha);
+
+        // Sweep 2: transient GitHub 502 and rate-limit errors keep watching without spurious wakes.
+        for (const mode of ["failed", "rate-limited"] as const) {
+          failureMode = mode;
+          yield* reactor.sweep;
+          yield* worker.drain();
+          assert.deepEqual(
+            (yield* wakes).map((m) => m.notification?.summary),
+            [],
+          );
+          assert.isDefined(yield* linkWatch);
+        }
+        failureMode = "none";
+
+        // Sweep 3: staging reaches mergeCommitSha -> wakes once and stays on watch for prod.
+        yield* TestClock.adjust("2 minutes");
+        stagingReached = true;
+        yield* reactor.sweep;
+        yield* worker.drain();
+        assert.deepEqual(
+          (yield* wakes).map((m) => m.notification?.summary),
+          ["#99: reached staging (waiting on prod)"],
+        );
+        assert.isDefined(yield* linkWatch);
+        assert.isDefined((yield* linkWatch)?.deployTargets?.[0]?.reachedAt);
+        assert.isUndefined((yield* linkWatch)?.deployTargets?.[1]?.reachedAt);
+
+        // Sweep 4: staging still reached, prod not yet -> no duplicate wake, only checks prod.
+        yield* TestClock.adjust("2 minutes");
+        const beforeCount = checked.length;
+        yield* reactor.sweep;
+        yield* worker.drain();
+        assert.deepEqual(
+          (yield* wakes).map((m) => m.notification?.summary),
+          ["#99: reached staging (waiting on prod)"],
+        );
+        assert.deepEqual(checked.slice(beforeCount), [`tag:${squashSha}`]);
+
+        // Sweep 5: prod reaches mergeCommitSha -> wakes once and auto-unwatches.
+        yield* TestClock.adjust("2 minutes");
+        prodReached = true;
+        yield* reactor.sweep;
+        yield* worker.drain();
+        assert.deepEqual(
+          (yield* wakes).map((m) => m.notification?.summary),
+          ["#99: reached staging (waiting on prod)", "#99: reached prod, stopped watching"],
+        );
+        assert.isUndefined(yield* linkWatch);
+      }),
+  );
+
+  it.effect("stops deploy watch cleanly on closed-without-merge or explicit unwatch", () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
+      const threadId = ThreadId.make("runtime-pr-watch-deploy-closed");
+      const projectId = ProjectId.make("pr-watch-deploy-closed-project");
+      yield* seedProject({
+        projectId,
+        title: "Deploy closed",
+        workspaceRoot: "/workspace/deploy-closed",
+        defaultModelSelection: null,
+        createdAt: "2026-10-01T00:00:00.000Z",
+      });
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        createdBy: "user",
+        creationSource: "web",
+        commandId: CommandId.make("pr-watch-deploy-closed-create"),
+        threadId,
+        projectId,
+        title: "Deploy closed",
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: null,
+      });
+      yield* orchestrator.dispatch({
+        type: "thread.pull-request.watch",
+        commandId: CommandId.make("pr-watch-deploy-closed-start"),
+        threadId,
+        host: "github.com",
+        repository: "acme/app",
+        number: 100,
+        watching: true,
+        until: "deployed",
+        deployTargets: [{ name: "prod", spec: { type: "tag", tag: "release-live" } }],
+        link: { url: "https://github.com/acme/app/pull/100", source: "agent" },
+      });
+      yield* orchestrator.dispatch({
+        type: "thread.pull-request.watch",
+        commandId: CommandId.make("pr-watch-deploy-unwatch-start"),
+        threadId,
+        host: "github.com",
+        repository: "acme/app",
+        number: 101,
+        watching: true,
+        until: "deployed",
+        mergeCommitSha: "cccccccccccccccccccccccccccccccccccccccc",
+        mergedBaseBranch: "main",
+        deployTargets: [{ name: "prod", spec: { type: "tag", tag: "release-live" } }],
+        link: { url: "https://github.com/acme/app/pull/101", source: "agent" },
+      });
+      // Explicit unwatch on an already-merged PR stops watching immediately.
+      yield* orchestrator.dispatch({
+        type: "thread.pull-request.watch",
+        commandId: CommandId.make("pr-watch-deploy-unwatch-stop"),
+        threadId,
+        host: "github.com",
+        repository: "acme/app",
+        number: 101,
+        watching: false,
+      });
+
+      const reactor = yield* PullRequestWatchReactor.makeFromSource.pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            NodeServices.layer,
+            NodeCrypto.layer,
+            layerWatchSource({
+              detail: () =>
+                Effect.succeed({
+                  ...watchedPullRequestDetail({
+                    projectId,
+                    number: 100,
+                    at: "2026-10-02T12:00:00.000Z",
+                  }),
+                  repository: "acme/app",
+                  url: "https://github.com/acme/app/pull/100",
+                  state: "closed",
+                  closedAt: "2026-10-02T12:00:00.000Z",
+                }),
+            }),
+          ),
+        ),
+      );
+
+      yield* reactor.sweep;
+      yield* worker.drain();
+      const projection = yield* orchestrator.getThreadProjection(threadId);
+      assert.isUndefined(
+        projection.thread.pullRequests?.find((link) => link.number === 100)?.watch,
+      );
+      assert.isUndefined(
+        projection.thread.pullRequests?.find((link) => link.number === 101)?.watch,
+      );
+      assert.deepEqual(
+        projection.messages
+          .filter((message) => message.notification != null)
+          .map((message) => message.notification?.summary),
+        ["#100: closed, stopped watching"],
+      );
+    }),
   );
 });

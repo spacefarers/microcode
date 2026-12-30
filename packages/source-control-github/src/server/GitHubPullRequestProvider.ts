@@ -891,6 +891,10 @@ export const make = Effect.gen(function* () {
           resolved: input.resolved,
         })
         .pipe(Effect.mapError(fail("setThreadResolution"))),
+
+    // microcode: post-merge deploy target checks
+    checkDeployTarget: (input) =>
+      cli.checkDeployTarget(input).pipe(Effect.mapError(fail("checkDeployTarget"))),
   } satisfies PullRequestProviderApi;
 
   // Batched callers group by credentialScope, so every repository shares the first one's account.
@@ -954,6 +958,7 @@ export const make = Effect.gen(function* () {
     replyToThread: inRepository(provider.replyToThread),
     setReaction: inRepository(provider.setReaction),
     setThreadResolution: inRepository(provider.setThreadResolution),
+    checkDeployTarget: inRepository(provider.checkDeployTarget), // microcode
   };
   return scoped;
 });

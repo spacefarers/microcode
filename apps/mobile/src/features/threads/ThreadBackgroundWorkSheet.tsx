@@ -9,7 +9,12 @@ import {
 } from "@t3tools/client-runtime/state/thread-subagents";
 import { pullRequestAuthorPriority } from "@t3tools/client-runtime/thread-pull-requests";
 import { commandDisplayText } from "@t3tools/client-runtime/work-log/command-label";
-import type { EnvironmentId, ThreadId, ThreadPullRequestLink } from "@t3tools/contracts";
+import {
+  pendingDeployTargetNames, // microcode
+  type EnvironmentId,
+  type ThreadId,
+  type ThreadPullRequestLink,
+} from "@t3tools/contracts";
 import {
   isPullRequestWatchTask,
   pullRequestWatchTaskId,
@@ -373,6 +378,11 @@ function WatchRow({
       : null;
   const reviewLabel =
     pr?.reviewDecision === "changes-requested" ? review?.accessibleLabel : review?.label;
+  const pendingDeploy = pendingDeployTargetNames(link.watch); // microcode
+  const deployLabel =
+    pr?.state === "merged" && pendingDeploy.length > 0
+      ? gt`Waiting for deploy: ${{ targets: pendingDeploy.join(", ") }}`
+      : null;
   const title = pr?.title ?? `${link.repository} #${link.number}`;
   return (
     <Pressable
@@ -382,6 +392,7 @@ function WatchRow({
         title,
         link.repository,
         state?.label,
+        deployLabel,
         conflict?.label,
         review?.accessibleLabel,
         checks
@@ -412,7 +423,7 @@ function WatchRow({
               {link.repository}
             </Text>
           ) : null}
-          {conflict || review ? (
+          {conflict || review || deployLabel ? (
             <Text
               numberOfLines={1}
               className={cn(
@@ -420,7 +431,7 @@ function WatchRow({
                 conflict ? "text-danger-foreground" : "text-foreground-muted",
               )}
             >
-              {conflict?.label ?? reviewLabel}
+              {conflict?.label ?? reviewLabel ?? deployLabel}
             </Text>
           ) : null}
         </View>

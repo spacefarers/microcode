@@ -582,7 +582,7 @@ describe("evaluatePullRequestWatch", () => {
       const done = detail({ checks: [labels, gated("test", "success"), gated("docs", "skipped")] });
       const finished = evaluatePullRequestWatch(failure.next, done, noRemarks);
       assert.deepEqual(finished.changes, [
-        { kind: "checks-finished", passed: 1, failing: [labels] },
+        { kind: "checks-finished", passed: 1, skipped: 1, failing: [labels] }, // microcode: skipped counted separately
       ]);
       assert.equal(
         pullRequestWatchMessage({
@@ -928,6 +928,82 @@ describe("pullRequestWatchMessage", () => {
     assert.equal(
       offerablePromptSuggestion(turn, "Update the PR description too"),
       "Update the PR description too",
+    );
+  });
+
+  // microcode: watch-pr parity (all-checks, failure-or-merged, skipped/neutral counts, failure-first ordering)
+  it("counts skipped and neutral checks separately and sorts failures ahead of cancellations", () => {
+    const settled = evaluatePullRequestWatch(
+      watch(),
+      detail({
+        checks: [check("docs", "skipped"), check("advisory", "neutral")],
+      }),
+      noRemarks,
+    );
+    assert.deepEqual(settled.changes, [
+      { kind: "checks-passed", count: 0, required: false, skipped: 1, neutral: 1 },
+    ]);
+    const settledMsg = pullRequestWatchMessage({
+      number: 42,
+      url: "https://github.com/acme/app/pull/42",
+      baseBranch: "main",
+      headSha: "0123456789abcdef",
+      report: settled,
+    });
+    assert.include(
+      settledMsg.text,
+      "Checks settled with no failures on 0123456 (1 skipped, 1 neutral).",
+    );
+
+    const mixedFail = evaluatePullRequestWatch(
+      watch(),
+      detail({
+        checks: [check("downstream", "cancelled"), check("unit", "failure")],
+      }),
+      noRemarks,
+    );
+    assert.deepEqual(mixedFail.changes, [
+      {
+        kind: "checks-failed",
+        failed: [check("unit", "failure"), check("downstream", "cancelled")],
+      },
+    ]);
+  });
+
+  it("waits for optional checks in all-checks mode and stays quiet on green checks in failure-or-merged mode", () => {
+    const required = { ...check("lint", "success"), required: true };
+    const optionalPending = check("e2e", "pending");
+    const allChecks = evaluatePullRequestWatch(
+      watch({ until: "all-checks" }),
+      detail({ checks: [required, optionalPending] }),
+      noRemarks,
+    );
+    assert.deepEqual(allChecks.changes, []);
+    const allDone = evaluatePullRequestWatch(
+      allChecks.next,
+      detail({ checks: [required, check("e2e", "success")] }),
+      noRemarks,
+    );
+    assert.deepEqual(allDone.changes, [{ kind: "checks-passed", count: 2, required: false }]);
+
+    const quiet = evaluatePullRequestWatch(
+      watch({ until: "failure-or-merged" }),
+      detail({ checks: [required, check("e2e", "success")] }),
+      noRemarks,
+    );
+    assert.deepEqual(quiet.changes, []);
+    const quietFail = evaluatePullRequestWatch(
+      quiet.next,
+      detail({
+        headSha: "bbbbbbbbbb",
+        checks: [check("unit", "failure")],
+        mergeability: "conflicting",
+      }),
+      [remark("reviewer", "2026-10-02T12:05:00.000Z")],
+    );
+    assert.deepEqual(
+      quietFail.changes.map((change) => change.kind),
+      ["checks-failed", "remarks", "conflicting"],
     );
   });
 });

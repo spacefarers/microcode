@@ -99,6 +99,7 @@ export function ThreadDetailsPrRow({
   onOpen,
   onActed,
   onStopWatching,
+  watchingDeployTargets, // microcode
   composerTarget,
 }: {
   environmentId: EnvironmentId;
@@ -111,6 +112,7 @@ export function ThreadDetailsPrRow({
   onOpen: (event: ReactMouseEvent<HTMLElement>) => void;
   onActed?: () => void;
   onStopWatching?: (() => void) | undefined;
+  watchingDeployTargets?: ReadonlyArray<string> | undefined; // microcode
   /** Fix and Resolve write here instead of checking the pull request out in a new thread. */
   composerTarget?: ComposerThreadTarget | undefined;
 }) {
@@ -513,8 +515,11 @@ export function ThreadDetailsPrRow({
               }
             : null;
 
+  const resolvedState = detail?.state ?? pr?.state ?? "open";
+  const hasDeployTargets = (watchingDeployTargets?.length ?? 0) > 0; // microcode
   const watching =
-    onStopWatching !== undefined && (detail?.state ?? pr?.state ?? "open") === "open";
+    onStopWatching !== undefined &&
+    (resolvedState === "open" || (resolvedState === "merged" && hasDeployTargets)); // microcode
   const watchControl = (part: "secondary" | "icon") =>
     watching ? (
       <SharedTooltipTrigger
@@ -530,12 +535,17 @@ export function ThreadDetailsPrRow({
           />
         }
         label={
-          <>
-            <T>
-              Watching: the agent wakes when checks finish, someone comments, or the branch
-              conflicts. Click to stop.
-            </T>
-          </>
+          resolvedState === "merged" && hasDeployTargets ? (
+            // microcode: merged PR deploy watch tooltip
+            gt`Watching deploy (${{ targets: watchingDeployTargets!.join(", ") }}). Click to stop.`
+          ) : (
+            <>
+              <T>
+                Watching: the agent wakes when checks finish, someone comments, or the branch
+                conflicts. Click to stop.
+              </T>
+            </>
+          )
         }
       >
         <EyeIcon

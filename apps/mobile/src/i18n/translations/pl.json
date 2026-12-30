@@ -13970,6 +13970,7 @@
   "dc00611d101531f3": "Przenieś w górę i Przenieś w dół zmieniają kolejność w tej sekcji. Pozostałe działania przenoszą między sekcjami.",
   "667bf02685203ecc": "Zamknij uporządkowanie wątków",
   "bee941181dbafa40": "Przeciągnij, aby zmienić kolejność, przypiąć lub zarchiwizować. Zmiany zapisują się po upuszczeniu.",
+  "739b8cea2b41f7cf": ["Waiting for deploy: ", ["targets"]],
   "7f26d39b2e4645a9": "Ładowanie",
   "b655b62eded46c1a": "Nie udało się załadować starszych wątków. Ponów",
   "3869625fab56d674": [

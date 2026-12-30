@@ -78,6 +78,7 @@ import {
   ThreadPullRequestWatch,
   PullRequestWatchUntil,
 } from "./threadPullRequest.ts";
+import { PullRequestDeployTargetWatch } from "./pullRequestDeployWatch.ts"; // microcode
 import {
   ProviderApprovalDecision,
   ProviderApprovalFullAccessOverride,
@@ -3899,6 +3900,12 @@ export const OrchestrationV2Command = Schema.Union([
     watching: Schema.Boolean,
     /** With `watching`, sets how long the watch holds its thread; absent keeps the current one. */
     until: Schema.optional(PullRequestWatchUntil),
+    /** Post-merge deploy targets to watch after the PR merges (or immediately if already merged). */
+    deployTargets: Schema.optional(Schema.Array(PullRequestDeployTargetWatch)), // microcode
+    /** Known merge commit SHA when arming a deploy watch on an already-merged PR. */
+    mergeCommitSha: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)), // microcode
+    /** Known base branch when arming a deploy watch on an already-merged PR. */
+    mergedBaseBranch: Schema.optional(TrimmedNonEmptyString), // microcode
     /** Whether CI was pending with no failure yet when the watch started, so any failure is news. */
     checksPending: Schema.optional(Schema.Boolean),
     /**

@@ -10802,6 +10802,7 @@
     ")"
   ],
   "29271645ae45d161": ["Arrêter de surveiller #", ["number"]],
+  "6dcc27c155003e2e": ["Watching deploy (", ["targets"], "). Click to stop."],
   "4d9d14fdf6313400": [
     "Fusionner la ",
     [
@@ -11398,6 +11399,7 @@
   "877cb42d60a049ac": "Annuler le téléchargement",
   "664e063ad59d3538": "Paramètres vocaux",
   "822ad2526e8f464c": "Commencer la dictée",
+  "739b8cea2b41f7cf": ["Waiting for deploy: ", ["targets"]],
   "92e49aaf78e105ee": ["Workflow démarré : ", ["title"]],
   "fc1ade45e18cea7e": ["Phase ", ["title"]],
   "44ac2acedecb3119": "Afficher le script complet",
@@ -15444,6 +15446,8 @@
   "3b86a20ad2f01d95": "Trouvée dans la pile",
   "edd5611a96a67013": "Écartée",
   "3d6039f3e56f6448": "En attente de l’état de l’hôte",
+  "8c5f58ac1582e1c3": ["Watching deploy: ", ["targets"]],
+  "d811cc67681e11e6": ["Watching: wakes on PR changes and deploy (", ["targets"], ")"],
   "e1a0ce2e00552177": "Surveillance",
   "ec8cd2e1f02440f1": [
     "Pile ",

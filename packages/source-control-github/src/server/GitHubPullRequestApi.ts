@@ -33,6 +33,8 @@ import {
   PullRequestMergeMethod,
   TrimmedNonEmptyString,
   type PullRequestAction,
+  type PullRequestDeployTargetCheckResult, // microcode
+  type PullRequestDeployTargetSpec, // microcode
   type PullRequestStackHead,
   type PullRequestActor,
   type PullRequestReferenceCandidate,
@@ -59,6 +61,7 @@ import {
 import * as GitHubAppAccess from "./GitHubAppAccess.ts";
 import * as GitHubRest from "./GitHubRest.ts";
 import * as GitHubPullRequestEvents from "./gitHubPullRequestEvents.ts";
+import { makeGitHubDeployMarkerChecker } from "./fork/gitHubDeployMarkers.ts"; // microcode
 import * as GitHubRequestPolicy from "./GitHubRequestPolicy.ts";
 import * as GitHubGraphQlClient from "./gitHubGraphQlClient.ts";
 import {
@@ -992,6 +995,16 @@ export class GitHubPullRequestApi extends Context.Service<
       readonly kind: "issue-comment" | "review-comment";
       readonly body: string;
     }) => Effect.Effect<void, GitHubPullRequestApiError>;
+
+    /** microcode: Checks whether a post-merge deploy target marker contains the merge commit. */
+    readonly checkDeployTarget: (input: {
+      readonly cwd: string;
+      readonly repository: string;
+      readonly host: string;
+      readonly mergeCommitSha: string;
+      readonly baseBranch: string;
+      readonly target: PullRequestDeployTargetSpec;
+    }) => Effect.Effect<PullRequestDeployTargetCheckResult, GitHubPullRequestApiError>;
   }
 >()("@t3tools/source-control-github/server/GitHubPullRequestApi") {}
 
@@ -1591,6 +1604,15 @@ export const make = Effect.gen(function* () {
       ? Cache.set(validators, key, Option.some({ etag, value: decoded }))
       : Cache.invalidate(validators, key);
     return decoded;
+  });
+
+  // microcode: post-merge deploy target marker checks (remote tag and Actions workflow ancestry).
+  const deployMarkers = yield* makeGitHubDeployMarkerChecker({
+    restRead,
+    revalidatedRestRead,
+    readError,
+    parseRepository: parseRepositorySelector,
+    normalizeHost,
   });
 
   const diffFilesPage = (input: {
@@ -3840,6 +3862,8 @@ export const make = Effect.gen(function* () {
         }),
       );
     }),
+
+    checkDeployTarget: deployMarkers.checkDeployTarget, // microcode
   });
 });
 

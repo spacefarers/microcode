@@ -10765,6 +10765,7 @@
     ")"
   ],
   "29271645ae45d161": ["Parar de acompanhar #", ["number"]],
+  "6dcc27c155003e2e": ["Watching deploy (", ["targets"], "). Click to stop."],
   "4d9d14fdf6313400": [
     "Mesclar ",
     [
@@ -11361,6 +11362,7 @@
   "877cb42d60a049ac": "Cancelar download",
   "664e063ad59d3538": "Configurações de voz",
   "822ad2526e8f464c": "Começar a ditar",
+  "739b8cea2b41f7cf": ["Waiting for deploy: ", ["targets"]],
   "92e49aaf78e105ee": ["Workflow iniciado: ", ["title"]],
   "fc1ade45e18cea7e": ["Fase ", ["title"]],
   "44ac2acedecb3119": "Mostrar script completo",
@@ -15406,6 +15408,8 @@
   "3b86a20ad2f01d95": "Encontrado na pilha",
   "edd5611a96a67013": "Dispensado",
   "3d6039f3e56f6448": "Aguardando o estado do host",
+  "8c5f58ac1582e1c3": ["Watching deploy: ", ["targets"]],
+  "d811cc67681e11e6": ["Watching: wakes on PR changes and deploy (", ["targets"], ")"],
   "e1a0ce2e00552177": "Acompanhando",
   "ec8cd2e1f02440f1": [
     "Pilha de ",

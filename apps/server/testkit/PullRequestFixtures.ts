@@ -164,6 +164,8 @@ export function pullRequestServiceTestLayer(
     labelCandidates: unused("PullRequestService.labelCandidates"),
     setLabels: unused("PullRequestService.setLabels"),
     invalidate: () => Effect.void,
+    supportsDeployTargets: unused("PullRequestService.supportsDeployTargets"), // microcode
+    checkDeployTarget: unused("PullRequestService.checkDeployTarget"), // microcode
     ...overrides,
   });
 }

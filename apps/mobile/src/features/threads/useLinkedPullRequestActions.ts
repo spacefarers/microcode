@@ -186,7 +186,8 @@ export function useLinkedPullRequestActions(input: {
     return [
       { id: "copy", title: gt`Copy link`, image: "link" },
       { id: "browser", title: gt`Open in browser`, image: "safari" },
-      ...((watching ? canWatch : canStartWatch) && open
+      // microcode: keep Stop watching available on merged deploy-watched PRs
+      ...((watching ? canWatch : canStartWatch && open)
         ? [
             {
               id: "watch",

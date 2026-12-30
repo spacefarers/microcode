@@ -1,11 +1,12 @@
 import { useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
-import type {
-  PullRequestRef,
-  EnvironmentId,
-  PullRequestSummary,
-  ScopedThreadRef,
-  ThreadPullRequestLink,
+import {
+  pendingDeployTargetNames, // microcode
+  type PullRequestRef,
+  type EnvironmentId,
+  type PullRequestSummary,
+  type ScopedThreadRef,
+  type ThreadPullRequestLink,
 } from "@t3tools/contracts";
 import {
   sourceControlClients,
@@ -179,6 +180,8 @@ function LinkRowImpl({
   const { checksState, reviewDecision, additions, deletions, author, updatedAt } =
     linkedPullRequestRowDetails(summary, snapshot);
   const watching = link.watch !== undefined;
+  const pendingDeploy = pendingDeployTargetNames(link.watch); // microcode
+  const showWatchSignal = watching && (open || pendingDeploy.length > 0); // microcode
   const linkHost =
     sourceControlClients.findByChangeRequestUrl(link.url) ?? UNKNOWN_SOURCE_CONTROL_CLIENT;
   const linkHostActions = linkHost.changeRequestActions;
@@ -291,25 +294,32 @@ function LinkRowImpl({
           }
           title={status?.title ?? link.repository}
           signals={
-            open ? (
+            open || showWatchSignal ? (
               <>
-                {watching ? (
+                {showWatchSignal ? (
                   <SharedTooltipTrigger
                     render={<span className="inline-flex shrink-0" />}
                     label={
-                      <>
-                        <T>
-                          Watching: the agent wakes when checks finish, someone comments, or the
-                          branch conflicts
-                        </T>
-                      </>
+                      !open && pendingDeploy.length > 0 ? (
+                        // microcode: merged PR deploy watch status
+                        gt`Watching deploy: ${{ targets: pendingDeploy.join(", ") }}`
+                      ) : pendingDeploy.length > 0 ? (
+                        gt`Watching: wakes on PR changes and deploy (${{ targets: pendingDeploy.join(", ") }})`
+                      ) : (
+                        <>
+                          <T>
+                            Watching: the agent wakes when checks finish, someone comments, or the
+                            branch conflicts
+                          </T>
+                        </>
+                      )
                     }
                   >
                     <EyeIcon role="img" aria-label={gt`Watching`} className="size-3.5" />
                   </SharedTooltipTrigger>
                 ) : null}
-                {checksState ? <ChecksGlyph state={checksState} /> : null}
-                {reviewDecision ? (
+                {open && checksState ? <ChecksGlyph state={checksState} /> : null}
+                {open && reviewDecision ? (
                   <PullRequestReviewDecisionGlyph decision={reviewDecision} />
                 ) : null}
               </>
@@ -450,7 +460,8 @@ function LinkRowImpl({
               <ArrowUpRightIcon className="size-3.5" />
               <T context="verb, open a link">Open</T>
             </MenuItem>
-            {onSetWatching !== null && open && (watching || canStartWatch) ? (
+            {/* microcode: keep Stop watching available on merged deploy-watched PRs */}
+            {onSetWatching !== null && (watching || (open && canStartWatch)) ? (
               <MenuItem onClick={() => onSetWatching(link, !watching)}>
                 {watching ? <EyeOffIcon className="size-3.5" /> : <EyeIcon className="size-3.5" />}
                 {watching ? gt`Stop watching` : gt`Watch for changes`}

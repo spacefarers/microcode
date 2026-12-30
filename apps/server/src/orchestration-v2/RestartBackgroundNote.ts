@@ -1,4 +1,5 @@
 import {
+  hasPendingDeployTargets, // microcode
   isDeliveredProviderTurn,
   latestProviderTurnForAttempt,
   type MessageId,
@@ -277,7 +278,8 @@ export function pendingStoppedPullRequestWatches(input: {
     (link) =>
       link.watch === undefined &&
       link.source !== "stack-dismissed" &&
-      link.snapshot?.state !== "merged" &&
+      // microcode: merged PRs with pending deploy targets still need a Stop notice
+      (link.snapshot?.state !== "merged" || hasPendingDeployTargets(link.endedWatch)) &&
       link.snapshot?.state !== "closed" &&
       link.endedWatch?.stoppedAt !== undefined,
   );

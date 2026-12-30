@@ -16,6 +16,7 @@ import {
   PullRequestReviewDecision,
   PullRequestState,
 } from "./pullRequest.ts";
+import { PullRequestDeployTargetWatch } from "./pullRequestDeployWatch.ts"; // microcode
 
 export const ThreadLinkedPullRequest = Schema.Struct({
   projectId: ProjectId,
@@ -128,14 +129,28 @@ export const ThreadPullRequestWatch = Schema.Struct({
   /** When a push cleared the checks answer, until the host catches up. */
   pushedAt: Schema.optional(IsoDateTime),
   /** How long the watch holds its thread. Absent means until every check finished. */
-  until: Schema.optional(Schema.Literal("merged")),
+  until: Schema.optional(
+    Schema.Literals(["all-checks", "merged", "failure-or-merged", "deployed"]), // microcode: watch modes and post-merge deploy targets
+  ),
+  /** Post-merge deployment milestones watched after merge (or immediately if merged). */
+  deployTargets: Schema.optional(Schema.Array(PullRequestDeployTargetWatch)), // microcode
+  /** Merge commit SHA recorded once merged, used for commit-ancestry deploy checks. */
+  mergeCommitSha: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)), // microcode
+  /** Base branch recorded once merged, used as default workflow target branch. */
+  mergedBaseBranch: Schema.optional(TrimmedNonEmptyString), // microcode
   /** Set on an ended watch when Stop cleared it, so the next turn is told once. */
   stoppedAt: Schema.optional(IsoDateTime),
 });
 export type ThreadPullRequestWatch = typeof ThreadPullRequestWatch.Type;
 
-/** `merged` also ends when the PR closes or the agent unwatches it. */
-export const PullRequestWatchUntil = Schema.Literals(["checks", "merged"]);
+/** `merged` and `failure-or-merged` also end on close or unwatch; `deployed` continues past merge until all targets land. */
+export const PullRequestWatchUntil = Schema.Literals([
+  "checks",
+  "all-checks",
+  "merged",
+  "failure-or-merged",
+  "deployed",
+]); // microcode
 export type PullRequestWatchUntil = typeof PullRequestWatchUntil.Type;
 
 export const ThreadPullRequestLink = Schema.Struct({
