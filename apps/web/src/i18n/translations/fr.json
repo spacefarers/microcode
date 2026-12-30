@@ -19098,6 +19098,7 @@
   "93efe2d31392f93f": "En pause",
   "1c4e8f979f5fe1f0": "À l’écoute",
   "502983478314c6e2": "Réveillé",
+  "671013f6f9c8706d": ["Réveillé : ", ["note"]],
   "4b0cbe5f7ce240c3": "Cela fusionne maintenant avec un commit de fusion et contourne les règles de branche : les vérifications et revues requises sont ignorées.",
   "f7c883ebc57cb940": "Cela écrase et fusionne maintenant en contournant les règles de branche : les vérifications et revues requises sont ignorées.",
   "a5435caf703630bf": "Cela rebase et fusionne maintenant en contournant les règles de branche : les vérifications et revues requises sont ignorées.",

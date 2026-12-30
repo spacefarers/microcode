@@ -229,7 +229,8 @@ import Animated, {
 
 import { useUniwindTheme } from "../../lib/useUniwindTheme";
 import { useConsoleStyle, type ConsoleStyle } from "../../fork/consoleStyle"; // microcode
-import { wokenNote } from "@t3tools/shared/fork/threadWake"; // microcode
+import { WokeUpRow } from "../../fork/WokeUpRow"; // microcode
+import { wokenFullNote, wokenNote } from "@t3tools/shared/fork/threadWake"; // microcode
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import {
   notifyClipboardWriteStart,
@@ -2736,13 +2737,15 @@ function renderFeedEntry(
       );
     }
     // microcode: an agent's own wake, sent by nobody
-    const woken = isUser ? wokenNote(message) : null;
+    const woken = isUser ? wokenFullNote(message) : null;
     if (woken !== null) {
+      const rowId = `woken:${message.id}`;
       return (
-        <ThreadContextDivider
-          label={m(msg`Woke up: ${{ note: woken }}`)}
-          icon="alarm"
+        <WokeUpRow
+          note={woken}
           iconColor={iconSubtleColor}
+          expanded={props.expandedWorkRows[rowId] ?? false}
+          onToggle={() => props.onToggleWorkRow(rowId, entry.id)}
         />
       );
     }

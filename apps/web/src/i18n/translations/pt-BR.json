@@ -19020,6 +19020,7 @@
   "93efe2d31392f93f": "Pausada",
   "1c4e8f979f5fe1f0": "Aguardando",
   "502983478314c6e2": "Despertou",
+  "671013f6f9c8706d": ["Despertou: ", ["note"]],
   "4b0cbe5f7ce240c3": "Isso faz o merge agora com um commit de merge e ignora as regras da branch, então verificações e revisões obrigatórias são puladas.",
   "f7c883ebc57cb940": "Isso faz squash e merge agora, ignorando as regras da branch, então verificações e revisões obrigatórias são puladas.",
   "a5435caf703630bf": "Isso faz rebase e merge agora, ignorando as regras da branch, então verificações e revisões obrigatórias são puladas.",

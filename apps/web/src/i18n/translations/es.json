@@ -18988,6 +18988,7 @@
   "93efe2d31392f93f": "En pausa",
   "1c4e8f979f5fe1f0": "Escuchando",
   "502983478314c6e2": "Se activó",
+  "671013f6f9c8706d": ["Se activó: ", ["note"]],
   "4b0cbe5f7ce240c3": "Esto fusiona ahora con un commit de fusión y omite las reglas de la rama, así que se saltan las comprobaciones y revisiones obligatorias.",
   "f7c883ebc57cb940": "Esto aplasta y fusiona ahora, omitiendo las reglas de la rama, así que se saltan las comprobaciones y revisiones obligatorias.",
   "a5435caf703630bf": "Esto hace rebase y fusiona ahora, omitiendo las reglas de la rama, así que se saltan las comprobaciones y revisiones obligatorias.",

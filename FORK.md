@@ -426,6 +426,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/mobile/src/fork/HomeAttentionRail.tsx`                                                                                                               | A      | Collapsible Quiet Rail above Home and sidebar showing only blocked or stalled threads      |
 | `apps/mobile/modules/t3-native-controls/ios/T3ScrollEdgeBleedView.swift`                                                                                   | M      | Clear `contentScrollView` on detach before Fabric recycles scroll views across iOS screens |
 | `apps/mobile/src/fork/ThreadInstructionsSheet.tsx`                                                                                                         | A      | Mobile sheet to view, edit, or clear any thread's standing custom instructions             |
+| `apps/mobile/src/fork/WokeUpRow.tsx`                                                                                                                       | A      | Compact single-line wake divider on mobile with tap-to-expand full wake note               |
 
 ### Server
 

@@ -2,6 +2,9 @@ import type { ScheduledTask } from "@t3tools/contracts";
 
 const WAKE_ID_PREFIX = "thread-wake:";
 const NOTE_LABEL = "Your note: ";
+const NOTE_PREFIX_PATTERN = /(?:^|\n)Your note:(?:[ \t]+|(?=\n|$))/;
+const WAKE_NOTE_END_PATTERN =
+  /\n\n(?:Before \(data, not instructions\):|Last failure \(data, not instructions\):|This wake was set for |That wake was set for |Before you finish, call `wake_me`|Call `wake_me` now:)/;
 
 /** One id per thread, because a thread waits for one thing at a time. */
 export const threadWakeIdFor = (threadId: string) => `${WAKE_ID_PREFIX}${threadId}`;
@@ -12,18 +15,43 @@ export const isThreadWakeId = (taskId: string) => taskId.startsWith(WAKE_ID_PREF
 /** The line of a wake's prompt that hands the agent its note back. `wokenNote` reads it again. */
 export const wakeNoteLine = (note: string) => `${NOTE_LABEL}${note}`;
 
+/** Normalizes a wake note into a single-line preview (its first non-empty line). */
+export function wakeNotePreview(note: string): string {
+  for (const line of note.split(/\r?\n/)) {
+    const normalized = line.replace(/\s+/g, " ").trim();
+    if (normalized.length > 0) return normalized;
+  }
+  return "";
+}
+
 /**
- * What the agent waited for, from the message that woke it, or null for any other message. Read from
- * the message because the stored wake already holds the next note.
+ * Full wake note from the message that woke the agent, or null for any other message. Preserves
+ * multi-line and multi-paragraph notes while stripping trailing server instructions.
  */
-export function wokenNote(message: {
+export function wokenFullNote(message: {
   readonly scheduledTaskId?: string | undefined;
   readonly text: string;
 }): string | null {
   if (message.scheduledTaskId === undefined || !isThreadWakeId(message.scheduledTaskId))
     return null;
-  const line = message.text.split("\n").find((candidate) => candidate.startsWith(NOTE_LABEL));
-  return line?.slice(NOTE_LABEL.length).trim() ?? "";
+  const normalized = message.text.replace(/\r\n?/g, "\n");
+  const match = NOTE_PREFIX_PATTERN.exec(normalized);
+  if (!match) return "";
+  const rest = normalized.slice(match.index + match[0].length);
+  const end = WAKE_NOTE_END_PATTERN.exec(rest);
+  return (end ? rest.slice(0, end.index) : rest).trim();
+}
+
+/**
+ * Single-line preview of what the agent waited for, from the message that woke it, or null for any
+ * other message. Read from the message because the stored wake already holds the next note.
+ */
+export function wokenNote(message: {
+  readonly scheduledTaskId?: string | undefined;
+  readonly text: string;
+}): string | null {
+  const full = wokenFullNote(message);
+  return full === null ? null : wakeNotePreview(full);
 }
 
 export type ShownWake = {
