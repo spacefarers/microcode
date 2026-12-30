@@ -1744,6 +1744,7 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
           [],
         );
         assert.equal((yield* linkWatch)?.mergeCommitSha, squashSha);
+        assert.equal((yield* linkWatch)?.extendedUntil, "deployed");
 
         // Sweep 2: transient GitHub 502 and rate-limit errors keep watching without spurious wakes.
         for (const mode of ["failed", "rate-limited"] as const) {

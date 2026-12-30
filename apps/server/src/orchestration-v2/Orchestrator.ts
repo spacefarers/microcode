@@ -156,6 +156,7 @@ import {
   attachDeployTargets,
   deployTargetsSignature,
   mergeSyncedDeployTargets,
+  pullRequestWatchUntilOf,
   withPullRequestWatchUntil as withUntil,
 } from "../fork/pullRequestDeployWatch.ts"; // microcode
 import * as TaskFolderStore from "../workspace/TaskFolderStore.ts";
@@ -1073,7 +1074,7 @@ function syncedPullRequestWatch(
 ): ThreadPullRequestWatch | undefined {
   if (command.watch === null) return undefined;
   // Only the agent sets `until`, so a read in flight keeps what the watch has now.
-  let watch = withUntil(command.watch, existing?.until ?? "checks");
+  let watch = withUntil(command.watch, pullRequestWatchUntilOf(existing)); // microcode
   // microcode: keep deploy targets attached concurrently while this read was in flight.
   const deployTargets = mergeSyncedDeployTargets(existing?.deployTargets, watch.deployTargets);
   if (deployTargets !== watch.deployTargets && deployTargets !== undefined) {
