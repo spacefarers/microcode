@@ -974,7 +974,7 @@ describe("pullRequestWatchMessage", () => {
     const required = { ...check("lint", "success"), required: true };
     const optionalPending = check("e2e", "pending");
     const allChecks = evaluatePullRequestWatch(
-      watch({ until: "all-checks" }),
+      watch({ extendedUntil: "all-checks" }),
       detail({ checks: [required, optionalPending] }),
       noRemarks,
     );
@@ -987,7 +987,7 @@ describe("pullRequestWatchMessage", () => {
     assert.deepEqual(allDone.changes, [{ kind: "checks-passed", count: 2, required: false }]);
 
     const quiet = evaluatePullRequestWatch(
-      watch({ until: "failure-or-merged" }),
+      watch({ until: "merged", extendedUntil: "failure-or-merged" }),
       detail({ checks: [required, check("e2e", "success")] }),
       noRemarks,
     );

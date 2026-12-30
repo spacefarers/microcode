@@ -20,7 +20,7 @@ import * as Option from "effect/Option"; // microcode
 import * as Result from "effect/Result"; // microcode
 import * as Schema from "effect/Schema";
 
-import { resolveDeployTargets } from "../fork/pullRequestDeployWatch.ts"; // microcode
+import { pullRequestWatchUntilOf, resolveDeployTargets } from "../fork/pullRequestDeployWatch.ts"; // microcode
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as T3ProjectFileLoader from "../project/T3ProjectFileLoader.ts"; // microcode
 import * as PullRequestService from "./PullRequestService.ts";
@@ -184,8 +184,15 @@ const make = Effect.gen(function* () {
     }
     const wasWatching = before?.watch !== undefined;
     // microcode: resolve and validate post-merge deploy targets when requested.
+    // An empty list means none: clients that fill every optional field send `[]`.
+    const requestedDeployTargets =
+      input.deployTargets !== undefined && input.deployTargets.length > 0
+        ? input.deployTargets
+        : undefined;
     const wantsDeploy =
-      watching && (input.deployTargets !== undefined || input.until === "deployed");
+      watching &&
+      (requestedDeployTargets !== undefined ||
+        (input.until === "deployed" && !hasPendingDeployTargets(before?.watch)));
     let resolvedDeployTargets: ReadonlyArray<PullRequestDeployTargetWatch> | undefined;
     if (wantsDeploy) {
       const supported = yield* pullRequests
@@ -207,8 +214,8 @@ const make = Effect.gen(function* () {
         });
       }
       const needsConfig =
-        input.deployTargets === undefined ||
-        input.deployTargets.some((entry) => typeof entry === "string");
+        requestedDeployTargets === undefined ||
+        requestedDeployTargets.some((entry) => typeof entry === "string");
       let configuredDeployTargets = undefined as
         | Readonly<Record<string, PullRequestDeployTargetWatch["spec"]>>
         | undefined;
@@ -227,7 +234,7 @@ const make = Effect.gen(function* () {
           configuredDeployTargets = { ...fromRoot, ...fromWorktree };
         }
       }
-      const resolved = resolveDeployTargets(input.deployTargets, configuredDeployTargets);
+      const resolved = resolveDeployTargets(requestedDeployTargets, configuredDeployTargets);
       if (Result.isFailure(resolved)) {
         return yield* new PullRequestWatchDeployConfigError({ detail: resolved.failure });
       }
@@ -235,7 +242,8 @@ const make = Effect.gen(function* () {
     }
     const effectiveUntil: PullRequestWatchUntil | undefined =
       input.until ??
-      (resolvedDeployTargets !== undefined && before?.watch?.until !== "failure-or-merged"
+      (resolvedDeployTargets !== undefined &&
+      pullRequestWatchUntilOf(before?.watch) !== "failure-or-merged"
         ? "deployed"
         : undefined);
     const allowMerged =

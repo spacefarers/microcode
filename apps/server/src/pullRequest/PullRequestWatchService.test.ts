@@ -526,7 +526,9 @@ describe("PullRequestWatchService", () => {
           });
           const after = yield* harness.getThread();
           const link = after?.pullRequests?.find((candidate) => candidate.number === 42);
-          expect(link?.watch?.until).toBe("deployed");
+          // Older clients decode `until` strictly as "merged".
+          expect(link?.watch?.until).toBe("merged");
+          expect(link?.watch?.extendedUntil).toBe("deployed");
           expect(link?.watch?.mergeCommitSha).toBe("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
           expect(link?.watch?.mergedBaseBranch).toBe("main");
           expect(link?.watch?.deployTargets?.map((item) => item.name)).toEqual([
@@ -536,6 +538,27 @@ describe("PullRequestWatchService", () => {
           ]);
         }),
       ),
+  );
+
+  it.effect("treats an empty deploy target list as an ordinary watch", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const harness = yield* makeHarness({ supportsDeployTargets: false });
+        const result = yield* harness.setWatching(
+          true,
+          { repository: "t3tools/t3code", number: 42 },
+          { until: "failure-or-merged", deployTargets: [] },
+        );
+        expect(result).toMatchObject({ watching: true });
+        expect(result.deployTargets).toBeUndefined();
+        const after = yield* harness.getThread();
+        const link = after?.pullRequests?.find((candidate) => candidate.number === 42);
+        expect(link?.watch).toMatchObject({
+          until: "merged",
+          extendedUntil: "failure-or-merged",
+        });
+      }),
+    ),
   );
 
   it.effect("rejects unknown deploy target names and unsupported providers", () =>

@@ -279,7 +279,7 @@ describe("makeGitHubDeployMarkerChecker", () => {
             type: "workflow",
             workflow: "deploy-staging.yml",
             excludeEvents: ["workflow_dispatch"],
-            titlePrefixes: ["Scheduled staging deploy", "Manual staging deploy"],
+            titlePrefixes: ["Scheduled staging deploy", "On-demand staging deploy"],
             finalizerJob: "Finalize staging promotion / finalize",
           },
         });
@@ -296,7 +296,7 @@ describe("makeGitHubDeployMarkerChecker", () => {
             type: "workflow",
             workflow: "deploy-staging.yml",
             excludeEvents: ["workflow_dispatch"],
-            titlePrefixes: ["Scheduled staging deploy", "Manual staging deploy"],
+            titlePrefixes: ["Scheduled staging deploy", "On-demand staging deploy"],
             finalizerJob: "Finalize staging promotion / finalize",
           },
         });

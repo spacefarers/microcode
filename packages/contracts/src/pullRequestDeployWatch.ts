@@ -18,7 +18,7 @@ const trimmedNonEmpty = (description: string, maxLength = DEPLOY_TARGET_VALUE_MA
 };
 
 const trimmedNonEmptyArray = (description: string) =>
-  Schema.Array(trimmedNonEmpty(description)).check(Schema.isMinLength(1), Schema.isMaxLength(50));
+  Schema.Array(trimmedNonEmpty(description)).check(Schema.isMaxLength(50));
 
 export const PullRequestDeployTargetName = trimmedNonEmpty(
   'Target name (e.g. "staging", "prod").',
@@ -77,6 +77,13 @@ export const PullRequestDeployTargetWatch = Schema.Struct({
   reachedUrl: Schema.optional(TrimmedNonEmptyString),
 });
 export type PullRequestDeployTargetWatch = typeof PullRequestDeployTargetWatch.Type;
+
+export const PullRequestWatchExtendedUntil = Schema.Literals([
+  "all-checks",
+  "failure-or-merged",
+  "deployed",
+]);
+export type PullRequestWatchExtendedUntil = typeof PullRequestWatchExtendedUntil.Type;
 
 export interface PullRequestDeployTargetCheckResult {
   readonly reached: boolean;

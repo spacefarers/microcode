@@ -2,6 +2,7 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import {
+  ForwardCompatibleOptional, // microcode
   GitRefName,
   IsoDateTime,
   NonNegativeInt,
@@ -16,7 +17,10 @@ import {
   PullRequestReviewDecision,
   PullRequestState,
 } from "./pullRequest.ts";
-import { PullRequestDeployTargetWatch } from "./pullRequestDeployWatch.ts"; // microcode
+import {
+  PullRequestDeployTargetWatch,
+  PullRequestWatchExtendedUntil,
+} from "./pullRequestDeployWatch.ts"; // microcode
 
 export const ThreadLinkedPullRequest = Schema.Struct({
   projectId: ProjectId,
@@ -129,9 +133,12 @@ export const ThreadPullRequestWatch = Schema.Struct({
   /** When a push cleared the checks answer, until the host catches up. */
   pushedAt: Schema.optional(IsoDateTime),
   /** How long the watch holds its thread. Absent means until every check finished. */
-  until: Schema.optional(
-    Schema.Literals(["all-checks", "merged", "failure-or-merged", "deployed"]), // microcode: watch modes and post-merge deploy targets
-  ),
+  until: Schema.optional(Schema.Literal("merged")),
+  /**
+   * microcode: Newer watch modes live here because older clients and servers reject any other
+   * `until`. Modes that hold the thread past checks also set `until: "merged"`.
+   */
+  extendedUntil: ForwardCompatibleOptional(PullRequestWatchExtendedUntil),
   /** Post-merge deployment milestones watched after merge (or immediately if merged). */
   deployTargets: Schema.optional(Schema.Array(PullRequestDeployTargetWatch)), // microcode
   /** Merge commit SHA recorded once merged, used for commit-ancestry deploy checks. */

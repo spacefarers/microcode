@@ -299,6 +299,7 @@ function watchesEqual(left: ThreadPullRequestWatch, right: ThreadPullRequestWatc
     left.checksAwaitedSince === right.checksAwaitedSince &&
     left.checksPending === right.checksPending &&
     left.until === right.until &&
+    left.extendedUntil === right.extendedUntil &&
     // microcode: compare deploy watch fields
     deployTargetsSignature(left.deployTargets) === deployTargetsSignature(right.deployTargets) &&
     (left.mergeCommitSha ?? null) === (right.mergeCommitSha ?? null) &&

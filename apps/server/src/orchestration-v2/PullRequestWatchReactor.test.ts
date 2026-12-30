@@ -1650,6 +1650,24 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
           ],
           link: { url: "https://github.com/acme/app/pull/99", source: "agent" },
         });
+        yield* orchestrator.dispatch({
+          type: "thread.pull-request-link.sync",
+          commandId: CommandId.make("pr-watch-deploy-snapshot"),
+          threadId,
+          host: "github.com",
+          repository: "acme/app",
+          number: 99,
+          snapshot: {
+            state: "merged",
+            title: "Watched pull request",
+            headBranch: "feature",
+            baseBranch: "main",
+            isDraft: false,
+            updatedAt: null,
+            syncedAt: "2026-10-02T12:00:00.000Z",
+          },
+          stack: null,
+        });
 
         const squashSha = "9999999999999999999999999999999999999999";
         let stagingReached = false;

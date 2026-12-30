@@ -74,7 +74,7 @@ Define named post-merge deployment milestones so `watch_pull_request` can track 
       "workflow": "deploy-staging.yml",
       "branch": "main",
       "excludeEvents": ["workflow_dispatch"],
-      "titlePrefixes": ["Scheduled staging deploy", "Manual staging deploy"],
+      "titlePrefixes": ["Scheduled staging deploy", "On-demand staging deploy"],
       "finalizerJob": "Finalize staging promotion / finalize"
     },
     "prod": {

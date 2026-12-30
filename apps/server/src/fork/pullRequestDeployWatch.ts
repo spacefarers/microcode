@@ -1,12 +1,14 @@
 // microcode: pure helpers for resolving, evaluating, and formatting post-merge deploy watches.
 import {
   deployTargetSpecEqual,
+  hasPendingDeployTargets,
   PULL_REQUEST_DEPLOY_TARGETS_MAX,
   type OrchestrationV2Notification,
   type PullRequestDeployTargetCheckResult,
   type PullRequestDeployTargetInput,
   type PullRequestDeployTargetSpec,
   type PullRequestDeployTargetWatch,
+  type PullRequestWatchUntil,
   type ThreadPullRequestWatch,
 } from "@t3tools/contracts";
 import { PRODUCT_NAME } from "@t3tools/shared/productIdentity";
@@ -16,6 +18,32 @@ export interface ReachedDeployTarget {
   readonly name: string;
   readonly sha: string | null;
   readonly url: string | null;
+}
+
+export function pullRequestWatchUntilOf(
+  watch: ThreadPullRequestWatch | undefined,
+): PullRequestWatchUntil {
+  return watch?.extendedUntil ?? watch?.until ?? "checks";
+}
+
+/** Stores newer modes beside `until`, which older clients decode strictly. */
+export function withPullRequestWatchUntil(
+  watch: ThreadPullRequestWatch,
+  until: PullRequestWatchUntil | undefined,
+): ThreadPullRequestWatch {
+  if (until === undefined || until === pullRequestWatchUntilOf(watch)) return watch;
+  const { until: _until, extendedUntil: _extended, ...rest } = watch;
+  switch (until) {
+    case "checks":
+      return rest;
+    case "merged":
+      return { ...rest, until };
+    case "all-checks":
+      return { ...rest, extendedUntil: until };
+    case "failure-or-merged":
+    case "deployed":
+      return { ...rest, until: "merged", extendedUntil: until };
+  }
 }
 
 function isValidTagName(tag: string): boolean {
@@ -40,9 +68,15 @@ function normalizeSpec(
     type: "workflow",
     workflow: spec.workflow,
     ...(spec.branch !== undefined ? { branch: spec.branch } : {}),
-    ...(spec.includeEvents !== undefined ? { includeEvents: [...spec.includeEvents] } : {}),
-    ...(spec.excludeEvents !== undefined ? { excludeEvents: [...spec.excludeEvents] } : {}),
-    ...(spec.titlePrefixes !== undefined ? { titlePrefixes: [...spec.titlePrefixes] } : {}),
+    ...(spec.includeEvents !== undefined && spec.includeEvents.length > 0
+      ? { includeEvents: [...spec.includeEvents] }
+      : {}),
+    ...(spec.excludeEvents !== undefined && spec.excludeEvents.length > 0
+      ? { excludeEvents: [...spec.excludeEvents] }
+      : {}),
+    ...(spec.titlePrefixes !== undefined && spec.titlePrefixes.length > 0
+      ? { titlePrefixes: [...spec.titlePrefixes] }
+      : {}),
     ...(spec.finalizerJob !== undefined ? { finalizerJob: spec.finalizerJob } : {}),
   });
 }
@@ -115,7 +149,7 @@ export function attachDeployTargets(
   requested: ReadonlyArray<PullRequestDeployTargetWatch>,
 ): ReadonlyArray<PullRequestDeployTargetWatch> {
   if (existing === undefined || existing.length === 0) return requested;
-  return requested.map((next) => {
+  const attached = requested.map((next) => {
     const prior = existing.find(
       (candidate) =>
         candidate.name.toLowerCase() === next.name.toLowerCase() &&
@@ -130,11 +164,13 @@ export function attachDeployTargets(
         }
       : next;
   });
+  // With nothing left pending the caller would get no answer, so report these targets again.
+  return hasPendingDeployTargets({ deployTargets: attached }) ? attached : requested;
 }
 
 /**
- * Keeps newly added deploy targets from `existing` when an in-flight reactor sync writes back
- * milestone updates from an earlier target list.
+ * The agent's current target list wins over an in-flight reactor sync, which only adds the
+ * milestones it saw reached.
  */
 export function mergeSyncedDeployTargets(
   existing: ReadonlyArray<PullRequestDeployTargetWatch> | undefined,
@@ -142,9 +178,9 @@ export function mergeSyncedDeployTargets(
 ): ReadonlyArray<PullRequestDeployTargetWatch> | undefined {
   if (existing === undefined || existing.length === 0) return synced;
   if (synced === undefined || synced.length === 0) return existing;
-  const syncedKeys = new Set(synced.map((target) => target.name.toLowerCase()));
-  const extras = existing.filter((target) => !syncedKeys.has(target.name.toLowerCase()));
-  return extras.length === 0 ? synced : [...synced, ...extras];
+  return deployTargetsSpecSignature(existing) === deployTargetsSpecSignature(synced)
+    ? synced
+    : attachDeployTargets(synced, existing);
 }
 
 export function deployTargetsSignature(

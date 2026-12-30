@@ -467,11 +467,7 @@ function pullRequestWatchTasks(
   return (pullRequests ?? []).flatMap((link) => {
     if (link.watch === undefined || link.source === "stack-dismissed") return [];
     const pendingDeploy = pendingDeployTargetNames(link.watch); // microcode
-    const holdsPastChecks =
-      link.watch.until === "merged" ||
-      link.watch.until === "failure-or-merged" ||
-      link.watch.until === "deployed" ||
-      pendingDeploy.length > 0; // microcode
+    const holdsPastChecks = link.watch.until === "merged" || pendingDeploy.length > 0; // microcode
     return [
       {
         // Links store their normalized identity, and this id only has to be unique within the

@@ -496,16 +496,16 @@ const WatchPullRequestInput = Schema.Struct({
     PullRequestWatchUntil.annotate({
       description:
         // microcode: added all-checks, failure-or-merged, and deployed watch modes
-        'Omit to keep current; default "checks". "checks": required checks then settling. "all-checks": wait for all reported checks. "merged": until merge/close. "failure-or-merged": ignore green checks until failure, conflict, comment, or merge/close. "deployed": also wait for post-merge deployTargets.',
+        'How long this thread stays working. Omit to keep the current value; a new watch starts at "checks". "checks": until checks finish, for a PR you hand to the user. "merged": until it merges, closes or is unwatched, when you act on it yourself, such as merging after approval. "all-checks": like "checks" but waits for optional checks too. "failure-or-merged": like "merged" without wakes for passed checks. "deployed": until its deployTargets (default: all in t3.json) contain the merge commit.',
     }),
   ),
   deployTargets: Schema.optional(
     Schema.Array(PullRequestDeployTargetInput)
-      .check(Schema.isMinLength(1), Schema.isMaxLength(PULL_REQUEST_DEPLOY_TARGETS_MAX))
+      .check(Schema.isMaxLength(PULL_REQUEST_DEPLOY_TARGETS_MAX))
       .annotate({
         description:
           // microcode: named t3.json deployTargets or inline tag/workflow ancestry markers
-          'Post-merge deploy milestones to watch (works on open or already-merged PRs): target names from t3.json deployTargets (e.g. ["staging","prod"]) or inline {type:"tag",tag} / {type:"workflow",workflow,branch?,includeEvents?,excludeEvents?,titlePrefixes?,finalizerJob?} specs.',
+          'Deploy milestones that wake you once each as they contain the merge commit, on an open or already-merged PR: names from t3.json deployTargets (e.g. ["staging","prod"]) or inline tag/workflow markers.',
       }),
   ),
 });
@@ -513,7 +513,7 @@ const WatchPullRequestInput = Schema.Struct({
 const WatchPullRequestTool = Tool.make("watch_pull_request", {
   description:
     // microcode: include post-merge deploy milestone watching
-    "Watch an open PR (or a merged PR with deployTargets) for this thread, linking it if needed. T3 wakes you on failed checks, passed checks, new comments or reviews, conflicts, merge or close, and each post-merge deploy target as it reaches the merge commit. Handle old comments first; only new ones wake you. After this call, end your turn. The watch stays on: do not call this again on a wake. A wake is not a merge or runtime-health decision.",
+    "Watch an open PR for this thread, linking it if needed. T3 wakes you on failed checks, passed required checks, new comments or reviews, conflicts, and once on merge or close unless you did it via CLI. Handle old comments first; only new ones wake you. After this call, end your turn. The watch stays on: do not call this again on a wake. A wake is not a merge decision. Check readiness yourself. With deployTargets it also follows merged PRs and wakes as each target lands instead of on merge.",
   parameters: WatchPullRequestInput,
   success: WatchPullRequestResult,
   failure: PullRequestToolError,

@@ -166,8 +166,8 @@ export function evaluatePullRequestWatch(
   }
   // microcode: "all-checks" waits for optional checks too; "failure-or-merged" suppresses green progress wakes.
   const required =
-    watch.until === "all-checks" ? [] : checks.filter((check) => check.required === true);
-  const quietGreenProgress = watch.until === "failure-or-merged";
+    watch.extendedUntil === "all-checks" ? [] : checks.filter((check) => check.required === true);
+  const quietGreenProgress = watch.extendedUntil === "failure-or-merged";
   const gate = required.length > 0 ? required : checks;
   const passedNow =
     awaitingApproval.length === 0 &&
@@ -350,6 +350,7 @@ export function evaluatePullRequestWatch(
       checksAwaitedSince,
       checksPending,
       ...(watch.until !== undefined && { until: watch.until }),
+      ...(watch.extendedUntil !== undefined && { extendedUntil: watch.extendedUntil }), // microcode
       ...(watch.deployTargets !== undefined && { deployTargets: watch.deployTargets }), // microcode
       ...(watch.mergeCommitSha !== undefined && { mergeCommitSha: watch.mergeCommitSha }), // microcode
       ...(watch.mergedBaseBranch !== undefined && { mergedBaseBranch: watch.mergedBaseBranch }), // microcode
@@ -615,7 +616,7 @@ export function pullRequestWatchMessage(input: {
     ...changes.flatMap((change) => changeLines(change, context)),
     "",
     exhausted
-      ? `T3 Code stopped watching after ${PULL_REQUEST_WATCH_WAKE_LIMIT} comment-only updates in a row. Call watch_pull_request to watch it again.`
+      ? `T3 Code stopped watching after ${PULL_REQUEST_WATCH_WAKE_LIMIT} comment-only updates in a row. Call watch_pull_request${input.report.next.deployTargets?.length ? " with the same deployTargets" : ""} to watch it again.` // microcode
       : WATCHING_CLOSING,
   ].join("\n");
   const failed = changes.some(

@@ -48,7 +48,6 @@ import {
   type OrchestrationV2ServerCommand,
   type ThreadPullRequestLink,
   type ThreadPullRequestWatch,
-  type PullRequestWatchUntil,
   type PullRequestDeployTargetWatch, // microcode
   hasPendingDeployTargets, // microcode
   type OrchestrationV2AppThread,
@@ -157,6 +156,7 @@ import {
   attachDeployTargets,
   deployTargetsSignature,
   mergeSyncedDeployTargets,
+  withPullRequestWatchUntil as withUntil,
 } from "../fork/pullRequestDeployWatch.ts"; // microcode
 import * as TaskFolderStore from "../workspace/TaskFolderStore.ts";
 import { remoteQuestionMessagePrefix } from "../peer/remoteQuestion.ts";
@@ -1086,16 +1086,6 @@ function syncedPullRequestWatch(
   return withoutChecksAnswer(watch);
 }
 
-function withUntil(
-  watch: ThreadPullRequestWatch,
-  until: PullRequestWatchUntil | undefined,
-): ThreadPullRequestWatch {
-  if (until === undefined || until === (watch.until ?? "checks")) return watch;
-  if (until !== "checks") return { ...watch, until }; // microcode: all-checks, failure-or-merged, deployed
-  const { until: _checks, ...rest } = watch;
-  return rest;
-}
-
 // microcode: attach/update post-merge deploy targets and merge metadata on a watch.
 function withDeployWatchOptions(
   watch: ThreadPullRequestWatch,
@@ -1371,10 +1361,10 @@ function usageLimitHoldsQueue(
 function pullRequestSnapshotEndsWatch(
   snapshot: ThreadPullRequestLink["snapshot"],
   watchStartedAt: ThreadPullRequestWatch["startedAt"],
-  watch?: ThreadPullRequestWatch, // microcode: deploy watches continue after merge
+  deployWatch = false, // microcode: deploy watches continue after merge
 ): boolean {
   return (
-    (snapshot?.state === "merged" && !hasPendingDeployTargets(watch)) ||
+    (snapshot?.state === "merged" && !deployWatch) ||
     // A restarted watch can see a closed snapshot from before the PR reopened.
     (snapshot?.state === "closed" &&
       DateTime.isGreaterThanOrEqualTo(
@@ -1422,13 +1412,22 @@ function isStalePullRequestWatchStamp(
     return (
       !endedWithNotice ||
       link.endedWatch?.startedAt !== stamp.watchStartedAt ||
-      pullRequestSnapshotEndsWatch(link.snapshot, stamp.watchStartedAt, link.endedWatch) // microcode
+      // microcode: an earlier milestone's queued wake outlives the final one
+      pullRequestSnapshotEndsWatch(
+        link.snapshot,
+        stamp.watchStartedAt,
+        (link.endedWatch?.deployTargets?.length ?? 0) > 0,
+      )
     );
   }
   return (
     link.watch.startedAt !== stamp.watchStartedAt ||
     (stamp.headSha !== null && link.watch.headSha !== stamp.headSha) ||
-    pullRequestSnapshotEndsWatch(link.snapshot, link.watch.startedAt, link.watch) // microcode
+    pullRequestSnapshotEndsWatch(
+      link.snapshot,
+      link.watch.startedAt,
+      hasPendingDeployTargets(link.watch), // microcode
+    )
   );
 }
 
@@ -5063,7 +5062,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ({ entry, link }) =>
           wake?.notification.source.kind === "monitor" &&
           entry.watch !== null &&
-          pullRequestSnapshotEndsWatch(link?.snapshot ?? null, entry.startedAt, entry.watch), // microcode
+          pullRequestSnapshotEndsWatch(
+            link?.snapshot ?? null,
+            entry.startedAt,
+            hasPendingDeployTargets(entry.watch), // microcode
+          ),
       );
       // A push or rerun during the read makes its news on checks and conflicts the replaced head's,
       // and an idle thread would start it at once. The read after the push reports it instead.
