@@ -1,10 +1,16 @@
-import { useIsFocused, useNavigation, type StaticScreenProps } from "@react-navigation/native";
+import {
+  useIsFocused,
+  useNavigation,
+  useRoute,
+  type StaticScreenProps,
+} from "@react-navigation/native";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
-import { type ReactNode } from "react";
+import { use, type ReactNode } from "react";
 import { View } from "react-native";
 
 import { LocalPreviewScreen } from "../browser/LocalPreviewRouteScreen";
 import { DevicePreviewScreen } from "../devices/DevicePreviewRouteScreen";
+import { WorkspaceVisibleRouteContext } from "../layout/workspace-presentation-context";
 import {
   WorkspaceContentWidthContext,
   WorkspaceSettledContentWidthContext,
@@ -42,6 +48,8 @@ export function ThreadInspectorPreview(props: {
 }) {
   const navigation = useNavigation();
   const focused = useIsFocused();
+  const route = useRoute();
+  const visibleWorkspaceRoute = use(WorkspaceVisibleRouteContext);
   const { target } = props;
   const maximizeDevice = (deviceKey: string | null) => {
     props.onOpen({ ...target, deviceKey: deviceKey ?? undefined });
@@ -51,7 +59,8 @@ export function ThreadInspectorPreview(props: {
       deviceKey: deviceKey ?? undefined,
     });
   };
-  if (!focused) return null;
+  // microcode: a sheet over the split blurs the host thread; keep the side chat mounted.
+  if (!focused && visibleWorkspaceRoute !== route.key) return null;
   return (
     <ThreadInspectorNavigationContext value={props.onOpen}>
       <InspectorContentScope>

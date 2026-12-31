@@ -165,7 +165,11 @@ import { useStartSideChat } from "./useStartSideChat";
 import { useNewSideChat, useSideChatParent } from "./useSideChatActions";
 import { useDiscardUnusedSideChat } from "./useDiscardUnusedSideChat";
 import { useThreadStatusAnnouncements } from "./useThreadStatusAnnouncements";
-import type { ThreadInspectorMode, ThreadInspectorTarget } from "./thread-inspector-navigation";
+import {
+  threadAgentsOpenPlan,
+  type ThreadInspectorMode,
+  type ThreadInspectorTarget,
+} from "./thread-inspector-navigation";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import {
   forgetWorkspaceThread,
@@ -1004,6 +1008,14 @@ function ThreadRouteContent(
   };
   const handleOpenAgentsInspector = () => {
     if (selectedThread === null) {
+      return;
+    }
+    // microcode: keep a side-by-side side chat; Agents opens over the split.
+    if (threadAgentsOpenPlan(previewTarget) === "overlay") {
+      navigation.navigate("ThreadAgents", {
+        environmentId: selectedThread.environmentId,
+        threadId: selectedThread.id,
+      });
       return;
     }
     navigation.setParams({ inspector: undefined });

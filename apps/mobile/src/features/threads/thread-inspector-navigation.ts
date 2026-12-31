@@ -24,6 +24,16 @@ export type ThreadInspectorTarget = {
   readonly url?: string;
 };
 
+/**
+ * microcode: a side chat lives in the inspector beside the host thread. Opening Agents as that
+ * pane would drop the preview; present the Agents sheet over the split instead.
+ */
+export function threadAgentsOpenPlan(
+  previewTarget: ThreadInspectorTarget | undefined,
+): "overlay" | "pane" {
+  return previewTarget === undefined ? "pane" : "overlay";
+}
+
 export const ThreadInspectorNavigationContext = createContext<
   ((target: ThreadInspectorTarget) => void) | null
 >(null);

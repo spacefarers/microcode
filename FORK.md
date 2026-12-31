@@ -430,6 +430,9 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/mobile/src/features/threads/LinkedPullRequestList.tsx`                                                                                               | M      | Shows watch badge on merged PRs with pending post-merge deploy targets                     |
 | `apps/mobile/src/features/threads/ThreadBackgroundWorkSheet.tsx`                                                                                           | M      | Shows pending post-merge deploy targets on watched merged PR rows                          |
 | `apps/mobile/src/features/threads/useLinkedPullRequestActions.ts`                                                                                          | M      | Keeps Stop watching action available on merged PRs with active deploy watches              |
+| `apps/mobile/src/features/layout/AdaptiveWorkspaceLayout.tsx`                                                                                              | M      | Keep the inspector column registered while a sheet covers the iOS workspace                |
+| `apps/mobile/src/features/threads/thread-inspector-navigation.ts`                                                                                          | M      | Present Agents as an overlay when a side chat occupies the inspector                       |
+| `apps/mobile/src/features/threads/thread-inspector-preview.tsx`                                                                                            | M      | Keep the side chat mounted while a sheet covers the host thread                            |
 
 ### Server
 

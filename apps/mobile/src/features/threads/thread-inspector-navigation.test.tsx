@@ -30,6 +30,7 @@ vi.mock("@react-navigation/native", async () => {
 
 import {
   fileReturnToThreadAction,
+  threadAgentsOpenPlan,
   useOpenThreadInspector,
   useReturnToThread,
 } from "./thread-inspector-navigation";
@@ -126,6 +127,38 @@ function setup(fromAgents: boolean, fullscreen = false, inspectorSupported = tru
     },
   };
 }
+
+it("presents Agents over a side-by-side chat without dropping the inspector preview", () => {
+  using screen = setup(false);
+  const inspector = {
+    type: "thread" as const,
+    environmentId: screen.source.environmentId,
+    threadId: "side-chat",
+  };
+  expect(screen.open(inspector)).toBe(true);
+  expect(threadAgentsOpenPlan(inspector)).toBe("overlay");
+  screen.dispatch(
+    StackActions.push("ThreadAgents", {
+      environmentId: screen.source.environmentId,
+      threadId: screen.source.threadId,
+    }),
+  );
+  expect(screen.state.routes.map((route) => route.name)).toEqual([
+    "Home",
+    "Thread",
+    "ThreadAgents",
+  ]);
+  expect(screen.state.routes[1]).toMatchObject({
+    key: screen.parentKey,
+    params: { ...screen.source, prompt: "retained prompt", inspector },
+  });
+  screen.dispatch(StackActions.pop());
+  expect(screen.state.routes.map((route) => route.name)).toEqual(["Home", "Thread"]);
+  expect(screen.state.routes.at(-1)).toMatchObject({
+    key: screen.parentKey,
+    params: { ...screen.source, inspector },
+  });
+});
 
 it("opens a subagent from the Agents sheet without replacing the parent thread", () => {
   using screen = setup(true);
