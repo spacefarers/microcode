@@ -230,7 +230,7 @@ import Animated, {
 import { useUniwindTheme } from "../../lib/useUniwindTheme";
 import { useConsoleStyle, type ConsoleStyle } from "../../fork/consoleStyle"; // microcode
 import { WokeUpRow } from "../../fork/WokeUpRow"; // microcode
-import { wokenFullNote, wokenNote } from "@t3tools/shared/fork/threadWake"; // microcode
+import { silentWakeReplyKind, wokenFullNote, wokenNote } from "@t3tools/shared/fork/threadWake"; // microcode
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import {
   notifyClipboardWriteStart,
@@ -2182,6 +2182,7 @@ type AssistantMessageRowProps = {
   readonly formatMessageTime: (input: string) => string;
   readonly iconSubtleColor: string | ColorValue;
   readonly replyActionSize: { readonly button: number; readonly icon: number };
+  readonly missedWakeReport?: boolean; // microcode
 };
 
 /**
@@ -2190,6 +2191,7 @@ type AssistantMessageRowProps = {
  */
 const AssistantMessageRow = memo(function AssistantMessageRow(props: AssistantMessageRowProps) {
   const m = useMessages();
+  const gt = useGT();
   const parentGallery = useContext(FilePreviewGallery);
   const { message, detailRef, attachments, showAssistantMeta, failedRun, iconSubtleColor } = props;
   const itemId = message.projectedItem?.item.id;
@@ -2198,7 +2200,12 @@ const AssistantMessageRow = memo(function AssistantMessageRow(props: AssistantMe
       ? environmentThreadDetails.assistantMessageTextAtom(detailRef, itemId)
       : EMPTY_ASSISTANT_MESSAGE_TEXT_ATOM,
   );
-  const renderedText = liveText ?? message.text;
+  const storedText = liveText ?? message.text;
+  // microcode: a changed-check wake with no text still needs a visible missed-report line.
+  const renderedText =
+    storedText.trim().length === 0 && props.missedWakeReport
+      ? gt`The check changed and the agent left no report.`
+      : storedText;
   if (renderedText.trim().length === 0 && attachments.length === 0) {
     return null;
   }
@@ -2295,6 +2302,15 @@ const AssistantMessageRow = memo(function AssistantMessageRow(props: AssistantMe
   return <FilePreviewGallery value={gallery}>{content}</FilePreviewGallery>;
 });
 
+function precedingUserFeedMessage(feed: ReadonlyArray<GroupedThreadFeedRow>, index: number) {
+  // microcode: a blank assistant reply is judged against the wake that started the turn.
+  for (let i = index - 1; i >= 0; i--) {
+    const item = feed[i];
+    if (item?.type === "message" && item.message.role === "user") return item.message;
+  }
+  return null;
+}
+
 function renderFeedEntry(
   info: { item: GroupedThreadFeedRow; index: number },
   props: Pick<
@@ -2317,6 +2333,7 @@ function renderFeedEntry(
     readonly setupDetailsOpen: boolean;
     readonly onOpenSetupDetails: () => void;
     readonly pendingFoldMessageId: string | null;
+    readonly groupedFeed: ReadonlyArray<GroupedThreadFeedRow>; // microcode
     readonly formatMessageTime: (input: string) => string;
     readonly copiedRowId: string | null;
     readonly expandedWorkRows: Record<string, boolean>;
@@ -3160,6 +3177,10 @@ function renderFeedEntry(
         formatMessageTime={props.formatMessageTime}
         iconSubtleColor={iconSubtleColor}
         replyActionSize={props.replyActionSize}
+        missedWakeReport={
+          silentWakeReplyKind(precedingUserFeedMessage(props.groupedFeed, info.index), message) ===
+          "missed-report"
+        } // microcode
       />
     );
   }
@@ -5363,6 +5384,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             environmentId: props.environmentId,
             dispatchingMessageId: props.dispatchingMessageId,
             pendingFoldMessageId,
+            groupedFeed, // microcode
             setupFoldRowId,
             worktreeSetup: props.worktreeSetup,
             setupDetailsOpen,

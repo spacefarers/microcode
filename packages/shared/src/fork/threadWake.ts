@@ -54,6 +54,45 @@ export function wokenNote(message: {
   return full === null ? null : wakeNotePreview(full);
 }
 
+/** Shown when a changed-check wake finished with no assistant text. */
+export const MISSED_WAKE_REPORT_TEXT = "The check changed and the agent left no report.";
+
+const WAKE_CHECK_CHANGED = "Your check saw a change.";
+
+/** A wake whose check printed something new, so a blank reply is a missed report. */
+export function wakeCheckChanged(message: {
+  readonly scheduledTaskId?: string | undefined;
+  readonly text: string;
+}): boolean {
+  if (wokenFullNote(message) === null) return false;
+  return message.text.replace(/\r\n?/g, "\n").includes(WAKE_CHECK_CHANGED);
+}
+
+/**
+ * How to show a settled assistant reply that has no text after a wake. Quiet wakes hide the
+ * empty bubble; a changed check stays visible as a missed report.
+ */
+export function silentWakeReplyKind(
+  wake:
+    | {
+        readonly scheduledTaskId?: string | undefined;
+        readonly text: string;
+      }
+    | null
+    | undefined,
+  assistant: {
+    readonly text: string;
+    readonly streaming?: boolean | undefined;
+    readonly attachments?: ReadonlyArray<unknown> | undefined;
+  },
+): "hide" | "missed-report" | null {
+  if (wake == null || wokenFullNote(wake) === null) return null;
+  if (assistant.streaming === true) return null;
+  if ((assistant.attachments?.length ?? 0) > 0) return null;
+  if (assistant.text.trim().length > 0) return null;
+  return wakeCheckChanged(wake) ? "missed-report" : "hide";
+}
+
 export type ShownWake = {
   readonly task: ScheduledTask;
   readonly note: string;

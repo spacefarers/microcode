@@ -14,6 +14,7 @@ import {
 import { claudeResumeCompactionAge } from "@t3tools/shared/claudeCompaction";
 import { questionAnswerEntries } from "@t3tools/shared/questionAnswers";
 import { htmlRenderFromToolItem, mcpAppFromToolItem } from "@t3tools/shared/toolOutput";
+import { silentWakeReplyKind } from "@t3tools/shared/fork/threadWake"; // microcode
 import * as Cache from "effect/Cache";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
@@ -79,6 +80,7 @@ class TextKey extends Data.Class<{
   role: "user" | "assistant" | "plan";
   streaming: boolean;
   hasContext: boolean;
+  emptyAssistantDisplay: "hide" | "missed-report" | undefined; // microcode
   cwd: string | undefined;
   skills: NonNullable<OrchestrationV2SearchThreadInput["skills"]>;
   theme: OrchestrationV2SearchThreadInput["theme"];
@@ -89,6 +91,7 @@ function textKey(
   cwd: string | undefined,
   skills: TextKey["skills"],
   theme: TextKey["theme"],
+  emptyAssistantDisplay?: "hide" | "missed-report", // microcode
 ) {
   return new TextKey({
     text:
@@ -101,6 +104,7 @@ function textKey(
       item.type === "proposed_plan" ? "plan" : item.type === "user_message" ? "user" : "assistant",
     streaming: item.type === "assistant_message" && item.streaming,
     hasContext: item.type === "user_message" && item.context !== undefined,
+    emptyAssistantDisplay,
     cwd,
     skills,
     theme,
@@ -132,6 +136,9 @@ function parseText(
           text: key.text,
           streaming: key.streaming,
           context: key.hasContext ? { version: 1, records: [] } : undefined,
+          ...(key.emptyAssistantDisplay === undefined
+            ? {}
+            : { emptyAssistantDisplay: key.emptyAssistantDisplay }), // microcode
         },
         key.cwd,
         key.skills,
@@ -533,6 +540,24 @@ export const makeThreadFind = Effect.fn("makeThreadFind")(function* (
               (cause) => new ProjectionStoreReadError({ threadId: input.threadId, cause }),
             ),
           );
+        // microcode: silent wakes hide "(empty response)"; a changed check indexes the missed-report line.
+        const silentWakeByPosition = new Map<number, "hide" | "missed-report">();
+        let lastUserWake: { scheduledTaskId?: string; text: string } | null = null;
+        for (const payload of payloads) {
+          const decoded = yield* decode(payload);
+          if (decoded.item.type === "user_message") {
+            lastUserWake = {
+              ...(decoded.item.scheduledTaskId === undefined
+                ? {}
+                : { scheduledTaskId: decoded.item.scheduledTaskId }),
+              text: decoded.item.text,
+            };
+            continue;
+          }
+          if (decoded.item.type !== "assistant_message" || !payload.emptyText) continue;
+          const kind = silentWakeReplyKind(lastUserWake, decoded.item);
+          if (kind !== null) silentWakeByPosition.set(payload.position, kind);
+        }
         // An answered question card shows its questions and answers, including an answer sent
         // during the same run, which must not match again as its own message.
         const foldedAnswerRunIds = new Map<string, OrchestrationV2TurnItem["runId"]>();
@@ -589,11 +614,18 @@ export const makeThreadFind = Effect.fn("makeThreadFind")(function* (
             rendered = card;
           } else {
             const decoded = yield* decode(row);
-            const key = textKey(decoded.item, cwd, input.skills ?? [], input.theme);
+            const silentWake = silentWakeByPosition.get(row.position);
+            const key = textKey(
+              decoded.item,
+              cwd,
+              input.skills ?? [],
+              input.theme,
+              silentWake, // microcode
+            );
             const segments =
               decoded.item.type === "assistant_message" &&
               row.emptyText &&
-              embeddedResultRunIds.has(decoded.item.runId)
+              (silentWake === "hide" || embeddedResultRunIds.has(decoded.item.runId))
                 ? []
                 : yield* Cache.get(
                     key.text.length <= 32_768 ? textCache.text : textCache.largeText,

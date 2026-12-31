@@ -281,6 +281,26 @@ it("joins soft line breaks when an insight appears only inside a code block", ()
   ]);
 });
 
+it("does not index a hidden silent wake as an empty response", () => {
+  // microcode
+  expect(
+    searchableMessageSegments({
+      role: "assistant",
+      text: "",
+      streaming: false,
+      emptyAssistantDisplay: "hide",
+    }),
+  ).toEqual([]);
+  expect(
+    searchableMessageSegments({
+      role: "assistant",
+      text: "",
+      streaming: false,
+      emptyAssistantDisplay: "missed-report",
+    }),
+  ).toEqual(["The check changed and the agent left no report."]);
+});
+
 it("matches plain-text paragraph and line-break splitting across user and assistant messages", () => {
   expect(searchableMessageSegments({ role: "user", text: "", streaming: false })).toEqual([]);
   expect(

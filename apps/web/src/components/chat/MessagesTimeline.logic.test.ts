@@ -1,4 +1,4 @@
-import { ThreadId, type WorktreeSetupSnapshot } from "@t3tools/contracts";
+import { ScheduledTaskId, ThreadId, type WorktreeSetupSnapshot } from "@t3tools/contracts";
 import {
   CheckpointRef,
   NodeId,
@@ -4121,4 +4121,62 @@ describe("deferredTurn anchors under toolCallVisibility", () => {
       expect(legacyCollapsed.some((row) => row.kind === "turn-fold")).toBe(false);
     },
   );
+});
+
+describe("silent wake replies", () => {
+  // microcode
+  const wakeId = ScheduledTaskId.make("thread-wake:thread-1");
+  const wakeEntry = (text: string): TimelineEntry => ({
+    id: "wake-entry",
+    kind: "message",
+    createdAt: "2026-01-01T00:00:00Z",
+    message: {
+      id: MessageId.make("wake-1"),
+      role: "user",
+      text,
+      runId: RunId.make("turn-wake"),
+      createdAt: "2026-01-01T00:00:00Z",
+      updatedAt: "2026-01-01T00:00:00Z",
+      streaming: false,
+      scheduledTaskId: wakeId,
+    },
+  });
+  const emptyAssistant: TimelineEntry = {
+    id: "assistant-entry",
+    kind: "message",
+    createdAt: "2026-01-01T00:00:05Z",
+    message: {
+      id: MessageId.make("assistant-wake"),
+      role: "assistant",
+      text: "",
+      runId: RunId.make("turn-wake"),
+      createdAt: "2026-01-01T00:00:05Z",
+      updatedAt: "2026-01-01T00:00:05Z",
+      streaming: false,
+    },
+  };
+  const rowsFor = (wakeText: string) =>
+    deriveMessagesTimelineRows({
+      timelineEntries: [wakeEntry(wakeText), emptyAssistant],
+      isWorking: false,
+      activeTurnStartedAt: null,
+      turnDiffSummaries: [],
+      supportsConversationRollback: false,
+    });
+
+  it("hides a quiet wake that finished with no assistant text", () => {
+    const rows = rowsFor(
+      "You asked to be woken by now. Your check saw no change.\n\nYour note: Check BASE responses.",
+    );
+    expect(rows.some((row) => row.kind === "message" && row.message.role === "assistant")).toBe(
+      false,
+    );
+  });
+
+  it("keeps a changed-check wake with no text as a missed report", () => {
+    const rows = rowsFor("Your check saw a change.\n\nYour note: Check BASE responses.");
+    expect(
+      rows.find((row) => row.kind === "message" && row.message.role === "assistant"),
+    ).toMatchObject({ missedWakeReport: true });
+  });
 });

@@ -31,6 +31,7 @@ import {
 import { parseAssistantCitationHref } from "./assistantCitations.ts";
 import type { OrchestrationV2ConversationMessage } from "@t3tools/contracts";
 import { proposedPlanTitle, stripDisplayedPlanMarkdown } from "./proposedPlanText.ts";
+import { MISSED_WAKE_REPORT_TEXT } from "./fork/threadWake.ts"; // microcode
 import type { Nodes } from "mdast";
 import { defaultHandlers } from "mdast-util-to-hast";
 import { recoveredListItemBlocks } from "./markdownListIndentation.ts";
@@ -373,7 +374,9 @@ export function searchablePlanSegments(
 }
 
 export function searchableMessageSegments(
-  message: Pick<OrchestrationV2ConversationMessage, "role" | "text" | "streaming" | "context">,
+  message: Pick<OrchestrationV2ConversationMessage, "role" | "text" | "streaming" | "context"> & {
+    readonly emptyAssistantDisplay?: "hide" | "missed-report"; // microcode
+  },
   cwd?: string,
   skills: readonly InlineSkill[] = [],
   theme?: "dark" | "light",
@@ -394,9 +397,24 @@ export function searchableMessageSegments(
     });
   }
   if (message.role !== "assistant") return null;
-  const text =
-    !message.streaming && message.text.trim().length === 0 ? "(empty response)" : message.text;
-  return markdownThreadFindText(text, {
+  // microcode: a silent wake hides the empty bubble, so find must not surface "(empty response)".
+  if (!message.streaming && message.text.trim().length === 0) {
+    if (message.emptyAssistantDisplay === "hide") return [];
+    const text =
+      message.emptyAssistantDisplay === "missed-report"
+        ? MISSED_WAKE_REPORT_TEXT
+        : "(empty response)";
+    return markdownThreadFindText(text, {
+      cwd,
+      skills,
+      lineBreaks: shouldPreserveAssistantLineBreaks(message.text),
+      renderInsights: true,
+      theme,
+      windowsDrivePaths,
+      homeDirectory,
+    });
+  }
+  return markdownThreadFindText(message.text, {
     cwd,
     skills,
     lineBreaks: shouldPreserveAssistantLineBreaks(message.text),

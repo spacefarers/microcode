@@ -46,7 +46,13 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
   const text = liveText ?? row.message.text;
   const readAloudId = `${ctx.routeThreadKey}:${row.message.id}`;
   const emptyResponse = !row.message.streaming && text.trim().length === 0;
-  const messageText = emptyResponse && !row.suppressEmptyResponse ? gt`(empty response)` : text;
+  const messageText = emptyResponse
+    ? row.missedWakeReport
+      ? gt`The check changed and the agent left no report.` // microcode
+      : !row.suppressEmptyResponse
+        ? gt`(empty response)`
+        : text
+    : text;
 
   return (
     <>

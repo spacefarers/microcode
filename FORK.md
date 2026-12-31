@@ -476,6 +476,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/server/src/orchestration-v2/pullRequestWatch.ts`           | M      | Supports all-checks and failure-or-merged watch modes, skipped/neutral counts, and failure-before-cancelled ordering                         |
 | `apps/server/src/pullRequest/PullRequestWatchService.ts`         | M      | Validates t3.json/inline deploy targets, verifies provider support, and allows watching already-merged PRs for deploy                        |
 | `apps/server/testkit/PullRequestFixtures.ts`                     | M      | Adds supportsDeployTargets and checkDeployTarget stubs to the PullRequestService test fixture                                                |
+| `apps/server/src/orchestration-v2/ThreadFind.ts`                 | M      | Find skips a hidden silent wake and indexes a changed-check missed report instead of “(empty response)”                                      |
 
 ### Web
 
@@ -524,6 +525,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/web/src/components/chat/WatchedPullRequests.tsx`            | M      | Shows pending post-merge deploy targets on watched merged PR rows                              |
 | `apps/web/src/components/pullRequest/ThreadPullRequestsPanel.tsx` | M      | Shows watch signal and Stop watching menu action on merged PRs with active deploy watches      |
 | `apps/web/src/appInit.tsx`                                        | M      | Glass blur stays off even when a saved opacity is below 100                                    |
+| `apps/web/src/components/chat/TimelineAssistantRows.tsx`          | M      | A changed-check wake with no text shows a missed-report line instead of “(empty response)”     |
 
 ### Shared packages
 
@@ -538,7 +540,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `packages/contracts/src/index.ts`                                        | M      | Exports threadWake.ts                                                                                              |
 | `packages/contracts/src/scheduledTask.ts`                                | M      | A stored one-time task can carry an agent's wake; the listed schema is frozen                                      |
 | `packages/contracts/src/threadWake.ts`                                   | A      | What an agent's wake holds, and the `wake_me` input and result                                                     |
-| `packages/shared/src/fork/threadWake.ts`                                 | A      | Which wake a thread shows, and what a woken agent waited for, for every client                                     |
+| `packages/shared/src/fork/threadWake.ts`                                 | A      | Which wake a thread shows, what a woken agent waited for, and how a blank wake reply should appear                 |
 | `packages/shared/src/t3McpToolPresentation.ts`                           | M      | Names `wake_me` in the work log                                                                                    |
 | `packages/provider-core/src/server/wakeInstructions.ts`                  | A      | Tells every agent to wait, watch and repeat work with `wake_me`                                                    |
 | `packages/provider-core/package.json`                                    | M      | Exports botInstructions.ts                                                                                         |
@@ -574,6 +576,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `packages/contracts/src/threadPullRequest.ts`                            | M      | Extends PullRequestWatchUntil modes and adds optional deployTargets and merge SHA fields on ThreadPullRequestWatch |
 | `packages/shared/src/orchestrationV2PendingBackgroundWork.ts`            | M      | Holds threads awaited during failure-or-merged and post-merge deploy watches with deploy target descriptions       |
 | `packages/source-control-github/src/server/fork/gitHubDeployMarkers.ts`  | A      | GitHub REST tag and Actions workflow deploy marker checks using commit ancestry with ETag and immutable caching    |
+| `packages/shared/src/threadFindText.ts`                                  | M      | Find does not surface “(empty response)” for a hidden silent wake                                                  |
 
 ### Other
 

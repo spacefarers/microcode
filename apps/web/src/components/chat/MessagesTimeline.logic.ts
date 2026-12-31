@@ -94,6 +94,7 @@ import {
   formatSearchToolLabel,
 } from "@t3tools/shared/toolActivityCopy";
 import { isHostPath } from "@t3tools/shared/path";
+import { silentWakeReplyKind } from "@t3tools/shared/fork/threadWake"; // microcode
 
 export function timelineEntryRunId(entry: TimelineEntry): RunId | null {
   if (entry.kind === "message") {
@@ -707,6 +708,8 @@ type MessagesTimelineRowContent =
       /** The footer moved to an assistant-meta row below this run's trailing rows. */
       assistantMetaBelow?: boolean;
       suppressEmptyResponse?: boolean;
+      /** A changed-check wake finished with no text, so the row says the report is missing. */
+      missedWakeReport?: boolean; // microcode
       showAssistantCopyButton: boolean;
       assistantCopyStreaming: boolean;
       revertTurnCount?: number | undefined;
@@ -1182,6 +1185,37 @@ function withoutSupersededBlankReplies(
       entry.message.runId == null ||
       !answeredRunIds.has(entry.message.runId) ||
       !isBlank(entry),
+  );
+  return kept.length === timelineEntries.length ? timelineEntries : kept;
+}
+
+function precedingUserMessage(
+  timelineEntries: ReadonlyArray<TimelineEntry>,
+  index: number,
+): ChatMessage | null {
+  for (let i = index - 1; i >= 0; i--) {
+    const entry = timelineEntries[i];
+    if (entry?.kind === "message" && entry.message.role === "user") return entry.message;
+  }
+  return null;
+}
+
+function silentWakeReplyForEntry(
+  timelineEntries: ReadonlyArray<TimelineEntry>,
+  index: number,
+): "hide" | "missed-report" | null {
+  const entry = timelineEntries[index];
+  if (entry?.kind !== "message" || entry.message.role !== "assistant") return null;
+  return silentWakeReplyKind(precedingUserMessage(timelineEntries, index), entry.message);
+}
+
+/** A quiet wake's blank reply is already explained by the wake row and watching footer. */
+function withoutSilentWakeBlankReplies(
+  timelineEntries: ReadonlyArray<TimelineEntry>,
+): ReadonlyArray<TimelineEntry> {
+  // microcode
+  const kept = timelineEntries.filter(
+    (_, index) => silentWakeReplyForEntry(timelineEntries, index) !== "hide",
   );
   return kept.length === timelineEntries.length ? timelineEntries : kept;
 }
@@ -1864,7 +1898,9 @@ function timelineRowEntries(
   >,
 ) {
   const visibility = input.toolCallVisibility ?? "showAll";
-  const entries = withoutSupersededBlankReplies(input.timelineEntries);
+  const entries = withoutSilentWakeBlankReplies(
+    withoutSupersededBlankReplies(input.timelineEntries),
+  );
   let shown = entries;
   if (visibility === "zen") {
     const answering = input.isWorking && input.latestRun?.turnEnded !== true;
@@ -1987,6 +2023,14 @@ export function deriveMessagesTimelineRows(
     };
   }
   const timelineEntries = timelineRowEntries(input);
+  const missedWakeReportIds = new Set(
+    timelineEntries.flatMap((entry, index) =>
+      silentWakeReplyForEntry(timelineEntries, index) === "missed-report" &&
+      entry.kind === "message"
+        ? [entry.message.id]
+        : [],
+    ),
+  ); // microcode
   const embeddedResultRunIds = new Set<RunId>();
   for (const entry of timelineEntries) {
     if ((entry.kind === "html-render" || entry.kind === "mcp-app") && entry.runId !== null) {
@@ -2854,6 +2898,7 @@ export function deriveMessagesTimelineRows(
         timelineEntry.message.role === "assistant" &&
         timelineEntry.message.runId != null &&
         embeddedResultRunIds.has(timelineEntry.message.runId),
+      ...(missedWakeReportIds.has(timelineEntry.message.id) ? { missedWakeReport: true } : {}), // microcode
       showAssistantCopyButton: showAssistantMeta,
       assistantCopyStreaming: timelineEntry.message.streaming || assistantResponseStillInProgress,
       revertTurnCount:
@@ -3493,6 +3538,7 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
         a.showAssistantMeta === bm.showAssistantMeta &&
         a.assistantMetaBelow === bm.assistantMetaBelow &&
         a.suppressEmptyResponse === bm.suppressEmptyResponse &&
+        a.missedWakeReport === bm.missedWakeReport &&
         a.showAssistantCopyButton === bm.showAssistantCopyButton &&
         a.assistantCopyStreaming === bm.assistantCopyStreaming &&
         a.revertTurnCount === bm.revertTurnCount &&
