@@ -417,7 +417,7 @@ import { fileChipClipboardPath, fileChipMenu, resolveFileChipTarget } from "./fi
 import { mediaLibraryKind } from "../../lib/saveToMediaLibrary";
 import { useFileChipShare } from "./useFileChipShare";
 import { useOpenLinkedThread } from "./useOpenLinkedThread";
-import { useOpenThreadFile } from "./thread-inspector-navigation";
+import { useOpenThreadFile } from "./thread-inspector-navigation"; // microcode: split file preview
 import { useOpenThreadLink } from "./useOpenThreadLink";
 import {
   MarkdownImageAvailableWidthContext,
