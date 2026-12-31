@@ -1128,13 +1128,6 @@ export const DesktopAppleSpeechTranscribeInputSchema = Schema.Struct({
 export const SystemSettingsPaneSchema = Schema.Literals(["full-disk-access"]);
 export type SystemSettingsPane = typeof SystemSettingsPaneSchema.Type;
 
-export interface DesktopFnDictationKeyEvent {
-  readonly state: "down" | "up" | "cancel";
-  /** microcode: on "up", the window lost focus with the key still down, so this is no finished tap. */
-  readonly blurred?: true;
-  readonly windowName?: string | undefined;
-}
-
 export interface DesktopBridge {
   isCustomFrontend?: () => boolean;
   restoreBundledFrontend?: () => Promise<void>;
@@ -1305,8 +1298,6 @@ export interface DesktopBridge {
     prepare: (locale: string) => Promise<DesktopAppleSpeechResult>;
     transcribe: (input: { locale: string; pcm: Uint8Array }) => Promise<DesktopAppleSpeechResult>;
   };
-  /** microcode: macOS Fn (Globe) key events while a Microcode window is focused. */
-  onFnDictationKey?: (listener: (event: DesktopFnDictationKeyEvent) => void) => () => void;
 }
 
 /** Renderer callback invoked by Electron with a fresh user gesture before display-media capture. */

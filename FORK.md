@@ -223,21 +223,21 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 
 ### Theme
 
-| Path                                                                                          | Change | Reason                                                                            |
-| --------------------------------------------------------------------------------------------- | ------ | --------------------------------------------------------------------------------- |
-| `packages/shared/src/themes/microcode.ts`                                                     | A      | The Microcode theme (palette, fonts, radius, raised surfaces and shadows)         |
-| `packages/shared/src/{themePalettes,mobileTheme}.ts`                                          | M      | Registers the Microcode theme as the default                                      |
-| `apps/web/src/microcodeFonts.ts`                                                              | A      | Loads Public Sans and JetBrains Mono for the theme                                |
-| `apps/web/src/main.tsx`                                                                       | M      | Imports microcodeFonts                                                            |
-| `apps/web/package.json`                                                                       | M      | JetBrains Mono and Public Sans font dependencies                                  |
-| `apps/web/src/{appearanceFonts,hooks/useTheme}.ts`                                            | M      | Microcode default theme and its fonts                                             |
-| `apps/web/src/components/settings/{ThemeSettings,ThemePreviewCircles,TypographySettings}.tsx` | M      | Settings show the Microcode default theme and fonts                               |
-| `apps/web/index.html`                                                                         | M      | Boot palette for the Microcode canvas                                             |
-| `apps/desktop/src/window/DesktopWindow.ts`                                                    | M      | Pre-paints the window with the theme canvas; closing it on a Mac hides it         |
-| `apps/mobile/generated-uniwind-*`                                                             | M      | Generated from the theme registry (vp run generate)                               |
-| `apps/mobile/uniwind-types.d.ts`                                                              | M      | Uniwind's theme types list the Microcode themes (regenerated, fork/generated.txt) |
-| `packages/terminal-ghostty/src/surface.ts`                                                    | M      | Terminal uses JetBrains Mono first                                                |
-| `apps/web/src/components/CommandPaletteThemeItems.tsx`                                        | M      | Command palette lists the Microcode theme first                                   |
+| Path                                                                                          | Change | Reason                                                                                                           |
+| --------------------------------------------------------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------- |
+| `packages/shared/src/themes/microcode.ts`                                                     | A      | The Microcode theme (palette, fonts, radius, raised surfaces and shadows)                                        |
+| `packages/shared/src/{themePalettes,mobileTheme}.ts`                                          | M      | Registers the Microcode theme as the default                                                                     |
+| `apps/web/src/microcodeFonts.ts`                                                              | A      | Loads Public Sans and JetBrains Mono for the theme                                                               |
+| `apps/web/src/main.tsx`                                                                       | M      | Imports microcodeFonts                                                                                           |
+| `apps/web/package.json`                                                                       | M      | JetBrains Mono and Public Sans font dependencies                                                                 |
+| `apps/web/src/{appearanceFonts,hooks/useTheme}.ts`                                            | M      | Microcode default theme and its fonts                                                                            |
+| `apps/web/src/components/settings/{ThemeSettings,ThemePreviewCircles,TypographySettings}.tsx` | M      | Settings show the Microcode default theme and fonts                                                              |
+| `apps/web/index.html`                                                                         | M      | Boot palette for the Microcode canvas                                                                            |
+| `apps/desktop/src/window/DesktopWindow.ts`                                                    | M      | Pre-paints the window with the theme canvas; closing it on a Mac hides it; pop-out throttling follows visibility |
+| `apps/mobile/generated-uniwind-*`                                                             | M      | Generated from the theme registry (vp run generate)                                                              |
+| `apps/mobile/uniwind-types.d.ts`                                                              | M      | Uniwind's theme types list the Microcode themes (regenerated, fork/generated.txt)                                |
+| `packages/terminal-ghostty/src/surface.ts`                                                    | M      | Terminal uses JetBrains Mono first                                                                               |
+| `apps/web/src/components/CommandPaletteThemeItems.tsx`                                        | M      | Command palette lists the Microcode theme first                                                                  |
 
 ### Mobile Console look
 
@@ -485,26 +485,18 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/web/src/components/clerk/MobileClientsUserProfilePage.tsx`  | M      | Hide the Live Activities status badge on iOS devices while keeping push and Android            |
 | `apps/web/src/shortcuts/chatRouteCommands.ts`                     | M      | New thread reuses the current or last-used project, including from the desktop menu            |
 | `apps/web/src/components/chat/ChatComposer.tsx`                   | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands |
-| `apps/web/src/components/settings/VoiceSettingsPanel.tsx`         | M      | Streaming switch for OpenAI, and the live words switch (upstream branch)                       |
-| `apps/web/src/index.css`                                          | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands |
+| `apps/web/src/index.css`                                          | M      | Live words in the composer; glass blur stays off for battery                                   |
 | `apps/web/src/speech/browserVoiceInput.ts`                        | M      | Streams OpenAI dictation; reports the locale for live words (upstream branch)                  |
-| `apps/web/src/speech/useEnvironmentSpeechInput.ts`                | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands |
-| `apps/web/src/speech/voiceInputSession.ts`                        | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands |
 | `apps/web/src/components/chat/ChatHeader.tsx`                     | M      | Starts a voice call from the header of a thread or draft                                       |
-| `apps/web/src/fork/fnDictation.ts`                                | A      | macOS focused Fn (Globe) dictation shortcut handler and chord guard                            |
-| `apps/web/src/speech/useDictationShortcut.ts`                     | M      | Connects macOS focused Fn dictation events and shortcut label                                  |
 | `apps/web/src/components/chat/ComposerSurface.tsx`                | M      | Start point of the sent-message motion                                                         |
 | `apps/web/src/components/chat/TimelineUserMessageRow.tsx`         | M      | Sent-message motion's end point; media-only bubbles get no border; a wake reads as a line      |
 | `apps/web/src/components/chat/sendFlight.ts`                      | A      | Moves sent text from the composer into its bubble                                              |
 | `apps/web/src/components/chat/useComposerSend.ts`                 | M      | Starts the sent-message motion                                                                 |
-| `apps/web/src/speech/browserPcmCapture.ts`                        | M      | Records from the microphone warmCapture.ts opened                                              |
 | `apps/web/src/themePalette.ts`                                    | M      | Colors for the sent-message motion                                                             |
 | `apps/web/src/components/chat/ThreadNow.tsx`                      | M      | Exports its line for the wake line                                                             |
 | `apps/web/src/fork/useThreadWake.tsx`                             | A      | The line at the end of a thread that says what its sleeping agent waits for                    |
-| `apps/web/src/fork/warmCapture.ts`                                | A      | Opens the microphone and audio engine on the Fn press, and closes them if it was a shortcut    |
 | `apps/web/src/components/chat/ThreadAutomationsPanel.tsx`         | M      | Leaves out wakes, which the end of the thread shows                                            |
 | `apps/web/src/components/sidebar/useUpdateEverything.ts`          | M      | A web page served by an outdated server also looks up the newest release                       |
-| `apps/web/src/fork/middleClickDictation.ts`                       | A      | The middle mouse button works like Fn for dictation                                            |
 | `apps/web/src/routes/__root.tsx`                                  | M      | Mounts the Bot instructions dialog                                                             |
 | `apps/web/src/components/Sidebar.drag.ts`                         | M      | Drags account for the Working section at the top                                               |
 | `apps/web/src/components/sidebar/SidebarListMarkers.tsx`          | M      | Rule between Working and the threads below it                                                  |
@@ -531,17 +523,16 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/web/src/components/chat/ThreadDetailsPrRows.tsx`            | M      | Passes pending post-merge deploy target names to ThreadDetailsPrRow                            |
 | `apps/web/src/components/chat/WatchedPullRequests.tsx`            | M      | Shows pending post-merge deploy targets on watched merged PR rows                              |
 | `apps/web/src/components/pullRequest/ThreadPullRequestsPanel.tsx` | M      | Shows watch signal and Stop watching menu action on merged PRs with active deploy watches      |
+| `apps/web/src/appInit.tsx`                                        | M      | Glass blur stays off even when a saved opacity is below 100                                    |
 
 ### Shared packages
 
 | Path                                                                     | Change | Reason                                                                                                             |
 | ------------------------------------------------------------------------ | ------ | ------------------------------------------------------------------------------------------------------------------ |
-| `packages/client-runtime/src/voice-input/controller.ts`                  | M      | Live words in the composer, from upstream's unmerged `t3/voice-live-words`; drop when it lands                     |
 | `packages/client-runtime/src/voice-input/stream.ts`                      | M      | Names the cloud provider when opening the voice socket                                                             |
 | `packages/contracts/src/environment.ts`                                  | M      | `cloudVoiceStreaming` capability                                                                                   |
 | `packages/contracts/src/speech.ts`                                       | M      | Cloud providers that stream, and `cloudProvider` on the voice socket                                               |
 | `packages/client-runtime/package.json`                                   | M      | Exports `voice-call`, `state/attention-rail`, `state/bot-mark`, `state/bot-order` and `state/thread-list-refresh`  |
-| `packages/contracts/src/ipc.ts`                                          | M      | macOS Fn dictation IPC event and Chrome parity browser IPC contracts                                               |
 | `packages/client-runtime/src/sendMotion.ts`                              | A      | Shared timing of the sent-message motion                                                                           |
 | `packages/contracts/src/orchestrationV2.ts`                              | M      | `bot` flag on a thread group, a bot's open questions and page, and when a thread moved under it                    |
 | `packages/contracts/src/index.ts`                                        | M      | Exports threadWake.ts                                                                                              |
@@ -593,13 +584,10 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 
 ### Desktop
 
-| Path                                                | Change | Reason                                                                |
-| --------------------------------------------------- | ------ | --------------------------------------------------------------------- |
-| `apps/desktop/src/fork/MacFnKeyWatcher.ts`          | A      | macOS CoreGraphics Fn (Globe) key watcher gated on window focus       |
-| `apps/desktop/src/ipc/channels.ts`                  | M      | IPC channels for macOS Fn dictation and Chrome parity browser actions |
-| `apps/desktop/src/ipc/methods/clientSettings.ts`    | M      | Propagates `voiceFnShortcutEnabled` changes to the Fn key watcher     |
-| `apps/desktop/src/preload.ts`                       | M      | Exposes `onFnDictationKey` and Chrome parity preview bridge methods   |
-| `apps/desktop/src/window/DesktopApplicationMenu.ts` | M      | Route the native new-chat accelerator through the renderer            |
+| Path                                                | Change | Reason                                                        |
+| --------------------------------------------------- | ------ | ------------------------------------------------------------- |
+| `apps/desktop/src/window/DesktopApplicationMenu.ts` | M      | Route the native new-chat accelerator through the renderer    |
+| `apps/desktop/src/window/backgroundThrottling.ts`   | M      | Hold the main renderer only while a thread pop-out is visible |
 
 ### Docs
 
@@ -607,5 +595,6 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | --------------------------------------- | ------ | ----------------------------------------------------------------------------- |
 | `docs/internals/04_environment-auth.md` | M      | Why `wake_me` checks need full access                                         |
 | `docs/internals/06_t3-connect.md`       | M      | Why bots' pushes are decided by the environment and answered through webhooks |
+| `docs/internals/10_web-ui.md`           | M      | Pop-out throttling follows visible pop-outs, not merely open ones             |
 
 <!-- ledger:end -->

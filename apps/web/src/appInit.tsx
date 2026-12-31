@@ -104,14 +104,10 @@ function startClientAppearance(): void {
     }
     if (previous?.glassOpacity !== settings.glassOpacity) {
       root.style.setProperty("--glass-opacity", `${settings.glassOpacity}%`);
-      if (settings.glassOpacity === 100) {
-        root.style.setProperty("--glass-blur", "0px");
-        root.style.setProperty("--glass-backdrop-filter", "none");
-      } else {
-        root.style.removeProperty("--glass-blur");
-        root.style.removeProperty("--glass-backdrop-filter");
-      }
     }
+    // microcode: keep blur off even when a saved opacity is below 100
+    root.style.setProperty("--glass-blur", "0px");
+    root.style.setProperty("--glass-backdrop-filter", "none");
     if (
       previous?.fontFamilySans !== settings.fontFamilySans ||
       previous.fontFamilyCode !== settings.fontFamilyCode ||

@@ -8,7 +8,7 @@ import {
 } from "@t3tools/client-runtime/voice-input";
 import * as Schema from "effect/Schema";
 import { requestMicrophone } from "./requestMicrophone";
-import { createWarmCapture } from "../fork/warmCapture"; // microcode
+import workletUrl from "./pcmWorklet.ts?worker&url";
 import { msg } from "gt-react";
 import {
   messageFromError,
@@ -39,7 +39,6 @@ export function createBrowserPcmCapture(
   ) => Promise<PreparedBrowserTranscription>,
 ) {
   let stream: MediaStream | undefined;
-  const engines = createWarmCapture(input.getMicrophoneId); // microcode
   let recordingUri: string | null = null;
   let chunks: Float32Array<ArrayBuffer>[] = [];
   let audioContext: AudioContext | undefined;
@@ -85,18 +84,11 @@ export function createBrowserPcmCapture(
       if (recordingUri) URL.revokeObjectURL(recordingUri);
       recordingUri = null;
       chunks = [];
-      // microcode: the audio engine loads while the microphone opens, both possibly since the press
-      const engine = engines.take();
-      audioContext = engine.context;
+      const microphoneId = await input.getMicrophoneId();
+      captureSignal.throwIfAborted();
       const captured = await new Promise<MediaStream>((resolve, reject) => {
         const onAbort = () => reject(captureSignal.reason);
-        // microcode: only a press that could not open the microphone asks for it here
-        const permission = engine.microphone.then(async (opened) => {
-          if (opened?.getAudioTracks().some((track) => track.readyState === "live")) return opened;
-          const microphoneId = await input.getMicrophoneId();
-          captureSignal.throwIfAborted();
-          return requestMicrophone(microphoneId, captureSignal);
-        });
+        const permission = requestMicrophone(microphoneId, captureSignal);
         captureSignal.addEventListener("abort", onAbort, { once: true });
         void permission.then(
           (media) => {
@@ -109,9 +101,6 @@ export function createBrowserPcmCapture(
             reject(error);
           },
         );
-      }).catch((error: unknown) => {
-        cleanupCapture(); // microcode
-        throw error;
       });
       if (captureSignal.aborted) {
         captured.getTracks().forEach((track) => track.stop());
@@ -119,8 +108,9 @@ export function createBrowserPcmCapture(
       }
       stream = captured;
       try {
-        const { context } = engine; // microcode
-        await engine.ready; // microcode
+        const context = new AudioContext();
+        audioContext = context;
+        await context.audioWorklet.addModule(workletUrl);
         captureSignal.throwIfAborted();
         const node = new AudioWorkletNode(context, "t3-pcm-capture", { channelCount: 1 });
         worklet = node;
@@ -217,7 +207,6 @@ export function createBrowserPcmCapture(
 
   return {
     recorder,
-    warmCapture: engines.warm, // microcode
     cancelRecording: cleanupCapture,
     deleteRecording: (uri: string) => {
       URL.revokeObjectURL(uri);

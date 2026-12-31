@@ -1,5 +1,6 @@
 import type * as Electron from "electron";
 
+// microcode: pop-out throttling follows visibility, not merely whether a pop-out exists
 const holds = new WeakMap<Electron.WebContents, Set<string>>();
 
 /**
@@ -16,4 +17,25 @@ export function holdBackgroundThrottlingOff(
   if (held) reasons.add(reason);
   else reasons.delete(reason);
   contents.setBackgroundThrottling(reasons.size === 0);
+}
+
+/** A visible, unminimized pop-out is drawn by the main page and freezes if that page is throttled. */
+export function threadPopoutNeedsUnthrottledRenderer(
+  popout: Pick<Electron.BrowserWindow, "isDestroyed" | "isVisible" | "isMinimized">,
+): boolean {
+  return !popout.isDestroyed() && popout.isVisible() && !popout.isMinimized();
+}
+
+export function syncThreadPopoutThrottlingHold(
+  contents: Electron.WebContents,
+  popouts: Iterable<Pick<Electron.BrowserWindow, "isDestroyed" | "isVisible" | "isMinimized">>,
+): void {
+  let held = false;
+  for (const popout of popouts) {
+    if (threadPopoutNeedsUnthrottledRenderer(popout)) {
+      held = true;
+      break;
+    }
+  }
+  holdBackgroundThrottlingOff(contents, "thread-popouts", held);
 }

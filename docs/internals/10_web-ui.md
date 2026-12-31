@@ -86,7 +86,7 @@ route, so its quote links are kept in `threadPopoutStore`, not in the URL.
 It is desktop only. All of the app's code runs in the main page, and Chromium stops the frames,
 timers and resize observers of a page that is covered, minimized or in a background tab, which
 freezes every pop-out that page draws. The desktop main process turns background throttling off
-for the main window while a pop-out is open. A browser has no such switch.
+for the main window while a pop-out is visible and not minimized. A browser has no such switch.
 
 The code runs in one window and the nodes live in another, so:
 

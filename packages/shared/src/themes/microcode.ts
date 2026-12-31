@@ -435,7 +435,7 @@ ${cssConsoleVariables(MICROCODE_CONSOLE.dark)}
 /* Right-hand context card: frosted and calm so it never competes with the thread. */
 :root [data-thread-details-card] {
   background-color: color-mix(in srgb, var(--mc-slab) 84%, transparent);
-  backdrop-filter: blur(16px);
+  backdrop-filter: none;
   border-color: var(--mc-hairline);
   box-shadow: var(--mc-lift-1), var(--mc-highlight);
 }

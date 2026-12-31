@@ -149,7 +149,6 @@ import { useOptionalSettingsScope, useSettingsScope } from "./SettingsScopeConte
 import { useScopedModelDisabledReason } from "./useScopedModelAvailability";
 import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import { hasFnDictationBridge } from "../../fork/fnDictation"; // microcode
 
 const OFF = "off";
 const UNSET = "unset";
@@ -1540,7 +1539,6 @@ export function VoiceSettingsPanel() {
     "voice-microphone",
     "microphone-test",
     "dictation-shortcut-mode",
-    "dictation-fn-shortcut", // microcode
     "speech-silence-filtering",
     "remove-filler-words",
     "speech-streaming",
@@ -1931,24 +1929,6 @@ export function VoiceSettingsPanel() {
                 </Select>
               }
             />
-            {/* microcode: macOS desktop Fn (Globe) dictation shortcut */}
-            {hasFnDictationBridge() ? (
-              <SettingsRow
-                {...setting("dictation-fn-shortcut")}
-                title={gt`Fn key shortcut`}
-                devicePreference
-                description={gt`Press or hold the Fn (Globe) key or the middle mouse button to dictate while the app is focused. Set macOS Keyboard → Press 🌐 key to “Do Nothing” to avoid opening the emoji picker.`}
-                control={
-                  <Switch
-                    aria-label={gt`Fn key shortcut`}
-                    checked={settings.voiceFnShortcutEnabled}
-                    onCheckedChange={(checked) =>
-                      void updateClientSettings({ voiceFnShortcutEnabled: checked })
-                    }
-                  />
-                }
-              />
-            ) : null}
           </AdvancedGroup>
           <AdvancedGroup title={gt`Recognition`}>
             {model?.supportsTranslation ? (

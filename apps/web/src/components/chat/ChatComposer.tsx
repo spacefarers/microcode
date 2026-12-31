@@ -406,7 +406,7 @@ function consumePasteAsTextShortcut(deadline: { current: number }): boolean {
 }
 
 export interface ChatComposerHandle {
-  getComposerSurface: () => HTMLElement | null;
+  getComposerSurface: () => HTMLElement | null; // microcode: live words
   focusAtEnd: () => void;
   focusAt: (cursor: number) => void;
   addDroppedFiles: (files: File[]) => void;
@@ -3015,16 +3015,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     submitComposerRef.current = (mode, intent, options) =>
       submitComposerStable(undefined, mode, intent, options);
   }, [submitComposerStable]);
-  // microcode: the Fn release sends through the same afterDictation path as the send button
-  const sendAfterFnDictation = useStableCallback(() =>
-    submitAfterDictation(
-      () =>
-        submitComposerStable(undefined, undefined, undefined, {
-          afterDictation: true,
-        }),
-      { onlyWithDictatedWord: true },
-    ),
-  );
   const dictationShortcutLabel = useDictationShortcut({
     keybindings,
     speech: speechInput,
@@ -3032,8 +3022,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     disabled: dictationDisabled,
     terminalOpen,
     modelPickerOpen: isComposerModelPickerOpen,
-    // microcode: releasing Fn sends the draft once the dictation lands with a word
-    sendAfterDictation: sendAfterFnDictation,
     ...(backgroundThread ? { targetRef: composerFormRef } : {}),
   });
   const speechDownload = speechInput.state.phase === "idle" ? (speechInput.download ?? null) : null;
