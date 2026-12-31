@@ -270,6 +270,12 @@ vi.mock("react-native-reanimated", () => {
     FadeInUp: transition,
   };
 });
+vi.mock("react-native-worklets", () => ({
+  scheduleOnRN: (fn: () => void) => fn(),
+}));
+vi.mock("../features/threads/useSendMotion", () => ({
+  USER_BUBBLE_HORIZONTAL_PADDING: 12.25,
+}));
 vi.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0 }),
 }));
