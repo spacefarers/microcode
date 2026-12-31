@@ -166,10 +166,16 @@ import { useNewSideChat, useSideChatParent } from "./useSideChatActions";
 import { useDiscardUnusedSideChat } from "./useDiscardUnusedSideChat";
 import { useThreadStatusAnnouncements } from "./useThreadStatusAnnouncements";
 import {
+  resolveThreadInspectorMode,
   threadAgentsOpenPlan,
+  threadInspectorCloseParams,
+  threadInspectorOpenParams,
+  useOpenThreadFile,
+  type ThreadFilePreview,
   type ThreadInspectorMode,
   type ThreadInspectorTarget,
 } from "./thread-inspector-navigation";
+import { ThreadFileInspectorPreviewPane } from "./thread-file-inspector-preview";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import {
   forgetWorkspaceThread,
@@ -199,6 +205,7 @@ function useRouteConnectionState(
 }
 const EMPTY_THREAD_KEYBOARD_COMMANDS: ReadonlyArray<never> = [];
 const AGENTS_THREAD_KEYBOARD_COMMANDS = ["agents"] as const;
+const FILES_THREAD_KEYBOARD_COMMANDS = ["files"] as const;
 const UNREACHABLE_WAIT_SETTLE_MS = 1_000;
 
 // The inspector pane's bar belongs to ThreadInspectorHeader; the fallback must not draw its own.
@@ -243,6 +250,8 @@ type ThreadRouteScreenRouteProps = StaticScreenProps<{
   readonly threadId?: string;
   readonly draft?: NewTaskDraftRouteParams;
   readonly inspector?: ThreadInspectorTarget;
+  readonly heldInspector?: ThreadInspectorTarget;
+  readonly filePreview?: ThreadFilePreview;
   readonly prompt?: string | string[];
 }>;
 
@@ -735,6 +744,7 @@ function ThreadRouteContent(
   const gt = useGT();
   const m = useMessages();
   const { layout, showInspector, toggleAuxiliaryPane } = useAdaptiveWorkspaceLayout();
+  const { fileInspector } = useWorkspacePaneState();
   const onReconnectEnvironment = useRetryEnvironment();
   const {
     selectedThread,
@@ -896,23 +906,35 @@ function ThreadRouteContent(
   // supplies an inspector, which is also the default whenever it does.
   const [chosenInspectorMode, setChosenInspectorMode] = useState<ThreadInspectorMode | null>(null);
   const previewTarget = props.inspectorPresentation ? undefined : params.inspector;
-  const inspectorMode = (() => {
-    if (previewTarget) return "preview";
-    const mode =
-      props.renderInspector === undefined
-        ? chosenInspectorMode === "route"
-          ? null
-          : chosenInspectorMode
-        : chosenInspectorMode === null || chosenInspectorMode === "route"
-          ? "route"
-          : chosenInspectorMode;
-    return mode === "files" && selectedThreadCwd === null ? null : mode;
-  })();
+  const heldInspector = props.inspectorPresentation ? undefined : params.heldInspector;
+  const filePreview = props.inspectorPresentation ? undefined : params.filePreview;
+  const openThreadFile = useOpenThreadFile();
+  const previewIdentity =
+    previewTarget === undefined
+      ? null
+      : `${previewTarget.type}:${previewTarget.environmentId}:${previewTarget.threadId}:${previewTarget.url ?? ""}:${previewTarget.deviceKey ?? ""}`;
+  const [seenPreviewIdentity, setSeenPreviewIdentity] = useState(previewIdentity);
+  if (previewIdentity !== seenPreviewIdentity) {
+    // A newly opened side chat takes the column back from Files, Git, or Agents.
+    setSeenPreviewIdentity(previewIdentity);
+    setChosenInspectorMode(null);
+  }
+  const inspectorMode = resolveThreadInspectorMode({
+    filePreview: filePreview !== undefined,
+    chosen: previewIdentity !== seenPreviewIdentity ? null : chosenInspectorMode,
+    preview: previewTarget !== undefined,
+    routeInspector: props.renderInspector !== undefined,
+    hasCwd: selectedThreadCwd !== null,
+  });
   const revealPreview = useEffectEvent(() => showInspector());
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- opens the workspace navigator's inspector pane when route params bring a preview target
   useEffect(() => {
     if (previewTarget) revealPreview();
   }, [previewTarget]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- opens the inspector when a file preview arrives on the route
+  useEffect(() => {
+    if (filePreview) revealPreview();
+  }, [filePreview]);
   const routeEnvironmentRuntime = useRemoteEnvironmentRuntime(environmentId);
   const routeConnectionState = useRouteConnectionState(
     environmentId,
@@ -994,7 +1016,8 @@ function ThreadRouteContent(
   const gitActionProgress = useGitActionProgress(gitActionProgressTarget, gitActionThreadRef);
 
   const handleOpenGitInspector = () => {
-    navigation.setParams({ inspector: undefined });
+    // microcode: keep a side chat in params; Git uses the column until it closes.
+    if (filePreview !== undefined) navigation.setParams({ filePreview: undefined });
     setChosenInspectorMode("git");
     showInspector();
   };
@@ -1002,9 +1025,32 @@ function ThreadRouteContent(
     if (selectedThread === null || selectedThreadCwd === null) {
       return;
     }
-    navigation.setParams({ inspector: undefined });
+    // microcode: show the tree beside the chat without dropping a side chat.
+    if (filePreview !== undefined) navigation.setParams({ filePreview: undefined });
     setChosenInspectorMode(props.renderInspector === undefined ? "files" : "route");
     showInspector();
+  };
+  const handleCloseFilesInspector = () => {
+    setChosenInspectorMode(null);
+    if (previewTarget !== undefined) {
+      showInspector();
+      return;
+    }
+    toggleAuxiliaryPane();
+  };
+  const handleCloseFilePreview = () => {
+    const returnToFiles = filePreview?.returnToFiles === true;
+    navigation.setParams({ filePreview: undefined });
+    if (returnToFiles) {
+      setChosenInspectorMode(props.renderInspector === undefined ? "files" : "route");
+      showInspector();
+      return;
+    }
+    if (previewTarget !== undefined) {
+      showInspector();
+      return;
+    }
+    toggleAuxiliaryPane();
   };
   const handleOpenAgentsInspector = () => {
     if (selectedThread === null) {
@@ -1018,7 +1064,7 @@ function ThreadRouteContent(
       });
       return;
     }
-    navigation.setParams({ inspector: undefined });
+    if (filePreview !== undefined) navigation.setParams({ filePreview: undefined });
     setChosenInspectorMode("agents");
     showInspector();
   };
@@ -1030,16 +1076,31 @@ function ThreadRouteContent(
       return true;
     },
   );
+  useHardwareKeyboardCommand(
+    props.inspectorPresentation ? EMPTY_THREAD_KEYBOARD_COMMANDS : FILES_THREAD_KEYBOARD_COMMANDS,
+    () => {
+      if (
+        selectedThread === null ||
+        selectedThreadCwd === null ||
+        !navigation.isFocused() ||
+        !fileInspector.supported
+      ) {
+        return false;
+      }
+      handleOpenFilesInspector();
+      return true;
+    },
+  );
   const handleSelectInspectorFile = (path: string) => {
     if (selectedThread === null) {
       return;
     }
-    const params = {
+    openThreadFile({
       environmentId: String(selectedThread.environmentId),
       threadId: String(selectedThread.id),
       path: path.split("/").filter((segment) => segment.length > 0),
-    };
-    navigation.navigate("ThreadFile", params);
+      returnToFiles: true,
+    });
   };
   const renderGitInspector = () => (
     <GitOverviewSheet
@@ -1080,7 +1141,14 @@ function ThreadRouteContent(
         target={previewTarget}
         onBack={previewTarget.fromAgents ? handleOpenAgentsInspector : undefined}
         renderThread={(screen) => <ThreadRouteScreen {...screen} />}
-        onClose={toggleAuxiliaryPane}
+        onClose={() => {
+          if (heldInspector !== undefined) {
+            navigation.setParams(threadInspectorCloseParams(heldInspector));
+            showInspector();
+            return;
+          }
+          toggleAuxiliaryPane();
+        }}
         onOpen={(inspector) => {
           if (
             inspector.type === "thread" &&
@@ -1090,12 +1158,14 @@ function ThreadRouteContent(
             toggleAuxiliaryPane();
             return;
           }
-          navigation.setParams({
-            inspector:
+          navigation.setParams(
+            threadInspectorOpenParams(
+              { inspector: previewTarget, heldInspector },
               previewTarget.fromAgents && inspector.fromAgents === undefined
                 ? { ...inspector, fromAgents: true }
                 : inspector,
-          });
+            ),
+          );
         }}
       />
     ) : null;
@@ -1111,6 +1181,30 @@ function ThreadRouteContent(
                   {
                     key: "preview",
                     render: renderPreviewInspector,
+                  },
+                ]
+              : []),
+            ...(inspectorMode === "file" && filePreview
+              ? [
+                  {
+                    key: "file",
+                    render: () => (
+                      <ThreadFileInspectorPreviewPane
+                        preview={filePreview}
+                        onClose={handleCloseFilePreview}
+                        onBack={
+                          filePreview.returnToFiles === true ? handleCloseFilePreview : undefined
+                        }
+                        onOpenFile={(next) =>
+                          navigation.setParams({
+                            filePreview: {
+                              ...next,
+                              ...(filePreview.returnToFiles ? { returnToFiles: true } : {}),
+                            },
+                          })
+                        }
+                      />
+                    ),
                   },
                 ]
               : []),
@@ -1668,6 +1762,7 @@ function ThreadRouteContent(
               cwd={requiresWorktreePath ? selectedThreadWorktreePath : selectedThreadCwd}
               inspectorMode={inspectorMode}
               onOpenFilesInspector={handleOpenFilesInspector}
+              onCloseFilesInspector={handleCloseFilesInspector}
               onReturnToThread={props.onReturnToThread}
             />
           )

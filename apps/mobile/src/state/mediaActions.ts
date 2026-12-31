@@ -2,7 +2,7 @@ import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import * as Dialog from "../components/ui/Dialog";
 import type { AttachPreviewFile, MediaActionsSource } from "../lib/mediaActionsSource";
-import { useNavigation } from "@react-navigation/native";
+import { useOpenThreadFile } from "../features/threads/thread-inspector-navigation"; // microcode: split file preview
 import { useMessages, msg, useGT } from "gt-react-native";
 
 import {
@@ -58,7 +58,7 @@ export function useMediaActions(
   },
 ) {
   const m = useMessages();
-  const navigation = useNavigation();
+  const openThreadFile = useOpenThreadFile();
   const gt = useGT();
   const hostEnvironmentId =
     source &&
@@ -266,7 +266,7 @@ export function useMediaActions(
                   run: () => {
                     if (!canReadHostMedia(hostEnvironmentId)) return;
                     onOpenFile?.();
-                    navigation.navigate("ThreadFile", {
+                    openThreadFile({
                       environmentId: String(source.environmentId),
                       threadId: String(threadId),
                       path: relativePath.split("/"),

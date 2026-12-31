@@ -142,6 +142,7 @@ import { ComposerPopoverAnchor } from "./ComposerPopoverAnchor";
 import { ComposerQueuedEditAttachments } from "./ComposerQueuedEdit";
 import { watchShownPage } from "./threadForkNavigation";
 import { useComposerCommandMenu } from "./use-composer-command-menu";
+import { useOpenThreadFile } from "./thread-inspector-navigation";
 import type { ComposerEnvironmentCandidate } from "@t3tools/client-runtime/composerThreadItems";
 import { offersLinkedEnvironments } from "@t3tools/client-runtime/link-request";
 import {
@@ -307,6 +308,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   const { themeVariables: materialTheme } = useAppearancePreferences();
   const composerPanel = materialTheme["--color-composer-panel"];
   const navigation = useNavigation();
+  const openThreadFile = useOpenThreadFile();
   const foregroundColor = useUniwindTheme()["--color-foreground"];
   const bodyText = useComposerTextRole();
   const editorFrame = useRef<ViewInstance>(null);
@@ -1125,7 +1127,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                         path: fileRoutePathSegments(path),
                       });
                     } else {
-                      navigation.navigate("ThreadFile", {
+                      openThreadFile({
                         environmentId: String(props.environmentId),
                         threadId: String(props.selectedThread.id),
                         path: fileRoutePathSegments(path),

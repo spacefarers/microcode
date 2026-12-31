@@ -8,7 +8,7 @@ import {
   textDirection,
   type TextDirection,
 } from "@t3tools/shared/textDirection";
-import { useNavigation } from "@react-navigation/native";
+import { useOpenThreadFile } from "./thread-inspector-navigation"; // microcode: split file preview
 import { T, useGT, plural, part } from "gt-react-native";
 import { useRef } from "react";
 import { Platform, Pressable, ScrollView, View, type LayoutChangeEvent } from "react-native";
@@ -93,7 +93,7 @@ function QuestionText(props: {
 }) {
   const styles = useMarkdownPreviewStyles();
   const markdown = useLiveThreadLinkLabels(props.markdown, props.environmentId);
-  const navigation = useNavigation();
+  const openThreadFile = useOpenThreadFile();
   const openPullRequest = useOpenPullRequest();
   const openLink = (href: string) => {
     const link = resolveMarkdownLinkPresentation(href);
@@ -107,7 +107,7 @@ function QuestionText(props: {
       appAtomRegistry.get(serverEnvironment.configValueAtom(props.environmentId))?.homeDirectory,
     );
     if (path === null) return;
-    navigation.navigate("ThreadFile", {
+    openThreadFile({
       environmentId: String(props.environmentId),
       threadId: String(props.threadId),
       path: fileRoutePathSegments(

@@ -417,6 +417,7 @@ import { fileChipClipboardPath, fileChipMenu, resolveFileChipTarget } from "./fi
 import { mediaLibraryKind } from "../../lib/saveToMediaLibrary";
 import { useFileChipShare } from "./useFileChipShare";
 import { useOpenLinkedThread } from "./useOpenLinkedThread";
+import { useOpenThreadFile } from "./thread-inspector-navigation";
 import { useOpenThreadLink } from "./useOpenThreadLink";
 import {
   MarkdownImageAvailableWidthContext,
@@ -3690,6 +3691,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const duoColumns = useNativeWorkspaceColumnsSupported() && isDuoDevice(deviceType);
   const openPullRequest = useOpenPullRequest();
   const navigation = useNavigation();
+  const openThreadFile = useOpenThreadFile();
   const openThreadLink = useOpenThreadLink(props.environmentId);
   const openLocalPreview = useOpenLocalPreview();
   const previewTunnelOff = useEnvironmentPreviewTunnelOff(props.environmentId);
@@ -3861,7 +3863,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const turnFoldRule = consoleStyle?.turnFoldRule; // microcode
   const openSkillInstructions = (path: string) => {
     void Haptics.selectionAsync();
-    navigation.navigate("ThreadFile", {
+    openThreadFile({
       environmentId: String(props.environmentId),
       threadId: String(props.threadId),
       path: fileRoutePathSegments(path),
@@ -4101,7 +4103,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
           .then(async (result) => {
             if (request.signal.aborted) return;
             if (result._tag === "Success" && result.value?.kind === "directory") {
-              navigation.navigate("ThreadFile", {
+              openThreadFile({
                 environmentId: String(props.environmentId),
                 threadId: String(props.threadId),
                 path: fileRoutePathSegments(mediaPath),
@@ -4144,7 +4146,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       void findFileLinkTarget(presentation.path, path, request.signal, reply).then((target) => {
         if (request.signal.aborted) return;
         void Haptics.selectionAsync();
-        navigation.navigate("ThreadFile", {
+        openThreadFile({
           environmentId: String(props.environmentId),
           threadId: String(props.threadId),
           path: fileRoutePathSegments(target),

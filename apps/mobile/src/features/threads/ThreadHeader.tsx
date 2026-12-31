@@ -54,6 +54,7 @@ export function ThreadHeader(props: {
   readonly cwd: string | null;
   readonly inspectorMode: ThreadInspectorMode | null;
   readonly onOpenFilesInspector: () => void;
+  readonly onCloseFilesInspector?: () => void;
   /** microcode: title menu items ahead of the thread's own, such as a side chat's parent. */
   readonly leadingTitleMenuItems?: ReadonlyArray<AppBarMenuItem>;
 }) {
@@ -154,7 +155,9 @@ export function ThreadHeader(props: {
       selected: filesVisible,
       disabled: !props.gitControls.canOpenFiles,
       separateBackground: false,
-      onPress: filesVisible ? toggleAuxiliaryPane : props.onOpenFilesInspector,
+      onPress: filesVisible
+        ? (props.onCloseFilesInspector ?? toggleAuxiliaryPane)
+        : props.onOpenFilesInspector,
     });
   }
   if (props.cwd && serverConfig?.availableEditors.includes("devin")) {

@@ -1,3 +1,4 @@
+// microcode: split view keeps the chat and previews files in the inspector.
 import { formatFilePathForClipboard } from "@t3tools/client-runtime/media-actions";
 import { resolvePathLinkTarget } from "@t3tools/shared/fileLinks";
 import { resolveFilesystemReadAccess } from "@t3tools/client-runtime/state/filesystem";
@@ -61,7 +62,10 @@ import {
   useWorkspacePaneState,
 } from "../layout/AdaptiveWorkspaceLayout";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
-import { fileReturnToThreadAction } from "../threads/thread-inspector-navigation";
+import {
+  fileReturnToThreadAction,
+  useOpenThreadFile,
+} from "../threads/thread-inspector-navigation";
 import { ThreadRouteScreen } from "../threads/ThreadRouteScreen";
 import { FilePreviewLoading, FilePreviewNotice } from "./FilePreviewFeedback";
 import { FileMarkdownPreview } from "./FileMarkdownPreview";
@@ -383,6 +387,13 @@ type ThreadFilesRouteScreenProps = StaticScreenProps<{
   readonly threadId?: string;
   readonly cwd?: string;
   readonly projectName?: string;
+  readonly filePreview?: {
+    readonly environmentId: string;
+    readonly threadId: string;
+    readonly path: readonly string[];
+    readonly line?: string;
+    readonly returnToFiles?: boolean;
+  };
 }>;
 
 type ThreadFileRouteScreenProps = StaticScreenProps<{
@@ -393,6 +404,18 @@ type ThreadFileRouteScreenProps = StaticScreenProps<{
   readonly cwd?: string;
   readonly projectName?: string;
 }>;
+
+/** File preview drawn in the thread inspector, so the chat stays on screen. */
+export type ThreadFileInspectorPreview = {
+  readonly onClose: () => void;
+  readonly onBack?: () => void;
+  readonly onOpenFile: (file: {
+    readonly environmentId: string;
+    readonly threadId: string;
+    readonly path: string[];
+    readonly line?: string;
+  }) => void;
+};
 
 function useThreadFilesWorkspace(params: {
   readonly environmentId?: string | string[];
@@ -496,6 +519,7 @@ export function ThreadFilesTreeScreen(props: ThreadFilesRouteScreenProps) {
     props.route.params,
   );
   const hasFileInspector = fileInspector.supported && threadId !== null;
+  const openThreadFile = useOpenThreadFile();
   const messages = useMessages();
   const fileAccessSession = useEnvironmentQuery(
     environmentId !== null ? environmentSession.sessionStateAtom(environmentId) : null,
@@ -544,11 +568,13 @@ export function ThreadFilesTreeScreen(props: ThreadFilesRouteScreenProps) {
       navigation.navigate("NewTaskFile", params);
       return;
     }
-    if (hasFileInspector) {
-      navigation.dispatch(StackActions.replace("ThreadFile", params));
-      return;
-    }
-    navigation.navigate("ThreadFile", params);
+    // Split keeps the chat and previews the file beside it; compact still pushes ThreadFile.
+    openThreadFile({
+      environmentId: String(environmentId),
+      threadId: String(threadId),
+      path: params.path,
+      returnToFiles: true,
+    });
   };
   const renderInspector = () =>
     environmentId !== null && cwd !== null ? (
@@ -650,7 +676,11 @@ export function ThreadFilesTreeScreen(props: ThreadFilesRouteScreenProps) {
   );
 }
 
-export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
+export function ThreadFileScreen(
+  props: ThreadFileRouteScreenProps & {
+    readonly inspectorPreview?: ThreadFileInspectorPreview;
+  },
+) {
   const navigation = useNavigation();
   const gt = useGT();
   const insets = useSafeAreaInsets();
@@ -930,6 +960,10 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
       threadId: String(threadId),
       path: segments,
     };
+    if (props.inspectorPreview) {
+      props.inspectorPreview.onOpenFile(destination);
+      return;
+    }
     if (directoryPath !== null) navigation.dispatch(StackActions.push("ThreadFile", destination));
     else navigation.navigate("ThreadFile", destination);
   };
@@ -946,15 +980,16 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
         }}
       />
     ) : undefined;
-  const inspector = fileInspector.supported ? (
-    <Inspector
-      content={{
-        active: "files",
-        resetKeys: [threadId, cwd],
-        panes: [{ key: "files", render: renderInspector }],
-      }}
-    />
-  ) : null;
+  const inspector =
+    fileInspector.supported && props.inspectorPreview === undefined ? (
+      <Inspector
+        content={{
+          active: "files",
+          resetKeys: [threadId, cwd],
+          panes: [{ key: "files", render: renderInspector }],
+        }}
+      />
+    ) : null;
   const withInspector = (content: ReactNode) => (
     <>
       {inspector}
@@ -1094,6 +1129,10 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
   })();
 
   const handleReturnToThread = () => {
+    if (props.inspectorPreview) {
+      props.inspectorPreview.onClose();
+      return;
+    }
     if (environmentId !== null && threadId !== null) {
       const action = fileReturnToThreadAction(navigation.getState(), {
         environmentId: String(environmentId),
@@ -1105,6 +1144,10 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
     }
   };
   const handleBack = () => {
+    if (props.inspectorPreview) {
+      (props.inspectorPreview.onBack ?? props.inspectorPreview.onClose)();
+      return;
+    }
     if (navigation.canGoBack()) {
       navigation.goBack();
       return;
@@ -1197,7 +1240,7 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
         title={basename(relativePath)}
         subtitle={headerSubtitle}
         activeMode={resolvedActiveMode}
-        fileInspectorSupported={fileInspector.supported}
+        fileInspectorSupported={fileInspector.supported && props.inspectorPreview === undefined}
         onBack={handleBack}
         onReturnToThread={handleReturnToThread}
         actions={fileMenuActions}

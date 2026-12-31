@@ -543,8 +543,13 @@ function AdaptiveWorkspaceLayoutContent(
       return false;
     }
     showInspector();
-    if (props.workspaceRouteName === "ThreadFiles" || props.workspaceRouteName === "ThreadFile") {
-      return true;
+    if (
+      props.workspaceRouteName === "Thread" ||
+      props.workspaceRouteName === "ThreadFiles" ||
+      props.workspaceRouteName === "ThreadFile"
+    ) {
+      // microcode: Thread owns the files pane so a side chat stays in the route params.
+      return props.workspaceRouteName !== "Thread";
     }
     navigation.navigate("ThreadFiles", activeThread);
     return true;

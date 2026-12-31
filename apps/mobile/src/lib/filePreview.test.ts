@@ -83,7 +83,11 @@ vi.mock("expo-audio", () => ({
 vi.mock("@react-navigation/native", () => ({
   createNavigationContainerRef: () => ({ isReady: () => false }),
   useIsFocused: () => true,
-  useNavigation: () => ({ navigate: audio.navigate }),
+  useNavigation: () => ({
+    navigate: audio.navigate,
+    setParams: () => {},
+    getState: () => undefined,
+  }),
   useRoute: () => ({ name: "Thread", params: {} }),
   useFocusEffect: (callback: () => (() => void) | undefined) => useEffect(callback, [callback]),
 }));
@@ -357,6 +361,7 @@ vi.mock("../features/threads/HtmlRenderWebView", () => ({}));
 vi.mock("../features/threads/McpAppWebView", () => ({}));
 vi.mock("../features/layout/AdaptiveWorkspaceLayout", () => ({
   useWorkspacePaneState: () => ({ fileInspector: { supported: false } }),
+  useAdaptiveWorkspaceLayout: () => ({ showInspector: () => {} }),
 }));
 vi.mock("../features/threads/thread-workflow-opening", () => ({ useWorkflowOpening: () => null }));
 vi.mock("../features/threads/useFileChipShare", () => ({ useFileChipShare: () => vi.fn() }));

@@ -15,6 +15,7 @@ const harness = vi.hoisted(() => ({
 vi.mock("react-native", () => ({ Platform: { OS: "ios" } }));
 vi.mock("../layout/AdaptiveWorkspaceLayout", () => ({
   useWorkspacePaneState: () => ({ fileInspector: { supported: harness.inspectorSupported } }),
+  useAdaptiveWorkspaceLayout: () => ({ showInspector: () => {} }),
 }));
 vi.mock("@react-navigation/native", async () => {
   const { createRequire } = await import("node:module");
@@ -30,7 +31,12 @@ vi.mock("@react-navigation/native", async () => {
 
 import {
   fileReturnToThreadAction,
+  resolveThreadInspectorMode,
   threadAgentsOpenPlan,
+  threadFileOpensInInspector,
+  threadInspectorCloseParams,
+  threadInspectorKeepsPreview,
+  threadInspectorOpenParams,
   useOpenThreadInspector,
   useReturnToThread,
 } from "./thread-inspector-navigation";
@@ -283,3 +289,68 @@ it.each([{ confirmFrom: "parent", routes: ["Home", "Thread"] }])(
     expect(screen.state.routes.at(-1)?.params).toMatchObject(thread);
   },
 );
+
+it("keeps a side chat in params when Files or Git takes the inspector", () => {
+  const inspector = {
+    type: "thread" as const,
+    environmentId: "remote-environment",
+    threadId: "side-chat",
+  };
+  expect(threadInspectorKeepsPreview(inspector)).toBe(true);
+  expect(
+    resolveThreadInspectorMode({
+      filePreview: false,
+      chosen: "files",
+      preview: true,
+      routeInspector: false,
+      hasCwd: true,
+    }),
+  ).toBe("files");
+  expect(
+    resolveThreadInspectorMode({
+      filePreview: false,
+      chosen: null,
+      preview: true,
+      routeInspector: false,
+      hasCwd: true,
+    }),
+  ).toBe("preview");
+});
+
+it("opens a chat file in the inspector on a split Thread and pushes ThreadFile otherwise", () => {
+  expect(threadFileOpensInInspector(true, "Thread")).toBe(true);
+  expect(threadFileOpensInInspector(true, "ThreadFiles")).toBe(true);
+  expect(threadFileOpensInInspector(true, "ThreadFile")).toBe(false);
+  expect(threadFileOpensInInspector(false, "Thread")).toBe(false);
+  expect(
+    resolveThreadInspectorMode({
+      filePreview: true,
+      chosen: "files",
+      preview: true,
+      routeInspector: false,
+      hasCwd: true,
+    }),
+  ).toBe("file");
+});
+
+it("restores the previous inspector preview after a later preview closes", () => {
+  const sideChat = {
+    type: "thread" as const,
+    environmentId: "remote-environment",
+    threadId: "side-chat",
+  };
+  const device = {
+    type: "device" as const,
+    environmentId: "remote-environment",
+    threadId: "parent",
+  };
+  expect(threadInspectorOpenParams({ inspector: sideChat }, device)).toEqual({
+    inspector: device,
+    heldInspector: sideChat,
+    filePreview: undefined,
+  });
+  expect(threadInspectorCloseParams(sideChat)).toEqual({
+    inspector: sideChat,
+    heldInspector: undefined,
+  });
+});

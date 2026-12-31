@@ -6,6 +6,7 @@ import { maskMarkdownFrontmatter } from "@t3tools/shared/markdownFrontmatter";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
 import { StackActions, useNavigation } from "@react-navigation/native";
+import { useOpenThreadFile } from "../threads/thread-inspector-navigation"; // microcode: split file preview
 import { View } from "react-native";
 import { LegendList } from "@legendapp/list/react-native";
 import {
@@ -101,6 +102,7 @@ export function FileMarkdownPreview(props: {
   readonly onRefresh?: () => Promise<void> | void;
 }) {
   const navigation = useNavigation();
+  const openThreadFile = useOpenThreadFile();
   const gt = useGT();
   const [isPullRefreshing, setIsPullRefreshing] = useState(false);
   const [expandedFile, setExpandedFile] = useState<FilePreviewSource | null>(null);
@@ -227,7 +229,7 @@ export function FileMarkdownPreview(props: {
         ...(fileLink.line ? { line: String(fileLink.line) } : {}),
       };
       if (props.threadId) {
-        navigation.navigate("ThreadFile", { ...params, threadId: String(props.threadId) });
+        openThreadFile({ ...params, threadId: String(props.threadId) });
       } else {
         navigation.dispatch(StackActions.push("NewTaskFile", { ...params, cwd: props.cwd }));
       }
