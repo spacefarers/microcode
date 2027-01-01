@@ -1,7 +1,4 @@
-import type {
-  type ScheduledTaskId,
-  type ThreadId,
-} from "@t3tools/contracts/baseSchemas";
+import type { ScheduledTaskId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { ScheduledTaskError } from "@t3tools/contracts/scheduledTask";
 import type { OrchestrationV2AppThread } from "@t3tools/contracts/orchestrationV2";
 import { isThreadWakeId } from "@t3tools/shared/fork/threadWake";

@@ -2,9 +2,9 @@
 // stopping waits only for the last ones. The recording is kept until then: if the live connection
 // fails, it goes through the ordinary upload instead of being lost.
 import type {
-  type CloudSpeechError,
-  type CloudSpeechStreamProvider,
-  type SpeechTranscriptionOptions,
+  CloudSpeechError,
+  CloudSpeechStreamProvider,
+  SpeechTranscriptionOptions,
 } from "@t3tools/contracts/speech";
 import type { ServerSettingsError } from "@t3tools/contracts/settings";
 import {

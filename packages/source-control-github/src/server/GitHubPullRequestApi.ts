@@ -40,8 +40,6 @@ import {
   resolvePullRequestAuthorFilter,
   PullRequestMergeMethod,
   type PullRequestAction,
-  type PullRequestDeployTargetCheckResult, // microcode
-  type PullRequestDeployTargetSpec, // microcode
   type PullRequestStackHead,
   type PullRequestActor,
   type PullRequestReferenceCandidate,
@@ -64,6 +62,10 @@ import {
   type PullRequestUpdateMethod,
   type PullRequestPreview,
 } from "@t3tools/contracts/pullRequest";
+import type {
+  PullRequestDeployTargetCheckResult,
+  PullRequestDeployTargetSpec,
+} from "@t3tools/contracts/pullRequestDeployWatch"; // microcode
 
 import * as GitHubAppAccess from "./GitHubAppAccess.ts";
 import * as GitHubRest from "./GitHubRest.ts";

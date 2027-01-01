@@ -78,12 +78,11 @@ import {
 } from "@t3tools/contracts/providerPolicy";
 import {
   type ScheduledTask,
-  type WakeMeInput, // microcode
-  type WakeMeResult, // microcode
   type ScheduledTaskUpsertInput,
   scheduledTaskEffectiveSendMode,
   scheduledTaskThreadMode,
 } from "@t3tools/contracts/scheduledTask";
+import type { WakeMeInput, WakeMeResult } from "@t3tools/contracts/threadWake"; // microcode
 import { SECRET_REQUEST_UNSAVED_NOTE } from "@t3tools/contracts/secretRequest";
 import {
   isProviderAvailable,

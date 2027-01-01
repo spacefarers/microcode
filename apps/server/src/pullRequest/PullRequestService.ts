@@ -33,8 +33,6 @@ import {
   type PullRequestCommentInput,
   type PullRequestCommentUpdateInput,
   type PullRequestDetail,
-  type PullRequestDeployTargetCheckResult, // microcode
-  type PullRequestDeployTargetSpec, // microcode
   type PullRequestPreview,
   type PullRequestChecks,
   type PullRequestDiffFileContentsInput,
@@ -83,6 +81,10 @@ import {
   type PullRequestThreadCommentsResult,
   type PullRequestUpdateInput,
 } from "@t3tools/contracts/pullRequest";
+import type {
+  PullRequestDeployTargetCheckResult,
+  PullRequestDeployTargetSpec,
+} from "@t3tools/contracts/pullRequestDeployWatch"; // microcode
 import {
   type SourceControlProviderInfo,
   SourceControlProviderKind,

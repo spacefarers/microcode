@@ -32,7 +32,7 @@
 2	t3.codes	packages/ssh/src/tunnel.ts	install hint text; point at the fork's install.sh (owner: ssh)
 2	github.com/pingdotgg/t3code/releases	packaging/aur/t3code-bin/PKGBUILD	inert upstream packaging; the fork publishes no AUR package
 2	github.com/pingdotgg/t3code/releases	packaging/aur/t3code-nightly-bin/PKGBUILD	inert upstream packaging; the fork publishes no AUR package
-4	posthog.com	patches/@cursor__sdk@1.5.5.patch	vendor SDK patch context; the egress guard blocks the host at runtime
+4	posthog.com	patches/@cursor__sdk@1.7.0.patch	vendor SDK patch context; the egress guard blocks the host at runtime
 1	t3.codes	scripts/dev-fake-github.ts	fake git author email in a dev script
 3	t3.codes	scripts/metrics/core/forge.ts	upstream maintainer metrics scripts; never run by the fork
 1	t3.codes	scripts/metrics/mobile/mobile-metrics.ts	upstream maintainer metrics scripts; never run by the fork

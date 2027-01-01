@@ -37,12 +37,14 @@ import type {
   PullRequestLabelCandidateList,
   PullRequestState,
   PullRequestPreview,
-  PullRequestDeployTargetCheckResult, // microcode
-  PullRequestDeployTargetSpec, // microcode
   PullRequestUpdateMethod,
   PullRequestViewerPermissions,
   PullRequestVisibility,
 } from "@t3tools/contracts/pullRequest";
+import type {
+  PullRequestDeployTargetCheckResult,
+  PullRequestDeployTargetSpec,
+} from "@t3tools/contracts/pullRequestDeployWatch"; // microcode
 import {
   type SourceControlProviderKind,
   SourceControlProviderKind as SourceControlProviderKindSchema,

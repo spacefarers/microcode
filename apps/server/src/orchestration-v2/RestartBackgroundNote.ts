@@ -1,7 +1,7 @@
 import { graphemePrefix } from "@t3tools/shared/graphemes";
 import type { MessageId, NodeId, RunId } from "@t3tools/contracts/baseSchemas";
+import { hasPendingDeployTargets } from "@t3tools/contracts/pullRequestDeployWatch"; // microcode
 import {
-  hasPendingDeployTargets, // microcode
   isDeliveredProviderTurn,
   latestProviderTurnForAttempt,
   type OrchestrationV2AppThread,

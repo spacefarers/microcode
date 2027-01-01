@@ -1,6 +1,6 @@
 import type {
-  type OrchestrationV2ConversationMessage,
-  type OrchestrationV2Run,
+  OrchestrationV2ConversationMessage,
+  OrchestrationV2Run,
 } from "@t3tools/contracts/orchestrationV2";
 import { ScheduledTaskSchedule } from "@t3tools/contracts/scheduledTask";
 import type { ThreadWake } from "@t3tools/contracts/threadWake";

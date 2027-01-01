@@ -5,8 +5,8 @@ import {
   type ThreadId,
 } from "@t3tools/contracts/baseSchemas";
 import type {
-  type OrchestrationV2Run,
-  type OrchestrationV2ThreadShell,
+  OrchestrationV2Run,
+  OrchestrationV2ThreadShell,
 } from "@t3tools/contracts/orchestrationV2";
 import { formatThreadLink } from "@t3tools/shared/threadLinks";
 import * as DateTime from "effect/DateTime";
