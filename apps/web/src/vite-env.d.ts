@@ -17,6 +17,12 @@ interface ImportMetaEnv {
   readonly VITE_RELAY_OTLP_TRACES_TOKEN: string;
   readonly T3CODE_DESKTOP_UPDATE_REPOSITORY: string;
   readonly APP_VERSION: string;
+  readonly MICROCODE_RELEASE_CHANGELOG: {
+    readonly id: string;
+    readonly version: string;
+    readonly bullets: readonly string[];
+    readonly remaining: number;
+  }; // microcode
 }
 
 interface ImportMeta {

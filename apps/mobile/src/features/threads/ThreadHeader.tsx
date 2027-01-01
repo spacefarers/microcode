@@ -35,6 +35,7 @@ import {
 } from "../layout/AdaptiveWorkspaceLayout";
 import type { ThreadInspectorMode } from "./thread-inspector-navigation";
 import { useWorkspaceBackNavigation } from "../layout/workspace/useAndroidWorkspaceNavigation";
+import { useThreadListPopout } from "../../fork/threadListPopout"; // microcode
 import {
   threadTerminalMenu,
   useThreadGitMenuDefinition,
@@ -61,6 +62,7 @@ export function ThreadHeader(props: {
   const gt = useGT();
   const m = useMessages();
   const goBack = useWorkspaceBackNavigation();
+  const popout = useThreadListPopout(); // microcode
   const { toggleAuxiliaryPane } = useAdaptiveWorkspaceLayout();
   const { panes } = useWorkspacePaneState();
   const gitMenu = useThreadGitMenuDefinition(props.gitControls);
@@ -193,6 +195,8 @@ export function ThreadHeader(props: {
       subtitle={props.subtitle}
       subtitleAccent={props.subtitleAccent}
       onBackToList={goBack}
+      onBack={popout.available ? goBack : undefined} // microcode
+      guardBack={popout.available ? true : undefined} // microcode
       backInSplitView={
         props.onReturnToThread
           ? {

@@ -1632,16 +1632,18 @@ function ThreadRouteContent(
         )
       : null;
   // Transient states go in the header subtitle so the composer's status slot doesn't jump.
+  // microcode: in-progress message sync is the composer notice instead of the subtitle.
   const statusKey =
     selectedThread === null ? "" : scopedThreadKey(selectedThread.environmentId, selectedThread.id);
   const delayedConnectionLabel = useDelayedStatus(statusKey, connectionStatusLabel);
   const delayedSyncLabel = useDelayedStatus(statusKey, threadSyncLabel, SYNCING_SHOW_DELAY_MS);
-  const threadStatusLabel = delayedConnectionLabel ?? delayedSyncLabel;
   const syncingMessages =
     delayedConnectionLabel === null &&
     delayedSyncLabel !== null &&
     contentPresentation.kind === "ready" &&
     !syncError;
+  // microcode: the composer notice carries the in-progress sync label
+  const threadStatusLabel = delayedConnectionLabel ?? (syncingMessages ? null : delayedSyncLabel);
   const sideChats = useSideChats(selectedThreadDetailRef);
   const pendingSideChats = sideChats.filter(resolveThreadRequest);
   const tasks = selectedThread?.pendingBackgroundTasks ?? [];

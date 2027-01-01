@@ -438,6 +438,13 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/mobile/src/features/threads/PendingUserInputCard.tsx`                                                                                                | M      | Question file links preview beside the chat on a split                                     |
 | `apps/mobile/src/features/threads/thread-file-inspector-preview.tsx`                                                                                       | A      | Renders ThreadFile in the inspector so the conversation stays on screen                    |
 | `apps/mobile/src/state/mediaActions.ts`                                                                                                                    | M      | Open in file viewer keeps a split chat and shows the file beside it                        |
+| `apps/mobile/src/features/home/HomeRouteScreen.tsx`                                                                                                        | M      | Opening a thread from the compact popout closes the list                                   |
+| `apps/mobile/src/features/home/home-route-visibility.ts`                                                                                                   | M      | Home list work runs while the compact thread-list popout is showing                        |
+| `apps/mobile/src/features/layout/createWorkspaceStackNavigator.ios.tsx`                                                                                    | M      | Compact iPhone threads host the left thread-list popout                                    |
+| `apps/mobile/src/features/layout/workspace/useAndroidWorkspaceNavigation.ts`                                                                               | M      | Compact iPhone Back on a root thread opens the thread-list popout                          |
+| `apps/mobile/src/fork/ComposerSyncNotice.tsx`                                                                                                              | A      | Gentle syncing notice above the composer that does not block typing or scroll              |
+| `apps/mobile/src/fork/ReleaseChangelogNotice.tsx`                                                                                                          | A      | Shows the release commit-name bullets once after a TestFlight update                       |
+| `apps/mobile/src/fork/threadListPopout.tsx`                                                                                                                | A      | Compact iPhone thread list as a left popout, including a left-edge swipe over a side chat  |
 
 ### Server
 
@@ -534,6 +541,9 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/web/src/components/pullRequest/ThreadPullRequestsPanel.tsx` | M      | Shows watch signal and Stop watching menu action on merged PRs with active deploy watches      |
 | `apps/web/src/appInit.tsx`                                        | M      | Glass blur stays off even when a saved opacity is below 100                                    |
 | `apps/web/src/components/chat/TimelineAssistantRows.tsx`          | M      | A changed-check wake with no text shows a missed-report line instead of “(empty response)”     |
+| `apps/web/src/AppRoot.tsx`                                        | M      | Mounts the post-update What's new dialog                                                       |
+| `apps/web/src/fork/ReleaseChangelogDialog.tsx`                    | A      | Shows the release commit-name bullets once after a web or desktop update                       |
+| `apps/web/src/vite-env.d.ts`                                      | M      | Types the build-time MICROCODE_RELEASE_CHANGELOG define                                        |
 
 ### Shared packages
 
@@ -585,6 +595,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `packages/shared/src/orchestrationV2PendingBackgroundWork.ts`            | M      | Holds threads awaited during failure-or-merged and post-merge deploy watches with deploy target descriptions       |
 | `packages/source-control-github/src/server/fork/gitHubDeployMarkers.ts`  | A      | GitHub REST tag and Actions workflow deploy marker checks using commit ancestry with ETag and immutable caching    |
 | `packages/shared/src/threadFindText.ts`                                  | M      | Find does not surface “(empty response)” for a hidden silent wake                                                  |
+| `packages/shared/src/fork/releaseChangelog.ts`                           | A      | Turns release commit subjects into the short What's new bullets                                                    |
 
 ### Other
 
@@ -607,5 +618,11 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `docs/internals/04_environment-auth.md` | M      | Why `wake_me` checks need full access                                         |
 | `docs/internals/06_t3-connect.md`       | M      | Why bots' pushes are decided by the environment and answered through webhooks |
 | `docs/internals/10_web-ui.md`           | M      | Pop-out throttling follows visible pop-outs, not merely open ones             |
+
+### Build-time rebrand and checks
+
+| Path                                     | Change | Reason                                                                               |
+| ---------------------------------------- | ------ | ------------------------------------------------------------------------------------ |
+| `scripts/fork/read-release-changelog.ts` | A      | Reads commit names since the previous Microcode release tag for the What's new popup |
 
 <!-- ledger:end -->

@@ -14423,5 +14423,9 @@
   "1200e62a6d540c14": [["hop"], " · Not checked"],
   "35191466396e93e0": ["+", ["percent"], "% now"],
   "eb1790e015a8b351": ["+", ["percent"], "% Resets momentarily"],
-  "8e371011c030c973": ["+", ["percent"], "% in ", ["duration"]]
+  "8e371011c030c973": ["+", ["percent"], "% in ", ["duration"]],
+  "7f6729f2394c1b12": "Hide thread list",
+  "3921cceee05d5540": "What's new",
+  "4d76c55c33a91e34": [["count"], " more"],
+  "cfb21ce10c905e9a": "Got it"
 }

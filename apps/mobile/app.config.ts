@@ -13,6 +13,7 @@ import {
 } from "./fork.identity.ts";
 // microcode: the Microcode default fonts (Public Sans, JetBrains Mono).
 import { CONSOLE_ANDROID_FONT_FAMILIES, CONSOLE_IOS_FONT_FILES } from "./src/fork/consoleFonts.ts";
+import { readReleaseChangelog } from "../../scripts/fork/read-release-changelog.ts"; // microcode
 
 type AppVariant = "development" | "preview" | "production";
 
@@ -532,6 +533,11 @@ const config: ExpoConfig = {
   ],
   extra: {
     appVariant: APP_VARIANT,
+    // microcode: commit-name bullets shown once after a TestFlight update.
+    releaseChangelog: readReleaseChangelog(
+      `${import.meta.dirname}/../..`,
+      repoEnv.T3CODE_MOBILE_VERSION ?? "2.6.2",
+    ),
     iosPersonalTeamBuild: isIosPersonalTeamBuild,
     relay: {
       url: repoEnv.T3CODE_RELAY_URL ?? null,

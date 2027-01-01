@@ -23,6 +23,7 @@ import { warmBundledDevPlugin } from "./vite/warmBundledDev";
 import { formatAppDisplayName, resolveWebAppStageLabel } from "./src/branding.logic";
 // microcode: build-time rebrand of upstream display strings (scripts/fork/brand).
 import { microcodeBrandVitePlugin } from "../../scripts/fork/brand/vitePlugin.ts";
+import { readReleaseChangelog } from "../../scripts/fork/read-release-changelog.ts"; // microcode
 
 const repoEnv = loadRepoEnv();
 Object.assign(process.env, repoEnv);
@@ -487,6 +488,9 @@ export default defineConfig(({ command, mode }) => {
       ),
       "import.meta.env.VITE_RELEASE_CHANNEL": JSON.stringify(configuredReleaseChannel),
       "import.meta.env.APP_VERSION": JSON.stringify(configuredAppVersion),
+      "import.meta.env.MICROCODE_RELEASE_CHANGELOG": JSON.stringify(
+        readReleaseChangelog(`${import.meta.dirname}/../..`, configuredAppVersion),
+      ), // microcode
     },
     resolve: {
       tsconfigPaths: true,

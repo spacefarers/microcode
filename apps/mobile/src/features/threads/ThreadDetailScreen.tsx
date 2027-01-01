@@ -257,6 +257,7 @@ import { ThreadFeed, type ThreadFeedHistoryControls } from "./ThreadFeed";
 import { WorkspaceMutationIdProvider } from "./WorkspaceMutationIdProvider";
 import { useThreadHasSubagents, useThreadTurnSubagents } from "./ThreadAgentsSheet";
 import { ComposerQueuedEditBanner } from "./ComposerQueuedEdit";
+import { ComposerSyncNotice } from "../../fork/ComposerSyncNotice"; // microcode: sync status by the composer
 import { useThreadQueuedCount } from "./ThreadQueueControl";
 import { ThreadGuestShareBar } from "./ThreadGuestShareBar";
 import { ThreadSideChatsRow } from "./ThreadSideChatsRow";
@@ -2252,6 +2253,17 @@ function ThreadDetailBody(
                       </Animated.View>
                     ) : null}
                   </ComposerPanels>
+                  {/* microcode: show message sync by the composer without blocking typing or scroll */}
+                  {props.syncing ? (
+                    <Animated.View
+                      className="shrink-0"
+                      pointerEvents="none"
+                      entering={FadeInDown.duration(180)}
+                      exiting={FadeOut.duration(120)}
+                    >
+                      <ComposerSyncNotice />
+                    </Animated.View>
+                  ) : null}
                 </View>
 
                 <View style={composerSlotHidden ? { display: "none" } : undefined}>

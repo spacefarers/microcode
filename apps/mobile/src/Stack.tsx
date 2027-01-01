@@ -1009,6 +1009,10 @@ export const RootStack = RootStackConfig.with(function AdaptiveRootStack({ Navig
           // In release builds react-native-screens decides the iOS status bar style, and its
           // "auto" style can follow the phone's appearance instead of the app's theme.
           ...(Platform.OS === "ios" ? { statusBarStyle: theme.dark ? "light" : "dark" } : {}),
+          // microcode: compact iOS left-edge swipe pulls the thread-list popout, even over a side chat.
+          ...(Platform.OS === "ios" && !usesSplitView && route.name === "Thread"
+            ? { gestureEnabled: false }
+            : {}),
           ...(Platform.OS === "android"
             ? {
                 animation: androidWorkspaceDestinationAnimation(

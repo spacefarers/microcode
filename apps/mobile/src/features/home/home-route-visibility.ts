@@ -1,12 +1,15 @@
 import { RegistryContext } from "@effect/atom-react";
 import { useNavigation } from "@react-navigation/native";
-import { useContext, useRef, useSyncExternalStore } from "react";
+import { createContext, use, useContext, useRef, useSyncExternalStore } from "react";
 import type { Atom } from "effect/reactivity";
 
 import {
   NativePrimaryColumnContext,
   NativeWorkspaceTabActivityContext,
 } from "../../native/v5-workspace-context";
+
+/** microcode: the compact thread-list popout is on screen even while Home is covered. */
+export const ThreadListPopoutVisibleContext = createContext(false);
 
 /**
  * Home stays mounted under a pushed Thread, and native-stack never freezes the
@@ -65,9 +68,11 @@ export function recordHomeFocus(): void {
 
 export function useHomeRouteVisible(): boolean {
   const navigation = useNavigation();
+  const popoutVisible = use(ThreadListPopoutVisibleContext); // microcode
   const primaryColumn = useContext(NativePrimaryColumnContext);
   const tabActive = useContext(NativeWorkspaceTabActivityContext)?.active ?? true;
   const visible = useSyncExternalStore(subscribeHomeVisibility, () => homeVisible);
+  if (popoutVisible) return tabActive; // microcode
   // Every tab slot's primary column reports to the one Home route, so a tab
   // switch can end on the leaving slot's disappear. Trust this column instead.
   if (primaryColumn) return primaryColumn.presented;

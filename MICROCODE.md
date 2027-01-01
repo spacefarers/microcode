@@ -66,6 +66,7 @@ To ask a quick question without adding it to a thread, pull the conversation up 
 - **Web app:** Each release replaces it; reload the page.
 - **Desktop app:** Updates itself from the release mirror (`https://app.microcode.yangm.tech/releases/desktop/`), or download the latest `.dmg`, `.AppImage`, or `.deb` there.
 - **iPhone:** TestFlight offers each release build.
+- After a client update, Microcode shows a short **What's new** list taken from that release's commit names.
 
 Releases are tagged `v<upstream version>-microcode.<n>`. The full user guide is in [`docs/user`](./docs/user/README.md).
 

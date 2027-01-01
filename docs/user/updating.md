@@ -4,7 +4,7 @@ Microcode clients and servers can run on different machines and must share a com
 
 <!-- microcode -->
 
-> Microcode releases are tagged `v<upstream version>-microcode.<n>` and published at `https://app.microcode.yangm.tech/releases/`. Finding the newest one reads the private GitHub repository, so run `microcode update --github-token "$(gh auth token)"` (or set `GH_TOKEN`), or name the version: `microcode update 0.1.17-microcode.1`. There is one release track; Nightly is upstream's. The desktop app does not update itself yet.
+> Microcode releases are tagged `v<upstream version>-microcode.<n>` and published at `https://app.microcode.yangm.tech/releases/`. Finding the newest one reads the private GitHub repository, so run `microcode update --github-token "$(gh auth token)"` (or set `GH_TOKEN`), or name the version: `microcode update 0.1.17-microcode.1`. There is one release track; Nightly is upstream's. The desktop app does not update itself yet. After a web, desktop, or iPhone update, a short What's new list appears once, taken from that release's commit names.
 
 ## Update everything at once
 

@@ -48,6 +48,7 @@ import { useCollapsedSplitColumn } from "./useCollapsedSplitColumn";
 import { useDeviceType, useNativeLayoutMetrics } from "../../native/native-layout-metrics";
 
 import { useAdaptiveWorkspaceLayout, useWorkspacePaneState } from "./AdaptiveWorkspaceLayout";
+import { ThreadListPopout, ThreadListPopoutProvider } from "../../fork/threadListPopout"; // microcode
 import { WorkspacePaneDivider } from "./workspace-pane-divider";
 import { WorkspaceEmptyDetail } from "./WorkspaceEmptyDetail";
 import { NativeColumnContent as ColumnContent } from "../../native/NativeColumnContent.ios";
@@ -508,55 +509,66 @@ function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean
     // iOS takes the status bar style from this envelope screen, not from the screens inside the tabs.
     options: { headerShown: false, statusBarStyle: primaryDescriptor.options.statusBarStyle },
     render: () => (
-      <WorkspaceNativeTabs
-        tabsInSidebarColumn={props.nativeColumns && !workspacePage && deviceType === "pad"}
-        hidden={
-          projection.detail.length > 0 &&
-          !primaryVisible &&
-          !layout.usesSplitView &&
-          (metrics?.verticalBarEdge ?? "none") === "none"
-        }
+      <ThreadListPopoutProvider
+        available={Platform.OS === "ios" && !layout.usesSplitView && projection.detail.length > 0}
+        routeKey={visibleRoute.key}
       >
-        {(slotWorkspace, headerOnly) => {
-          // A tab not shown yet renders the page opening it shows, under the key it opens with,
-          // so that page is already on screen in the tab when it's selected.
-          const tab = slotWorkspace.settingsOpen ? "settings" : slotWorkspace.state.selectedTab;
-          const page = headerOnly
-            ? (workspaceTabPage(props.state, tab, currentWorkspaceSelections(), {
-                columns: workspaceTabColumns(Platform.OS, tab, layout.usesSplitView),
-                check: workspaceSelectionCheck,
-                seedPullRequest: withKnownPullRequestSummary,
-              }) as Route | undefined)
-            : undefined;
-          const detail = headerOnly ? (page ? [page] : []) : projection.detail;
-          const slotDescriptors =
-            page && !descriptors[page.key]
-              ? { ...descriptors, [page.key]: props.describe(page, true) }
-              : descriptors;
-          return props.nativeColumns &&
-            workspaceUsesColumns(slotWorkspace.state.selectedTab, slotWorkspace.settingsOpen) ? (
-            <WorkspaceColumns
-              {...props}
-              descriptors={slotDescriptors}
-              primary={primaryRoute}
-              detail={detail}
-            />
-          ) : (
-            <V5CardStackView
-              {...props}
-              onRootVisibilityChange={setPrimaryVisible}
-              onNativePopChange={setNativelyPoppingWorkspaceRoute}
-              descriptors={slotDescriptors}
-              state={{
-                ...props.state,
-                routes: [primaryRoute, ...detail],
-                index: detail.length,
-                preloadedRoutes: [],
-              }}
-            />
-          );
-        }}
-      </WorkspaceNativeTabs>
+        <View className="flex-1">
+          <WorkspaceNativeTabs
+            tabsInSidebarColumn={props.nativeColumns && !workspacePage && deviceType === "pad"}
+            hidden={
+              projection.detail.length > 0 &&
+              !primaryVisible &&
+              !layout.usesSplitView &&
+              (metrics?.verticalBarEdge ?? "none") === "none"
+            }
+          >
+            {(slotWorkspace, headerOnly) => {
+              // A tab not shown yet renders the page opening it shows, under the key it opens with,
+              // so that page is already on screen in the tab when it's selected.
+              const tab = slotWorkspace.settingsOpen ? "settings" : slotWorkspace.state.selectedTab;
+              const page = headerOnly
+                ? (workspaceTabPage(props.state, tab, currentWorkspaceSelections(), {
+                    columns: workspaceTabColumns(Platform.OS, tab, layout.usesSplitView),
+                    check: workspaceSelectionCheck,
+                    seedPullRequest: withKnownPullRequestSummary,
+                  }) as Route | undefined)
+                : undefined;
+              const detail = headerOnly ? (page ? [page] : []) : projection.detail;
+              const slotDescriptors =
+                page && !descriptors[page.key]
+                  ? { ...descriptors, [page.key]: props.describe(page, true) }
+                  : descriptors;
+              return props.nativeColumns &&
+                workspaceUsesColumns(
+                  slotWorkspace.state.selectedTab,
+                  slotWorkspace.settingsOpen,
+                ) ? (
+                <WorkspaceColumns
+                  {...props}
+                  descriptors={slotDescriptors}
+                  primary={primaryRoute}
+                  detail={detail}
+                />
+              ) : (
+                <V5CardStackView
+                  {...props}
+                  onRootVisibilityChange={setPrimaryVisible}
+                  onNativePopChange={setNativelyPoppingWorkspaceRoute}
+                  descriptors={slotDescriptors}
+                  state={{
+                    ...props.state,
+                    routes: [primaryRoute, ...detail],
+                    index: detail.length,
+                    preloadedRoutes: [],
+                  }}
+                />
+              );
+            }}
+          </WorkspaceNativeTabs>
+          <ThreadListPopout navigation={primaryDescriptor.navigation} route={primaryRoute} />
+        </View>
+      </ThreadListPopoutProvider>
     ),
   };
   const overlays = partitionStackPresentations(projection.overlays, (route) => {
