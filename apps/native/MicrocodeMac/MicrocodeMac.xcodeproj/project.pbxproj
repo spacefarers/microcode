@@ -1,0 +1,279 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		000000000000000000000064 /* MicrocodeMacApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000009 /* MicrocodeMacApp.swift */; };
+		00000000000000000000000E /* MicrocodeCore in Frameworks */ = {isa = PBXBuildFile; productRef = 00000000000000000000000C /* MicrocodeCore */; };
+		00000000000000000000000F /* MicrocodeUI in Frameworks */ = {isa = PBXBuildFile; productRef = 00000000000000000000000D /* MicrocodeUI */; };
+		00000000000000000000001E /* PublicSans-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000016 /* PublicSans-Regular.ttf */; };
+		00000000000000000000001F /* PublicSans-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000017 /* PublicSans-Medium.ttf */; };
+		000000000000000000000020 /* PublicSans-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000018 /* PublicSans-SemiBold.ttf */; };
+		000000000000000000000021 /* PublicSans-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000019 /* PublicSans-Bold.ttf */; };
+		000000000000000000000022 /* JetBrainsMono-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000001A /* JetBrainsMono-Regular.ttf */; };
+		000000000000000000000023 /* JetBrainsMono-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000001B /* JetBrainsMono-Medium.ttf */; };
+		000000000000000000000024 /* JetBrainsMono-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000001C /* JetBrainsMono-SemiBold.ttf */; };
+		000000000000000000000025 /* JetBrainsMono-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000001D /* JetBrainsMono-Bold.ttf */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		000000000000000000000006 /* Microcode.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Microcode.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		000000000000000000000009 /* MicrocodeMacApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MicrocodeMacApp.swift; sourceTree = "<group>"; };
+		00000000000000000000000A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		000000000000000000000016 /* PublicSans-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = PublicSans-Regular.ttf; path = ../Fonts/PublicSans-Regular.ttf; sourceTree = SOURCE_ROOT; };
+		000000000000000000000017 /* PublicSans-Medium.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = PublicSans-Medium.ttf; path = ../Fonts/PublicSans-Medium.ttf; sourceTree = SOURCE_ROOT; };
+		000000000000000000000018 /* PublicSans-SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = PublicSans-SemiBold.ttf; path = ../Fonts/PublicSans-SemiBold.ttf; sourceTree = SOURCE_ROOT; };
+		000000000000000000000019 /* PublicSans-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = PublicSans-Bold.ttf; path = ../Fonts/PublicSans-Bold.ttf; sourceTree = SOURCE_ROOT; };
+		00000000000000000000001A /* JetBrainsMono-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = JetBrainsMono-Regular.ttf; path = ../Fonts/JetBrainsMono-Regular.ttf; sourceTree = SOURCE_ROOT; };
+		00000000000000000000001B /* JetBrainsMono-Medium.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = JetBrainsMono-Medium.ttf; path = ../Fonts/JetBrainsMono-Medium.ttf; sourceTree = SOURCE_ROOT; };
+		00000000000000000000001C /* JetBrainsMono-SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = JetBrainsMono-SemiBold.ttf; path = ../Fonts/JetBrainsMono-SemiBold.ttf; sourceTree = SOURCE_ROOT; };
+		00000000000000000000001D /* JetBrainsMono-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = JetBrainsMono-Bold.ttf; path = ../Fonts/JetBrainsMono-Bold.ttf; sourceTree = SOURCE_ROOT; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		000000000000000000000005 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				00000000000000000000000E /* MicrocodeCore in Frameworks */,
+				00000000000000000000000F /* MicrocodeUI in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		000000000000000000000007 = {
+			isa = PBXGroup;
+			children = (
+				000000000000000000000009 /* MicrocodeMacApp.swift */,
+				00000000000000000000000A /* Info.plist */,
+				000000000000000000000016 /* PublicSans-Regular.ttf */,
+				000000000000000000000017 /* PublicSans-Medium.ttf */,
+				000000000000000000000018 /* PublicSans-SemiBold.ttf */,
+				000000000000000000000019 /* PublicSans-Bold.ttf */,
+				00000000000000000000001A /* JetBrainsMono-Regular.ttf */,
+				00000000000000000000001B /* JetBrainsMono-Medium.ttf */,
+				00000000000000000000001C /* JetBrainsMono-SemiBold.ttf */,
+				00000000000000000000001D /* JetBrainsMono-Bold.ttf */,
+				000000000000000000000008 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		000000000000000000000008 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				000000000000000000000006 /* Microcode.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		000000000000000000000002 /* MicrocodeMac */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 000000000000000000000015 /* Build configuration list for PBXNativeTarget "MicrocodeMac" */;
+			buildPhases = (
+				000000000000000000000003 /* Sources */,
+				000000000000000000000005 /* Frameworks */,
+				000000000000000000000004 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = MicrocodeMac;
+			packageProductDependencies = (
+				00000000000000000000000C /* MicrocodeCore */,
+				00000000000000000000000D /* MicrocodeUI */,
+			);
+			productName = Microcode;
+			productReference = 000000000000000000000006 /* Microcode.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		000000000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+			};
+			buildConfigurationList = 000000000000000000000014 /* Build configuration list for PBXProject "MicrocodeMac" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 000000000000000000000007;
+			packageReferences = (
+				00000000000000000000000B /* XCLocalSwiftPackageReference "." */,
+			);
+			productRefGroup = 000000000000000000000008 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				000000000000000000000002 /* MicrocodeMac */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		000000000000000000000004 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				00000000000000000000001E /* PublicSans-Regular.ttf in Resources */,
+				00000000000000000000001F /* PublicSans-Medium.ttf in Resources */,
+				000000000000000000000020 /* PublicSans-SemiBold.ttf in Resources */,
+				000000000000000000000021 /* PublicSans-Bold.ttf in Resources */,
+				000000000000000000000022 /* JetBrainsMono-Regular.ttf in Resources */,
+				000000000000000000000023 /* JetBrainsMono-Medium.ttf in Resources */,
+				000000000000000000000024 /* JetBrainsMono-SemiBold.ttf in Resources */,
+				000000000000000000000025 /* JetBrainsMono-Bold.ttf in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		000000000000000000000003 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				000000000000000000000064 /* MicrocodeMacApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		000000000000000000000010 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				GCC_DYNAMIC_NO_PIC = NO;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		000000000000000000000011 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				SDKROOT = macosx;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		000000000000000000000012 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_APP_SANDBOX = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.spacefarers.microcode.dev;
+				PRODUCT_NAME = Microcode;
+				SDKROOT = macosx;
+				SWIFT_VERSION = 6.0;
+
+			};
+			name = Debug;
+		};
+		000000000000000000000013 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_APP_SANDBOX = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.spacefarers.microcode.dev;
+				PRODUCT_NAME = Microcode;
+				SDKROOT = macosx;
+				SWIFT_VERSION = 6.0;
+
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		000000000000000000000014 /* Build configuration list for PBXProject "MicrocodeMac" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				000000000000000000000010 /* Debug */,
+				000000000000000000000011 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		000000000000000000000015 /* Build configuration list for PBXNativeTarget "MicrocodeMac" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				000000000000000000000012 /* Debug */,
+				000000000000000000000013 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		00000000000000000000000B /* XCLocalSwiftPackageReference "." */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ..;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		00000000000000000000000C /* MicrocodeCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 00000000000000000000000B /* XCLocalSwiftPackageReference "." */;
+			productName = MicrocodeCore;
+		};
+		00000000000000000000000D /* MicrocodeUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 00000000000000000000000B /* XCLocalSwiftPackageReference "." */;
+			productName = MicrocodeUI;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 000000000000000000000001 /* Project object */;
+}

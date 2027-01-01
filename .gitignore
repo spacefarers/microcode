@@ -51,3 +51,10 @@ node_modules/
 .pnpm-store/
 
 /packages/ssh/.ssh-launcher-test-*/
+
+# microcode: native Swift clients keep Xcode and SwiftPM build products out of git.
+apps/native/.build/
+apps/native/**/xcuserdata/
+apps/native/**/DerivedData/
+apps/native/**/*.xcuserstate
+.swiftpm/

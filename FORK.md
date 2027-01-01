@@ -588,10 +588,12 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 
 ### Other
 
-| Path                                    | Change | Reason                                                         |
-| --------------------------------------- | ------ | -------------------------------------------------------------- |
-| `AGENTS.md`                             | M      | Microcode commits directly to main                             |
-| `evals/mcp-tool-use/cases/wakes.ndjson` | A      | Cases for repeating work with `wake_me`, after `schedule_task` |
+| Path                                    | Change | Reason                                                              |
+| --------------------------------------- | ------ | ------------------------------------------------------------------- |
+| `AGENTS.md`                             | M      | Microcode commits directly to main                                  |
+| `evals/mcp-tool-use/cases/wakes.ndjson` | A      | Cases for repeating work with `wake_me`, after `schedule_task`      |
+| `.gitignore`                            | M      | Ignores native Swift build products                                 |
+| `apps/native/**`                        | A      | Native Swift macOS and iOS clients that talk to the existing server |
 
 ### Desktop
 
