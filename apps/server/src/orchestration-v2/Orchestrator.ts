@@ -91,7 +91,6 @@ import {
 import {
   type ThreadPullRequestLink,
   type ThreadPullRequestWatch,
-  type PullRequestWatchUntil,
   ThreadLinkedPullRequest,
 } from "@t3tools/contracts/threadPullRequest";
 import {

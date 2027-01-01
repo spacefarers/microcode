@@ -181,11 +181,14 @@ export const loadNodeRelaySettings = Effect.gen(function* () {
   const clerkWebhookSigningSecret = Option.getOrUndefined(
     yield* optionalSecret("CLERK_WEBHOOK_SIGNING_SECRET"),
   );
+  const apnsDeliveryJobSigningSecret = yield* requiredSecret(
+    "RELAY_APNS_DELIVERY_JOB_SIGNING_SECRET",
+  );
   const relay = RelayConfiguration.RelayConfiguration.of({
     relayIssuer: publicOrigin.origin,
     apns: yield* loadApns,
     // FCM (Android) is off in this build.
-    apnsDeliveryJobSigningSecret: yield* requiredSecret("RELAY_APNS_DELIVERY_JOB_SIGNING_SECRET"),
+    apnsDeliveryJobSigningSecret,
     clerkSecretKey: yield* requiredSecret("CLERK_SECRET_KEY"),
     clerkPublishableKey: yield* Config.NonEmptyString("CLERK_PUBLISHABLE_KEY"),
     clerkJwtAudience: yield* Config.NonEmptyString("CLERK_JWT_AUDIENCE").pipe(
@@ -200,6 +203,10 @@ export const loadNodeRelaySettings = Effect.gen(function* () {
     legacyManagedEndpointCleanupMode:
       yield* RelayConfiguration.legacyManagedEndpointCleanupModeConfig,
     ...(legacyTunnelGraceMinutes === undefined ? {} : { legacyTunnelGraceMinutes }),
+    // Derived, so an existing host needs no new secret; a changed key only empties the cache.
+    managedEndpointConnectorTokenKey: Redacted.make(
+      `connector-token-key:${Redacted.value(apnsDeliveryJobSigningSecret)}`,
+    ),
     // The T3 Chat plan link is disabled in this build.
   });
   const database = yield* loadDatabaseSettings;

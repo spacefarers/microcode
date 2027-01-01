@@ -6,10 +6,7 @@ import {
   type WakeMeInput,
   type WakeMeResult,
 } from "@t3tools/contracts/threadWake";
-import {
-  ScheduledTaskId,
-  ThreadId,
-} from "@t3tools/contracts/baseSchemas";
+import { ScheduledTaskId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   ScheduledTaskSchedule,
   type ScheduledTask,

@@ -129,6 +129,7 @@ describe("buildThreadListItems", () => {
       [
         "list-working-shelf",
         working!.id,
+        "list-working-end", // microcode
         pinned!.id,
         active!.id,
         "list-settled-shelf",

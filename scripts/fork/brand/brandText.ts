@@ -101,3 +101,8 @@ export function isForkAuthoredModule(id: string): boolean {
 export function isTestRun(): boolean {
   return Boolean(process.env.VITEST) || process.env.NODE_ENV === "test";
 }
+
+/** Embedded pages and scripts reach a bundle as text, past the module rewrite. */
+export function rewriteRawAsset(text: string): string {
+  return isTestRun() ? text : rewriteBrandText(text);
+}

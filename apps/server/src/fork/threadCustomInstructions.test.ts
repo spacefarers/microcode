@@ -4,10 +4,7 @@ import {
   OrchestrationV2ThreadShell,
   THREAD_CUSTOM_INSTRUCTIONS_MAX_LENGTH,
 } from "@t3tools/contracts/orchestrationV2";
-import {
-  MessageId,
-  ThreadId,
-} from "@t3tools/contracts/baseSchemas";
+import { MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { ServerSettings } from "@t3tools/contracts/settings";
 import { ThreadMetadataMcpUpdateInput } from "@t3tools/contracts/threadMetadataMcp";
 import { buildThreadCustomInstructions } from "@t3tools/provider-core/server/threadCustomInstructions";

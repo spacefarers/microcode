@@ -4,7 +4,7 @@
 import type { AudioModule, AudioStreamBuffer, RecorderState, RecordingStatus } from "expo-audio";
 import type { SpeechStreamText } from "@t3tools/contracts/speech";
 import type { VoiceTranscriptionOptions } from "@t3tools/client-runtime/voice-input";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import type { NativeVoiceRecorder } from "../features/voice-input/lazyVoiceRecorder";
 

@@ -5,10 +5,7 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import {
-  EnvironmentId,
-  ThreadId,
-} from "@t3tools/contracts/baseSchemas";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { THREAD_CUSTOM_INSTRUCTIONS_MAX_LENGTH } from "@t3tools/contracts/orchestrationV2";
 import { useGT } from "gt-react-native";
 import { useState } from "react";

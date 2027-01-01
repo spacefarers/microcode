@@ -856,6 +856,16 @@ export interface ThreadListWorkingShelfListItem {
   readonly disabled: boolean;
 }
 
+/** microcode: The rule between Working and the threads below it. */
+export interface ThreadListWorkingEndListItem {
+  readonly type: "list-working-end";
+  readonly key: "list-working-end";
+}
+const WORKING_END_ITEM: ThreadListWorkingEndListItem = {
+  type: "list-working-end",
+  key: "list-working-end",
+};
+
 export interface ThreadListSnoozedShelfListItem {
   readonly type: "list-snoozed-shelf";
   readonly key: "list-snoozed-shelf";
@@ -897,6 +907,7 @@ export type ThreadListRowItem<P extends ThreadListPendingTask = ThreadListPendin
   | ThreadListProjectFolderListItem
   | ThreadListProjectFolderMoreListItem
   | ThreadListWorkingShelfListItem
+  | ThreadListWorkingEndListItem // microcode
   | ThreadListSnoozedShelfListItem
   | ThreadListSettledShelfListItem;
 
@@ -1023,6 +1034,8 @@ export function threadListRowsAreEqual<P extends ThreadListPendingTask>(
     case "list-project-folder":
     case "list-project-folder-more":
       return projectFolderListItemsAreEqual(previous, item);
+    case "list-working-end": // microcode
+      return previous.type === "list-working-end";
     case "list-working-shelf":
       return (
         previous.type === "list-working-shelf" &&
@@ -1205,6 +1218,7 @@ export function buildThreadListRowItems<P extends ThreadListPendingTask>(input: 
       disabled: shelfDisabled,
     });
     result.push(...section(workingShelfHeaderIndex, workingEnd, ["working"]));
+    if (activeEnd > workingEnd) result.push(WORKING_END_ITEM); // microcode
   }
   result.push(
     ...(folders != null

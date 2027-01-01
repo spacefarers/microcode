@@ -2099,6 +2099,12 @@ const decodeSubagentThreadIds = Schema.decodeUnknownEffect(
 
 const SweepThread = OrchestrationV2AppThreadJsonSchema.mapFields((fields) => ({
   ...PullRequestThread.fields,
+  // microcode: settlement candidates keep creator, group, visit and unsettle fields
+  createdBy: fields.createdBy,
+  creationSource: fields.creationSource,
+  group: fields.group,
+  lastVisitedAt: fields.lastVisitedAt,
+  unsettledAt: fields.unsettledAt,
   handoff: fields.handoff,
   activeProviderThreadId: fields.activeProviderThreadId,
   delegatedFrom: fields.delegatedFrom,

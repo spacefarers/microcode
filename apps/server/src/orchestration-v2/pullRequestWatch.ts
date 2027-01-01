@@ -377,7 +377,10 @@ export function evaluatePullRequestWatch(
     (watch.checksExpected === true || pullRequestWatchChecksRunning(watch));
   const awaitedMs = checksAwaitedSince === null ? 0 : now - Date.parse(checksAwaitedSince);
   if (!unread && awaitedMs >= PULL_REQUEST_WATCH_NO_CHECKS_MS) {
-    if (!quietGreenProgress && (detail.capabilities.checksAlwaysReport === true || checksExpected)) {
+    if (
+      !quietGreenProgress &&
+      (detail.capabilities.checksAlwaysReport === true || checksExpected)
+    ) {
       changes.push({ kind: "no-checks", minutes: Math.round(awaitedMs / 60_000) });
     }
     checksAwaitedSince = null;

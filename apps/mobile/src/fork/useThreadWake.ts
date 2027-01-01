@@ -5,10 +5,7 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import { snoozeWakeLabel } from "@t3tools/client-runtime/state/thread-settled";
-import type {
-  EnvironmentId,
-  ThreadId,
-} from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { shownThreadWake } from "@t3tools/shared/fork/threadWake";
 import { part, plural, useGT, useMessages } from "gt-react-native";
 import { useState } from "react";

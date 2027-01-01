@@ -629,4 +629,10 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | ---------------------------------------- | ------ | ------------------------------------------------------------------------------------ |
 | `scripts/fork/read-release-changelog.ts` | A      | Reads commit names since the previous Microcode release tag for the What's new popup |
 
+### Mobile (Nitro trial)
+
+| Path                                                 | Change | Reason                                                                     |
+| ---------------------------------------------------- | ------ | -------------------------------------------------------------------------- |
+| `apps/mobile-nitro/src/features/home/HomeScreen.tsx` | M      | Nitro trial: skips the rule below Working, which the shared list now emits |
+
 <!-- ledger:end -->

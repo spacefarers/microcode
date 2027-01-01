@@ -1,7 +1,4 @@
-import {
-  CommandId,
-  type ThreadId,
-} from "@t3tools/contracts/baseSchemas";
+import { CommandId, type ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   THREAD_CUSTOM_INSTRUCTIONS_MAX_LENGTH,
   type ThreadGroup,

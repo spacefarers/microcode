@@ -1604,7 +1604,8 @@ function ChatsContent() {
             onPress: () => toggleProjectFolderShowAll(entry.folderKey),
           },
         });
-      } else {
+      } else if (entry.type !== "list-working-end") {
+        // microcode: Nitro does not draw the rule below Working
         const kind: ShelfKind =
           entry.type === "list-working-shelf"
             ? "working"
