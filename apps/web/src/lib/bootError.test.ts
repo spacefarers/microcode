@@ -1,4 +1,4 @@
-import type { DesktopBridge, DesktopCliCommandState } from "@t3tools/contracts";
+import type { DesktopBridge, DesktopCliCommandState } from "@t3tools/contracts/ipc";
 import { CLI_COMMAND } from "@t3tools/shared/productIdentity"; // microcode
 import { describe, expect, it } from "vite-plus/test";
 

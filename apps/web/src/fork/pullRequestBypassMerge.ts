@@ -1,4 +1,7 @@
-import type { PullRequestDetail, PullRequestMergeMethod } from "@t3tools/contracts";
+import type {
+  PullRequestDetail,
+  PullRequestMergeMethod,
+} from "@t3tools/contracts/pullRequest";
 import { msg } from "gt-react";
 
 import type { MessageResolver } from "~/i18n/messages";

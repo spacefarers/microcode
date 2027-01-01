@@ -4,7 +4,7 @@ import {
   useRoute,
   type StaticScreenProps,
 } from "@react-navigation/native";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { use, type ReactNode } from "react";
 import { View } from "react-native";
 

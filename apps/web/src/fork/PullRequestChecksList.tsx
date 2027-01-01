@@ -1,10 +1,10 @@
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   PullRequestCapabilities,
   PullRequestCheck,
-  PullRequestCheckLog,
   PullRequestRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/pullRequest";
+import type { PullRequestCheckLog } from "@t3tools/contracts/pullRequestCheckActions";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { useAtomValue } from "@effect/atom-react";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";

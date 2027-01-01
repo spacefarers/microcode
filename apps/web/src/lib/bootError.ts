@@ -1,4 +1,4 @@
-import type { DesktopBridge, DesktopUpdateState } from "@t3tools/contracts";
+import type { DesktopBridge, DesktopUpdateState } from "@t3tools/contracts/ipc";
 // microcode: the fork's CLI, release mirror and issue tracker.
 import {
   CLI_COMMAND,

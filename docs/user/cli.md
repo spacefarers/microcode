@@ -27,12 +27,11 @@ See [Install Microcode](./install.md#command-line) for installation (`curl -fsSL
 
 ## Threads, projects, and workflows
 
-| Command              | Description                                                                                                                                                                                                                       |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `microcode thread`   | Script threads on the host (`start`, `send`, `show`, `configure`, `list`; supports `--wait`, `--json`, `--worktree`, `--provider`, `--model`, `--option`). See [Host scripts](./outside-agents.md#host-scripts-microcode-thread). |
-| `microcode bot`      | Keep a bot's threads out of your own list (`add <thread> <name>`, `remove <thread>`). See [Bots](./thread-sidebar.md#bots).                                                                                                       |
-| `microcode project`  | Manage projects on the host (e.g. `microcode project add <path> --track <folder>`).                                                                                                                                               |
-| `microcode workflow` | Start and steer durable workflows (`start`, `list`, `show`, `resume`, `cancel`, `questions`, `signal`, `withdraw`, `hooks`, `store`). See [Workflows](./workflows.md).                                                            |
+| Command              | Description                                                                                                                                                                                                                                               |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `microcode thread`   | Script threads on the host (`start`, `send`, `show`, `configure`, `archive`, `unarchive`, `list`; supports `--wait`, `--json`, `--worktree`, `--provider`, `--model`, `--option`). See [Host scripts](./outside-agents.md#host-scripts-microcode-thread). |
+| `microcode project`  | Manage projects on the host (e.g. `microcode project add <path> --track <folder>`).                                                                                                                                                                       |
+| `microcode workflow` | Start and steer durable workflows (`start`, `list`, `show`, `resume`, `cancel`, `questions`, `signal`, `withdraw`, `hooks`, `store`). See [Workflows](./workflows.md).                                                                                    |
 
 ## Environments, auth, themes, and policy
 
@@ -41,7 +40,7 @@ See [Install Microcode](./install.md#command-line) for installation (`curl -fsSL
 | `microcode environment` | Name this environment on every device (`microcode environment name "Big Box"`, `--reset`), or link peer environments (`link <addr> --pairing-code <code> --access <mode>`, `--from <file>`). |
 | `microcode auth`        | Manage pairing codes, sessions, and Microcode Connect device approvals (`pairing create`, `session list/revoke/issue`, `connect-device list/approve/revoke`).                                |
 | `microcode theme`       | Manage server-published themes (`set <id>`, `clear`, `show`). See [Appearance](./appearance.md#environment-themes).                                                                          |
-| `microcode policy`      | Validate, inspect, and generate MDM/GPO templates for [managed policies](./managed-policy.md) (`check`, `show`, `settings`, `templates`).                                                    |
+| `microcode policy`      | Validate, inspect, sign, and generate MDM/GPO templates for [managed policies](./managed-policy.md) (`check`, `show`, `settings`, `templates`, `sign`).                                      |
 
 ## Diagnostics and maintenance
 

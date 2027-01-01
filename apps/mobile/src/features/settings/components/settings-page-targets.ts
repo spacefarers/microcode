@@ -1,6 +1,7 @@
 /** Settings pages a Settings row opens. */
 export const SETTINGS_PAGE_TARGETS = [
   "SettingsEnvironments",
+  "SettingsAccess",
   "SettingsNotifications",
   "SettingsThreads",
   "SettingsAbout", // microcode: thread Archive and Scheduled tasks pages removed
@@ -18,6 +19,7 @@ export const SETTINGS_PAGE_TARGETS = [
   "SettingsKeyboard",
   "SettingsVoice",
   "SettingsFollowUp",
+  "SettingsTools",
   "SettingsProjectGrouping",
   "SettingsClientStorage",
   "SettingsDiagnostics",

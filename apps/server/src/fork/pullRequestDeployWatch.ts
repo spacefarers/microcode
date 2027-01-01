@@ -3,14 +3,16 @@ import {
   deployTargetSpecEqual,
   hasPendingDeployTargets,
   PULL_REQUEST_DEPLOY_TARGETS_MAX,
-  type OrchestrationV2Notification,
   type PullRequestDeployTargetCheckResult,
   type PullRequestDeployTargetInput,
   type PullRequestDeployTargetSpec,
   type PullRequestDeployTargetWatch,
+} from "@t3tools/contracts/pullRequestDeployWatch";
+import type { OrchestrationV2Notification } from "@t3tools/contracts/orchestrationV2";
+import type {
   type PullRequestWatchUntil,
   type ThreadPullRequestWatch,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/threadPullRequest";
 import { PRODUCT_NAME } from "@t3tools/shared/productIdentity";
 import * as Result from "effect/Result";
 

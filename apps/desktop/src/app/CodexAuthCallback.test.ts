@@ -2,7 +2,8 @@
 import * as NodeHttp from "node:http";
 import { describe, expect, it, vi } from "vite-plus/test"; // microcode: vi
 import { codexAuthDeliveryUrl, readCodexAuthDelivery } from "@t3tools/shared/codexAuthHandoff";
-import { EnvironmentId, ProviderInstanceId } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { receiveCodexAuthCallback, cancelCodexAuthCallback } from "./CodexAuthCallback.ts";
 
 // microcode: the fork has no hosted app by default; exercise hosted links with upstream's origin.

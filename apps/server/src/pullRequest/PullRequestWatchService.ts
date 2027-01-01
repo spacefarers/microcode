@@ -1,14 +1,15 @@
+import { CommandId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  PullRequestChecksState,
+  PullRequestUnavailableError,
+} from "@t3tools/contracts/pullRequest";
 import {
-  CommandId,
   hasPendingDeployTargets, // microcode
   pendingDeployTargetNames, // microcode
-  ThreadId,
-  type PullRequestChecksState,
   type PullRequestDeployTargetInput, // microcode
   type PullRequestDeployTargetWatch, // microcode
-  type PullRequestUnavailableError,
-  type PullRequestWatchUntil,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/pullRequestDeployWatch";
+import type { PullRequestWatchUntil } from "@t3tools/contracts/threadPullRequest";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
@@ -25,7 +26,10 @@ import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as T3ProjectFileLoader from "../project/T3ProjectFileLoader.ts"; // microcode
 import * as PullRequestService from "./PullRequestService.ts";
 import {
+  namesPullRequest,
+  resolveBranchTarget,
   resolveTarget,
+  type PullRequestBranchHasNoneError,
   type PullRequestTarget,
   type PullRequestTargetError,
   type ResolvedTarget,
@@ -79,6 +83,7 @@ export class PullRequestWatchService extends Context.Service<
   {
     readonly setWatching: (input: {
       readonly threadId: ThreadId;
+      /** Default: the PR of the thread's branch. */
       readonly target: PullRequestTarget;
       readonly watching: boolean;
       readonly until?: PullRequestWatchUntil | undefined;
@@ -101,6 +106,7 @@ export class PullRequestWatchService extends Context.Service<
       | PullRequestWatchThreadNotFoundError
       | PullRequestWatchDeployConfigError // microcode
       | PullRequestTargetError
+      | PullRequestBranchHasNoneError
       | PullRequestUnavailableError
     >;
   }
@@ -161,7 +167,16 @@ const make = Effect.gen(function* () {
     const project = yield* pullRequests
       .addressedProject(thread.projectId)
       .pipe(Effect.mapError((cause) => new PullRequestWatchFailedError({ cause })));
-    const target = yield* resolveTarget(input.target, project);
+    const target = namesPullRequest(input.target)
+      ? yield* resolveTarget(input.target, project)
+      : yield* resolveBranchTarget(thread, project, (ref) =>
+          pullRequests.summary(ref).pipe(
+            Effect.catchTags({
+              PullRequestOperationError: (cause) =>
+                Effect.fail(new PullRequestWatchFailedError({ cause })),
+            }),
+          ),
+        );
     const visibleLinks = threadPullRequestsOf(thread).filter(
       (link) => link.source !== "stack-dismissed",
     );

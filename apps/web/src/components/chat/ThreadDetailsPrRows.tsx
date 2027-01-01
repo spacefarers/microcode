@@ -1,12 +1,9 @@
 import { ThreadDetailsMoreButton } from "./ThreadDetailsControl";
-import {
-  pendingDeployTargetNames, // microcode
-  type EnvironmentId,
-  type ProjectId,
-  type ScopedThreadRef,
-  type ThreadPullRequestLink,
-  type VcsStatusResult,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { VcsStatusResult } from "@t3tools/contracts/git";
+import { pendingDeployTargetNames } from "@t3tools/contracts/pullRequestDeployWatch"; // microcode
+import type { ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import {
   pullRequestListLines,

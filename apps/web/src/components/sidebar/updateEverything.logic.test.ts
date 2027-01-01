@@ -1,8 +1,6 @@
-import {
-  EnvironmentId,
-  ProviderDriverKind,
-  type ServerSelfUpdateCapability,
-} from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ServerSelfUpdateCapability } from "@t3tools/contracts/environment";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import { CLI_COMMAND } from "@t3tools/shared/productIdentity"; // microcode
 import { describe, expect, it } from "vite-plus/test";
 

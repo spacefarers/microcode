@@ -1,9 +1,9 @@
-import {
+import type {
   type ScheduledTaskId,
-  ScheduledTaskError,
-  type OrchestrationV2AppThread,
   type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { ScheduledTaskError } from "@t3tools/contracts/scheduledTask";
+import type { OrchestrationV2AppThread } from "@t3tools/contracts/orchestrationV2";
 import { isThreadWakeId } from "@t3tools/shared/fork/threadWake";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

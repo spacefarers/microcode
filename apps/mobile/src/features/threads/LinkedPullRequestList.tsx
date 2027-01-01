@@ -1,8 +1,6 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import {
-  hasPendingDeployTargets, // microcode
-  type ThreadPullRequestLink,
-} from "@t3tools/contracts";
+import { hasPendingDeployTargets } from "@t3tools/contracts/pullRequestDeployWatch"; // microcode
+import type { ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
 import {

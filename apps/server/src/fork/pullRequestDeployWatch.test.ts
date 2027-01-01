@@ -1,5 +1,6 @@
 // microcode: unit tests for deploy-target resolution, state merging, and wake formatting.
-import type { PullRequestDeployTargetSpec, ThreadPullRequestWatch } from "@t3tools/contracts";
+import type { PullRequestDeployTargetSpec } from "@t3tools/contracts/pullRequestDeployWatch";
+import type { ThreadPullRequestWatch } from "@t3tools/contracts/threadPullRequest";
 import * as Result from "effect/Result";
 import { describe, expect, it } from "vite-plus/test";
 

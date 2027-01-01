@@ -5,12 +5,12 @@ import {
   EventId,
   MessageId,
   ProjectId,
-  ProviderInstanceId,
   ThreadId,
   TurnItemId,
-  type RuntimeMode,
-  type WakeMeInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import type { WakeMeInput } from "@t3tools/contracts/threadWake";
 import { wokenNote } from "@t3tools/shared/fork/threadWake";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

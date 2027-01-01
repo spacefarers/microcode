@@ -26,7 +26,7 @@ https://app.microcode.yangm.tech/new?pr=owner/name/123&prompt=Fix%20the%20failin
 
 ## How links open
 
-Opening a link on `app.microcode.yangm.tech` asks whether to use the desktop/mobile app, the current browser, or the download page (**Remember my choice** skips this next time).
+Opening a link on `app.microcode.yangm.tech` asks whether to use the desktop/mobile app, the current browser, or the download page (**Remember my choice** skips this next time). If links always open the app, clear **Remember my choice** on that page to be asked again. Reloading the page or going back to it doesn't open the app a second time; use the button on the page.
 
 - **No `repo`**: Opens a no-project draft on your last-used machine.
 - **`repo`**: Opens in your most recent project for that repo (or offers **Clone** / **Use without project**).

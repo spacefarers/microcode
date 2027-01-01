@@ -1,6 +1,6 @@
 import { useAuth } from "@clerk/react";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { CLI_COMMAND } from "@t3tools/shared/productIdentity"; // microcode
-import type { EnvironmentId } from "@t3tools/contracts";
 import { Link } from "@tanstack/react-router";
 import { T } from "gt-react";
 import { CheckIcon } from "lucide-react";

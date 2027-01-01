@@ -1,12 +1,12 @@
 // microcode: dictation with an OpenAI key streams while the person speaks, so words show live and
 // stopping waits only for the last ones. The recording is kept until then: if the live connection
 // fails, it goes through the ordinary upload instead of being lost.
-import {
+import type {
   type CloudSpeechError,
   type CloudSpeechStreamProvider,
-  type ServerSettingsError,
   type SpeechTranscriptionOptions,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/speech";
+import type { ServerSettingsError } from "@t3tools/contracts/settings";
 import {
   cloudSpeechLanguages,
   effectiveSpeechLanguage,

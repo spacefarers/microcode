@@ -2,7 +2,7 @@
 import type {
   PullRequestDeployTargetCheckResult,
   PullRequestDeployTargetSpec,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/pullRequestDeployWatch";
 import { decodeJsonResult } from "@t3tools/shared/schemaJson";
 import * as Cache from "effect/Cache";
 import * as Duration from "effect/Duration";

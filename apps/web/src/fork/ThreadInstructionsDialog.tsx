@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import { THREAD_CUSTOM_INSTRUCTIONS_MAX_LENGTH, type ScopedThreadRef } from "@t3tools/contracts";
+import { THREAD_CUSTOM_INSTRUCTIONS_MAX_LENGTH } from "@t3tools/contracts/orchestrationV2";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,

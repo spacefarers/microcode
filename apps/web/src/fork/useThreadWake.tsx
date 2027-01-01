@@ -5,7 +5,8 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import { snoozeWakeLabel } from "@t3tools/client-runtime/state/thread-settled";
-import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { shownThreadWake } from "@t3tools/shared/fork/threadWake";
 import { part, plural, useGT, useMessages } from "gt-react";
 import { AlarmClockIcon, AlarmClockOffIcon, EyeIcon } from "lucide-react";

@@ -1,9 +1,9 @@
-import {
+import type {
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2Run,
-  ScheduledTaskSchedule,
-  type ThreadWake,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import { ScheduledTaskSchedule } from "@t3tools/contracts/scheduledTask";
+import type { ThreadWake } from "@t3tools/contracts/threadWake";
 import { threadWakeIdFor, wakeNoteLine } from "@t3tools/shared/fork/threadWake";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";
