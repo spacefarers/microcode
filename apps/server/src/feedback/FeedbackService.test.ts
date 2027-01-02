@@ -18,6 +18,7 @@ import type {
   OrchestrationV2TurnItem,
 } from "@t3tools/contracts/orchestrationV2";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { CLI_COMMAND } from "@t3tools/shared/productIdentity"; // microcode
 import type { ServerProvider } from "@t3tools/contracts/server";
 import type { AgentFeedbackMode } from "@t3tools/contracts/settings";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
@@ -634,14 +635,17 @@ it.effect("scrubs the caller's private values and sends only the event contract"
       expect(closed.conversationTrace).toBeUndefined();
 
       yield* Ref.set(telemetry, true);
-      const sent = yield* feedback.submit({ ...input, subject: "t3 thread show" }, fromThread);
+      const sent = yield* feedback.submit(
+        { ...input, subject: `${CLI_COMMAND} thread show` }, // microcode
+        fromThread,
+      );
       expect("sent" in sent && sent.sent).toBe(true);
       expect(yield* Ref.get(events)).toEqual([
         [
           "agent.feedback",
           {
             kind: "bug",
-            subject: "t3 thread show",
+            subject: `${CLI_COMMAND} thread show`, // microcode
             userRequested: false,
             trace: null,
             source: "mcp",
@@ -682,7 +686,7 @@ it.effect("scrubs the caller's private values and sends only the event contract"
         { subject: "t3_thread_read", userRequested: false, sent: false, threadId: null },
         { subject: "t3_thread_read", userRequested: false, sent: true, threadId },
         { subject: "general", userRequested: false, sent: true, threadId: null },
-        { subject: "t3 thread show", userRequested: false, sent: true, threadId },
+        { subject: `${CLI_COMMAND} thread show`, userRequested: false, sent: true, threadId }, // microcode
         { subject: "t3_thread_read", userRequested: true, sent: false, threadId },
       ]);
     }),

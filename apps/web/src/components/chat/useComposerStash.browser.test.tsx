@@ -297,10 +297,11 @@ it("leaves the composer draft alone on Mod+S while a file editor outside the com
   const promptRef = { current: "Draft in composer" };
   await using screen = await render(<Harness input={queuedEditInput(target, promptRef)} />);
   // The file editor is a contenteditable inside a shadow root, so its key events target the host.
+  // microcode: browser setup loads @pierre/diffs, which already attaches that shadow root.
   const host = document.createElement("diffs-container");
   const editor = document.createElement("div");
   editor.contentEditable = "true";
-  host.attachShadow({ mode: "open" }).append(editor);
+  (host.shadowRoot ?? host.attachShadow({ mode: "open" })).append(editor);
   screen.container.append(host);
   editor.focus();
 
