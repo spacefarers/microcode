@@ -106,6 +106,10 @@ try {
   const page =
     context.pages()[0] ?? (await context.waitForEvent("page", { timeout: STEP_TIMEOUT_MS }));
   try {
+    // microcode: a fresh profile may show release notes over the sidebar during startup.
+    await page.addLocatorHandler(page.getByTestId("dismiss-release-changelog"), async (button) => {
+      await button.click();
+    });
     step = `finding "${THREAD_TITLE}" in the sidebar`;
     const thread = page.locator("li[data-thread-item]", { hasText: THREAD_TITLE });
     await thread.waitFor({ timeout: STEP_TIMEOUT_MS });

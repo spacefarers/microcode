@@ -633,6 +633,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | Path                                     | Change | Reason                                                                               |
 | ---------------------------------------- | ------ | ------------------------------------------------------------------------------------ |
 | `scripts/fork/read-release-changelog.ts` | A      | Reads commit names since the previous Microcode release tag for the What's new popup |
+| `scripts/smoke-desktop-app.ts`           | M      | Dismisses What's new before opening the seeded thread in packaged builds             |
 
 ### Mobile (Nitro trial)
 

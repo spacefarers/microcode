@@ -85,7 +85,7 @@ export function ReleaseChangelogDialog() {
           ) : null}
         </DialogPanel>
         <DialogFooter>
-          <Button onClick={dismiss}>{gt({
+          <Button data-testid="dismiss-release-changelog" onClick={dismiss}>{gt({
             context: "button, closes the changelog",
           })`Got it`}</Button>
         </DialogFooter>
