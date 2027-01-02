@@ -4888,11 +4888,6 @@
   "502983478314c6e2": "Woke up",
   "7f6729f2394c1b12": "Hide thread list",
   "c5da1f708037dc57": "Could not update the wake",
-  "6f86690345b0dd7f": ["Wakes in ", ["time"], ": ", ["title"]],
-  "f43a18d686cbdbc3": ["Wake failed, tries again in ", ["time"], ": ", ["title"]],
-  "6d2be23794775778": ["Wake paused: ", ["title"]],
-  "a60718d62a16a793": ["No longer watching: ", ["title"]],
-  "5aacc33f2dd29775": [["count", "plural", { "=0": ["No change yet. Wakes within ", ["time"], "."], "one": ["Checked once, no change. Wakes within ", ["time"], "."], "other": ["Checked ", ["count"], " times, no change. Wakes within ", ["time"], "."] }]],
   "029867ef280d6525": ["Wakes in ", ["time"], "."],
   "284f191bfd6d1740": ["The last wake failed. Tries again in ", ["time"], "."],
   "aec9bcda828679d7": "This wake is paused.",
@@ -7404,5 +7399,11 @@
   "bb1270b2126e33f3": ["在 ", ["count"], " 个环境上"],
   "7411bdeb7cecff5d": ["退出 ", ["environment"], " 上的其他所有客户端？"],
   "a3ba97233cdeb61c": ["退出 ", ["count"], " 个环境上的其他所有客户端？"],
-  "5effc6199cade99e": ["来自其他机器的关联将失效：", ["machines"], "。"]
+  "5effc6199cade99e": ["来自其他机器的关联将失效：", ["machines"], "。"],
+  "204122931c28be90": [["count", "plural", { "=0": ["Watching. Wakes within ", ["time"], "."], "one": ["Watching, checked once. Wakes within ", ["time"], "."], "other": ["Watching, checked ", ["count"], " times. Wakes within ", ["time"], "."] }]],
+  "56edb950b52e5973": "No next wake",
+  "73faa8f7bfcc6af0": ["Wakes in ", ["time"]],
+  "e1a0ce2e00552177": "Watching",
+  "ed874161df3496d9": "Wake paused",
+  "fe6cef1db6bb8a81": ["Retries in ", ["time"]]
 }

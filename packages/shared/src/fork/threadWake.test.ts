@@ -5,6 +5,7 @@ import {
   silentWakeReplyKind,
   threadWakeIdFor,
   wakeCheckChanged,
+  wakeLinePreview,
   wakeNoteLine,
   wakeNotePreview,
   wokenFullNote,
@@ -81,6 +82,13 @@ describe("threadWake note extraction and preview", () => {
     );
     expect(wokenNote({ scheduledTaskId: WAKE_ID, text: "You asked to be woken now." })).toBe("");
     expect(wakeNotePreview("  \n\t\r\n  ")).toBe("");
+  });
+
+  it("keeps the closed wake line to five words", () => {
+    expect(wakeLinePreview("CI green on #12\nThen merge.")).toBe("CI green on #12");
+    expect(wakeLinePreview("Find the latest passing deploy build output")).toBe(
+      "Find the latest passing deploy…",
+    );
   });
 });
 

@@ -24,6 +24,16 @@ export function wakeNotePreview(note: string): string {
   return "";
 }
 
+const WAKE_LINE_WORDS = 5;
+
+/** The closed wake line: at most five words of what the agent is waiting for. */
+export function wakeLinePreview(note: string): string {
+  const preview = wakeNotePreview(note);
+  const words = preview.split(" ").filter((word) => word.length > 0);
+  if (words.length <= WAKE_LINE_WORDS) return words.join(" ");
+  return `${words.slice(0, WAKE_LINE_WORDS).join(" ")}…`;
+}
+
 /**
  * Full wake note from the message that woke the agent, or null for any other message. Preserves
  * multi-line and multi-paragraph notes while stripping trailing server instructions.

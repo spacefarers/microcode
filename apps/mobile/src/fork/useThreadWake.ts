@@ -6,7 +6,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import { snoozeWakeLabel } from "@t3tools/client-runtime/state/thread-settled";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { shownThreadWake } from "@t3tools/shared/fork/threadWake";
+import { shownThreadWake, wakeLinePreview } from "@t3tools/shared/fork/threadWake";
 import { part, plural, useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 
@@ -46,26 +46,27 @@ export function useThreadWake(
       errorDisplayMessage(squashAtomCommandFailure(result), messages) ?? gt`Try again.`,
     );
   };
-  const { title, nextRunAt } = wake.task;
+  const { nextRunAt } = wake.task;
   const time = snoozeWakeLabel(nextRunAt ?? now, { now }, messages);
+  const waitingFor = wakeLinePreview(wake.note);
   const label =
     wake.state === "watching"
-      ? title
+      ? waitingFor || gt`Watching`
       : wake.state === "sleeping"
-        ? gt`Wakes in ${{ time }}: ${{ title }}`
+        ? gt`Wakes in ${{ time }}`
         : wake.state === "retrying"
-          ? gt`Wake failed, tries again in ${{ time }}: ${{ title }}`
+          ? gt`Retries in ${{ time }}`
           : wake.state === "paused"
-            ? gt`Wake paused: ${{ title }}`
-            : gt`No longer watching: ${{ title }}`;
+            ? gt`Wake paused`
+            : gt`No next wake`;
   const status =
     wake.state === "watching"
       ? gt`${plural(
           { count: wake.checks },
           {
-            "=0": part`No change yet. Wakes within ${{ time }}.`,
-            one: part`Checked once, no change. Wakes within ${{ time }}.`,
-            other: part`Checked ${{ count: wake.checks }} times, no change. Wakes within ${{ time }}.`,
+            "=0": part`Watching. Wakes within ${{ time }}.`,
+            one: part`Watching, checked once. Wakes within ${{ time }}.`,
+            other: part`Watching, checked ${{ count: wake.checks }} times. Wakes within ${{ time }}.`,
           },
         )}`
       : wake.state === "sleeping"
@@ -80,8 +81,9 @@ export function useThreadWake(
     key: "wake",
     icon: wake.state === "watching" ? "eye" : "alarm",
     label,
+    accessibilityLabel: status,
     onOpen: () =>
-      Dialog.alert(status, wake.note, [
+      Dialog.alert(label, `${status}\n\n${wake.note}`, [
         { text: gt`Close`, style: "cancel" },
         ...(canOperate && !busy
           ? [{ text: stop, style: "destructive" as const, onPress: () => void act(remove) }]

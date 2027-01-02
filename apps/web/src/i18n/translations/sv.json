@@ -10755,11 +10755,8 @@
   "f1f71f519a5e3bee": "This fast-forwards now, bypassing branch rules, so required checks and reviews are skipped.",
   "ee14f73415247fcc": "Merge without waiting for requirements?",
   "c5da1f708037dc57": "Could not update the wake",
-  "58e13ddce38fce98": [["count", "plural", { "=0": "Watching, no change yet", "one": "Watching, checked once, no change", "other": ["Watching, checked ", ["count"], " times, no change"] }]],
   "73faa8f7bfcc6af0": ["Wakes in ", ["time"]],
-  "22131f57c4fa650a": ["The last wake failed. Tries again in ", ["time"]],
   "ed874161df3496d9": "Wake paused",
-  "1778cf8dc1c984ec": "The agent ended without a next wake",
   "3d7bbc303ccd2dd1": "Fler åtgärder",
   "5fc756f8de16e0cc": [["provider"], " är avstängd för den här miljön. Slå på den där för att installera den eller logga in."],
   "61441afa6ae2c9e4": "Slå på",
@@ -12939,5 +12936,12 @@
   "bb1270b2126e33f3": ["På ", ["count"], " miljöer"],
   "7411bdeb7cecff5d": ["Logga ut alla andra klienter på ", ["environment"], "?"],
   "a3ba97233cdeb61c": ["Logga ut alla andra klienter på ", ["count"], " miljöer?"],
-  "5effc6199cade99e": ["Länkar från andra datorer slutar fungera: ", ["machines"], "."]
+  "5effc6199cade99e": ["Länkar från andra datorer slutar fungera: ", ["machines"], "."],
+  "029867ef280d6525": ["Wakes in ", ["time"], "."],
+  "1833d18384e2293a": "The agent ended without a next wake.",
+  "204122931c28be90": [["count", "plural", { "=0": ["Watching. Wakes within ", ["time"], "."], "one": ["Watching, checked once. Wakes within ", ["time"], "."], "other": ["Watching, checked ", ["count"], " times. Wakes within ", ["time"], "."] }]],
+  "284f191bfd6d1740": ["The last wake failed. Tries again in ", ["time"], "."],
+  "56edb950b52e5973": "No next wake",
+  "aec9bcda828679d7": "This wake is paused.",
+  "fe6cef1db6bb8a81": ["Retries in ", ["time"]]
 }
