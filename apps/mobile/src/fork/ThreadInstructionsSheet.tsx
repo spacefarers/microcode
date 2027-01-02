@@ -56,15 +56,23 @@ function ThreadInstructionsForm(props: {
           customInstructionsUpdatedBy: "user",
         },
       });
-      if (isAtomCommandInterrupted(result)) return;
-      if (result._tag === "Failure") {
-        const error = squashAtomCommandFailure(result);
-        setErrorText(error instanceof Error ? error.message : gt`Could not save instructions.`);
+      if (isAtomCommandInterrupted(result)) {
+        setSaving(false);
         return;
       }
-      navigation.goBack();
-    } finally {
+      if (result._tag === "Failure") {
+        const error = squashAtomCommandFailure(result);
+        let message = gt`Could not save instructions.`;
+        if (error instanceof Error) message = error.message;
+        setErrorText(message);
+        setSaving(false);
+        return;
+      }
       setSaving(false);
+      navigation.goBack();
+    } catch (error) {
+      setSaving(false);
+      throw error;
     }
   };
 

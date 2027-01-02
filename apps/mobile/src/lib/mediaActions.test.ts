@@ -17,6 +17,7 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock("react", () => ({
+  createContext: () => ({ Provider: ({ children }: { children?: unknown }) => children }),
   useEffect: () => {},
   useRef: <A>(current: A) => ({ current }),
   useState: <A>(initial: A) => [initial, () => {}],
@@ -37,6 +38,9 @@ vi.mock("@react-navigation/native", () => ({
 }));
 vi.mock("./markdownLinks", () => ({
   normalizeNativeMarkdownUrl: (uri: string) => uri,
+}));
+vi.mock("../features/threads/thread-inspector-navigation", () => ({
+  useOpenThreadFile: () => () => {},
 }));
 vi.mock("../state/assets", () => ({
   useRefreshAssetUrl: (environmentId: string, resource: unknown) => () =>

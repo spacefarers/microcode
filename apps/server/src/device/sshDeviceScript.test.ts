@@ -273,10 +273,10 @@ process.kill = (pid, signal) => (signal === "SIGKILL" ? true : kill(pid, signal)
         });
       let pid: number | undefined;
       try {
-        const state = NodePath.join(home, ".t3/device/hosts/owner");
+        const state = NodePath.join(home, STATE_DIR_NAME, "device/hosts/owner"); // microcode
         const install = NodePath.join(
           home,
-          ".t3/device/tools",
+          `${STATE_DIR_NAME}/device/tools`, // microcode
           `expo-device-hub@${DEVICE_HUB_VERSION}`,
         );
         const entry = NodePath.join(install, "node_modules/expo-device-hub/dist/server/cli.mjs");

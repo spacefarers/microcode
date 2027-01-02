@@ -285,6 +285,7 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `infra/relay/src/agentActivity/ApnsClient.ts`             | M      | Extra APNs headers and priority 5 for bots' pushes                                                           |
 | `infra/relay/src/agentActivity/ApnsDeliveries.ts`         | M      | Card alerts skip silenced threads; exports three helpers for bots' pushes; disables iOS Live Activity pushes |
 | `infra/relay/src/agentActivity/AgentActivityPublisher.ts` | M      | Disable iOS Live Activity aggregates, replay, and idle-end cron while keeping alert pushes and Android       |
+| `infra/relay/stories/AgentActivityAndPush.story.ts`       | M      | Stories expect alert pushes only, because iOS Live Activity delivery is removed                              |
 
 ### User docs
 
@@ -491,6 +492,8 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/server/src/pullRequest/PullRequestWatchService.ts`         | M      | Validates t3.json/inline deploy targets, verifies provider support, and allows watching already-merged PRs for deploy                        |
 | `apps/server/testkit/PullRequestFixtures.ts`                     | M      | Adds supportsDeployTargets and checkDeployTarget stubs to the PullRequestService test fixture                                                |
 | `apps/server/src/orchestration-v2/ThreadFind.ts`                 | M      | Find skips a hidden silent wake and indexes a changed-check missed report instead of “(empty response)”                                      |
+| `apps/server/src/device/sshDevice.raw.cjs`                       | M      | SSH device script stores hub files under the Microcode state directory                                                                       |
+| `apps/server/src/feedback/FeedbackReport.ts`                     | M      | Feedback subjects keep Microcode CLI commands instead of upstream `t3` names                                                                 |
 
 ### Web
 
@@ -543,6 +546,8 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `apps/web/src/AppRoot.tsx`                                        | M      | Mounts the post-update What's new dialog                                                       |
 | `apps/web/src/fork/ReleaseChangelogDialog.tsx`                    | A      | Shows the release commit-name bullets once after a web or desktop update                       |
 | `apps/web/src/vite-env.d.ts`                                      | M      | Types the build-time MICROCODE_RELEASE_CHANGELOG define                                        |
+| `apps/web/src/components/DiffWorkerPoolProvider.tsx`              | M      | Retries a worker theme change that a later syntax palette cancels                              |
+| `apps/web/test/browserSetup.ts`                                   | M      | Browser tests start Highlights so custom syntax palettes can resolve                           |
 
 ### Shared packages
 
@@ -634,5 +639,11 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | Path                                                 | Change | Reason                                                                     |
 | ---------------------------------------------------- | ------ | -------------------------------------------------------------------------- |
 | `apps/mobile-nitro/src/features/home/HomeScreen.tsx` | M      | Nitro trial: skips the rule below Working, which the shared list now emits |
+
+### Build and release scripts
+
+| Path                                    | Change | Reason                                                            |
+| --------------------------------------- | ------ | ----------------------------------------------------------------- |
+| `scripts/fixtures/upstream-release.yml` | A      | Discord release test reads the upstream workflow the fork deleted |
 
 <!-- ledger:end -->

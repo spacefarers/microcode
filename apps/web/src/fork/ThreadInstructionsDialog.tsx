@@ -76,7 +76,10 @@ function ThreadInstructionsForm(props: {
           customInstructionsUpdatedBy: "user",
         },
       });
-      if (isAtomCommandInterrupted(result)) return;
+      if (isAtomCommandInterrupted(result)) {
+        setSaving(false);
+        return;
+      }
       if (result._tag === "Failure") {
         const error = squashAtomCommandFailure(result);
         toastManager.add({
@@ -84,11 +87,14 @@ function ThreadInstructionsForm(props: {
           title: gt`Could not save instructions`,
           description: error instanceof Error ? error.message : gt`Try again.`,
         });
+        setSaving(false);
         return;
       }
-      close();
-    } finally {
       setSaving(false);
+      close();
+    } catch (error) {
+      setSaving(false);
+      throw error;
     }
   };
 

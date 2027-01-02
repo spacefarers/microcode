@@ -238,7 +238,8 @@ it.layer(NodeServices.layer)("Discord release CLI and workflow", (it) => {
       const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
       const temp = yield* fs.makeTempDirectoryScoped({ prefix: "discord release " });
       const workflow = yield* fs.readFileString(
-        yield* path.fromFileUrl(new URL("../.github/workflows/release.yml", import.meta.url)),
+        // microcode: the fork deleted upstream's release workflow; the CLI contract still uses its steps.
+        yield* path.fromFileUrl(new URL("./fixtures/upstream-release.yml", import.meta.url)),
       );
       const publishedNotes =
         Array.from({ length: 50 }, () => notes).join("\n\n") +

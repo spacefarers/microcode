@@ -85,6 +85,8 @@ const makeHarness = Effect.fn("AntigravityRuntimeHealthTest.makeHarness")(functi
   yield* writeRuntime(initialTarget, "variable");
   yield* fs.writeFileString(versionFile, "1.5.12");
   if (symlink) yield* fs.symlink(initialTarget, executable);
+  // The driver appends $HOME/.local/bin; keep that folder inside the fixture.
+  yield* fs.makeDirectory(path.join(root, ".local", "bin"), { recursive: true });
 
   const installation = yield* AntigravityInstallation.makeAntigravityInstallation({
     baseDir: root,
@@ -100,7 +102,25 @@ const makeHarness = Effect.fn("AntigravityRuntimeHealthTest.makeHarness")(functi
       ...(source === "override" ? { binaryPath: executable } : {}),
     },
     environment: [
-      { name: "PATH", value: `${root}:${environment.PATH ?? ""}`, sensitive: false },
+      // A compatible host `agy` later on PATH would replace an incompatible fixture.
+      { name: "HOME", value: root, sensitive: false },
+      {
+        name: "PATH",
+        value: [
+          root,
+          ...(yield* Effect.forEach(
+            (environment.PATH ?? "").split(":"),
+            (entry) =>
+              entry === ""
+                ? Effect.succeed(null)
+                : fs
+                    .exists(path.join(entry, "agy"))
+                    .pipe(Effect.map((found) => (found ? null : entry))),
+            { concurrency: "unbounded" },
+          )).filter((entry): entry is string => entry !== null),
+        ].join(":"),
+        sensitive: false,
+      },
       { name: "T3_ACP_ANTIGRAVITY", value: "1", sensitive: false },
     ],
   }).pipe(Effect.provideService(AntigravityInstallation.AntigravityInstallation, installation));

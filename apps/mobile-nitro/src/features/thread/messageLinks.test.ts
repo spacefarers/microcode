@@ -34,7 +34,7 @@ describe("messageLinkTarget", () => {
     expect(
       [
         "t3-thread://v2/env-there/thread-1",
-        "https://app.t3.codes/threads/env-there/thread-1",
+        "https://app.microcode.yangm.tech/threads/env-there/thread-1", // microcode
         "https://github.com/pingdotgg/t3code/pull/49508",
         "//example.com/docs",
         "http://localhost:3000/page",

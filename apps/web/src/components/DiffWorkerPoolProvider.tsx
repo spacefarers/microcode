@@ -1,5 +1,5 @@
 import { WorkerPoolContext, useWorkerPool } from "@pierre/diffs/react";
-import { WorkerPoolManager } from "@pierre/diffs/worker";
+import { isWorkerPoolCancellation, WorkerPoolManager } from "@pierre/diffs/worker";
 import DiffsWorker from "@pierre/diffs/worker/worker.js?worker";
 import * as Schema from "effect/Schema";
 import { T } from "gt-react";
@@ -35,16 +35,22 @@ let sharedWorkerPool:
   | undefined;
 
 function applyDiffWorkerTheme(pool: WorkerPoolManager) {
-  const themeName = resolveDiffThemeName(getRenderedAppearance());
-  let operation: DiffWorkerError["operation"] = "get-render-options";
   void (async () => {
-    try {
-      const current = pool.getDiffRenderOptions();
-      if (current.theme === themeName) return;
-      operation = "set-render-options";
-      await pool.setRenderOptions({ ...current, theme: themeName });
-    } catch (cause) {
-      console.error(new DiffWorkerError({ operation, themeName, cause }));
+    // microcode: retry a worker theme change canceled while a syntax palette resolves.
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      const themeName = resolveDiffThemeName(getRenderedAppearance());
+      let operation: DiffWorkerError["operation"] = "get-render-options";
+      try {
+        const current = pool.getDiffRenderOptions();
+        if (current.theme === themeName) return;
+        operation = "set-render-options";
+        await pool.setRenderOptions({ ...current, theme: themeName });
+        return;
+      } catch (cause) {
+        if (isWorkerPoolCancellation(cause) && attempt < 3) continue;
+        console.error(new DiffWorkerError({ operation, themeName, cause }));
+        return;
+      }
     }
   })();
 }

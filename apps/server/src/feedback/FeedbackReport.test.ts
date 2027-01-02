@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import type * as Command from "effect/cli/Command";
 
+import { CLI_COMMAND } from "@t3tools/shared/productIdentity"; // microcode
 import { makeCli } from "../binCli.ts";
 import { resolveFeedbackSubject } from "./FeedbackReport.ts";
 
@@ -21,7 +22,7 @@ describe("resolveFeedbackSubject", () => {
   it.effect("keeps every listed t3 command as the subject", () =>
     Effect.gen(function* () {
       const paths = listedPaths(yield* makeCli({ cloudEnabled: true }), "");
-      expect(paths).toContain("t3 thread send");
+      expect(paths).toContain(`${CLI_COMMAND} thread send`);
       expect(paths.filter((path) => resolveFeedbackSubject(path, []) !== path)).toEqual([]);
     }),
   );

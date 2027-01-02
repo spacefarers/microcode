@@ -32,6 +32,17 @@ vi.mock("../../lib/attachmentDownload", () => ({
   nativeViewerErrorMessage: () => "",
   shareLocalAttachment: vi.fn(),
 }));
+vi.mock("uniwind", () => ({}));
+vi.mock("expo-secure-store", () => ({
+  getItemAsync: vi.fn(async () => null),
+  setItemAsync: vi.fn(async () => {}),
+}));
+vi.mock("expo-crypto", () => ({
+  randomUUID: () => "00000000-0000-4000-8000-000000000000",
+  getRandomBytes: (size: number) => new Uint8Array(size),
+  digestStringAsync: async () => "digest",
+  CryptoDigestAlgorithm: { SHA256: "SHA-256" },
+}));
 vi.mock("../../lib/previewPresentation", () => ({ usePreviewPresentation: () => {} }));
 vi.mock("./Dialog", () => ({ alert: harness.alert }));
 vi.mock("./Button", () => ({ Button: () => null }));
@@ -49,6 +60,9 @@ vi.mock("./ControlPill", () => ({
   ),
 }));
 vi.mock("../../lib/openExternalUrl", () => ({ tryOpenExternalUrl: vi.fn() }));
+vi.mock("../../features/threads/thread-inspector-navigation", () => ({
+  useOpenThreadFile: () => () => {},
+}));
 vi.mock("react-native-pdf-jsi", () => ({
   default: () => <p>Project manual</p>,
 }));

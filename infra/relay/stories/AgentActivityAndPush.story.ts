@@ -3,9 +3,7 @@ import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { eq } from "drizzle-orm";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
-import * as Stream from "effect/Stream";
 
-import * as ApnsDeliveries from "../src/agentActivity/ApnsDeliveries.ts";
 import * as DeliveryAttempts from "../src/agentActivity/DeliveryAttempts.ts";
 import * as RelaySchema from "../src/persistence/schema.ts";
 import * as Crypto from "../testkit/story/Crypto.ts";
@@ -151,44 +149,26 @@ describe("Spec: Agent Activity, Mobile Devices, APNs, FCM, and Pruning", () => {
         Story.Host.publishActivity(box, "thread-1", { jti: fixedJti }),
         Story.ok(),
         Story.expect("replay rejection leaves queued jobs unchanged", ({ ctx }) => {
-          expect(ctx.queues.apnsJobs.length).toBeGreaterThan(0);
-        }),
-        Story.do("capture job counts before replay", (state) => {
-          state.lastApnsBatch = [...state.ctx.queues.apnsJobs];
+          // microcode: iOS Live Activities are removed; a running publish queues no card update.
+          expect(ctx.queues.apnsJobs).toEqual([]);
         }),
         Story.Host.publishActivity(box, "thread-1", { jti: fixedJti }),
         Story.status(401),
-        Story.expect("replayed publish enqueues nothing extra", (state) => {
-          expect(state.ctx.queues.apnsJobs).toHaveLength(state.lastApnsBatch.length);
-          expect(state.ctx.queues.fcmJobs).toEqual([]);
+        Story.expect("replayed publish enqueues nothing extra", ({ ctx }) => {
+          expect(ctx.queues.apnsJobs).toEqual([]);
+          expect(ctx.queues.fcmJobs).toEqual([]);
         }),
 
-        // Draining delivers production Live Activity update; quiet device gets nothing; redelivery is deduplicated.
+        // microcode: running publishes send neither Live Activity updates nor ordinary alerts.
         Story.drainApns(),
-        Story.expect("prod LA update delivered, quiet skipped, duplicate batch ignored", (state) =>
-          Effect.gen(function* () {
-            expect(state.lastApnsBatch.length).toBeGreaterThan(0);
-            const prodUpdate = state.ctx.http.apnsRequests.find((req) =>
-              req.url.includes("api.push.apple.com/3/device/la-prod-token-1"),
-            );
-            expect(prodUpdate?.headers["apns-topic"]).toBe(
-              "com.t3tools.t3code.push-type.liveactivity",
-            );
-            expect(
-              state.ctx.http.apnsRequests.filter((req) => req.url.includes("push-quiet-1")),
-            ).toHaveLength(0);
-
-            const beforeDup = state.ctx.http.apnsRequests.length;
-            yield* state.ctx.run(
-              Effect.flatMap(ApnsDeliveries.ApnsDeliveries, (deliveries) =>
-                deliveries.processBatch(
-                  Stream.fromIterable(state.lastApnsBatch.map((body) => ({ body }))),
-                ),
-              ),
-            );
-            expect(state.ctx.http.apnsRequests.length).toBe(beforeDup);
-          }),
-        ),
+        Story.expect("running publish sends no Live Activity update or quiet push", ({ ctx }) => {
+          expect(
+            ctx.http.apnsRequests.filter((req) => req.headers["apns-push-type"] === "liveactivity"),
+          ).toHaveLength(0);
+          expect(
+            ctx.http.apnsRequests.filter((req) => req.url.includes("push-quiet-1")),
+          ).toHaveLength(0);
+        }),
 
         // Completion sends sandbox alert push to push-only iPad and still skips quiet device.
         Story.External.clearRecorded("apns"),
@@ -206,12 +186,7 @@ describe("Spec: Agent Activity, Mobile Devices, APNs, FCM, and Pruning", () => {
           ).toHaveLength(0);
         }),
 
-        // APNs 410 Unregistered clears the dead Live Activity token in Postgres.
-        Story.External.setApnsResponder((req) =>
-          req.url.includes("la-prod-token-1")
-            ? new Response('{"reason":"Unregistered"}', { status: 410 })
-            : new Response("{}", { status: 200, headers: { "apns-id": "ok-id" } }),
-        ),
+        // microcode: iOS Live Activities are removed; attention publishes use ordinary alerts.
         Story.advance("5 seconds"),
         Story.Host.publishActivity(box, "thread-2", {
           phase: "waiting_for_approval",
@@ -219,8 +194,7 @@ describe("Spec: Agent Activity, Mobile Devices, APNs, FCM, and Pruning", () => {
         }),
         Story.ok(),
         Story.drainApns(),
-        Story.External.setApnsResponder(undefined),
-        Story.expect("410 invalidated Live Activity token", ({ ctx }) =>
+        Story.expect("attention publish leaves the unused Live Activity token", ({ ctx }) =>
           Effect.promise(() =>
             ctx.db
               .select()
@@ -228,7 +202,12 @@ describe("Spec: Agent Activity, Mobile Devices, APNs, FCM, and Pruning", () => {
               .where(eq(RelaySchema.relayLiveActivities.deviceId, "ios-prod")),
           ).pipe(
             Effect.map((rows) => {
-              expect(rows[0]?.activityPushToken).toBeNull();
+              expect(rows[0]?.activityPushToken).toBe("la-prod-token-1");
+              expect(
+                ctx.http.apnsRequests.filter(
+                  (req) => req.headers["apns-push-type"] === "liveactivity",
+                ),
+              ).toHaveLength(0);
             }),
           ),
         ),
@@ -294,7 +273,8 @@ describe("Spec: Agent Activity, Mobile Devices, APNs, FCM, and Pruning", () => {
     });
     const expectAlerts = (label: string, expected: ReadonlyArray<string>) =>
       Story.expect(label, ({ ctx }) => {
-        expect(ctx.http.apnsRequests.length).toBeGreaterThan(0);
+        // microcode: registration replay sends nothing, so a silent result has no APNs request.
+        if (expected.length > 0) expect(ctx.http.apnsRequests.length).toBeGreaterThan(0);
         expect(
           ctx.http.apnsRequests.flatMap((request) => {
             const { alert } = decodeJson(request.bodyText).aps as {

@@ -39,3 +39,11 @@ beforeEach(async () => {
 
 // The app initializes GT at startup; components using its hooks need the same here.
 await import("../src/i18n/initializeI18n");
+// Tests call preloadHighlighter without a type, which would otherwise start Shiki.
+// Custom syntax palettes are registered for Highlights only.
+const { getSharedHighlighter } = await import("@pierre/diffs");
+await getSharedHighlighter({
+  themes: ["pierre-dark", "pierre-light"],
+  langs: ["text"],
+  preferredHighlighter: "highlights",
+});

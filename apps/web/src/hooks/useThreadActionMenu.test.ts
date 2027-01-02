@@ -39,6 +39,9 @@ vi.mock("gt-react", async (importOriginal) => {
 vi.mock("../components/customSnoozeDialogStore", () => ({
   requestCustomSnooze: async () => ({ snoozedUntil: "2099-01-02T00:00:00Z" }),
 }));
+vi.mock("../fork/ThreadInstructionsDialog", () => ({
+  openThreadInstructions: vi.fn(),
+}));
 vi.mock("../components/ThreadGroupDialog", () => ({
   joinableGroups: () => [],
   openThreadGroupDialog: vi.fn(),
@@ -46,6 +49,7 @@ vi.mock("../components/ThreadGroupDialog", () => ({
   useSetThreadGroups: () => vi.fn(),
 }));
 vi.mock("react", () => ({
+  createContext: () => ({ Provider: ({ children }: { children?: unknown }) => children }),
   useCallback: (callback: unknown) => callback,
   useMemo: (factory: () => unknown) => factory(),
 }));
