@@ -199,7 +199,7 @@ const ScheduleTaskTool = Tool.make("schedule_task", {
 // microcode
 const WakeMeTool = Tool.make("wake_me", {
   description:
-    "Sleep, then continue this thread. You choose each wake: after `inMinutes`, `at` a time, or when a `check` command's output changes. Use it to wait for, watch or follow up on anything; not `sleep`, polling, or a repeating `schedule_task`. Prefer `check` when a command can tell. Nothing repeats: after each wake, call it again or `stop`. One wake per thread; a new one replaces it. Tell the user in one line what you wait for and until when.",
+    "Resume `inMinutes`, `at` a time or on `check` output change. Prefer `check`. Give `waitingFor` the visible trigger in ≤5 words (e.g. `All workers running`); put context and next steps in `note`. Use for waits and follow-ups, never `sleep`, polling or `schedule_task`. One wake per thread; replaces the last. Rearm or `stop` after waking. Tell the user what you wait for and until when.",
   parameters: WakeMeInput,
   success: WakeMeResult,
   failure: OrchestratorMcpFailure,

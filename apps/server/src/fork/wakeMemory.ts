@@ -235,7 +235,7 @@ const AGAIN_HINT =
   "To set it again, call `wake_me` with only the next `at` or `inMinutes`; `stop: true` clears it.";
 
 export function describeWake(stored: StoredWake): string {
-  const note = wakeNoteLine(stored.wake.note);
+  const note = wakeNoteLine(stored.wake.note, stored.wake.waitingFor);
   switch (stored.state) {
     case "waiting":
       return [describeSchedule(stored.schedule, "Your wake is set for"), note].join("\n\n");

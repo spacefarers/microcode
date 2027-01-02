@@ -1,6 +1,7 @@
 import { mSource, msg, plural, part } from "gt-i18n";
 import type { M } from "gt-i18n";
 import type { T3McpToolSummaryAction } from "@t3tools/shared/t3McpToolPresentation";
+import { wakeLinePreview } from "@t3tools/shared/fork/threadWake"; // microcode
 
 export interface T3ToolSummaryCall {
   readonly input: unknown;
@@ -76,6 +77,11 @@ export function t3ToolOutcomeLabel(
   call: T3ToolSummaryCall,
   resolve: M = mSource,
 ): string | undefined {
+  if (action === "wake") return summarizeT3ToolCalls(action, [call], resolve).label;
+  if (action === "delegate") {
+    const title = id(readInput(call.input)?.title);
+    if (title) return `${summarizeT3ToolCalls(action, [call], resolve).label} · ${title}`;
+  }
   if (
     action !== "create-pr" &&
     action !== "merge-pr" &&
@@ -164,6 +170,18 @@ export function summarizeT3ToolCalls(
   });
   let label: string;
   switch (action) {
+    case "wake": {
+      const last = selected.at(-1);
+      const trigger = wakeLinePreview(id(last?.input?.waitingFor) ?? id(last?.input?.note) ?? "");
+      const state =
+        !done && failedCount > 0
+          ? resolve(msg("Failed"))
+          : last?.input?.stop === true || last?.output?.status === "stopped"
+            ? resolve(msg("Stopped"))
+            : resolve(msg("Waiting"));
+      label = trigger ? `${state} · ${trigger}` : state;
+      break;
+    }
     case "delegate": {
       const count = countEntities(entityIds("taskId"));
       label = done

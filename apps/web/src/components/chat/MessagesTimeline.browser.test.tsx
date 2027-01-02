@@ -1774,11 +1774,17 @@ describe("MessagesTimeline automation prompts", () => {
   it("shows an agent's own wake as a line with what it waited for, not as a message", async () => {
     setup();
     await using screen = await renderTimeline([
-      message("You asked to be woken now.\n\nYour note: Check the deploy.\nThen tell the user.", {
-        scheduledTaskId: ScheduledTaskId.make("thread-wake:thread-1"),
-      }),
+      message(
+        "You asked to be woken now.\n\nWaiting for: Deploy ready\n\nYour note: Check the deploy.\nThen tell the user.",
+        {
+          scheduledTaskId: ScheduledTaskId.make("thread-wake:thread-1"),
+        },
+      ),
     ]);
     expect(screen.text()).toContain("Woke up");
+    expect(screen.text()).toContain("Deploy ready");
+    expect(screen.text()).not.toContain("Check the deploy.");
+    await screen.getByRole("button", { name: "Woke up: Deploy ready" }).click();
     expect(screen.text()).toContain("Check the deploy.");
     expect(screen.text()).not.toContain("You asked to be woken");
     expect(screen.container.querySelector("[data-user-message-bubble]")).toBeNull();

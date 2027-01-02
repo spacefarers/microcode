@@ -9,6 +9,7 @@ import {
 
 /** The glyph a work-log row shows when no tool icon replaces it. */
 export type WorkEntryIconName =
+  | "alarm" // microcode
   | "bot"
   | "brain"
   | "browser"

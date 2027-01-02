@@ -7,9 +7,16 @@ import {
 import { snoozeWakeLabel } from "@t3tools/client-runtime/state/thread-settled";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import { shownThreadWake, wakeLinePreview } from "@t3tools/shared/fork/threadWake";
+import { shownThreadWake } from "@t3tools/shared/fork/threadWake";
 import { part, plural, useGT, useMessages } from "gt-react";
-import { AlarmClockIcon, AlarmClockOffIcon, EyeIcon } from "lucide-react";
+import {
+  BellOffIcon,
+  ChevronDownIcon,
+  CircleAlertIcon,
+  ClockIcon,
+  EyeIcon,
+  RefreshCwIcon,
+} from "lucide-react";
 import { useState } from "react";
 
 import type { ThreadNowItem } from "../components/chat/ThreadNow";
@@ -26,12 +33,17 @@ function WakeLineButton(props: { readonly label: string }) {
   return (
     <button
       type="button"
-      className="min-w-0 truncate text-left text-foreground"
+      className="inline-flex max-w-full items-center gap-1 align-bottom text-left text-foreground"
       aria-expanded={open}
       aria-controls={panelId}
       onClick={() => setOpen(!open)}
     >
-      {props.label}
+      <span className="truncate">{props.label}</span>
+      <ChevronDownIcon
+        aria-hidden
+        className="size-3 shrink-0 text-muted-foreground"
+        style={{ transform: open ? "rotate(180deg)" : undefined }}
+      />
     </button>
   );
 }
@@ -42,7 +54,7 @@ function WakeLineDetails(props: { readonly status: string; readonly note: string
   return (
     <div
       id={panelId}
-      className="mx-auto w-full max-w-(--chat-content-max-width) px-1 pb-2 text-xs text-muted-foreground"
+      className="ms-2 mb-2 border-s border-border ps-3 text-xs leading-relaxed text-muted-foreground"
     >
       <p>{props.status}</p>
       {props.note ? (
@@ -88,10 +100,9 @@ export function useThreadWake(
   };
   const time = snoozeWakeLabel(wake.task.nextRunAt ?? now, { now }, messages);
   const { checks } = wake;
-  const waitingFor = wakeLinePreview(wake.note);
   const label =
     wake.state === "watching"
-      ? waitingFor || gt`Watching`
+      ? wake.waitingFor || gt`Wakes in ${{ time }}`
       : wake.state === "sleeping"
         ? gt`Wakes in ${{ time }}`
         : wake.state === "retrying"
@@ -121,10 +132,14 @@ export function useThreadWake(
     icon:
       wake.state === "watching" ? (
         <EyeIcon />
-      ) : wake.state === "sleeping" || wake.state === "retrying" ? (
-        <AlarmClockIcon />
+      ) : wake.state === "sleeping" ? (
+        <ClockIcon />
+      ) : wake.state === "retrying" ? (
+        <RefreshCwIcon />
+      ) : wake.state === "paused" ? (
+        <BellOffIcon />
       ) : (
-        <AlarmClockOffIcon />
+        <CircleAlertIcon />
       ),
     title: <WakeLineButton label={label} />,
     details: <WakeLineDetails status={status} note={wake.note} />,

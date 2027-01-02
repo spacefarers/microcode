@@ -6,7 +6,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import { snoozeWakeLabel } from "@t3tools/client-runtime/state/thread-settled";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { shownThreadWake, wakeLinePreview } from "@t3tools/shared/fork/threadWake";
+import { shownThreadWake } from "@t3tools/shared/fork/threadWake";
 import { part, plural, useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 
@@ -48,10 +48,9 @@ export function useThreadWake(
   };
   const { nextRunAt } = wake.task;
   const time = snoozeWakeLabel(nextRunAt ?? now, { now }, messages);
-  const waitingFor = wakeLinePreview(wake.note);
   const label =
     wake.state === "watching"
-      ? waitingFor || gt`Watching`
+      ? wake.waitingFor || gt`Wakes in ${{ time }}`
       : wake.state === "sleeping"
         ? gt`Wakes in ${{ time }}`
         : wake.state === "retrying"
@@ -79,9 +78,18 @@ export function useThreadWake(
   const stop = wake.state === "lost" || wake.state === "paused" ? gt`Dismiss` : gt`Stop waiting`;
   return {
     key: "wake",
-    icon: wake.state === "watching" ? "eye" : "alarm",
+    icon:
+      wake.state === "watching"
+        ? "eye"
+        : wake.state === "retrying"
+          ? "arrow.clockwise"
+          : wake.state === "paused"
+            ? "bell.slash"
+            : wake.state === "lost"
+              ? "exclamationmark.circle"
+              : "clock",
     label,
-    accessibilityLabel: status,
+    accessibilityLabel: wake.state === "watching" ? `${gt`Watching`}: ${label}. ${status}` : status,
     onOpen: () =>
       Dialog.alert(label, `${status}\n\n${wake.note}`, [
         { text: gt`Close`, style: "cancel" },

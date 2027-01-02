@@ -563,6 +563,11 @@ Paths are globs (`*` stays in one folder, `**` crosses folders). Change: A added
 | `packages/contracts/src/threadWake.ts`                                   | A      | What an agent's wake holds, and the `wake_me` input and result                                                     |
 | `packages/shared/src/fork/threadWake.ts`                                 | A      | Which wake a thread shows, what a woken agent waited for, and how a blank wake reply should appear                 |
 | `packages/shared/src/t3McpToolPresentation.ts`                           | M      | Names `wake_me` in the work log                                                                                    |
+| `packages/client-runtime/src/t3ToolSummary.ts`                           | M      | Names watch triggers and delegated tasks in activity rows                                                          |
+| `packages/client-runtime/src/work-log/entryIcon.ts`                      | M      | Distinguishes timed wakes from checks                                                                              |
+| `apps/web/src/components/chat/TimelineToolActivityIcon.tsx`              | M      | Renders the timer icon in the web and desktop work log                                                             |
+| `apps/mobile/src/features/threads/thread-work-log.tsx`                   | M      | Maps agent and cancellation actions to native symbols                                                              |
+| `apps/mobile-nitro/src/features/thread/Timeline.tsx`                     | M      | Shows matching agent, check, timer and stop symbols                                                                |
 | `packages/provider-core/src/server/wakeInstructions.ts`                  | A      | Tells every agent to wait, watch and repeat work with `wake_me`                                                    |
 | `packages/provider-core/package.json`                                    | M      | Exports botInstructions.ts                                                                                         |
 | `packages/provider-core/src/server/ProviderAdapter.ts`                   | M      | The runtime policy says when a thread is a bot's main one; `automatic` on a steer                                  |

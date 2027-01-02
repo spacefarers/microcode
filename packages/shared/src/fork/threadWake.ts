@@ -13,7 +13,8 @@ export const threadWakeIdFor = (threadId: string) => `${WAKE_ID_PREFIX}${threadI
 export const isThreadWakeId = (taskId: string) => taskId.startsWith(WAKE_ID_PREFIX);
 
 /** The line of a wake's prompt that hands the agent its note back. `wokenNote` reads it again. */
-export const wakeNoteLine = (note: string) => `${NOTE_LABEL}${note}`;
+export const wakeNoteLine = (note: string, waitingFor?: string) =>
+  `${waitingFor ? `Waiting for: ${waitingFor}\n\n` : ""}${NOTE_LABEL}${note}`;
 
 /** Normalizes a wake note into a single-line preview (its first non-empty line). */
 export function wakeNotePreview(note: string): string {
@@ -26,12 +27,10 @@ export function wakeNotePreview(note: string): string {
 
 const WAKE_LINE_WORDS = 5;
 
-/** The closed wake line: at most five words of what the agent is waiting for. */
+/** Older agents put the trigger on its own line. Never cut a sentence into a label. */
 export function wakeLinePreview(note: string): string {
   const preview = wakeNotePreview(note);
-  const words = preview.split(" ").filter((word) => word.length > 0);
-  if (words.length <= WAKE_LINE_WORDS) return words.join(" ");
-  return `${words.slice(0, WAKE_LINE_WORDS).join(" ")}…`;
+  return preview.split(" ").length <= WAKE_LINE_WORDS ? preview : "";
 }
 
 /**
@@ -61,7 +60,9 @@ export function wokenNote(message: {
   readonly text: string;
 }): string | null {
   const full = wokenFullNote(message);
-  return full === null ? null : wakeNotePreview(full);
+  if (full === null) return null;
+  const trigger = /(?:^|\n)Waiting for: ([^\r\n]+)\r?\n\r?\nYour note:/.exec(message.text);
+  return wakeLinePreview(trigger?.[1] ?? full);
 }
 
 /** Shown when a changed-check wake finished with no assistant text. */
@@ -106,6 +107,7 @@ export function silentWakeReplyKind(
 export type ShownWake = {
   readonly task: ScheduledTask;
   readonly note: string;
+  readonly waitingFor: string;
   /**
    * `retrying`: the woken turn failed, and the server wakes the agent again. `lost`: the agent ended
    * without a next wake, also when asked for one. `paused`: the user stopped the woken turn or
@@ -125,7 +127,12 @@ export function shownThreadWake(
     if (task.threadId !== threadId || task.schedule.type !== "once") continue;
     const { wake } = task.schedule;
     if (!wake) continue;
-    const shown = { task, note: wake.note, checks: wake.check?.quiet ?? 0 };
+    const shown = {
+      task,
+      note: wake.note,
+      waitingFor: wakeLinePreview(wake.waitingFor ?? wake.note),
+      checks: wake.check?.quiet ?? 0,
+    };
     if (task.enabled && task.nextRunAt !== null) {
       if ((wake.failures ?? 0) > 0) return { ...shown, state: "retrying" };
       return { ...shown, state: wake.check ? "watching" : "sleeping" };

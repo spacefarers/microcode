@@ -2871,6 +2871,7 @@ function renderFeedEntry(
       return (
         <WokeUpRow
           note={woken}
+          preview={wokenNote(message) ?? ""}
           iconColor={iconSubtleColor}
           expanded={props.expandedWorkRows[rowId] ?? false}
           onToggle={() => props.onToggleWorkRow(rowId, entry.id)}

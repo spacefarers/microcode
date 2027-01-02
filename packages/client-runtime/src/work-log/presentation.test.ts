@@ -160,6 +160,19 @@ describe("workEntryIndicatesToolFailure", () => {
 });
 
 describe("resolveWorkEntryToolPresentation", () => {
+  it("distinguishes watching, timers and stopping without exposing the wake note", () => {
+    const present = (input: unknown) =>
+      resolveWorkEntryToolPresentation({
+        label: "mcp__t3-code__wake_me",
+        toolLifecycleStatus: "completed",
+        toolData: { input },
+      });
+    expect(
+      present({ check: "status", waitingFor: "Workers ready", note: "Internal plan" }),
+    ).toMatchObject({ icon: "eye", displayName: "Waiting · Workers ready" });
+    expect(present({ inMinutes: 5 })?.icon).toBe("alarm");
+    expect(present({ stop: true })).toMatchObject({ icon: "x", displayName: "Stopped" });
+  });
   it("shows returned MCP errors as failures even in the live activity row", () => {
     const entry: WorkLogPresentationEntry = {
       id: "clone",

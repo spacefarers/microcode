@@ -32,6 +32,8 @@ export const ListedThreadWake = Schema.Struct({
 /** Why a one-time task exists: an agent chose when it runs next. */
 export const ThreadWake = Schema.Struct({
   ...ListedThreadWake.fields,
+  /** What the user sees first: the trigger, in a few words. */
+  waitingFor: Schema.optional(TrimmedNonEmptyString),
   /** Woken turns in a row that failed. The server tries again, later each time. */
   failures: Schema.optional(Count),
   /** The last woken turn set no next wake, so the server asked the agent for one. */
@@ -46,11 +48,17 @@ export const MAX_WAKE_DAYS = 30;
 export const MAX_WAKE_AT_DAYS = 366;
 export const DEFAULT_WAKE_CHECK_MINUTES = 5;
 
+const MAX_WAKE_WAITING_FOR = 80;
+
 export const WakeMeInput = Schema.Struct({
+  waitingFor: Schema.optional(
+    TrimmedNonEmptyString.check(Schema.isMaxLength(MAX_WAKE_WAITING_FOR)).annotate({
+      description: "For checks: visible trigger, at most five words, e.g. `All workers running`.",
+    }),
+  ),
   note: Schema.optional(
     TrimmedNonEmptyString.check(Schema.isMaxLength(4_000)).annotate({
-      description:
-        "First line: what you wait for, in a few words; the user sees it. Then what to do on waking and what you know so far. Handed back to you.",
+      description: "What to do on waking and what you know so far. Handed back to you.",
     }),
   ),
   inMinutes: Schema.optional(

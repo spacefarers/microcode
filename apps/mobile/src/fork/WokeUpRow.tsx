@@ -1,4 +1,3 @@
-import { wakeNotePreview } from "@t3tools/shared/fork/threadWake";
 import * as Haptics from "expo-haptics";
 import { useGT } from "gt-react-native";
 import { Pressable, View, type ColorValue } from "react-native";
@@ -10,12 +9,13 @@ import { ThreadDisclosureChevron } from "../features/threads/thread-work-log";
 /** Single-line wake divider; tapping reveals the full wake note below the hairline row. */
 export function WokeUpRow(props: {
   readonly note: string;
+  readonly preview: string;
   readonly iconColor: ColorValue;
   readonly expanded: boolean;
   readonly onToggle: () => void;
 }) {
   const gt = useGT();
-  const preview = wakeNotePreview(props.note);
+  const preview = props.preview;
   const canExpand = props.note.length > 0;
   const label = preview.length > 0 ? gt`Woke up: ${{ note: preview }}` : gt`Woke up`;
 

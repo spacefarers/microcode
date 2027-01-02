@@ -272,7 +272,9 @@ it.effect("checks without the agent, then wakes it once with what changed", () =
   withWaitingThread("full-access", ({ arm, checksRun, pass, printed, service, turns }) =>
     Effect.gen(function* () {
       printed("404");
-      yield* arm({ note: "Tell me when the post is back.", check: "status", inMinutes: 600 });
+      const watch = { note: "Tell me when the post is back.", check: "status", inMinutes: 600 };
+      expect((yield* Effect.flip(arm(watch))).message).toContain("waitingFor");
+      yield* arm({ ...watch, waitingFor: "Post is back" });
       for (let check = 0; check < 5; check++) yield* pass(5);
       expect(checksRun()).toBe(6);
       expect(yield* turns).toEqual([]);
@@ -285,7 +287,7 @@ it.effect("checks without the agent, then wakes it once with what changed", () =
       expect(prompt).toMatch(/404[^]*200/);
 
       expect(wokenNote({ scheduledTaskId: threadWakeId(threadId), text: prompt! })).toBe(
-        "Tell me when the post is back.",
+        "Post is back",
       );
 
       // The turn ended without a next wake or a stop: the agent is asked once, then the user sees it.
@@ -492,11 +494,24 @@ it.effect("reads a wake and changes one part of it, also after it fired", () =>
     Effect.gen(function* () {
       expect(yield* arm({})).toMatchObject({ status: "stopped", message: "No wake is set." });
       printed("404");
-      const { wakeAt } = yield* arm({ note: "Watch the post.", check: "status", inMinutes: 600 });
+      const { wakeAt } = yield* arm({
+        waitingFor: "Post is back",
+        note: "Watch the post.",
+        check: "status",
+        inMinutes: 600,
+      });
       expect((yield* arm({})).message).toContain("Watch the post.");
+      expect(yield* service.find(threadWakeId(threadId))).toMatchObject({
+        title: "Post is back",
+        schedule: { wake: { waitingFor: "Post is back", note: "Watch the post." } },
+      });
 
       printed("200");
       expect((yield* arm({ note: "Watch the blog post." })).wakeAt).toBe(wakeAt);
+      expect(yield* service.find(threadWakeId(threadId))).toMatchObject({
+        title: "Post is back",
+        schedule: { wake: { waitingFor: "Post is back", note: "Watch the blog post." } },
+      });
       expect(checksRun()).toBe(1);
       yield* pass(5);
       const [prompt] = yield* turns;

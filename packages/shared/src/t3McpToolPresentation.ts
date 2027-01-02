@@ -12,6 +12,7 @@ export type T3McpToolSummaryAction =
   | "task-cancel"
   | "schedule-run"
   | "schedule-create"
+  | "wake"
   | "schedule-list"
   | "schedule-update"
   | "schedule-delete"
@@ -102,7 +103,7 @@ export type T3McpToolSummaryAction =
 export interface T3McpToolDefinition {
   readonly displayName: string;
   readonly labels: readonly [action: string, running: string, completed: string, detail: string];
-  readonly icon: "t3-code" | "browser" | "device" | "pull-request";
+  readonly icon: "t3-code" | "browser" | "device" | "pull-request" | "bot" | "eye" | "alarm" | "x";
   readonly summaryAction: T3McpToolSummaryAction;
 }
 
@@ -229,15 +230,17 @@ const T3_MCP_TOOL_DEFINITIONS = {
   orchestrator_capabilities: tool(
     ["Get", "Getting", "Got", "orchestration capabilities"],
     "capabilities",
+    "bot",
   ),
-  delegate_task: tool(["Delegate", "Delegating", "Delegated", "a child task"], "delegate"),
-  task_status: tool(["Get", "Getting", "Got", "delegated task status"], "task-status"),
+  delegate_task: tool(["Delegate", "Delegating", "Delegated", "a child task"], "delegate", "bot"),
+  task_status: tool(["Get", "Getting", "Got", "delegated task status"], "task-status", "bot"),
   task_cancel: tool(
     ["Cancel", "Canceling", "Requested cancellation of", "a delegated task"],
     "task-cancel",
+    "x",
   ),
   schedule_task: tool(["Schedule", "Scheduling", "Scheduled", "a task"], "schedule-create"),
-  wake_me: tool(["Set", "Setting", "Set", "the next wake"], "schedule-create"), // microcode
+  wake_me: tool(["Set", "Setting", "Set", "the next wake"], "wake", "alarm"), // microcode
   list_scheduled_tasks: tool(["List", "Listing", "Listed", "scheduled tasks"], "schedule-list"),
   update_scheduled_task: tool(
     ["Update", "Updating", "Updated", "a scheduled task"],
@@ -584,6 +587,11 @@ export function resolveT3McpToolDefinition(
   const name = toolName == null ? null : resolveT3McpToolName(toolName);
   if (name === null || !Object.hasOwn(T3_MCP_TOOLS, name)) return null;
   const fields = asSummaryInput(input);
+  if (name === "wake_me") {
+    const wake = asSummaryInput(fields?.args) ?? fields;
+    if (wake?.stop === true) return { ...T3_MCP_TOOLS.wake_me!, icon: "x" };
+    if (wake?.check || wake?.waitingFor) return { ...T3_MCP_TOOLS.wake_me!, icon: "eye" };
+  }
   if (name === "pull_request_list") {
     const query = fields?.query ?? asSummaryInput(fields?.args)?.query;
     if (typeof query === "string" && query.trim() !== "") return PULL_REQUEST_SEARCH;

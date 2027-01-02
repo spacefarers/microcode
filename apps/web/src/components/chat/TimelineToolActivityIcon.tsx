@@ -6,6 +6,7 @@ import { getProjectFaviconCacheKey } from "@t3tools/shared/projectFavicon";
 import { use, useState } from "react";
 import { T3Wordmark } from "../T3Wordmark";
 import {
+  AlarmClockIcon,
   BotIcon,
   BrainIcon,
   CheckIcon,
@@ -210,6 +211,8 @@ function ToolActivityImageIcon(props: {
 
 function WorkEntryIcon({ name, className }: { name: WorkEntryIconName; className: string }) {
   switch (name) {
+    case "alarm": // microcode
+      return <AlarmClockIcon className={className} aria-hidden />;
     case "pull-request":
       return <PullRequestGlyph.pullRequest className={className} aria-hidden />;
     case "bot":

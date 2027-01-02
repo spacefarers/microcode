@@ -65,7 +65,7 @@ describe("threadWake note extraction and preview", () => {
       ].join("\n\n");
 
       expect(wokenFullNote({ scheduledTaskId: WAKE_ID, text: prompt })).toBe(longSingleParagraph);
-      expect(wokenNote({ scheduledTaskId: WAKE_ID, text: prompt })).toBe(longSingleParagraph);
+      expect(wokenNote({ scheduledTaskId: WAKE_ID, text: prompt })).toBe("");
     }
   });
 
@@ -86,9 +86,11 @@ describe("threadWake note extraction and preview", () => {
 
   it("keeps the closed wake line to five words", () => {
     expect(wakeLinePreview("CI green on #12\nThen merge.")).toBe("CI green on #12");
-    expect(wakeLinePreview("Find the latest passing deploy build output")).toBe(
-      "Find the latest passing deploy…",
-    );
+    expect(wakeLinePreview("Find the latest passing deploy build output")).toBe("");
+    const note = "All tasks launched. Check the remaining workers.";
+    const message = { scheduledTaskId: WAKE_ID, text: wakeNoteLine(note, "All workers running") };
+    expect(wokenNote(message)).toBe("All workers running");
+    expect(wokenFullNote(message)).toBe(note);
   });
 });
 

@@ -1,4 +1,4 @@
-import { wakeNotePreview, wokenFullNote } from "@t3tools/shared/fork/threadWake";
+import { wokenNote, wokenFullNote } from "@t3tools/shared/fork/threadWake";
 import { useGT } from "gt-react";
 import { AlarmClockIcon, ChevronRightIcon } from "lucide-react";
 import { useState, type KeyboardEvent } from "react";
@@ -11,7 +11,7 @@ export function WokeUpRow({ message }: { readonly message: Parameters<typeof wok
   const gt = useGT();
   const [expanded, setExpanded] = useState(false);
   const fullNote = wokenFullNote(message) ?? "";
-  const preview = wakeNotePreview(fullNote);
+  const preview = wokenNote(message);
   const canExpand = fullNote.length > 0;
   const toggle = () => setExpanded((value) => !value);
   const labelText = gt`Woke up`;
@@ -25,8 +25,8 @@ export function WokeUpRow({ message }: { readonly message: Parameters<typeof wok
 
   const label = (
     <span className="flex min-w-0 items-baseline gap-1.5">
-      <span className="shrink-0">{labelText}</span>
-      {preview ? <span className="min-w-0 flex-1 truncate opacity-70">{preview}</span> : null}
+      <span className="shrink-0 text-muted-foreground">{labelText}</span>
+      {preview ? <span className="min-w-0 truncate text-foreground">{preview}</span> : null}
     </span>
   );
 
