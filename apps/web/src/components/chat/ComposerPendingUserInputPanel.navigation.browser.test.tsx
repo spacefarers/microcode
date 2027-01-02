@@ -275,8 +275,12 @@ it("stays on the question when an own answer is typed right after picking an opt
     />,
   );
   using _timers = fakeTimers();
-  await userEvent.click(screen.getByRole("button", { name: /Incremental/ }));
-  await userEvent.type(screen.getByRole("textbox", { name: "Answer" }), "s");
+  // microcode: userEvent waits advance fake timers, so a slow click can fire the 200ms auto-advance first.
+  const option = screen.getByRole("button", { name: /Incremental/ });
+  option.element().focus();
+  await userEvent.keyboard("{Enter}");
+  screen.getByRole("textbox", { name: "Answer" }).element().focus();
+  await userEvent.keyboard("s");
   await act(() => vi.advanceTimersByTime(200));
   await expect.element(screen.getByText("Choose for question 1")).toBeVisible();
   await expect.element(screen.getByRole("textbox", { name: "Answer" })).toHaveValue("s");
