@@ -555,10 +555,14 @@ function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean
     options: { headerShown: false, statusBarStyle: primaryDescriptor.options.statusBarStyle },
     render: () => (
       <ThreadListPopoutProvider
-        available={Platform.OS === "ios" && !layout.usesSplitView && projection.detail.length > 0}
+        available={
+          !layout.usesSplitView &&
+          visibleRoute.name === "Thread" &&
+          projection.overlays.length === 0
+        }
         routeKey={visibleRoute.key}
       >
-        <View className="flex-1">
+        <ThreadListPopout navigation={primaryDescriptor.navigation} route={primaryRoute}>
           <WorkspaceNativeTabs
             tabsInSidebarColumn={props.nativeColumns && !workspacePage && deviceType === "pad"}
             hidden={
@@ -611,8 +615,7 @@ function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean
               );
             }}
           </WorkspaceNativeTabs>
-          <ThreadListPopout navigation={primaryDescriptor.navigation} route={primaryRoute} />
-        </View>
+        </ThreadListPopout>
       </ThreadListPopoutProvider>
     ),
   };

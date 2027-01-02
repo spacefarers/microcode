@@ -163,6 +163,7 @@ import {
   type ThreadUnavailableReason,
 } from "./thread-route-hydration";
 import { ThreadHeader } from "./ThreadHeader";
+import { useThreadListPopout } from "../../fork/threadListPopout"; // microcode
 import { resumeThread } from "@t3tools/client-runtime/state/resume-thread";
 import {
   useAndroidWorkspaceBack,
@@ -234,6 +235,7 @@ function ThreadRouteFallbackLayout(props: {
 }) {
   const gt = useGT();
   const goBack = useWorkspaceBackNavigation();
+  const popout = useThreadListPopout(); // microcode
   const inspectorHeaderShown = use(InspectorHeaderShownContext);
   return (
     <ThreadScreenFallback
@@ -243,6 +245,8 @@ function ThreadRouteFallbackLayout(props: {
             title={gt`Thread`}
             {...(props.subtitle === undefined ? {} : { subtitle: props.subtitle })}
             onBackToList={goBack}
+            onBack={popout.available ? goBack : undefined}
+            guardBack={popout.available ? true : undefined}
             hideBottomBorder
           />
         )

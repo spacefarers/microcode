@@ -23,20 +23,19 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
 import Animated, {
   runOnJS,
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { FullWindowOverlay } from "react-native-screens";
 
 import { AppText as Text } from "../components/ui/AppText";
 import { PaneContext } from "../components/ui/Pane";
 import { ThreadListPopoutVisibleContext } from "../features/home/home-route-visibility";
-import { useAdaptiveWorkspaceLayout } from "../features/layout/adaptive-workspace-context";
 import { WORKSPACE_PANE_TIMING } from "../features/layout/workspace-pane-animation";
 import { WorkspaceRootScreen } from "../features/layout/workspace/WorkspaceRootScreen";
 import { WorkspaceTabDock } from "../features/layout/workspace/WorkspaceTabDock";
@@ -75,6 +74,7 @@ export function threadListPopoutWidth(viewportWidth: number) {
 }
 
 export function threadListPopoutShouldOpen(progress: number, velocityX: number) {
+  "worklet";
   if (velocityX <= -OPEN_VELOCITY) return false;
   if (velocityX >= OPEN_VELOCITY) return true;
   return progress >= OPEN_PROGRESS;
@@ -101,7 +101,10 @@ export function ThreadListPopoutProvider(props: {
         Keyboard.dismiss();
         setOpen(true);
       },
-      closePopout: () => setOpen(false),
+      closePopout: () => {
+        if (open) Keyboard.dismiss();
+        setOpen(false);
+      },
     }),
     [open, props.available],
   );
@@ -139,27 +142,21 @@ function PopoutHeader() {
 }
 
 export function ThreadListPopout(props: {
+  readonly children: ReactNode;
   readonly navigation: HomeNavigation;
   readonly route: HomeRoute;
 }) {
   const gt = useGT();
   const popout = useThreadListPopout();
-  const { layout } = useAdaptiveWorkspaceLayout();
   const { width: viewportWidth } = useWindowDimensions();
   const width = threadListPopoutWidth(viewportWidth);
-  const reduceMotion = useReducedMotion();
   const progress = useSharedValue(0);
-  const dragging = useSharedValue(false);
-  const opened = useSharedValue(false);
   const [interacting, setInteracting] = useState(false);
-  const timing = reduceMotion ? { duration: 0 } : WORKSPACE_PANE_TIMING;
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- animates the popout toward the open or closed rest position
   useEffect(() => {
-    opened.set(popout.open);
-    if (dragging.get()) return;
-    progress.set(withTiming(popout.open ? 1 : 0, timing));
-  }, [dragging, opened, popout.open, progress, timing]);
+    progress.set(popout.available ? withTiming(popout.open ? 1 : 0, WORKSPACE_PANE_TIMING) : 0);
+  }, [popout.available, popout.open, progress]);
 
   const settle = useCallback(
     (shouldOpen: boolean) => {
@@ -173,31 +170,26 @@ export function ThreadListPopout(props: {
   const makePan = useCallback(
     (fromOpen: boolean) =>
       Gesture.Pan()
-        .enabled(popout.available)
+        .enabled(popout.available && popout.open === fromOpen)
+        .hitSlop(fromOpen ? 0 : { left: 0, width: EDGE_WIDTH })
         .activeOffsetX(fromOpen ? -10 : 8)
         .failOffsetY([-18, 18])
-        .onBegin(() => {
-          dragging.set(true);
+        .onStart(() => {
           runOnJS(setInteracting)(true);
         })
         .onUpdate((event) => {
-          const start = opened.get() ? 1 : 0;
+          const start = fromOpen ? 1 : 0;
           progress.set(Math.min(1, Math.max(0, start + event.translationX / width)));
         })
-        .onEnd((event) => {
-          dragging.set(false);
-          const shouldOpen = threadListPopoutShouldOpen(progress.get(), event.velocityX);
-          progress.set(withTiming(shouldOpen ? 1 : 0, timing));
-          runOnJS(settle)(shouldOpen);
-        })
-        .onFinalize((_, success) => {
-          dragging.set(false);
-          if (success) return;
-          const shouldOpen = opened.get();
-          progress.set(withTiming(shouldOpen ? 1 : 0, timing));
-          runOnJS(setInteracting)(false);
+        .onEnd((event, success) => {
+          const shouldOpen = success
+            ? threadListPopoutShouldOpen(progress.get(), event.velocityX)
+            : fromOpen;
+          progress.set(withTiming(shouldOpen ? 1 : 0, WORKSPACE_PANE_TIMING));
+          if (success) runOnJS(settle)(shouldOpen);
+          else runOnJS(setInteracting)(false);
         }),
-    [dragging, opened, popout, progress, settle, timing, width],
+    [popout, progress, settle, width],
   );
 
   const openPan = useMemo(() => makePan(false), [makePan]);
@@ -210,63 +202,69 @@ export function ThreadListPopout(props: {
     opacity: progress.get() * 0.32,
   }));
 
-  if (!popout.available || layout.usesSplitView) return null;
   const showing = popout.open || interacting;
   return (
-    <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
-      <Animated.View
-        pointerEvents={showing ? "auto" : "none"}
-        style={[StyleSheet.absoluteFill, scrimStyle]}
-      >
-        <Pressable
-          accessibilityLabel={gt`Hide thread list`}
-          className="flex-1 bg-black"
-          onPress={popout.closePopout}
-        />
-      </Animated.View>
-      <GestureDetector gesture={closePan}>
-        <Animated.View
-          pointerEvents={showing ? "auto" : "none"}
-          className="absolute bottom-0 top-0 overflow-hidden bg-screen"
-          style={[
-            {
-              width,
-              borderTopRightRadius: 20,
-              borderBottomRightRadius: 20,
-              shadowColor: "#000",
-              shadowOpacity: 0.18,
-              shadowRadius: 18,
-              shadowOffset: { width: 6, height: 0 },
-            },
-            panelStyle,
-          ]}
-        >
-          <ThreadListPopoutVisibleContext value={showing}>
-            <PaneContext value={null}>
-              <NavigationContext value={props.navigation}>
-                <NavigationRouteContext value={props.route}>
-                  <View className="flex-1">
-                    <PopoutHeader />
-                    <View className="min-h-0 flex-1">
-                      <WorkspaceRootScreen />
-                    </View>
-                    <WorkspaceTabDock placement="column" />
-                  </View>
-                </NavigationRouteContext>
-              </NavigationContext>
-            </PaneContext>
-          </ThreadListPopoutVisibleContext>
-        </Animated.View>
+    <>
+      {/* A sibling edge strip would intercept Back taps and disappear during the drag. */}
+      <GestureDetector gesture={openPan}>
+        <View collapsable={false} className="flex-1">
+          {props.children}
+        </View>
       </GestureDetector>
-      {!showing ? (
-        <GestureDetector gesture={openPan}>
-          <View
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-            style={{ position: "absolute", top: 0, bottom: 0, left: 0, width: EDGE_WIDTH }}
-          />
-        </GestureDetector>
+      {popout.available ? (
+        <FullWindowOverlay unstable_accessibilityContainerViewIsModal={showing}>
+          <GestureHandlerRootView
+            pointerEvents={showing ? "box-none" : "none"}
+            accessibilityElementsHidden={!showing}
+            style={StyleSheet.absoluteFill}
+          >
+            <Animated.View
+              pointerEvents={showing ? "auto" : "none"}
+              style={[StyleSheet.absoluteFill, scrimStyle]}
+            >
+              <Pressable
+                accessibilityLabel={gt`Hide thread list`}
+                className="flex-1 bg-black"
+                onPress={popout.closePopout}
+              />
+            </Animated.View>
+            <GestureDetector gesture={closePan}>
+              <Animated.View
+                pointerEvents={showing ? "auto" : "none"}
+                className="absolute bottom-0 top-0 overflow-hidden bg-screen"
+                style={[
+                  {
+                    width,
+                    borderTopRightRadius: 20,
+                    borderBottomRightRadius: 20,
+                    shadowColor: "#000",
+                    shadowOpacity: 0.18,
+                    shadowRadius: 18,
+                    shadowOffset: { width: 6, height: 0 },
+                  },
+                  panelStyle,
+                ]}
+              >
+                <ThreadListPopoutVisibleContext value={showing}>
+                  <PaneContext value={null}>
+                    <NavigationContext value={props.navigation}>
+                      <NavigationRouteContext value={props.route}>
+                        <View className="flex-1">
+                          <PopoutHeader />
+                          <View className="min-h-0 flex-1">
+                            <WorkspaceRootScreen />
+                          </View>
+                          <WorkspaceTabDock placement="column" />
+                        </View>
+                      </NavigationRouteContext>
+                    </NavigationContext>
+                  </PaneContext>
+                </ThreadListPopoutVisibleContext>
+              </Animated.View>
+            </GestureDetector>
+          </GestureHandlerRootView>
+        </FullWindowOverlay>
       ) : null}
-    </View>
+    </>
   );
 }
