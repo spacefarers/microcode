@@ -1,3 +1,4 @@
+export { voiceInputLevelFromDecibels, voiceInputLevelFromRms } from "./metering.ts";
 export {
   VoiceInputController,
   resolveVoiceInputState,

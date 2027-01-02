@@ -1,3 +1,5 @@
+import { voiceInputLevelFromRms } from "@t3tools/client-runtime/voice-input/metering";
+
 import { PcmResampler } from "./pcmResampler";
 
 declare const sampleRate: number;
@@ -85,7 +87,7 @@ class PcmCaptureProcessor extends AudioWorkletProcessor {
       this.levelEnergy += sample * sample;
       this.levelSamples++;
       if (this.levelSamples >= this.levelInterval) {
-        const target = Math.min(1, Math.sqrt(this.levelEnergy / this.levelSamples) * 4);
+        const target = voiceInputLevelFromRms(Math.sqrt(this.levelEnergy / this.levelSamples));
         // Soften brief peaks without delaying meter updates or transcription.
         const timeConstant = target > this.level ? 0.075 : 0.2;
         const decay = Math.exp(-this.levelSamples / sampleRate / timeConstant);

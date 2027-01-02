@@ -6,9 +6,10 @@ import {
   type VoiceRecordingHandler,
   type VoiceInputPhase,
   type VoiceInputState,
+  voiceInputLevelFromDecibels,
 } from "@t3tools/client-runtime/voice-input";
 
-import { normalizeVoiceInputDecibels, VOICE_WAVEFORM_SAMPLE_COUNT } from "./voiceInputMetering";
+import { VOICE_WAVEFORM_SAMPLE_COUNT } from "./voiceInputMetering";
 import { resolvePendingDictationSend } from "./voiceInputPresentation";
 
 const VOICE_METERING_INTERVAL_MS = 80;
@@ -342,7 +343,7 @@ export class VoiceInputSession {
     const sample = this.dependencies.sampleRecording();
     if (!sample) return;
 
-    const level = normalizeVoiceInputDecibels(sample.metering);
+    const level = voiceInputLevelFromDecibels(sample.metering);
     if (level !== 0 || this.audioLevels.some((sample) => sample !== 0)) {
       this.setAudioLevels([...this.audioLevels.slice(1), level]);
     }

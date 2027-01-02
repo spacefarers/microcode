@@ -5,6 +5,7 @@ import {
   VoiceTranscriptionError,
   throwIfVoiceTranscriptionAborted,
   voiceInputBlocksSubmission,
+  voiceInputLevelFromDecibels,
   type PreparedVoiceTranscription,
   type VoiceDraftSnapshot,
   type VoiceRecordingHandler,
@@ -37,7 +38,6 @@ import { resolvePendingVoiceSend } from "./voiceInputPresentation.ts";
 const LEVEL_COUNT = 128;
 const METERING_INTERVAL_MS = 80;
 const NO_SPEECH_NOTE_MS = 2_500;
-const NOISE_FLOOR_DECIBELS = -60;
 const IDLE_STATE: VoiceInputState = { phase: "idle", error: null, errorAction: null };
 const SILENT_LEVELS: ReadonlyArray<number> = Array<number>(LEVEL_COUNT).fill(0);
 const isVoiceTranscriptionError = Schema.is(VoiceTranscriptionError);
@@ -46,14 +46,6 @@ export function deviceMicrophoneOrder(
   saved?: ReadonlyArray<MicrophoneEntry>,
 ): ReadonlyArray<MicrophoneEntry> {
   return microphoneOrder(saved, Platform.OS === "android" ? "android" : "ios");
-}
-
-/** Decibels to 0–1 above a -60 dB floor, the curve apps/mobile meters with. */
-function normalizeDecibels(decibels: number): number {
-  if (!Number.isFinite(decibels) || decibels <= NOISE_FLOOR_DECIBELS) return 0;
-  if (decibels >= 0) return 1;
-  const floor = 10 ** (NOISE_FLOOR_DECIBELS / 20);
-  return Math.sqrt((10 ** (decibels / 20) - floor) / (1 - floor));
 }
 
 /** The first of the user's languages Apple's on-device model supports. */
@@ -416,7 +408,7 @@ class GlobalVoiceSession {
       });
       return;
     }
-    const nextLevel = normalizeDecibels(sample.metering);
+    const nextLevel = voiceInputLevelFromDecibels(sample.metering);
     const levelsChanged =
       nextLevel !== 0 || this.snapshot.levels.some((existing) => existing !== 0);
     const levels = levelsChanged
